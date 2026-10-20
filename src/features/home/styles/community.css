@@ -174,18 +174,6 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
-/* Two lines at most, and as few as the title needs. It used to reserve both
-   whatever the name was, which left a card called "all game come" with an
-   empty line between it and its author: the name and who made it read as one
-   thing, and a blank line is what takes that apart. */
-.home-highlight-list-grid .list-preview-name {
-  display: -webkit-box;
-  overflow: hidden;
-  line-height: 1.25;
-  white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
 .home-highlight-photo-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -194,13 +182,6 @@
 .home-highlight-photo-loading {
   height: clamp(104px, 9vw, 130px);
   border-radius: 8px;
-}
-.home-highlight-shot {
-  display: grid;
-  align-content: start;
-  gap: 5px;
-  min-width: 0;
-  text-decoration: none;
 }
 .home-highlight-shot-image {
   position: relative;
@@ -223,38 +204,11 @@
   outline: 2px solid var(--brand-blurple);
   outline-offset: 3px;
 }
-.home-highlight-shot-game {
-  overflow: hidden;
-  color: var(--screen-white);
-  font-size: 0.75rem;
-  font-weight: 640;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-decoration: none;
-  transition: color var(--motion-quick) var(--ease-out);
-}
-.home-highlight-shot-game:hover,
-.home-highlight-shot-game:focus-visible {
-  color: var(--brand-blurple-bright);
-}
-.home-highlight-shot-meta {
-  display: flex;
-  gap: 10px;
-  font-size: 0.625rem;
-  font-weight: 600;
-}
-.home-highlight-shot-meta > a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-/* The same row the list cards carry: a face, a name, a handle. A bare
+/* A tile's caption is the list cards' (components/shared/card-caption.tsx),
+   in utilities on the tile (community-highlights.tsx). Its byline is the
+   same row the list cards carry: a face, a name, a handle. A bare
    "@someone" beside a full byline on the other half of the page read as two
    different kinds of thing when they are the same kind of thing. */
-.home-highlight-shot-author {
-  min-width: 0;
-  margin-top: 1px;
-}
 .home-highlight-shot-author:is(:hover, :focus-visible) :is(b, small) {
   color: var(--brand-blurple-bright);
 }

@@ -5,8 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { clipDurationText } from "@/components/shared/clip-marks";
 import { ScreenshotsBlock } from "@/features/profile/components/layout/blocks/media-blocks";
 import { createBlock } from "@/features/profile/layout/layout-blocks";
-import type { ProfileBundle } from "@/features/profile/layout/block-data";
-import type { ScreenshotPreview } from "@/features/screenshots/screenshot-types";
+import {
+  shapeBlockData,
+  type GalleryBlockItem,
+  type ProfileBundle,
+} from "@/features/profile/layout/block-data";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -14,13 +17,15 @@ import type { UiLang } from "@/shared/i18n/ui-text";
  * together. A clip is its poster with the play mark and its length, and
  * leads to its own page; the profile never plays a video by itself. An item
  * from a replica on the build before clips says no kind and is a shot.
+ * Under each picture, the caption every card about a picture wears
+ * (`card-caption.tsx`): the game, the facts, the words.
  */
 
 const bundle = {
   profile: { id: "8f9a2c7e-1b3d-4e5f-9a8b-7c6d5e4f3a2b", username: "ana" },
 } as ProfileBundle;
 
-function shot(extra: Partial<ScreenshotPreview> = {}): ScreenshotPreview {
+function shot(extra: Partial<GalleryBlockItem> = {}): GalleryBlockItem {
   return {
     id: "1",
     public_id: "ShotOne123",
@@ -37,11 +42,15 @@ function shot(extra: Partial<ScreenshotPreview> = {}): ScreenshotPreview {
     width: 1920,
     height: 1080,
     created_at: "2026-10-19T00:00:00.000Z",
+    game_name: null,
+    like_count: 0,
+    liked_by_viewer: false,
+    comment_count: 0,
     ...extra,
   };
 }
 
-const clip = (extra: Partial<ScreenshotPreview> = {}) =>
+const clip = (extra: Partial<GalleryBlockItem> = {}) =>
   shot({
     id: "2",
     public_id: "ClipOne123",
@@ -52,7 +61,7 @@ const clip = (extra: Partial<ScreenshotPreview> = {}) =>
     ...extra,
   });
 
-function render(data: ScreenshotPreview[], lang: UiLang = "pt-BR") {
+function render(data: GalleryBlockItem[], lang: UiLang = "pt-BR") {
   const block = createBlock("screenshots", "gallery1");
   return renderToStaticMarkup(
     createElement(ScreenshotsBlock, {
@@ -65,9 +74,16 @@ function render(data: ScreenshotPreview[], lang: UiLang = "pt-BR") {
   ).replace(/<!-- -->/g, "");
 }
 
-/** Each tile's link, as its opening tag and what is inside it. */
+/** Each tile's picture: its link's opening tag and what is inside it. */
 function tiles(html: string) {
-  return [...html.matchAll(/<li[^>]*>(<a[\s\S]*?<\/a>)<\/li>/g)].map(
+  return [...html.matchAll(/<li[^>]*>(<a[\s\S]*?<\/a>)/g)].map(
+    (match) => match[1],
+  );
+}
+
+/** Each tile's caption: what follows its picture. */
+function captions(html: string) {
+  return [...html.matchAll(/<li[^>]*><a[\s\S]*?<\/a>([\s\S]*?)<\/li>/g)].map(
     (match) => match[1],
   );
 }
@@ -90,7 +106,8 @@ test("the block is the gallery, and leads to it", () => {
 });
 
 test("a clip is its poster, the play mark and its length, and opens its page", () => {
-  const [plain, video] = tiles(render([shot(), clip()]));
+  const html = render([shot(), clip()]);
+  const [plain, video] = tiles(html);
   assert.match(plain, /href="\/pt-BR\/shot\/ShotOne123"/);
   assert.match(plain, /aria-label="Abrir shot de Hollow Knight"/);
   assert.doesNotMatch(plain, /lucide-play|0:42/);
@@ -101,7 +118,7 @@ test("a clip is its poster, the play mark and its length, and opens its page", (
   assert.match(video, /lucide-play/);
   assert.match(video, />0:42</);
   // Never a player on the profile.
-  assert.doesNotMatch(video, /<video/);
+  assert.doesNotMatch(html, /<video/);
 });
 
 test("a veiled clip keeps its length but leaves the centre to the veil", () => {
@@ -117,4 +134,120 @@ test("an item that says no kind is a shot", () => {
   );
   assert.match(item, /href="\/pt-BR\/shot\//);
   assert.doesNotMatch(item, /lucide-play/);
+});
+
+test("under each picture, the game, then the facts, then the words", () => {
+  const [plain, liked] = captions(
+    render([
+      shot({
+        game_name: "Hollow Knight: Silksong",
+        description: "Um chefe",
+        like_count: 3,
+        comment_count: 2,
+      }),
+      clip({ like_count: 1, liked_by_viewer: true }),
+    ]),
+  );
+  // The game first, a link to its page, by the catalogue's name.
+  assert.match(
+    plain,
+    /^<a [^>]*href="\/pt-BR\/game\/hollow-knight"[^>]*>Hollow Knight: Silksong<\/a>/,
+  );
+  // Then when it was posted, and its counts, which lead to its page and to
+  // its conversation; the reader's own like is marked and its heart filled.
+  assert.match(plain, /<time[^>]*dateTime="2026-10-19T00:00:00.000Z"/);
+  assert.match(
+    plain,
+    /<a (?=[^>]*aria-label="Ver 3 curtidas")[^>]*href="\/pt-BR\/shot\/ShotOne123"/,
+  );
+  assert.match(
+    plain,
+    /<a (?=[^>]*aria-label="Ver 2 comentários")[^>]*href="\/pt-BR\/shot\/ShotOne123#content-comments-title"/,
+  );
+  assert.doesNotMatch(plain, /data-mine="/);
+  assert.match(liked, /data-mine="true"/);
+  assert.match(liked, /fill="currentColor"/);
+  // Then its words, last, two lines at most.
+  assert.match(
+    plain,
+    /<\/span><p class="[^"]*\bline-clamp-2\b[^"]*">Um chefe<\/p>$/,
+  );
+  // Named from its slug when the catalogue has no name for it, and the
+  // picture is named by the same name.
+  assert.match(
+    liked,
+    /^<a [^>]*href="\/pt-BR\/game\/hollow-knight"[^>]*>Hollow Knight<\/a>/,
+  );
+  assert.match(
+    render([shot({ game_name: "Silksong" })]),
+    /aria-label="Abrir shot de Silksong"/,
+  );
+  assert.match(
+    render([shot({ like_count: 2 })], "en"),
+    /aria-label="View 2 likes"/,
+  );
+  assert.match(
+    render([shot({ comment_count: 2 })], "es"),
+    /aria-label="Ver 2 comentarios"/,
+  );
+});
+
+test("who sees it is said to the owner alone, and a spoiler keeps its words", () => {
+  // The answer names the visibility to the owner only.
+  const [visitor] = captions(render([shot()]));
+  assert.doesNotMatch(visitor, /Público|Privado|Seguidores/);
+  const [mine, hidden] = captions(
+    render([
+      shot({ visibility: "PRIVATE" }),
+      shot({ id: "3", contains_spoilers: true, description: "o chefe cai" }),
+    ]),
+  );
+  assert.match(
+    mine,
+    /^<a [^>]*>[^<]*<\/a><span[^>]*><span[^>]*><svg[^>]*lucide-lock[\s\S]*?<span class="truncate">Privado<\/span><\/span><time/,
+  );
+  assert.doesNotMatch(hidden, /o chefe cai/);
+});
+
+test("the block reads the caption from the gallery's own answer", () => {
+  const block = createBlock("screenshots", "gallery2");
+  const data = shapeBlockData(
+    block,
+    {
+      shots: {
+        data: [shot({ id: "a", igdb_id: 7 }), shot({ id: "b", igdb_id: 8 })],
+        games: [
+          {
+            igdb_id: 7,
+            game_slug: "hollow-knight",
+            name: "Hollow Knight",
+            count: 1,
+          },
+          { igdb_id: 8, game_slug: "celeste", name: null, count: 1 },
+        ],
+        likes: [{ content_id: "a", like_count: 4, liked_by_viewer: true }],
+        comments: [{ content_id: "b", comment_count: 6 }],
+      },
+    },
+    bundle,
+  );
+  assert.deepEqual(
+    data?.map((item) => [
+      item.game_name,
+      item.like_count,
+      item.liked_by_viewer,
+      item.comment_count,
+    ]),
+    [
+      ["Hollow Knight", 4, true, 0],
+      [null, 0, false, 6],
+    ],
+  );
+  // An answer without them (a replica on an older build) still draws, at
+  // zero, its games named from their slugs.
+  const bare = shapeBlockData(block, { shots: { data: [shot()] } }, bundle);
+  assert.deepEqual(
+    bare?.map((item) => [item.game_name, item.like_count, item.comment_count]),
+    [[null, 0, 0]],
+  );
 });

@@ -13,7 +13,20 @@ import {
 } from "@/features/lists/collection-toolbar-classes.ts";
 import { HomePageSkeleton } from "@/features/home/components/home-page-skeleton.tsx";
 import { homeIntroActionsClass } from "@/features/home/components/home-ui.ts";
-import { HighlightShotsSkeleton } from "@/features/home/components/highlight-shots-skeleton.tsx";
+import {
+  HIGHLIGHT_SHOT_TILE,
+  HighlightShotsSkeleton,
+  highlightShotGridClass,
+} from "@/features/home/components/highlight-shots-skeleton.tsx";
+import {
+  cardFactTimeClass,
+  cardFactsClass,
+  cardFactsLineClass,
+  cardLineGapClass,
+  cardNoteClass,
+  cardPictureSpaceClass,
+  cardTitleClass,
+} from "@/components/shared/card-caption.tsx";
 import {
   HIGHLIGHT_LIST_ROW,
   HighlightListsSkeleton,
@@ -278,6 +291,20 @@ const attr = (value: string) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#x27;");
 const tokens = (value: string) => value.split(/\s+/);
+/** A class string's type, its `text-[…rem]`, in rem. */
+const typeRem = (classes: string) => {
+  const value = /(?:^|\s)text-\[([\d.]+)rem\](?:\s|$)/.exec(classes);
+  assert.ok(value, `type in ${classes}`);
+  return Number(value[1]);
+};
+/** A class string's `<prefix>-[…px]`, in px. */
+const bracketPx = (classes: string, prefix: string) => {
+  const value = new RegExp(
+    `(?:^|\\s)${prefix}-\\[(-?[\\d.]+)px\\](?:\\s|$)`,
+  ).exec(classes);
+  assert.ok(value, `${prefix} in ${classes}`);
+  return Number(value[1]);
+};
 
 test("a named workspace title waits on two lines on a phone, every hero line at its own height", async () => {
   // The hero's lines, from its own classes (workspace-hero.tsx), which its
@@ -556,43 +583,117 @@ test("the moderation console's title waits at the height it lands", async () => 
   );
 });
 
-test("home's screenshot tiles wait with the name, the byline and the counts", async () => {
+test("home's screenshot tiles wait with the caption's lines, in the room the grid keeps", async () => {
   const css = await globals();
-  assert.match(blocks(css, ".home-highlight-shot")[0], /gap: 5px;/);
-  // 12px and 10px type on the page's 1.5: lines of 18 and 15px.
-  assert.match(
-    blocks(css, ".home-highlight-shot-game")[0],
-    /font-size: 0\.75rem;/,
+  // A tile is the list cards' caption under its picture (card-caption.tsx):
+  // its lines 4px apart, 7px under the picture (11px with the gap), the
+  // name on one line, the byline, the facts, then two lines of the words at
+  // most, 2px under them.
+  assert.deepEqual(
+    tokens(HIGHLIGHT_SHOT_TILE).filter((name) =>
+      /^(?:grid|content-start|gap-)/.test(name),
+    ),
+    ["grid", "content-start", "gap-[4px]"],
   );
-  assert.match(
-    blocks(css, ".home-highlight-shot-meta")[0],
-    /font-size: 0\.625rem;/,
-  );
-  // The byline's 18px face, pulled 2px up: `.list-preview-owner` loads
-  // after the home sheet, so its -2px beats the tile's own 1px.
+  assert.equal(cardLineGapClass, "gap-[4px]");
+  assert.equal(cardPictureSpaceClass, "mb-1.75");
+  assert.ok(tokens(cardTitleClass()).includes("truncate"));
+  assert.ok(tokens(cardNoteClass).includes("line-clamp-2"));
+  assert.ok(tokens(cardNoteClass).includes("leading-normal"));
+  // No rule of the home's own sizes or spaces the tile or its lines.
+  for (const selector of [
+    ".home-highlight-shot",
+    ".home-highlight-shot-game",
+    ".home-highlight-shot-meta",
+    ".home-highlight-shot-author",
+  ])
+    assert.deepEqual(blocks(css, selector), [], selector);
+  // The byline's 18px face, pulled 2px up, as on a list card.
   assert.equal(px(blocks(css, ".list-preview-owner")[0], "margin-top"), -2);
-  assert.equal(px(blocks(css, ".list-preview-owner-avatar")[0], "width"), 18);
-  assert.ok(
-    css.indexOf(".list-preview-owner {") >
-      css.indexOf(".home-highlight-shot-author {"),
-  );
+  assert.equal(px(blocks(css, ".list-preview-owner-avatar")[0], "height"), 18);
+  assert.ok(1.5 * px(blocks(css, ".list-preview-owner")[0], "font-size") <= 18);
+  // The room: the picture's clamp, the four gaps and the 2px either way in
+  // px, the 7px and the lines in rem (13.5px, 10.5px and two of 11.5px on
+  // the page's 1.5, the byline's 1.125rem), twice and 12px apart from 621px.
+  for (const selector of [
+    ".home-highlight-photo-loading",
+    ".home-highlight-shot-image",
+  ])
+    assert.ok(
+      blocks(css, selector)[0].includes("height: clamp(104px, 9vw, 130px);"),
+      selector,
+    );
+  const fixed =
+    4 * bracketPx(cardLineGapClass, "gap") +
+    px(blocks(css, ".list-preview-owner")[0], "margin-top") +
+    bracketPx(cardNoteClass, "mt");
+  // The facts are one line whatever the tile's width, the language or the
+  // reading size: the row never wraps and its time gives way with an
+  // ellipsis (cardFactTimeClass), at the list card's type.
+  const facts = tokens(cardFactsLineClass);
+  assert.ok(facts.includes("flex"), facts.join(" "));
+  assert.ok(!facts.includes("flex-wrap"), facts.join(" "));
+  assert.equal(typeRem(cardFactsLineClass), typeRem(cardFactsClass));
+  assert.deepEqual(tokens(cardFactTimeClass).sort(), [
+    "basis-[2em]",
+    "grow",
+    "max-w-max",
+    "min-w-0",
+    "truncate",
+  ]);
+  const lines =
+    0.4375 +
+    1.5 * typeRem(cardTitleClass()) +
+    1.125 +
+    1.5 * typeRem(cardFactsLineClass) +
+    2 * 1.5 * typeRem(cardNoteClass);
+  assert.equal(fixed, 16);
+  assert.equal(lines, 5.96875);
+  const gap = px(blocks(css, ".home-highlight-photo-grid")[0], "gap");
+  assert.equal(gap, 12);
+  const tile = `clamp(104px,9vw,130px)_+_${fixed}px_+_${lines}rem`;
+  assert.deepEqual(tokens(highlightShotGridClass()), [
+    "home-highlight-photo-grid",
+    "content-start",
+    `min-h-[calc(${tile})]`,
+    `sm:min-h-[calc(2*(${tile})_+_${gap}px)]`,
+  ]);
+  // Two shots or fewer fill one row and keep the room of one.
+  assert.deepEqual(tokens(highlightShotGridClass(2)), [
+    "home-highlight-photo-grid",
+    "content-start",
+    `min-h-[calc(${tile})]`,
+  ]);
+  // The placeholder: four tiles in that grid, each the picture's frame and
+  // the caption's lines at their tallest, which is the room's tile.
   const html = renderToStaticMarkup(createElement(HighlightShotsSkeleton));
-  const tiles = html.split('<div class="home-highlight-shot">').slice(1);
+  assert.ok(
+    html.startsWith(
+      `<div class="${attr(highlightShotGridClass())}" aria-hidden="true">`,
+    ),
+  );
+  const tiles = html
+    .split(`<div class="${attr(HIGHLIGHT_SHOT_TILE)}">`)
+    .slice(1);
   assert.equal(tiles.length, 4);
   for (const tile of tiles)
     assert.match(
       tile,
-      /^<span class="skeleton-block home-highlight-photo-loading"><\/span><span class="flex h-4\.5 items-center">.*<span class="-mt-0\.5 flex h-4\.5 [^"]*">.*<span class="flex h-3\.75 items-center/,
+      /^<span class="skeleton-block home-highlight-photo-loading mb-1\.75"><\/span><span class="flex h-\[1\.5em\] items-center text-\[0\.84375rem\]">.*<span class="-mt-0\.5 flex h-4\.5 [^"]*">.*<span class="flex h-\[1\.5em\] items-center gap-2\.5 text-\[0\.65625rem\]">.*<span class="mt-0\.5 block text-\[0\.71875rem\]"><span class="flex h-\[1\.5em\] items-center">.*<span class="flex h-\[1\.5em\] items-center">/,
     );
   // The route draws these tiles; the section's own first read is to draw
-  // the same ones (CommunityHighlights).
+  // the same ones, and its tiles are drawn in the same classes and room.
   assert.match(
     await read("src/features/home/components/home-page-skeleton.tsx"),
     /<HighlightShotsSkeleton \/>/,
   );
+  const section = await read(
+    "src/features/home/components/community-highlights.tsx",
+  );
+  assert.match(section, /gallery\.loading \? \(\s*<HighlightShotsSkeleton \/>/);
   assert.match(
-    await read("src/features/home/components/community-highlights.tsx"),
-    /gallery\.loading \? \(\s*<HighlightShotsSkeleton \/>/,
+    section,
+    /<div className=\{highlightShotGridClass\(shots\.length\)\}>[\s\S]*className=\{HIGHLIGHT_SHOT_TILE\}[\s\S]*cardPictureSpaceClass[\s\S]*cardTitleLinkClass[\s\S]*list-preview-owner home-highlight-shot-author[\s\S]*"home-highlight-shot-meta",\s*cardFactsLineClass,?\s*\)[\s\S]*className=\{cardFactTimeClass\}[\s\S]*cardNoteClass/,
   );
 });
 
@@ -638,28 +739,36 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
   assert.match(phone, /grid-auto-columns: min\(64vw, 220px\);/);
   assert.equal(frameFor(220), 104);
   // The gaps of the card and of its link, the byline pulled 2px up, the
-  // description 2px down, in px; the frame's 7px in rem.
+  // description 2px down (the caption's, card-caption.tsx), in px; the
+  // frame's 7px in rem.
   const fixed =
     px(rule(".list-preview-link"), "gap") +
     3 * px(rule(".list-preview"), "gap") +
     px(rule(".list-preview-owner"), "margin-top") +
-    px(rule(".list-preview-note"), "margin-top");
-  // The lines, in rem: two of the name (the home's own 1.25 and clamp), the
-  // byline at its 18px face (1.125rem holds it, and the 11px line beside
-  // it), the facts' line on the page's 1.5, two of the description.
-  const homeName = rule(".home-highlight-list-grid .list-preview-name");
-  assert.match(homeName, /line-height: 1\.25;/);
-  assert.match(homeName, /-webkit-line-clamp: 2;/);
-  const note = rule(".list-preview-note");
-  assert.match(note, /line-height: 1\.5;/);
-  assert.match(note, /-webkit-line-clamp: 2;/);
+    bracketPx(cardNoteClass, "mt");
+  // The lines, in rem: two of the name (the home's, on lines of 1.25 and
+  // cut at two: the card's `nameLines={2}`), the byline at its 18px face
+  // (1.125rem holds it, and the 11px line beside it), the facts' line on
+  // the page's 1.5, two of the description (`leading-normal`, Tailwind's
+  // 1.5).
+  const homeName = tokens(cardTitleClass({ lines: 2 }));
+  assert.ok(homeName.includes("leading-[1.25]"), homeName.join(" "));
+  assert.ok(homeName.includes("line-clamp-2"), homeName.join(" "));
+  assert.match(preview, /cardTitleClass\(\{ lines: nameLines \}\)/);
+  assert.match(
+    await read("src/features/home/components/community-highlights.tsx"),
+    /<ListPreviewCard\b[^>]*\bnameLines=\{2\}/,
+  );
+  const note = tokens(cardNoteClass);
+  assert.ok(note.includes("leading-normal"), note.join(" "));
+  assert.ok(note.includes("line-clamp-2"), note.join(" "));
   assert.equal(px(rule(".list-preview-owner-avatar"), "height"), 18);
   assert.ok(1.5 * rem(rule(".list-preview-owner"), "font-size") <= 1.125);
   const lines =
-    2 * 1.25 * rem(rule(".list-preview-name"), "font-size") +
+    2 * 1.25 * typeRem(cardTitleClass({ lines: 2 })) +
     1.125 +
-    1.5 * rem(rule(".list-preview-facts"), "font-size") +
-    2 * 1.5 * rem(note, "font-size");
+    1.5 * typeRem(cardFactsClass) +
+    2 * 1.5 * typeRem(cardNoteClass);
   assert.equal(fixed, 16);
   assert.equal(lines, 6.375);
   // The row reads its width from the box around it (100cqw), so the

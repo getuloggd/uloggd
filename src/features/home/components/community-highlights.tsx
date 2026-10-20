@@ -10,6 +10,15 @@ import { ClipDuration, ClipPlayMark } from "@/components/shared/clip-marks";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { LoadError } from "@/components/ui/load-error";
 import { sectionTitleClass } from "@/components/shared/page-sections";
+import { RelativeTime } from "@/components/shared/relative-time";
+import {
+  cardCountLinkClass,
+  cardFactTimeClass,
+  cardFactsLineClass,
+  cardNoteClass,
+  cardPictureSpaceClass,
+  cardTitleLinkClass,
+} from "@/components/shared/card-caption";
 import type { ListPreview } from "@/features/lists/lists-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useApi } from "@/shared/hooks/use-api";
@@ -19,7 +28,11 @@ import {
   HIGHLIGHT_LIST_ROW,
   HighlightListsSkeleton,
 } from "./highlight-lists-skeleton";
-import { HighlightShotsSkeleton } from "./highlight-shots-skeleton";
+import {
+  HIGHLIGHT_SHOT_TILE,
+  HighlightShotsSkeleton,
+  highlightShotGridClass,
+} from "./highlight-shots-skeleton";
 import { homeSectionLinkClass, homeSectionRowClass } from "./home-ui";
 
 export function CommunityHighlights({ lang }: { lang: UiLang }) {
@@ -118,6 +131,12 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                   HIGHLIGHT_LIST_ROW,
                 )}
               >
+                {/* Names of two lines at most, and as few as the name
+                    needs. It used to reserve both whatever the name was,
+                    which left a card called "all game come" with an empty
+                    line between it and its author: the name and who made it
+                    read as one thing, and a blank line is what takes that
+                    apart. */}
                 {lists.map((list) => (
                   <ListPreviewCard
                     key={list.id}
@@ -128,6 +147,7 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                     likes={list.likes}
                     likedByViewer={list.likedByViewer}
                     comments={list.comments}
+                    nameLines={2}
                   />
                 ))}
               </div>
@@ -156,7 +176,10 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
           ) : gallery.error ? (
             <LoadError lang={lang} onRetry={gallery.reload} />
           ) : (
-            <div className="home-highlight-photo-grid">
+            // The room of the tiles at their tallest, whatever the shots
+            // are (highlightShotGridClass), so the reviews under the band
+            // land where they waited.
+            <div className={highlightShotGridClass(shots.length)}>
               {shots.map((shot, index) => {
                 // A clip is drawn by its poster (its `imageUrl`) with the
                 // play mark and its length, and plays on its own page: the
@@ -164,16 +187,23 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                 const clip = shot.mediaKind === "clip";
                 const href = `/${lang}/${clip ? "clip" : "shot"}/${shot.publicId ?? shot.id}`;
                 const game = shot.game?.name ?? slugTitle(shot.gameSlug);
+                // Under the picture, the list cards' caption
+                // (`card-caption.tsx`): the game, who posted it, when and
+                // how it was received, then its words. The
+                // `home-highlight-shot-*` classes stay as the specs' hooks.
                 return (
                   <div
                     key={shot.id}
-                    className="home-highlight-shot"
+                    className={HIGHLIGHT_SHOT_TILE}
                     data-context-kind="screenshot"
                     data-context-title={game}
                   >
                     <Link
                       prefetch={false}
-                      className="home-highlight-shot-image"
+                      className={cn(
+                        "home-highlight-shot-image",
+                        cardPictureSpaceClass,
+                      )}
                       data-context-link
                       href={href}
                       aria-label={
@@ -218,8 +248,12 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                     </Link>
                     <Link
                       prefetch={false}
-                      className="home-highlight-shot-game"
+                      className={cn(
+                        "home-highlight-shot-game",
+                        cardTitleLinkClass,
+                      )}
                       data-context-link
+                      data-ui
                       href={`/${lang}/game/${shot.gameSlug}`}
                     >
                       {game}
@@ -252,7 +286,17 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                       {shot.profile.verified && <VerifiedMark size={11} />}
                       <small>@{shot.profile.username}</small>
                     </Link>
-                    <span className="home-highlight-shot-meta">
+                    <span
+                      className={cn(
+                        "home-highlight-shot-meta",
+                        cardFactsLineClass,
+                      )}
+                    >
+                      <RelativeTime
+                        value={shot.createdAt}
+                        lang={lang}
+                        className={cardFactTimeClass}
+                      />
                       <Link
                         prefetch={false}
                         href={href}
@@ -271,7 +315,8 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                                 "Ver me gusta del shot",
                               )
                         }
-                        className="list-preview-likes"
+                        className={cn("list-preview-likes", cardCountLinkClass)}
+                        data-ui
                         data-mine={shot.likedByViewer || undefined}
                       >
                         <Heart
@@ -283,7 +328,8 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                       <Link
                         prefetch={false}
                         href={`${href}#content-comments-title`}
-                        className="list-preview-likes"
+                        className={cn("list-preview-likes", cardCountLinkClass)}
+                        data-ui
                         aria-label={
                           clip
                             ? tri(
@@ -304,6 +350,9 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                         {(shot.comments ?? 0).toLocaleString(lang)}
                       </Link>
                     </span>
+                    {shot.content && (
+                      <p className={cardNoteClass}>{shot.content}</p>
+                    )}
                   </div>
                 );
               })}

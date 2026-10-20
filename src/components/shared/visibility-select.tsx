@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, ChevronDown, Globe2, Lock, Users } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import * as Select from "@/components/ui/select";
+import { VISIBILITY_MARKS } from "@/components/shared/card-caption";
 import { selectTriggerClass } from "@/components/ui/field";
 import {
   VISIBILITIES,
@@ -12,14 +13,10 @@ import { uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
 /**
- * The mark that says which answer is in force, wherever one is drawn without
- * the select: a globe, the people who follow you, a lock.
+ * The marks are the cards' (`card-caption.tsx`), whose module a server page
+ * can read; the controls that draw one beside this select read them here.
  */
-export const VISIBILITY_MARKS = {
-  PUBLIC: Globe2,
-  FOLLOWERS: Users,
-  PRIVATE: Lock,
-} as const;
+export { VISIBILITY_MARKS };
 
 /**
  * Who can see this: the one control for the one question.

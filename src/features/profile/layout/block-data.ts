@@ -13,7 +13,10 @@ import { slugTitle } from "@/shared/utils/slug-title";
 import type { SocialEntry } from "@/features/activity/types";
 import type { ScreenshotRecord } from "@/features/activity/content-types";
 import type { ListPreview } from "@/features/lists/lists-types";
-import type { ScreenshotPreview } from "@/features/screenshots/screenshot-types";
+import type {
+  ScreenshotGallery,
+  ScreenshotPreview,
+} from "@/features/screenshots/screenshot-types";
 import type { ProfileLevel } from "@/features/profile/profile-level";
 import type {
   ProfileLibraryRecord,
@@ -193,6 +196,20 @@ export type GamesBlockData = {
   editable: boolean;
 };
 
+/**
+ * An item of the gallery block with what its caption says, from the same
+ * answer as the item: its game's name in the catalogue (null when the
+ * catalogue has none, or the answer is from a replica on the build before
+ * games were named: the block names it from its slug), its likes, whether
+ * the reader is one of them, and its replies.
+ */
+export type GalleryBlockItem = ScreenshotPreview & {
+  game_name: string | null;
+  like_count: number;
+  liked_by_viewer: boolean;
+  comment_count: number;
+};
+
 /** What each type's view receives once its data has been shaped. */
 export type BlockDataMap = {
   identity: true;
@@ -204,7 +221,7 @@ export type BlockDataMap = {
   reviews: SocialEntry[];
   activity: SocialEntry[];
   lists: ListPreview[];
-  screenshots: ScreenshotPreview[];
+  screenshots: GalleryBlockItem[];
   image: ResolvedImage;
   comments: true;
   text: string;
@@ -529,9 +546,37 @@ export const BLOCK_DATA: { [T in BlockType]: BlockLoader<T> } = {
       },
     }),
     shape: (block, answers) => {
-      const shots = (answers.shots as { data: ScreenshotPreview[] } | null)
-        ?.data;
-      return shots?.length ? shots.slice(0, block.config.count) : null;
+      const answer = answers.shots as
+        | ({ data: ScreenshotPreview[] } & Partial<
+            Pick<ScreenshotGallery, "games" | "likes" | "comments">
+          >)
+        | null;
+      if (!answer?.data?.length) return null;
+      const shots = answer.data;
+      // The gallery answers the names, the likes and the replies beside the
+      // rows, as the Galeria's tiles read them.
+      const names = new Map(
+        (answer.games ?? []).map((game) => [
+          Number(game.igdb_id),
+          game.name ?? null,
+        ]),
+      );
+      const likes = new Map(
+        (answer.likes ?? []).map((row) => [row.content_id, row]),
+      );
+      const comments = new Map(
+        (answer.comments ?? []).map((row) => [
+          row.content_id,
+          Number(row.comment_count),
+        ]),
+      );
+      return shots.slice(0, block.config.count).map((shot) => ({
+        ...shot,
+        game_name: names.get(Number(shot.igdb_id)) ?? null,
+        like_count: Number(likes.get(shot.id)?.like_count ?? 0),
+        liked_by_viewer: Boolean(likes.get(shot.id)?.liked_by_viewer),
+        comment_count: comments.get(shot.id) ?? 0,
+      }));
     },
   },
   image: {

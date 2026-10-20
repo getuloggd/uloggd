@@ -1,43 +1,9 @@
 /* The fan, the board and the frame they share are utilities in
-   list-preview-card.tsx (listPreviewFrameClass). The stack no longer fans
-   out under the pointer: a card that rearranges itself on hover is movement
-   for its own sake, and the name changing colour already says the whole card
-   is a link. */
-.list-preview-name {
-  overflow: hidden;
-  color: var(--screen-white);
-  font-size: 0.84375rem;
-  font-weight: 620;
-  letter-spacing: -0.01em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.list-preview-link:is(:hover, :focus-visible) .list-preview-name {
-  color: var(--brand-blurple-bright);
-}
-.list-preview-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 10px;
-  color: var(--screen-muted);
-  font-size: 0.65625rem;
-  font-weight: 550;
-}
-.list-preview-facts > span {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-}
-.list-preview-note {
-  display: -webkit-box;
-  overflow: hidden;
-  margin-top: 2px;
-  color: var(--screen-dim);
-  font-size: 0.71875rem;
-  line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
+   list-preview-card.tsx (listPreviewFrameClass), and the caption under them
+   is the site's one caption (components/shared/card-caption.tsx). The stack
+   no longer fans out under the pointer: a card that rearranges itself on
+   hover is movement for its own sake, and the name changing colour already
+   says the whole card is a link. */
 @media (max-width: 620px) {
   .lists-row {
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));

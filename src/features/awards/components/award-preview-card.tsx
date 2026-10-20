@@ -1,12 +1,5 @@
 import Link from "next/link";
-import {
-  Globe2,
-  Heart,
-  Lock,
-  MessageCircle,
-  Trophy,
-  Users,
-} from "lucide-react";
+import { Heart, MessageCircle, Trophy } from "lucide-react";
 import { getMediaUrl } from "@/features/media/media-url";
 import { avatarInitial } from "@/features/profile/avatar";
 import { withEmoji } from "@/shared/text/emoji";
@@ -16,6 +9,15 @@ import { visibilityLabel } from "@/features/privacy/visibility";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import type { AwardPreview } from "@/features/awards/awards";
 import { ListPreviewBoard } from "@/features/lists/components/list-preview-card";
+import {
+  CardVisibilityFact,
+  cardCountClass,
+  cardFactClass,
+  cardFactsClass,
+  cardNoteClass,
+  cardTitleClass,
+} from "@/components/shared/card-caption";
+import { cn } from "@/shared/utils/utils";
 import "@/features/awards/styles/award-preview.css";
 
 /**
@@ -35,9 +37,10 @@ const ROW_COLORS = ["#f5c84b", "#5b8def", "#e46a8a", "#45c08a"];
  * categories, 2 winners". Every other thing somebody makes on this site is
  * previewed by what is in it, and a tierlist's board is the shape closest to
  * an award's: rows of covers, each row a category, the winner first. It wears
- * the same classes as a list card and draws the same board
- * (`ListPreviewBoard`), so it sits in the same grid and is the same size as
- * one, with the same byline and the same likes and comments under it.
+ * the same classes as a list card, the same caption (`card-caption.tsx`) and
+ * draws the same board (`ListPreviewBoard`), so it sits in the same grid and
+ * is the same size as one, with the same byline and the same likes and
+ * comments under it.
  */
 export function AwardPreviewCard({
   award,
@@ -50,12 +53,6 @@ export function AwardPreviewCard({
   showAuthor?: boolean;
 }) {
   const draft = award.status === "DRAFT";
-  const VisibilityIcon =
-    award.visibility === "PRIVATE"
-      ? Lock
-      : award.visibility === "FOLLOWERS"
-        ? Users
-        : Globe2;
   return (
     <article
       className="list-preview award-preview"
@@ -66,7 +63,7 @@ export function AwardPreviewCard({
     >
       <Link
         prefetch={false}
-        className="list-preview-link"
+        className="list-preview-link group/card"
         data-context-link
         href={`/${lang}/awards/${award.public_id}`}
       >
@@ -83,7 +80,14 @@ export function AwardPreviewCard({
           empty={<Trophy size={22} />}
           draft={draft}
         />
-        <span className="list-preview-name">{withEmoji(award.name)}</span>
+        <span
+          className={cn(
+            cardTitleClass(),
+            "group-hover/card:text-brand-bright group-focus-visible/card:text-brand-bright",
+          )}
+        >
+          {withEmoji(award.name)}
+        </span>
       </Link>
       {showAuthor && (
         <Link
@@ -109,19 +113,19 @@ export function AwardPreviewCard({
           <small>@{award.author.username}</small>
         </Link>
       )}
-      <span className="list-preview-facts">
+      <span className={cardFactsClass}>
         {draft ? (
-          <span className="award-preview-draft">
+          <span className={cn("award-preview-draft", cardFactClass)}>
             {tri(lang, "Rascunho", "Draft", "Borrador")}
           </span>
         ) : (
-          <span>
-            <VisibilityIcon size={11} />
-            {visibilityLabel(award.visibility, lang)}
-          </span>
+          <CardVisibilityFact
+            visibility={award.visibility}
+            label={visibilityLabel(award.visibility, lang)}
+          />
         )}
-        <span>{award.year}</span>
-        <span>
+        <span className={cardFactClass}>{award.year}</span>
+        <span className={cardFactClass}>
           {award.category_count}{" "}
           {award.category_count === 1
             ? tri(lang, "categoria", "category", "categoría")
@@ -130,7 +134,7 @@ export function AwardPreviewCard({
         {!draft && (
           <>
             <span
-              className="list-preview-likes"
+              className={cn("list-preview-likes", cardCountClass)}
               data-mine={award.liked_by_viewer || undefined}
             >
               <Heart
@@ -139,7 +143,7 @@ export function AwardPreviewCard({
               />
               {award.like_count.toLocaleString(lang)}
             </span>
-            <span className="list-preview-likes">
+            <span className={cn("list-preview-likes", cardCountClass)}>
               <MessageCircle size={11} />
               {award.comment_count.toLocaleString(lang)}
             </span>
@@ -147,7 +151,7 @@ export function AwardPreviewCard({
         )}
       </span>
       {award.rules && (
-        <span className="list-preview-note">{withEmoji(award.rules)}</span>
+        <span className={cardNoteClass}>{withEmoji(award.rules)}</span>
       )}
     </article>
   );

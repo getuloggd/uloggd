@@ -157,13 +157,10 @@
   h1 a,
   h2 a,
   h3 a,
-  .home-highlight-shot-game,
-  .screenshot-gallery-game,
   .screenshot-game,
   .screenshot-game-title,
   .diary-entry-game,
   .journal-page-game,
-  .list-preview-name,
   .md-gc-title a,
   .md-gc-open,
   .search-result,
@@ -226,7 +223,6 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
     .publisher-facts dd a,
     .quick-game-card h3 a,
     .comment-identity a,
-    .home-highlight-shot-game,
     .game-detail-filter-link
   ):where(:not([data-ui])):is(:hover, :focus-visible) {
   color: var(--brand-blurple-bright) !important;

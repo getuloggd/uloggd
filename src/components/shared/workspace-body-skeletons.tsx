@@ -25,6 +25,11 @@ import {
   shotGridClass,
   shotTileClass,
 } from "@/features/screenshots/screenshot-classes";
+import {
+  CardCaptionSkeleton,
+  cardPictureSpaceClass,
+} from "@/components/shared/card-caption";
+import { cn } from "@/shared/utils/utils";
 
 /** The reviews and journeys stream. */
 export function ArchiveStreamSkeleton() {
@@ -99,15 +104,20 @@ export function ShotsBodySkeleton() {
       <div className={shotGridClass}>
         {Array.from({ length: 12 }, (_, index) => (
           <div className={shotTileClass} key={index}>
-            {/* Each bar in a box of its line's height: the game's name, a
-                line of description, the date and the counts. */}
-            <span className="skeleton-block aspect-video w-full rounded-10" />
-            <span className="my-0.5 skeleton-block h-3.5 w-3/4 rounded-4" />
-            <span className="my-0.5 skeleton-block h-2.5 w-full rounded-4" />
-            <span className="mt-auto flex h-4.25 items-end justify-between gap-2.5 pb-0.5">
-              <span className="skeleton-block h-2.5 w-14 rounded-4" />
-              <span className="skeleton-block h-2.5 w-12 rounded-4" />
-            </span>
+            {/* The picture's frame, then the caption's lines at their
+                heights: the game's name, the date and the counts, a line
+                of the words. */}
+            <span
+              className={cn(
+                "skeleton-block aspect-video w-full rounded-10",
+                cardPictureSpaceClass,
+              )}
+            />
+            <CardCaptionSkeleton
+              title="w-3/4"
+              facts={["w-14", "w-6", "w-6"]}
+              note={["w-[86%]"]}
+            />
           </div>
         ))}
       </div>

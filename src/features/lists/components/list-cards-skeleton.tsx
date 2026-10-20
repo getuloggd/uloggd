@@ -1,11 +1,12 @@
 import { cn } from "@/shared/utils/utils";
+import { CardCaptionSkeleton } from "@/components/shared/card-caption";
 import { listPreviewFrameClass } from "./list-preview-card";
 
 /**
  * A shelf of preview cards, waiting: each card's frame (the picture's own,
  * `listPreviewFrameClass`, so it is the size the fan or the board lands
- * at) and its lines at their heights: the name, the facts and a line of the
- * description.
+ * at) and the caption's lines at their heights (`CardCaptionSkeleton`): the
+ * name, the facts and a line of the description.
  *
  * Drawn by the route's `loading.tsx` and again by the collection when a
  * filter is asked for with nothing on screen yet, so the two moments show
@@ -31,18 +32,10 @@ export function ListCardSkeleton() {
   return (
     <div className="grid min-w-0 content-start gap-1">
       <span className={cn("skeleton-block", listPreviewFrameClass)} />
-      <span className="flex h-[1.5em] items-center text-[0.84375rem]">
-        <span className="skeleton-block h-3 w-[68%] rounded-4" />
-      </span>
-      <span className="flex h-[1.5em] items-center gap-2.5 text-[0.65625rem]">
-        <span className="skeleton-block h-2.5 w-10 rounded-4" />
-        <span className="skeleton-block h-2.5 w-12 rounded-4" />
-        <span className="skeleton-block h-2.5 w-6 rounded-4" />
-        <span className="skeleton-block h-2.5 w-6 rounded-4" />
-      </span>
-      <span className="mt-0.5 flex h-[1.5em] items-center text-[0.71875rem]">
-        <span className="skeleton-block h-2.5 w-[86%] rounded-4" />
-      </span>
+      <CardCaptionSkeleton
+        facts={["w-10", "w-12", "w-6", "w-6"]}
+        note={["w-[86%]"]}
+      />
     </div>
   );
 }

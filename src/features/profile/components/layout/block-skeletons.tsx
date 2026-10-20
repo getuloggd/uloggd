@@ -6,6 +6,14 @@ import { activityTitle, reviewsTitle } from "./blocks/feed-blocks";
 import { GAMES_GRID, SHELF_FIT, gamesTitle } from "./blocks/games-block";
 import { cn } from "@/shared/utils/utils";
 import { CoverCardSkeleton } from "@/components/shared/cover-card-skeleton";
+import {
+  CardCaptionSkeleton,
+  cardPictureSpaceClass,
+} from "@/components/shared/card-caption";
+import {
+  galleryBlockListClass,
+  galleryBlockTileClass,
+} from "./blocks/media-blocks";
 import { ListCardSkeleton } from "@/features/lists/components/list-cards-skeleton";
 
 /**
@@ -144,7 +152,11 @@ export function BlockSkeleton({
           </div>
         </section>
       );
-    case "screenshots":
+    // Tiles in the block's grid or strip, each the picture and the
+    // caption's lines (the game, the facts, a line of the words), as the
+    // block draws them; they were the pictures alone.
+    case "screenshots": {
+      const strip = block.config.variant === "strip";
       return (
         <Busy>
           <Title
@@ -152,21 +164,35 @@ export function BlockSkeleton({
             title={(l) => titleOr(block.config.title, uiText(l).gallery)}
           />
           <div
-            className="grid grid-cols-2 gap-3 @xl/block:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]"
+            className={cn(
+              "min-w-0",
+              galleryBlockListClass(strip),
+              strip && "overflow-hidden",
+            )}
             aria-hidden
           >
             {Array.from(
               { length: Math.min(block.config.count, 4) },
               (_, index) => (
-                <span
-                  className="skeleton-block aspect-video rounded-10"
-                  key={index}
-                />
+                <div className={galleryBlockTileClass(strip)} key={index}>
+                  <span
+                    className={cn(
+                      "skeleton-block aspect-video rounded-10",
+                      cardPictureSpaceClass,
+                    )}
+                  />
+                  <CardCaptionSkeleton
+                    title="w-3/4"
+                    facts={["w-14", "w-6", "w-6"]}
+                    note={["w-[86%]"]}
+                  />
+                </div>
               ),
             )}
           </div>
         </Busy>
       );
+    }
     case "image":
       return (
         <span

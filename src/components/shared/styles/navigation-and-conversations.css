@@ -53,18 +53,9 @@
   object-fit: cover;
 }
 
-/* A count, in the colour of the facts beside it. It used to turn red as soon
-   as anybody liked the list, which is the colour this site uses for a like of
-   your own, so every popular list looked like one you had liked. */
-.list-preview-likes {
-  color: var(--screen-muted);
-}
-/* The reader's own like, in the same colour every other liked thing on the
-   site uses. It is only ever a count here, never a control: the card is one
-   big link, and liking happens on the page it opens. */
-.list-preview-likes[data-mine] {
-  color: var(--state-liked-text);
-}
+/* The likes and replies under a card are the caption's counts, in the facts'
+   colour and the liked colour for the reader's own like (cardCountClass in
+   components/shared/card-caption.tsx). */
 
 /* Insert menu: the tools that are reached for occasionally, grouped and
    labelled instead of sitting as anonymous icons in a scrolling strip. */

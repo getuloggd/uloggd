@@ -426,6 +426,31 @@ fill, so cards side by side keep one frame and their titles on one line.
 The 104px is a phone's: at 5:2 a card two to a row had a 67px board with
 covers of 12 by 16px.
 
+**Card captions.** Every card previewed by a picture wears the list card's
+caption (decided 2026-10-20), from one place, `components/shared/card-caption.tsx`:
+the list and award cards, and every shot or clip that is a card (the
+Galeria's grid, the home's community gallery, a profile's gallery block).
+Under the picture, 11px down (7px under the frame and the card's 4px gap),
+4px between lines: the title, 13.5px at 620 on one line (`cardTitleClass`,
+two on the home's popular lists); the byline (`.list-preview-owner`) only
+where the card can be somebody else's (a list or an award given its
+author, the home's community gallery; never on a Galeria or a profile's
+gallery block, where every item is the page owner's); one row of facts at 10.5px
+(`cardFactsClass`), who sees it first where the reader is the owner (the
+mark of the visibility control and its word), then the card's own facts
+(a shot's or a clip's time), the likes and the replies last, always shown,
+the reader's own like in the liked colour with its heart filled
+(`cardCountClass`). A list's or an award's facts wrap; a shot's or a
+clip's stay on one line (`cardFactsLineClass`), because their grids and
+placeholders count one: the time gives way first with an ellipsis
+(`cardFactTimeClass`), then the word of who sees it
+(`CardVisibilityFact` with `line`), and the counts and the marks are never
+cut. Then the words, 11.5px, two lines at most, 2px under the facts
+(`cardNoteClass`). The media tiles used to set their name, their
+words and a row of when and how many apart, each with a size and a gap of
+its own. Placeholders draw the same lines at their heights
+(`CardCaptionSkeleton`).
+
 **Gutters.** Every page's side margin is `pageColumnClass`'s: 12px on a
 phone, 24px from 621px, 32px from 1024px. The workspace body, the hero's
 content, and the legacy `.social-page` and `.profile-page` (with

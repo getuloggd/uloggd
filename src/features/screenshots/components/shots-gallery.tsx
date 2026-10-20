@@ -29,7 +29,6 @@ import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
-import { VISIBILITY_MARKS } from "@/components/shared/visibility-select";
 import {
   MediaLightbox,
   type LightboxItem,
@@ -47,6 +46,15 @@ import {
 import { ClipPreview, useClipPreviews } from "./clip-preview";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ShotsBodySkeleton } from "@/components/shared/workspace-body-skeletons";
+import {
+  CardVisibilityFact,
+  cardCountLinkClass,
+  cardFactTimeClass,
+  cardFactsLineClass,
+  cardNoteClass,
+  cardPictureSpaceClass,
+  cardTitleLinkClass,
+} from "@/components/shared/card-caption";
 import type {
   ScreenshotGalleryAnswer,
   ScreenshotPreview,
@@ -59,6 +67,7 @@ import {
   shotTileClass,
 } from "@/features/screenshots/screenshot-classes";
 import { isClip, screenshotPath } from "@/features/screenshots/screenshot-kind";
+import { useGalleryPublished } from "@/features/screenshots/upload/gallery-published";
 import type { Game } from "@/integrations/igdb/igdb";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
@@ -184,29 +193,6 @@ function DeleteShot({
 }
 
 /**
- * Who an item is shown to, on the owner's own tiles, when it is not
- * everybody: a public item is what a gallery is, and a mark on every tile
- * would say nothing. Over the picture, in its black and white, in the corner
- * a clip's length leaves free.
- */
-function VisibilityMark({
-  shot,
-  lang,
-}: {
-  shot: ScreenshotPreview;
-  lang: UiLang;
-}) {
-  if (!shot.visibility || shot.visibility === "PUBLIC") return null;
-  const Mark = VISIBILITY_MARKS[shot.visibility];
-  return (
-    <span className="absolute bottom-2 left-2 z-2 inline-flex max-w-[calc(100%-64px)] items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-10 font-semibold text-white backdrop-blur-[6px]">
-      <Mark size={11} aria-hidden className="flex-none" />
-      <span className="truncate">{visibilityLabel(shot.visibility, lang)}</span>
-    </span>
-  );
-}
-
-/**
  * What a tile shows in its picture's place when the file is gone: the row
  * has no picture at all, or neither the small WebP nor the whole picture
  * could be loaded (for a clip, its poster). `frame` places it: the tile's
@@ -248,8 +234,9 @@ function ShotGone({
 }
 
 /**
- * One item of the grid: the picture (a clip's poster), what it is of, then
- * when and how it was received.
+ * One item of the grid: the picture (a clip's poster), then the caption
+ * every card about a picture wears (`card-caption.tsx`): the game, who sees
+ * it (on the owner's tiles), when and how it was received, then its words.
  *
  * The picture opens the viewer, where the grid's items are stepped through
  * in its order; the item's own page, with its words and its conversation,
@@ -262,8 +249,10 @@ function ShotGone({
  * A clip shows its poster with the play mark and its length, and plays
  * silently while the pointer (or the keyboard) is on it, on a computer and
  * for a reader who has not asked for less motion (`ClipPreview`).
+ *
+ * Exported for its unit test, which draws a tile without the gallery's reads.
  */
-function GalleryTile({
+export function GalleryTile({
   shot,
   name,
   lang,
@@ -320,10 +309,7 @@ function GalleryTile({
   const gameLink = (
     <Link
       prefetch={false}
-      className={cn(
-        "screenshot-gallery-game min-w-0 truncate rounded-4 text-12 font-[620] text-fg transition-colors duration-(--motion-quick) hover:text-brand-bright",
-        ringClass,
-      )}
+      className={cn("screenshot-gallery-game", cardTitleLinkClass)}
       data-context-link
       data-ui
       href={`/${lang}/game/${shot.game_slug}`}
@@ -334,9 +320,7 @@ function GalleryTile({
   // A spoiler's description is the spoiler: it stays on the item's page,
   // behind its cover.
   const description = !shot.contains_spoilers && shot.description && (
-    <p className="m-0 line-clamp-2 text-10 leading-[1.45] text-muted">
-      {shot.description}
-    </p>
+    <p className={cardNoteClass}>{shot.description}</p>
   );
   // A row whose picture cannot be resolved, or whose files could not be
   // loaded, is shown as unavailable rather than skipped: dropping it makes
@@ -348,7 +332,7 @@ function GalleryTile({
       <Link
         prefetch={false}
         href={href}
-        className={cn(shotFrameClass, ringClass)}
+        className={cn(shotFrameClass, cardPictureSpaceClass, ringClass)}
         data-context-link
         data-ui
         aria-label={`${tri(
@@ -359,7 +343,6 @@ function GalleryTile({
         )}${visibility}`}
       >
         <ShotGone lang={lang} frame="absolute inset-0" clip={clip} />
-        <VisibilityMark shot={shot} lang={lang} />
       </Link>
     ) : (
       <button
@@ -370,6 +353,7 @@ function GalleryTile({
         aria-haspopup={veiled ? undefined : "dialog"}
         className={cn(
           shotFrameClass,
+          cardPictureSpaceClass,
           "w-full cursor-pointer p-0 text-left",
           !veiled && (clip ? "cursor-pointer" : "cursor-zoom-in"),
           ringClass,
@@ -470,7 +454,6 @@ function GalleryTile({
           )
         )}
         {clip && <ClipDuration ms={shot.duration_ms} lang={lang} />}
-        <VisibilityMark shot={shot} lang={lang} />
       </button>
     );
 
@@ -492,25 +475,33 @@ function GalleryTile({
       {removal}
       {frame}
       {gameLink}
-      {description}
-      {/* Quiet, and always present even at zero: a count that appears only
-          once somebody has replied reads as the feature not existing rather
-          than as nobody having replied yet. */}
-      <div className="screenshot-gallery-meta mt-auto flex min-w-0 items-center gap-2.5 pt-0.5 text-10 font-semibold text-muted">
+      {/* The counts are quiet, and always present even at zero: a count that
+          appears only once somebody has replied reads as the feature not
+          existing rather than as nobody having replied yet. They lead to the
+          item's page, where the likes and the conversation are. */}
+      <div className={cn("screenshot-gallery-meta", cardFactsLineClass)}>
+        {/* Who it is shown to, first, as a list card says it: the answer
+            carries it to the owner alone, so a visitor's tiles have none.
+            It was a mark over the picture's corner, and only when the item
+            was not public. */}
+        {shot.visibility && (
+          <CardVisibilityFact
+            visibility={shot.visibility}
+            label={visibilityLabel(shot.visibility, lang)}
+            line
+          />
+        )}
         <RelativeTime
           value={shot.created_at}
           lang={lang}
-          className="mr-auto min-w-0 truncate font-medium"
+          className={cardFactTimeClass}
         />
         <Link
           prefetch={false}
           href={href}
           data-ui
           data-mine={like?.liked_by_viewer || undefined}
-          className={cn(
-            "inline-flex flex-none items-center gap-1 rounded-4 transition-colors duration-(--motion-quick) hover:text-brand-bright data-mine:text-liked",
-            ringClass,
-          )}
+          className={cardCountLinkClass}
           aria-label={tri(
             lang,
             `Ver ${like?.like_count ?? 0} curtidas`,
@@ -529,10 +520,7 @@ function GalleryTile({
           prefetch={false}
           href={`${href}#content-comments-title`}
           data-ui
-          className={cn(
-            "inline-flex flex-none items-center gap-1 rounded-4 transition-colors duration-(--motion-quick) hover:text-brand-bright",
-            ringClass,
-          )}
+          className={cardCountLinkClass}
           aria-label={tri(
             lang,
             `Ver ${comments} comentários`,
@@ -544,6 +532,7 @@ function GalleryTile({
           {comments.toLocaleString(lang)}
         </Link>
       </div>
+      {description}
     </div>
   );
 }
@@ -616,6 +605,9 @@ export function ShotsGallery({
     `/profiles/${encodeURIComponent(username)}/screenshots?${filters}`,
     { keepPrevious: true },
   );
+  // What the upload tray publishes while the owner is here joins the
+  // gallery without a reload.
+  useGalleryPublished(isOwner, () => gallery.reload());
 
   // A replica on the build before clips answers without the per-kind counts
   // and ignores `kind`, so its page holds every item, and the Clips tab

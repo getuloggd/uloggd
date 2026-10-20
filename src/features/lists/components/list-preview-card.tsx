@@ -2,20 +2,21 @@ import { getMediaUrl } from "@/features/media/media-url";
 import Link from "next/link";
 import type { Visibility } from "@/features/privacy/visibility";
 import { StaffOverlay } from "@/features/moderation/components/staff-remove";
-import {
-  Globe2,
-  Heart,
-  MessageCircle,
-  LayoutGrid,
-  Lock,
-  Users,
-} from "lucide-react";
+import { Heart, MessageCircle, LayoutGrid } from "lucide-react";
 import type { ReactNode } from "react";
 import { withEmoji } from "@/shared/text/emoji";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { SafeImage } from "@/features/media/components/safe-image";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { cn } from "@/shared/utils/utils";
+import {
+  CardVisibilityFact,
+  cardCountClass,
+  cardFactClass,
+  cardFactsClass,
+  cardNoteClass,
+  cardTitleClass,
+} from "@/components/shared/card-caption";
 
 /**
  * The single way a list is previewed anywhere on the platform: a fanned stack
@@ -26,6 +27,9 @@ import { cn } from "@/shared/utils/utils";
  * `ranked` numbers the covers and `kind` draws a board instead of a stack, so
  * the card says what kind of list it is by looking like one rather than by
  * wearing a word.
+ *
+ * Its caption is the site's one caption (`card-caption.tsx`), which the
+ * gallery's shots and clips wear too.
  */
 export type ListPreviewCover = {
   url: string;
@@ -170,6 +174,7 @@ export function ListPreviewCard({
   likes = 0,
   likedByViewer: mine = false,
   comments = 0,
+  nameLines = 1,
 }: {
   list: {
     id: string;
@@ -209,6 +214,11 @@ export function ListPreviewCard({
   /** Whether the reader is one of them, which is what fills the heart. */
   likedByViewer?: boolean;
   comments?: number;
+  /**
+   * Two on the home's popular lists, as few as the name needs: the cards
+   * are narrow there and the names are the point. One everywhere else.
+   */
+  nameLines?: 1 | 2;
 }) {
   const t = uiText(lang);
   const visibility =
@@ -217,12 +227,6 @@ export function ListPreviewCard({
       : list.visibility === "FOLLOWERS"
         ? t.followers
         : tri(lang, "Pública", "Public", "Pública");
-  const VisibilityIcon =
-    list.visibility === "PRIVATE"
-      ? Lock
-      : list.visibility === "FOLLOWERS"
-        ? Users
-        : Globe2;
   const ranked = Boolean(list.ranked);
   const tierlist = list.kind === "TIERLIST";
   const mode = tierlist ? "tierlist" : ranked ? "ranked" : "collection";
@@ -238,7 +242,7 @@ export function ListPreviewCard({
       >
         <Link
           prefetch={false}
-          className="list-preview-link"
+          className="list-preview-link group/card"
           data-context-link
           href={`/${lang}/lists/${list.publicId ?? list.id}`}
         >
@@ -299,7 +303,14 @@ export function ListPreviewCard({
             and where the kind matters the card already shows it: a ranking
             numbers its covers and a tierlist draws its rows. The card keeps
             `data-mode`, which is what those two styles hang from. */}
-          <span className="list-preview-name">{withEmoji(list.name)}</span>
+          <span
+            className={cn(
+              cardTitleClass({ lines: nameLines }),
+              "group-hover/card:text-brand-bright group-focus-visible/card:text-brand-bright",
+            )}
+          >
+            {withEmoji(list.name)}
+          </span>
         </Link>
         {list.owner && (
           <Link
@@ -327,18 +338,18 @@ export function ListPreviewCard({
             <small>@{list.owner.username}</small>
           </Link>
         )}
-        <span className="list-preview-facts">
+        <span className={cardFactsClass}>
           {list.draft ? (
-            <span className="award-preview-draft">
+            <span className={cn("award-preview-draft", cardFactClass)}>
               {tri(lang, "Rascunho", "Draft", "Borrador")}
             </span>
           ) : (
-            <span>
-              <VisibilityIcon size={11} />
-              {visibility}
-            </span>
+            <CardVisibilityFact
+              visibility={list.visibility}
+              label={visibility}
+            />
           )}
-          <span>
+          <span className={cardFactClass}>
             {list.count} {t.gamesLower}
           </span>
           {/* Always shown, even at zero: hiding it made the count look like
@@ -348,19 +359,21 @@ export function ListPreviewCard({
             for anything with a like at all, so every popular list looked like
             one you had liked, and then outlined come what may, so your own
             like left no mark. */}
-          <span className="list-preview-likes" data-mine={mine || undefined}>
+          {/* `list-preview-likes` stays as the specs' hook. */}
+          <span
+            className={cn("list-preview-likes", cardCountClass)}
+            data-mine={mine || undefined}
+          >
             <Heart size={11} fill={mine ? "currentColor" : "none"} />
             {likes.toLocaleString(lang)}
           </span>
-          <span className="list-preview-likes">
+          <span className={cn("list-preview-likes", cardCountClass)}>
             <MessageCircle size={11} />
             {comments.toLocaleString(lang)}
           </span>
         </span>
         {list.description && (
-          <span className="list-preview-note">
-            {withEmoji(list.description)}
-          </span>
+          <span className={cardNoteClass}>{withEmoji(list.description)}</span>
         )}
       </article>
     </StaffOverlay>

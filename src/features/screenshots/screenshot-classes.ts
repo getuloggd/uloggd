@@ -1,5 +1,7 @@
+import { cardLineGapClass } from "@/components/shared/card-caption";
 import { getMediaUrl } from "@/features/media/media-url";
 import { slugTitle } from "@/shared/utils/slug-title";
+import { cn } from "@/shared/utils/utils";
 
 /**
  * The capture gallery's and the capture page's frames, as class strings.
@@ -20,11 +22,16 @@ export const shotGridClass =
   "grid grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-3 md:gap-x-3.5 md:gap-y-5 xl:grid-cols-4 2xl:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]";
 
 /**
- * One tile: the picture, then what it is of, then when and how it was
- * received. A column as tall as its row, so the last line (`mt-auto`) sits
- * on one line across a row whether or not a tile has a description.
+ * One tile: the picture, then the caption every card about a picture wears
+ * (`components/shared/card-caption.tsx`), its lines 4px apart and 11px under
+ * the picture (`cardPictureSpaceClass` on the frame): the game, the facts,
+ * then the words. The game is one line, so the facts start on one line
+ * across a row whatever the words under them.
  */
-export const shotTileClass = "relative flex min-w-0 flex-col gap-1.75";
+export const shotTileClass = cn(
+  "relative flex min-w-0 flex-col",
+  cardLineGapClass,
+);
 
 /**
  * Every picture in one 16:9 shape, cropped: the shape most game captures
