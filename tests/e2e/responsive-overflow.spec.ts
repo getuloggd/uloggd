@@ -220,7 +220,12 @@ test.describe("no page scrolls sideways", () => {
       // three panes on a computer, a canvas and sheets on a phone.
       "/pt-BR/studio",
       `/pt-BR/library/${u}`,
-      "/pt-BR/lists",
+      // The destinations of the /lists, /awards and /wallet shortcuts, not
+      // the shortcuts: those answer the shell and a meta refresh, and the
+      // prefetches the first document leaves behind never settle while a
+      // route (serveClipMedia) intercepts the page, so networkidle never
+      // comes. The overflow is measured on the page they lead to either way.
+      `/pt-BR/lists/${u}`,
       `/pt-BR/lists/${lists[0]}`,
       `/pt-BR/lists/${lists[1]}`,
       `/pt-BR/review/${reviewId}`,
@@ -230,12 +235,12 @@ test.describe("no page scrolls sideways", () => {
       `/pt-BR/gallery/${u}`,
       `/pt-BR/gallery/${u}?kind=clips`,
       `/pt-BR/journal/${journey.public_id}`,
-      "/pt-BR/awards",
+      `/pt-BR/awards/${u}`,
       `/pt-BR/awards/${awardId}`,
       "/pt-BR/settings",
       "/pt-BR/settings/profile",
       "/pt-BR/moderation",
-      "/pt-BR/wallet",
+      `/pt-BR/wallet/${u}`,
       "/pt-BR/drafts",
       "/pt-BR/legal/terms",
       "/pt-BR/developers",
@@ -262,7 +267,9 @@ test.describe("no page scrolls sideways", () => {
       if (only && !only.some((part) => route.includes(part))) continue;
       for (const viewport of VIEWPORTS) {
         await page.setViewportSize(viewport);
-        await page.goto(route, { waitUntil: "networkidle" });
+        // Bounded, so a page that never settles fails here and names
+        // itself instead of spending the whole walk.
+        await page.goto(route, { waitUntil: "networkidle", timeout: 60_000 });
         const found = await overflowing(page);
         if (found.scroll > found.client + 1)
           failures.push(

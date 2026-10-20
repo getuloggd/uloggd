@@ -203,7 +203,10 @@ test.describe("visual regression", () => {
       ["stats", `/pt-BR/u/${u}/stats`],
       ["connections", `/pt-BR/u/${u}/connections`],
       ["library", `/pt-BR/library/${u}`],
-      ["lists", "/pt-BR/lists"],
+      // The shortcut's destination: /pt-BR/lists answers a meta refresh whose
+      // leftover prefetches keep networkidle from coming while a route
+      // intercepts the page (responsive-overflow.spec.ts says more).
+      ["lists", `/pt-BR/lists/${u}`],
       ["list", `/pt-BR/lists/${state.lists[0]}`],
       ["tierlist", `/pt-BR/lists/${state.lists[1]}`],
       ["review", `/pt-BR/review/${state.review}`],
@@ -231,7 +234,7 @@ test.describe("visual regression", () => {
       if (only && !only.includes(name)) continue;
       for (const viewport of VIEWPORTS) {
         await page.setViewportSize(viewport);
-        await page.goto(route, { waitUntil: "networkidle" });
+        await page.goto(route, { waitUntil: "networkidle", timeout: 60_000 });
         // Times are hidden but still take their width, and "há 5 horas"
         // becomes "há 1 dia" as the clock moves: the same text everywhere,
         // so a row does not change width between runs.
