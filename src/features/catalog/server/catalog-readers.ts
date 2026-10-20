@@ -313,6 +313,27 @@ export type CompanySearchRow = {
 };
 
 /** Company search: exact, then prefix, then fuzzy, filtered and sorted in SQL. */
+/**
+ * How many companies the companies search tab would list for any role and
+ * status, counted only up to `cap`: the tab says "1000+" past it, so an empty
+ * query never counts the whole catalogue. The filters are searchCompanyRows'
+ * own, so the count agrees with what the tab then shows.
+ */
+export async function countCompanyRows(query: string, cap: number) {
+  const { rows } = await catalogPool().query<{ total: number }>(
+    `with q as (select catalog.fold($1::text) as term)
+     select count(*)::int as total from (
+       select 1 from catalog.companies c cross join q
+       where c.deleted_at is null
+         and (cardinality(c.published) > 0 or cardinality(c.developed) > 0)
+         and (q.term = '' or c.search_text like '%' || q.term || '%' or c.search_text % q.term)
+       limit $2
+     ) capped`,
+    [query, cap],
+  );
+  return rows[0]?.total ?? 0;
+}
+
 export async function searchCompanyRows(options: {
   query: string;
   role: "any" | "publisher" | "developer";

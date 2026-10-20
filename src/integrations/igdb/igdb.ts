@@ -33,6 +33,7 @@ import {
   eventsOf,
   forYou,
   namesOf,
+  countCompanyRows,
   searchCompanyRows,
   seriesMembers,
   topPublishers,
@@ -622,6 +623,15 @@ export type CompanySearchResult = {
   publishedCount: number;
   developedCount: number;
 };
+
+/** The companies tab's count for the search counts, stopping at `cap`. */
+export async function countCompanies(rawQuery: string, cap: number) {
+  if (E2E_ENABLED || !catalogConfigured()) return 0;
+  return countCompanyRows(
+    rawQuery.trim().replace(/\s+/g, " ").slice(0, 60),
+    cap,
+  );
+}
 
 export async function searchCompanies(options: {
   query: string;

@@ -1,7 +1,7 @@
 import { apiRoute } from "@/server/api/route";
 import { readListPreviews } from "@/features/lists/server/api/list-preview-read";
 import { countActivityRows } from "@/features/activity/server/api/activity-query";
-import { countGames, searchCompanies } from "@/integrations/igdb/igdb";
+import { countCompanies, countGames } from "@/integrations/igdb/igdb";
 import { series } from "@/features/series/server/api/series";
 
 export const runtime = "nodejs";
@@ -85,17 +85,9 @@ export const GET = apiRoute({
     });
     const [games, companies, rest] = await Promise.all([
       countGames(query, CAP).catch(() => null),
-      query
-        ? searchCompanies({
-            query,
-            role: "any",
-            status: "any",
-            sort: "relevance",
-            page: 1,
-          })
-            .then((result) => result.total)
-            .catch(() => null)
-        : Promise.resolve(null),
+      // With nothing typed the companies tab lists the whole catalogue, as
+      // the games tab does, so it gets a count too (capped like theirs).
+      countCompanies(query, CAP).catch(() => null),
       local,
     ]);
     return { data: { games, companies, ...rest }, cap: CAP };
