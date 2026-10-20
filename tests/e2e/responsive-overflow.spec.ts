@@ -277,8 +277,21 @@ test.describe("no page scrolls sideways", () => {
       for (const viewport of VIEWPORTS) {
         await page.setViewportSize(viewport);
         // Bounded, so a page that never settles fails here and names
-        // itself instead of spending the whole walk.
-        await page.goto(route, { waitUntil: "networkidle", timeout: 60_000 });
+        // itself instead of spending the whole walk. Where the clip
+        // fixtures are served, a page.route intercepts every request, and
+        // a leaving document's orphaned prefetches can keep networkidle
+        // from ever coming: those pages wait for load, then for quiet as
+        // long as it comes within 15 s.
+        if (serving) {
+          await page.goto(route, { waitUntil: "load", timeout: 60_000 });
+          await page
+            .waitForLoadState("networkidle", { timeout: 15_000 })
+            .catch(() => undefined);
+        } else
+          await page.goto(route, {
+            waitUntil: "networkidle",
+            timeout: 60_000,
+          });
         const found = await overflowing(page);
         if (found.scroll > found.client + 1)
           failures.push(

@@ -938,6 +938,10 @@ test.describe("gallery upload", () => {
       await expect(row("b.jpg")).toHaveAttribute("data-phase", "sending", {
         timeout: 30_000,
       });
+      // Its request has left the browser: only then is it called back
+      // mid-send (a shot cancelled while it is still being prepared never
+      // went, and simply leaves the batch).
+      await expect.poll(calls).toBeGreaterThanOrEqual(2);
       await tray
         .getByRole("button", { name: "Cancelar o envio de b.jpg" })
         .click();
@@ -1118,8 +1122,16 @@ test.describe("gallery upload", () => {
         expect(box!.x + box!.width).toBeLessThanOrEqual(390 + 0.5);
         expect(box!.y).toBeGreaterThanOrEqual(0);
         expect(box!.y + box!.height).toBeLessThanOrEqual(844 + 0.5);
-        // A bar across the screen, its 12px sides.
-        expect(box!.width).toBeGreaterThan(390 - 2 * 12 - 1);
+        // A bar across the screen, its 12px sides: measured against the
+        // page's own width, which a classic scrollbar (the desktop project
+        // at this size) narrows.
+        const room = await page.evaluate(() =>
+          Math.min(
+            document.documentElement.clientWidth,
+            document.body.clientWidth,
+          ),
+        );
+        expect(box!.width).toBeGreaterThan(room - 2 * 12 - 1);
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth - window.innerWidth,
