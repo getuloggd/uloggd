@@ -304,8 +304,16 @@ media:native:build -- --linux` (`scripts/media-native/build-native.mjs`)
   `media-native/node/notices/`, and both deploy-tree checks and the archive
   check require the three. openh264 is compiled here from source, not
   downloaded from Cisco, so Cisco's binary licence (Cisco pays the H.264
-  patent royalties for the binaries it builds and hosts) does not cover it;
-  the owner has been told.
+  patent royalties for the binaries it builds and hosts) does not cover it.
+  Decision (2026-10-20, delegated by the owner): keep it compiled from
+  source. It only decodes, only keyframes, only on the server, of clips a
+  member uploads, and nothing with it reaches anyone's device; H.264 is only
+  the fallback for browsers that cannot encode VP9. Cisco's binary would be
+  covered only if each replica downloaded it from Cisco itself at start
+  (shipping it in the archive is redistribution, which the licence excludes),
+  which adds a network dependency to every start for no change in what is
+  decoded. If this ever needs revisiting, the two ways out are that download
+  or refusing H.264 clips on the server (losing the fallback).
 - **The Linux Qirvox module is cross compiled, not built on Linux.** napi-rs
   builds it with zig (`napi build --cross-compile`, through cargo-zigbuild).
   zig and cargo-zigbuild are installed on first use into a private virtualenv
