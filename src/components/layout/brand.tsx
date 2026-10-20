@@ -6,15 +6,19 @@ export function Brand({
   lang,
   compact = false,
   logoClassName,
+  onNavigate,
 }: {
   lang: string;
   compact?: boolean;
   /** Sizing for the mark where the context changes it (the collapsed rail). */
   logoClassName?: string;
+  /** Where the mark sits in something to close on the way (the phone's menu). */
+  onNavigate?: () => void;
 }) {
   return (
     <Link
       href={`/${lang}`}
+      onClick={onNavigate}
       className="flex w-fit items-center gap-2.5 text-[1.4375rem] font-[760] tracking-[-0.055em]"
       aria-label="uloggd, página inicial"
       data-ui

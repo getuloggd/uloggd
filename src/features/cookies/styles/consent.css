@@ -74,7 +74,7 @@
 }
 .cookie-modal-backdrop {
   position: fixed;
-  z-index: 90;
+  z-index: var(--layer-sheet-backdrop);
   inset: 0;
   background: rgb(5 4 7 / 76%);
   backdrop-filter: blur(8px);
@@ -82,7 +82,7 @@
 }
 .cookie-modal {
   position: fixed;
-  z-index: 91;
+  z-index: var(--layer-sheet);
   top: 50%;
   left: 50%;
   width: min(calc(100% - 32px), 580px);

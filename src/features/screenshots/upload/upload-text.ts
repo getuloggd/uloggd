@@ -15,33 +15,66 @@ import { ACCOUNT_CHANGE_WAIT_MS } from "./upload-queue-model";
  */
 
 const MB = 1024 * 1024;
+const KB = 1024;
+
+type ByteUnit = "MB" | "KB";
 
 /**
- * "2,1 de 6,8 MB": the bytes sent of the bytes to send, in one unit, with
- * one decimal so the number does not change width as it climbs. What has
- * gone is rounded down, so it never reads as done before it is. Under a
- * megabyte, kilobytes ("120 de 340 KB").
+ * The bytes an upload has sent, said one way wherever they are said (an
+ * item's line, the batch's, with or without a total): in the unit of the
+ * amount they are part of, megabytes with one decimal from one megabyte
+ * and kilobytes under it, and rounded down, so they never read as more
+ * than went. Rounded to the nearest, the batch said "1,3 MB enviados"
+ * over an item's "1,2 de 1,8 MB" for the same bytes.
+ */
+function unitOf(bytes: number): ByteUnit {
+  return bytes >= MB ? "MB" : "KB";
+}
+
+function sentIn(unit: ByteUnit, bytes: number) {
+  const sent = Math.max(0, bytes);
+  return unit === "MB"
+    ? Math.floor((sent / MB) * 10) / 10
+    : Math.floor(sent / KB);
+}
+
+function amountFormat(lang: UiLang, unit: ByteUnit) {
+  // One decimal always in megabytes, so the number keeps its width as it
+  // climbs.
+  return unit === "MB"
+    ? new Intl.NumberFormat(lang, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      })
+    : new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
+}
+
+/**
+ * "2,1 de 6,8 MB": the bytes sent of the bytes to send, in one unit. The
+ * total is rounded to the nearest, what has gone down, so it never reads as
+ * done before it is. Under a megabyte, kilobytes ("120 de 340 KB").
  */
 export function transferText(lang: UiLang, loaded: number, total: number) {
   const of = tri(lang, "de", "of", "de");
-  if (total >= MB) {
-    const number = new Intl.NumberFormat(lang, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
-    const sent = Math.floor((Math.max(0, loaded) / MB) * 10) / 10;
-    const size = Math.round((total / MB) * 10) / 10;
-    return `${number.format(Math.min(sent, size))} ${of} ${number.format(size)} MB`;
-  }
-  const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
-  const size = Math.max(1, Math.round(total / 1024));
-  const sent = Math.min(size, Math.floor(Math.max(0, loaded) / 1024));
-  return `${number.format(sent)} ${of} ${number.format(size)} KB`;
+  const unit = unitOf(total);
+  const number = amountFormat(lang, unit);
+  const size =
+    unit === "MB"
+      ? Math.round((total / MB) * 10) / 10
+      : Math.max(1, Math.round(total / KB));
+  const sent = Math.min(size, sentIn(unit, loaded));
+  return `${number.format(sent)} ${of} ${number.format(size)} ${unit}`;
 }
 
-/** "4,2 MB enviados": the bytes gone, while the batch's total is not known. */
-export function sentText(lang: UiLang, bytes: number) {
-  const size = clipSizeText(lang, Math.max(1, bytes));
+/**
+ * "4,2 MB enviados": the bytes gone, while the batch's total is not known.
+ * `of` is what is known of it so far, which picks the unit as a total does,
+ * so 343 KB of a 1,8 MB picture reads "0,3 MB enviados", as its own line
+ * says "0,3 de 1,8 MB".
+ */
+export function sentText(lang: UiLang, bytes: number, of = bytes) {
+  const unit = unitOf(Math.max(bytes, of));
+  const size = `${amountFormat(lang, unit).format(sentIn(unit, bytes))} ${unit}`;
   return tri(lang, `${size} enviados`, `${size} sent`, `${size} enviados`);
 }
 
@@ -265,7 +298,7 @@ export function batchBytesText(lang: UiLang, progress: BatchProgress) {
   if (progress.size <= 0 && progress.sent <= 0) return null;
   return progress.sizeKnown
     ? transferText(lang, progress.sent, progress.size)
-    : sentText(lang, progress.sent);
+    : sentText(lang, progress.sent, progress.size);
 }
 
 /**
@@ -281,9 +314,11 @@ export function batchTimeText(lang: UiLang, progress: BatchProgress) {
 }
 
 /**
- * The tray's one line: what is happening, and a second, quieter part (the
- * time left while sending, the failures once done). `tone` says how it
- * ended.
+ * The tray's one line: what is happening and how far the batch has gone
+ * ("Enviando 1 de 3 · 18%", the share its bar shows, rounded down), and a
+ * second, quieter part (the time left while sending, the failures once
+ * done). The last stretch keeps its share ("Quase lá · 96%"); the server's
+ * work has none to give, and says only that. `tone` says how it ended.
  */
 export function trayHeadline(
   lang: UiLang,
@@ -295,15 +330,16 @@ export function trayHeadline(
   tone: "working" | "done" | "failed";
 } {
   if (progress.inFlight > 0) {
+    const share = percentText(lang, progress.fraction);
     const title = progress.processing
       ? processingText(lang)
       : progress.near
-        ? nearEndText(lang)
+        ? `${nearEndText(lang)} · ${share}`
         : tri(
             lang,
-            `Enviando ${progress.position} de ${progress.total}`,
-            `Uploading ${progress.position} of ${progress.total}`,
-            `Subiendo ${progress.position} de ${progress.total}`,
+            `Enviando ${progress.position} de ${progress.total} · ${share}`,
+            `Uploading ${progress.position} of ${progress.total} · ${share}`,
+            `Subiendo ${progress.position} de ${progress.total} · ${share}`,
           );
     return {
       title,

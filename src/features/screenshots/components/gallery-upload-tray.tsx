@@ -224,18 +224,21 @@ const trayFrameClass = cn(
   "fixed z-(--layer-toast) grid min-w-0 overflow-hidden rounded-12 border border-control bg-overlay text-fg",
   "shadow-[0_16px_42px_var(--overlay-shadow)]",
   // A bar along a phone's bottom edge, above the home indicator and the
-  // cookie notice; a card in the bottom right corner from 621px.
+  // cookie notice; a card in the bottom right corner from 621px, 24px from
+  // both edges as the XP card that shares the corner is (navigation.css),
+  // so the two line up.
   "inset-x-3 bottom-[calc(12px+var(--bottom-notice,env(safe-area-inset-bottom)))]",
-  "sm:inset-x-auto sm:right-4 sm:bottom-[calc(16px+var(--bottom-notice,env(safe-area-inset-bottom)))] sm:w-90",
+  "sm:inset-x-auto sm:right-6 sm:bottom-[calc(24px+var(--bottom-notice,env(safe-area-inset-bottom)))] sm:w-90",
   // Where an open play session's bar runs edge to edge (900px and under),
   // it sits over that bar, and steps aside while the bar is opened.
   "max-[900px]:[body:has(.play-bar)_&]:bottom-[calc(84px+var(--bottom-notice,env(safe-area-inset-bottom)))]",
   "max-[900px]:[body:has(.play-bar[data-open])_&]:hidden",
   // From 901px the bar is a 430px card beside the sidebar (sessions.css:
   // its left edge is the sidebar's width and 18px). The tray keeps to the
-  // room left on its right, 12px clear of it: the sidebar dragged wide (up
-  // to 30% of the window) leaves less than 360px around 1100 to 1180px.
-  "min-[901px]:[body:has(.play-bar)_&]:w-[min(360px,calc(100%-var(--sidebar-width)-476px))]",
+  // room left between it and its own 24px, 12px clear of the bar: the
+  // sidebar dragged wide (up to 30% of the window) leaves less than 360px
+  // around 1100 to 1200px.
+  "min-[901px]:[body:has(.play-bar)_&]:w-[min(360px,calc(100%-var(--sidebar-width)-484px))]",
   // In Profile Studio: over the bottom toolbar below lg, and over the
   // canvas, between the side panels, from lg.
   "max-lg:[body:has([data-studio])_&]:bottom-[calc(72px+var(--bottom-notice,env(safe-area-inset-bottom)))]",
@@ -394,7 +397,7 @@ function Tray({
           <span className="grid min-w-0 flex-1">
             <strong
               className={cn(
-                "truncate text-12 font-semibold",
+                "truncate text-12 font-semibold tabular-nums",
                 working && progress.near ? "text-success" : "text-fg",
               )}
               data-upload-headline
@@ -445,6 +448,7 @@ function Tray({
         <div className="px-3.5 pb-3">
           <UploadBar
             value={progress.fraction}
+            working={progress.serving}
             label={batchBarLabel(lang)}
             valueText={batchValueText(lang, progress)}
           />

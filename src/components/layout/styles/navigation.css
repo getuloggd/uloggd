@@ -13,7 +13,8 @@ html[data-sidebar-resizing] .platform-shell {
 /* Confirmed XP feedback: a compact progress cartridge, not a generic toast.
    Gold identifies the achievement; blurple is reserved for the actual level
    progress, matching the badge and its detail dialog. The gallery's upload
-   tray shares its corner and its layer, and a run of uploads ends with this
+   tray shares its corner (these 24px edges from 621px, 12px on a phone)
+   and its layer, and a run of uploads ends with this
    card: while the tray is up it measures how much of the bottom edge it
    covers (--bottom-upload-tray, gallery-upload-tray.tsx) and the card sits
    12px above that, on a phone too. */

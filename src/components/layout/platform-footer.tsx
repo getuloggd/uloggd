@@ -233,16 +233,18 @@ export function PlatformFooter({
     // the room would be an empty strip. Its sides are the page column's
     // (12px, 24px from 621px, 32px from 1024px), so the footer starts where
     // the page above it does. The gallery's upload tray floats over the
-    // bottom edge too while it is up (up to 86px tall with its offset,
+    // bottom edge too while it is up (up to 88px tall with its offset on a
+    // phone, 100px from 621px, where it sits 24px up as the XP card does;
     // gallery-upload-tray.tsx), over the play bar where that bar runs edge
     // to edge, so the footer keeps room for one, or both stacked.
     <footer
       className={cn(
         "platform-footer @container mt-auto overflow-hidden border-t border-line px-3 pt-10 pb-[calc(24px+env(safe-area-inset-bottom))] text-11 leading-normal text-muted sm:px-6 sm:pb-6 md:pt-12 lg:px-8 [body:has(.play-bar)_&]:pb-[calc(84px+env(safe-area-inset-bottom))]",
         "[body:has([data-upload-tray])_&]:pb-[calc(100px+env(safe-area-inset-bottom))]",
+        "sm:[body:has([data-upload-tray])_&]:pb-[calc(112px+env(safe-area-inset-bottom))]",
         // Both up: side by side from 901px (the tray's room, not a tie with
         // the bar's), stacked at 900px and under.
-        "min-[901px]:[body:has(.play-bar):has([data-upload-tray])_&]:pb-[calc(100px+env(safe-area-inset-bottom))]",
+        "min-[901px]:[body:has(.play-bar):has([data-upload-tray])_&]:pb-[calc(112px+env(safe-area-inset-bottom))]",
         "max-[900px]:[body:has(.play-bar):has([data-upload-tray])_&]:pb-[calc(184px+env(safe-area-inset-bottom))]",
       )}
     >

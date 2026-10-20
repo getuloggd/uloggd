@@ -118,6 +118,13 @@ test("sidebar identity aligns with the header and its divider reaches both edges
         drawer.getByRole("link", { name: "Premiações", exact: true }),
       ).toBeVisible();
       await expect(drawer.getByText("Carteira")).toHaveCount(0);
+      // The mark at its top goes home and closes the menu, as its links do.
+      await page
+        .locator(".mobile-drawer")
+        .getByRole("link", { name: "uloggd, página inicial" })
+        .click();
+      await expect(page).toHaveURL(/\/pt-BR$/);
+      await expect(page.locator(".mobile-drawer")).toHaveCount(0);
       return;
     }
 

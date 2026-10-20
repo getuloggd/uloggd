@@ -748,6 +748,17 @@ takes `z-(--layer-dialog-backdrop)` and `z-(--layer-dialog)` as utilities on
 each dialog, and its stylesheet rule holds no z-index, which would beat them.
 Of two dialogs on one layer, the one opened later is drawn on top.
 
+The modals still drawn by their own stylesheets (the phone's menu, the
+notifications, the phone's search, the cover picker, the cookie settings)
+are on the sheet layer, `--layer-sheet-backdrop` and `--layer-sheet`,
+between the toasts and the dialogs. They were at 60 to 91, under the toast
+layer, so the gallery's upload tray, the XP card and the cookie notice were
+drawn over the open phone menu, outside it for a screen reader and still
+taking clicks. Over the toasts, as every modal is; under the dialogs,
+because a dialog opens over some of them (the accounts sheet from the menu's
+account row, a notification's detail over the notifications) and its veil has to
+cover them (`shell-overlaps.test.mts`).
+
 Settings: the page frame, tab row and most tabs and dialogs are utilities;
 the Profile tab's forms still wear stylesheet classes. The Backloggd import
 is a `SettingsCard` like the rest, so `features/settings/styles/settings.css`

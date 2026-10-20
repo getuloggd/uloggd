@@ -306,7 +306,18 @@ export function itemProgress(
     default:
       return {
         stage: settled[status.phase],
-        fraction: status.phase === "published" ? 1 : 0,
+        // What failed or was called back keeps what it would go again with:
+        // a clip its compression, nothing else. Its bytes are sent again
+        // from the start, so they are not counted, and "Tentar de novo"
+        // moves nothing.
+        fraction:
+          status.phase === "published"
+            ? 1
+            : status.phase === "ready"
+              ? 0
+              : item.encoded
+                ? base
+                : 0,
         ...idle,
       };
   }
@@ -324,6 +335,12 @@ export type BatchProgress = {
   position: number;
   /** The batch's one bar, 0 to 1. */
   fraction: number;
+  /**
+   * Of `fraction`, what the items the server is working on fill: every
+   * byte of theirs is there, and nothing measures the rest, so the bar
+   * draws that part as work going on rather than as a share.
+   */
+  serving: number;
   /** Bytes sent, of the bytes known so far. */
   sent: number;
   size: number;
@@ -346,8 +363,10 @@ export type BatchProgress = {
 /**
  * The batch at a glance: how many went up of how many, one bar for all of
  * them (each item counts the same), and the bytes. Items still being
- * written in the dialog are not part of it. `now` is the screen's clock
- * while bytes go (`itemProgress`).
+ * written in the dialog are not part of it. An item that failed or was
+ * called back counts what it keeps (`itemProgress`), never as done, so the
+ * bar is not full while one of them is left, and going again moves it
+ * nowhere. `now` is the screen's clock while bytes go (`itemProgress`).
  */
 export function batchProgress(
   items: GalleryItem[],
@@ -378,8 +397,7 @@ export function batchProgress(
     else if (phase === "failed") failed += 1;
     else if (phase === "cancelled") cancelled += 1;
     else inFlight += 1;
-    if (phase === "published" || phase === "failed" || phase === "cancelled")
-      filled += 1;
+    if (phase === "published") filled += 1;
     // Its last bytes count no further than the server's work does, so the
     // bar holds still between the two rather than stepping back.
     else
@@ -429,6 +447,7 @@ export function batchProgress(
     inFlight,
     position,
     fraction: total ? filled / total : 0,
+    serving: total ? (processing * PROCESSING_SHARE) / total : 0,
     sent,
     size,
     sizeKnown,

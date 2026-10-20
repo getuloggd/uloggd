@@ -316,7 +316,11 @@ One bar per item, across all its phases, never starting over
 compresses it (the encoder's own progress, a second pass filling only what
 the first left, with the peak kept so the bar never goes back) and its second
 half while it is sent; a shot is sent across the whole bar. Once every byte is
-with the server the bar has no number and pulses, "Processando no servidor".
+with the server the bar has no number: it is striped, which never reads as a
+finished bar (the stripes are the look, so they say it under reduced motion
+too; with motion they also pulse), "Processando no servidor". Every bar's
+empty track is `line-strong`, the tray's own border tone, which shows on the
+tray and on a card in every theme.
 While bytes go, the line reads "Enviando · 2,1 de 6,8 MB · 30%" (bytes and
 percent rounded down, so neither reads as done early) and, under it, the rate
 and the time left: the rate is a moving average of the intervals between byte
@@ -335,11 +339,19 @@ stretch is "Quase lá": 90% of the bytes sent, or 5 s left once past half.
 The batch, at the top of the dialog and in the tray: items published of
 total, one bar where each item counts the same, and the bytes, as "4,2 de
 9,8 MB" once every size is known (a clip's once compressed) and "4,2 MB
-enviados" until then, so a total never grows under the reader. Its time left
-is the current item's plus the rest of the bytes at the current rate, said
-only when nothing is left to compress. Its bar never moves back: an item
-being sent counts at most 98% of its share, the share the server's work
-counts until it is published.
+enviados" until then, so a total never grows under the reader. Every amount
+sent is said one way (`upload-text.ts`): rounded down, in the unit of what it
+is part of (megabytes with one decimal from 1 MB, kilobytes under it), so 343
+KB of a 1,8 MB picture is "0,3 MB enviados" over its own "0,3 de 1,8 MB", and
+the batch never says more than its items. Its time left is the current
+item's plus the rest of the bytes at the current rate, said only when nothing
+is left to compress. Its bar never moves back: an item being sent counts at
+most 98% of its share, the share the server's work counts until it is
+published, and that part is drawn striped (`serving`). An item that failed
+or was called back counts what it keeps, a clip its compressing half and a
+shot nothing, never as done: the bar is not full while one is left, and
+"Tentar de novo" or "Enviar de novo", which put it back where it counted
+from, move nothing.
 
 ### The tray
 
@@ -347,8 +359,10 @@ counts until it is published.
 layout.tsx`, inside the tooltips' provider), so every route group has it.
 It shows the batches whose dialog closed with items handed over:
 
-- **One line**, collapsed: a mark (working, done, failed), "Enviando 2 de 3",
-  "Quase lá" or "Processando no servidor", the time left, and the batch's bar.
+- **One line**, collapsed: a mark (working, done, failed), how far the batch
+  has gone, "Enviando 2 de 3 · 64%" or "Quase lá · 96%" (the share its bar
+  shows, rounded down, never 100% while anything goes) or "Processando no
+  servidor", the time left once it is known, and the batch's bar.
   Done, it says "3 itens publicados" (or the kind, for one) with "Ver na
   galeria" and a close button; with failures, "2 de 3 publicados" and how
   many failed.
@@ -359,7 +373,11 @@ It shows the batches whose dialog closed with items handed over:
   publish it), try again, upload again, open the published item.
 - **Where**: a bar along a phone's bottom edge above the home indicator and
   the cookie notice (`--bottom-notice`), a 360px card in the bottom right
-  corner from 621px. Over an open play session's bar where that bar runs edge
+  corner from 621px, 24px from both edges as the XP card is, so the two line
+  up. On the toast layer, under every modal: the phone's menu and the other
+  modals drawn by their own stylesheets are on the sheet layer above it
+  (`--layer-sheet`, `frontend-styling.md`), so the tray dims under their veil
+  with the page. Over an open play session's bar where that bar runs edge
   to edge (900px and under), and out of the way while it is opened; from
   901px, beside it, narrowed to the room the bar leaves on its right (the
   sidebar dragged wide leaves less than 360px around 1100 to 1180px). Over

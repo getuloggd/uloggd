@@ -27,25 +27,50 @@ import type { GalleryItem } from "./gallery-upload-model";
  * batch's bar over them. The numbers are `upload-progress.ts`'s.
  */
 
+const share = (value: number) =>
+  Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+
 /**
- * A bar for an upload: a share, or a pulse while there is none to give (the
- * server working). Its value is the share; its words, which a screen reader
- * reads instead of the bare number, are what the line shows.
+ * The server's work, which has no share to give: stripes over the track,
+ * never a solid bar that reads as done. They are the look itself, so they
+ * say it under reduced motion too (the site's switch or the system's);
+ * with motion they also pulse.
+ */
+const WORKING_CLASS = cn(
+  "h-full flex-none rounded-r-full",
+  "bg-[image:repeating-linear-gradient(-45deg,var(--brand-blurple-bright)_0_3px,transparent_3px_6px)]",
+  "animate-pulse motion-reduce:animate-none",
+);
+
+/**
+ * A bar for an upload: a share, and, where the server is working on what
+ * was sent (`working`, the end of the share), stripes for that part; all
+ * stripes while there is no share at all (one item at the server). Its
+ * value is the share; its words, which a screen reader reads instead of
+ * the bare number, are what the line shows. The empty track is
+ * `line-strong`, the tone of the tray's own border, which shows on the tray
+ * and on a card in every theme; on the inset it had, it all but vanished
+ * on the dark tray.
  */
 export function UploadBar({
   value,
+  working = 0,
   label,
   valueText,
   className,
 }: {
   /** 0 to 1; null while there is nothing to measure. */
   value: number | null;
+  /** Of `value`, the part the server is working on, drawn as stripes. */
+  working?: number;
   label: string;
   valueText: string;
   className?: string;
 }) {
-  const percent =
-    value === null ? null : Math.round(Math.min(1, Math.max(0, value)) * 100);
+  const reach = value === null ? 1 : share(value);
+  const served = value === null ? 1 : Math.min(reach, share(working));
+  // Rounded down, as the words are: never 100 before it is.
+  const percent = value === null ? null : Math.floor(reach * 100);
   return (
     <div
       role="progressbar"
@@ -54,15 +79,28 @@ export function UploadBar({
       aria-valuemax={100}
       aria-valuenow={percent ?? undefined}
       aria-valuetext={valueText}
-      className={cn("h-1.5 overflow-hidden rounded-full bg-inset", className)}
+      className={cn(
+        "flex h-1.5 overflow-hidden rounded-full bg-line-strong",
+        className,
+      )}
+      data-upload-bar={value === null ? "working" : undefined}
     >
-      <span
-        className={cn(
-          "block h-full rounded-full bg-brand-bright transition-[width] duration-(--motion-quick) motion-reduce:transition-none",
-          percent === null && "animate-pulse motion-reduce:animate-none",
-        )}
-        style={{ width: `${percent ?? 100}%` }}
-      />
+      {value !== null && (
+        <span
+          className={cn(
+            "block h-full flex-none bg-brand-bright transition-[width] duration-(--motion-quick) motion-reduce:transition-none",
+            served === 0 && "rounded-full",
+          )}
+          style={{ width: `${(reach - served) * 100}%` }}
+        />
+      )}
+      {served > 0 && (
+        <span
+          className={WORKING_CLASS}
+          style={{ width: `${served * 100}%` }}
+          data-upload-working
+        />
+      )}
     </div>
   );
 }
@@ -187,6 +225,7 @@ export function GalleryBatchProgress({
       {bar && (
         <UploadBar
           value={progress.fraction}
+          working={progress.serving}
           label={batchBarLabel(lang)}
           valueText={batchValueText(lang, progress)}
         />

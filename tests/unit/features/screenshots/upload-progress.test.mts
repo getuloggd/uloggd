@@ -368,7 +368,8 @@ test("the batch: published of total, one bar where each item counts the same, an
   assert.equal(pending.sizeKnown, false);
   assert.equal(pending.secondsLeft, null);
 
-  // Failures and cancellations are settled for the bar, never bytes sent.
+  // Failures and cancellations are never bytes sent, and never done for
+  // the bar: a shot keeps nothing of its try.
   const ended = batchProgress(
     [
       shot({ phase: "published", id: "s1", kind: "shot" }),
@@ -377,13 +378,70 @@ test("the batch: published of total, one bar where each item counts the same, an
     ],
     {},
   );
-  assert.equal(ended.fraction, 1);
+  assert.ok(Math.abs(ended.fraction - 1 / 3) < 1e-9, String(ended.fraction));
+  assert.equal(ended.sent, 0);
   assert.equal(ended.inFlight, 0);
   assert.equal(ended.failed, 1);
   assert.equal(ended.cancelled, 1);
   assert.equal(ended.position, 3);
   assert.equal(ended.secondsLeft, null);
   assert.equal(batchProgress([shot()]).total, 0);
+});
+
+test("a failure counts what it keeps: the bar is never full with one left, and trying again moves nothing", () => {
+  // The screenshots' batch: one published, a picture refused as busy, a
+  // clip (compressed) at 3% of its bytes. The refusal counted as done read
+  // 84% over "1 de 3 publicados".
+  const sending = steady(1.4 * MB, MB / 4, 2_400);
+  const refused = shot({ phase: "failed", failure: { code: "busy" } });
+  const going = encodedClip({ phase: "sending", progress: 3 }, 1.4 * MB);
+  const transfers = {
+    [going.key]: transfer(0.03 * 1.4 * MB, 1.4 * MB, sending),
+  };
+  const items = [
+    shot({ phase: "published", id: "s1", kind: "shot" }),
+    refused,
+    going,
+  ];
+  const batch = batchProgress(items, transfers);
+  assert.ok(
+    Math.abs(batch.fraction - (1 + 0 + (0.5 + 0.5 * 0.03)) / 3) < 1e-9,
+    String(batch.fraction),
+  );
+  assert.ok(batch.fraction < 0.6);
+
+  // Everything else done, the refusal still there: not full.
+  const left = batchProgress([
+    shot({ phase: "published", id: "s1", kind: "shot" }),
+    shot({ phase: "published", id: "s2", kind: "shot" }),
+    refused,
+  ]);
+  assert.ok(left.fraction < 1, String(left.fraction));
+
+  // "Tentar de novo" puts it back in the queue, where it counts as it did
+  // failed: a picture nothing, a compressed clip its compressing half.
+  for (const failed of [
+    refused,
+    encodedClip({ phase: "failed", failure: { code: "busy" } }, 2 * MB),
+    clip({ phase: "cancelled" }),
+  ]) {
+    const before = batchProgress([items[0], failed]).fraction;
+    const again = batchProgress([
+      items[0],
+      { ...failed, status: { phase: "waiting" } },
+    ]).fraction;
+    assert.equal(again, before, failed.kind);
+    assert.equal(
+      itemProgress(failed).fraction,
+      itemProgress({ ...failed, status: { phase: "waiting" } }).fraction,
+    );
+  }
+  assert.equal(
+    itemProgress(
+      encodedClip({ phase: "failed", failure: { code: "busy" } }, 2 * MB),
+    ).fraction,
+    CLIP_COMPRESS_SHARE,
+  );
 });
 
 test("the batch's last item: its last stretch, then the server's work", () => {
@@ -422,6 +480,16 @@ test("the batch's last item: its last stretch, then the server's work", () => {
   assert.equal(server.processing, true);
   assert.equal(server.fraction, PROCESSING_SHARE);
   assert.equal(server.sent, MB);
+  // All of that share is the server's, which the bar draws as work, not as
+  // a share (`UploadBar`'s `working`); a published item's is a share.
+  assert.equal(server.serving, PROCESSING_SHARE);
+  assert.equal(nearly.serving, 0);
+  const after = batchProgress(
+    [shot({ phase: "published", id: "s1", kind: "shot" }), working],
+    { [working.key]: transfer(MB, MB, startEstimate(0, MB), true) },
+  );
+  assert.ok(Math.abs(after.serving - PROCESSING_SHARE / 2) < 1e-9);
+  assert.ok(Math.abs(after.fraction - (1 + PROCESSING_SHARE) / 2) < 1e-9);
   // Two left: not the last stretch yet, whatever the first one's bytes say.
   const two = batchProgress([last, shot({ phase: "waiting" })], {
     [last.key]: transfer(sent.loaded, 4 * MB, sent),

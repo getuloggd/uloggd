@@ -65,6 +65,7 @@ function base(over: Partial<BatchProgress> = {}): BatchProgress {
     inFlight: 2,
     position: 2,
     fraction: 0.5,
+    serving: 0,
     sent: 2 * MB,
     size: 6 * MB,
     sizeKnown: true,
@@ -96,6 +97,40 @@ test("bytes read as the reader writes numbers, in one unit, the sent part never 
   assert.equal(plain(percentText("pt-BR", 1)), "100%");
   assert.equal(sentText("en", 4.2 * MB), "4.2 MB sent");
   assert.equal(sentText("pt-BR", 4.2 * MB), "4,2 MB enviados");
+});
+
+test("every amount sent is said one way: the batch never claims more than its items", () => {
+  // The screenshots: the batch's total rounded to the nearest over an
+  // item's rounded down ("1,3 MB enviados" over "1,2 de 1,8 MB"), and in
+  // kilobytes over megabytes ("343 KB enviados" over "0,3 de 1,8 MB").
+  const picture = 1.8 * MB;
+  assert.equal(transferText("pt-BR", 1.27 * MB, picture), "1,2 de 1,8 MB");
+  assert.equal(sentText("pt-BR", 1.27 * MB, picture), "1,2 MB enviados");
+  assert.equal(transferText("pt-BR", 343 * 1024, picture), "0,3 de 1,8 MB");
+  assert.equal(sentText("pt-BR", 343 * 1024, picture), "0,3 MB enviados");
+  assert.equal(
+    batchBytesText(
+      "pt-BR",
+      base({ sent: 343 * 1024, size: picture, sizeKnown: false }),
+    ),
+    "0,3 MB enviados",
+  );
+  // Under a megabyte of everything, kilobytes, rounded down; nothing sent
+  // is nothing, not "1 KB".
+  assert.equal(sentText("en", 120.9 * 1024, 340 * 1024), "120 KB sent");
+  assert.equal(sentText("es", 0, 340 * 1024), "0 KB enviados");
+  assert.equal(sentText("pt-BR", 0, picture), "0,0 MB enviados");
+  // Whatever the bytes, the batch's number is the item's when it is the
+  // only one sending: one rounding, one unit.
+  for (const total of [300, 340 * 1024, 0.99 * MB, MB, 1.8 * MB, 6.84 * MB])
+    for (const share of [0, 0.03, 0.19, 0.5, 0.704, 0.95, 0.999, 1]) {
+      const loaded = Math.round(total * share);
+      for (const lang of LANGS) {
+        const item = plain(transferText(lang, loaded, total)).split(" ")[0];
+        const batch = plain(sentText(lang, loaded, total)).split(" ")[0];
+        assert.equal(batch, item, `${lang} ${loaded} of ${total}`);
+      }
+    }
 });
 
 test("the time left is coarse, and agrees in number", () => {
@@ -178,15 +213,32 @@ test("each stage has its words, and sending shows its numbers", () => {
 });
 
 test("the tray's line: going, the last stretch, the server, finished, failures", () => {
+  // How far the batch has gone, always: the share its bar shows, rounded
+  // down, and the time left once it is known.
   const going = trayHeadline("pt-BR", base({ secondsLeft: 40 }), null);
   assert.deepEqual(going, {
-    title: "Enviando 2 de 3",
+    title: "Enviando 2 de 3 · 50%",
     detail: "faltam 40 s",
     tone: "working",
   });
-  assert.equal(trayHeadline("en", base(), null).title, "Uploading 2 of 3");
-  assert.equal(trayHeadline("es", base(), null).title, "Subiendo 2 de 3");
+  assert.equal(
+    plain(trayHeadline("en", base({ fraction: 0.187 }), null).title),
+    "Uploading 2 of 3 · 18%",
+  );
+  assert.equal(
+    plain(trayHeadline("es", base(), null).title),
+    "Subiendo 2 de 3 · 50 %",
+  );
   assert.equal(trayHeadline("pt-BR", base(), null).detail, null);
+  // From the first item on, before any time is known: the share is there.
+  assert.equal(
+    trayHeadline(
+      "pt-BR",
+      base({ position: 1, published: 0, fraction: 0 }),
+      null,
+    ).title,
+    "Enviando 1 de 3 · 0%",
+  );
   // A stall: the time gives way to the stall's words, in the line and the
   // batch's facts alike.
   const stalled = base({ quiet: true });
@@ -200,13 +252,27 @@ test("the tray's line: going, the last stretch, the server, finished, failures",
     batchTimeText("en", base({ inFlight: 0, secondsLeft: 40 })),
     null,
   );
+  // The last stretch keeps its share; the server's work has none to give.
   assert.equal(
-    trayHeadline("pt-BR", base({ inFlight: 1, near: true }), null).title,
-    "Quase lá",
+    trayHeadline(
+      "pt-BR",
+      base({ inFlight: 1, near: true, fraction: 0.962 }),
+      null,
+    ).title,
+    "Quase lá · 96%",
   );
   assert.equal(
-    trayHeadline("en", base({ inFlight: 1, processing: true }), null).title,
+    trayHeadline(
+      "en",
+      base({ inFlight: 1, processing: true, fraction: 0.98 }),
+      null,
+    ).title,
     processingText("en"),
+  );
+  // Never 100% while something is still on its way.
+  assert.equal(
+    trayHeadline("pt-BR", base({ fraction: 0.996 }), null).title,
+    "Enviando 2 de 3 · 99%",
   );
 
   const finished = base({ inFlight: 0, published: 3, position: 3 });
@@ -243,7 +309,7 @@ test("the tray's line: going, the last stretch, the server, finished, failures",
 
   // The batch's bytes: a total only once every size is known.
   assert.equal(batchBytesText("pt-BR", base()), "2,0 de 6,0 MB");
-  assert.equal(batchBytesText("en", base({ sizeKnown: false })), "2 MB sent");
+  assert.equal(batchBytesText("en", base({ sizeKnown: false })), "2.0 MB sent");
   assert.equal(batchBytesText("en", batchProgress([])), null);
 });
 

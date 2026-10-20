@@ -27,6 +27,17 @@
      "one below the popover", which put it under the dialogs only because the
      popover used to be under them too. */
   --layer-toast: 990;
+  /* The modals drawn by their own stylesheets: the phone's menu, the
+     notifications, the phone's search, the cover picker and the cookie
+     settings. Over the notices as every modal is, so the upload tray, the
+     XP card and the cookie notice dim under their veil with the page. They
+     were at 60 to 91, under the notices, and the tray covered the open
+     menu's account row. Under the dialogs, because a dialog opens over
+     some of them (the accounts sheet from the menu's account row, a
+     notification's detail over the notifications) and its veil has to
+     cover them too. */
+  --layer-sheet-backdrop: 994;
+  --layer-sheet: 995;
   --layer-dialog-backdrop: 1000;
   --layer-dialog: 1001;
   --layer-popover: 1100;

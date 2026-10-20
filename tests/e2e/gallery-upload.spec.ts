@@ -394,8 +394,14 @@ test.describe("gallery upload", () => {
       await expect(dialog.locator("[data-gallery-summary]")).toHaveText(
         "1 de 2 publicados",
       );
+      // A failure is not done: the bar keeps what the clip keeps, its
+      // compression (half of its share), and going again moves it nowhere.
+      await expect(overall).toHaveAttribute("aria-valuenow", "75");
 
       await clip.getByRole("button", { name: "Tentar de novo" }).click();
+      expect(
+        Number(await overall.getAttribute("aria-valuenow")),
+      ).toBeGreaterThanOrEqual(75);
       await expect(clip).toHaveAttribute("data-phase", "published", {
         timeout: 30_000,
       });
@@ -787,8 +793,9 @@ test.describe("gallery upload", () => {
       ).toHaveCount(0);
       const tray = page.locator("[data-upload-tray]");
       await expect(tray).toBeVisible();
+      // The line says how far the batch has gone, as its bar does.
       await expect(tray.locator("[data-upload-headline]")).toHaveText(
-        "Enviando 1 de 2",
+        /^Enviando 1 de 2 · \d+%$/,
       );
       await expect(
         tray.getByRole("progressbar", { name: "Progresso do envio" }),
@@ -926,7 +933,7 @@ test.describe("gallery upload", () => {
       await tray.getByRole("button", { name: "Cancelar c.jpg" }).click();
       await expect(row("c.jpg")).toHaveCount(0);
       await expect(tray.locator("[data-upload-headline]")).toHaveText(
-        "Enviando 1 de 2",
+        /^Enviando 1 de 2 · \d+%$/,
       );
 
       // a is refused as busy; b goes, and is called back mid-send.
@@ -1143,6 +1150,35 @@ test.describe("gallery upload", () => {
       const header = await page.locator(".mobile-header").boundingBox();
       const box = await tray.boundingBox();
       if (header) expect(box!.y).toBeGreaterThan(header.y + header.height);
+
+      // The phone's menu opened over it: the tray dims under the menu's
+      // veil with the page, and the account row at the menu's foot, where
+      // the tray was drawn over it, is the menu's own.
+      await page.locator(".mobile-menu-button").click();
+      const menu = page.locator(".mobile-drawer");
+      await expect(menu).toBeVisible();
+      await expect(menu.locator("button[data-account]")).toBeVisible();
+      const hits = await page.evaluate(() => {
+        const at = (x: number, y: number) => document.elementFromPoint(x, y);
+        const drawer = document.querySelector(".mobile-drawer")!;
+        const row = drawer
+          .querySelector("button[data-account]")!
+          .getBoundingClientRect();
+        const bar = document
+          .querySelector("[data-upload-tray]")!
+          .getBoundingClientRect();
+        return {
+          tray: Boolean(
+            at(bar.right - 8, bar.top + bar.height / 2)?.closest(
+              "[data-upload-tray]",
+            ),
+          ),
+          account: drawer.contains(at(row.left + 12, row.top + row.height / 2)),
+        };
+      });
+      expect(hits).toEqual({ tray: false, account: true });
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
 
       await tray.locator("[data-upload-toggle]").click();
       await expect(tray.locator("[data-upload-panel]")).toBeVisible();

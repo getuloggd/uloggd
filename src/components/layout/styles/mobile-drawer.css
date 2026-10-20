@@ -3,7 +3,7 @@
 
 .drawer-backdrop {
   position: fixed;
-  z-index: 60;
+  z-index: var(--layer-sheet-backdrop);
   inset: 0;
   background: var(--overlay-scrim);
   backdrop-filter: blur(3px);

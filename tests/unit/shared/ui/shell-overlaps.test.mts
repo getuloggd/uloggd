@@ -90,6 +90,125 @@ test("the footer keeps room for the gallery's upload tray, and for it over the p
   );
   assert.ok(stacked >= lifted + covered - bottom + 12, `${stacked}px`);
   assert.match(tray, /data-upload-tray/);
+
+  // From 621px the tray sits higher, at the XP card's 24px, and the footer
+  // keeps that much more, beside the play bar from 901px too.
+  const wide = px(tray, /sm:bottom-\[calc\((\d+)px\+var\(--bottom-notice/);
+  const wideRoom = px(
+    footer,
+    /sm:\[body:has\(\[data-upload-tray\]\)_&\]:pb-\[calc\((\d+)px\+env\(safe-area-inset-bottom\)\)\]/,
+  );
+  const besideBar = px(
+    footer,
+    /min-\[901px\]:\[body:has\(\.play-bar\):has\(\[data-upload-tray\]\)_&\]:pb-\[calc\((\d+)px\+env/,
+  );
+  const wideCovered = covered - bottom + wide;
+  assert.ok(wideRoom >= wideCovered + 12, `${wideRoom}px for ${wideCovered}`);
+  assert.ok(besideBar >= wideCovered + 12, `${besideBar}px for ${wideCovered}`);
+});
+
+test("the upload tray and the XP card share their corner: the same edges and width from 621px", async () => {
+  const tray = await read(
+    "src/features/screenshots/components/gallery-upload-tray.tsx",
+  );
+  const navigation = await read("src/components/layout/styles/navigation.css");
+  const card = navigation.slice(
+    navigation.indexOf(".xp-feedback {"),
+    navigation.indexOf("}", navigation.indexOf(".xp-feedback {")),
+  );
+  // Tailwind's spacing step is 4px: right-6 is 24px, w-90 is 360px.
+  const right = px(tray, /sm:right-(\d+) /) * 4;
+  const bottom = px(tray, /sm:bottom-\[calc\((\d+)px\+var\(--bottom-notice/);
+  const width = px(tray, /sm:w-(\d+)"/) * 4;
+  assert.equal(right, px(card, /right: (\d+)px;/));
+  assert.equal(
+    bottom,
+    px(card, /calc\((\d+)px \+ env\(safe-area-inset-bottom\)\)/),
+  );
+  assert.equal(width, px(card, /width: min\((\d+)px,/));
+  // Beside an open play session's bar from 901px, the room left between
+  // the bar (the sidebar, 18px and 430px) and the tray's own edge, 12px
+  // clear of the bar.
+  assert.equal(
+    px(tray, /calc\(100%-var\(--sidebar-width\)-(\d+)px\)/),
+    18 + 430 + 12 + right,
+  );
+});
+
+test("the modals drawn by their own stylesheets sit over the notices and under the dialogs", async () => {
+  const tokens = await read("src/styles/tokens.css");
+  const layer = (name: string) =>
+    px(tokens, new RegExp(`--layer-${name}: (\\d+);`));
+  assert.ok(layer("toast") < layer("sheet-backdrop"));
+  assert.ok(layer("sheet-backdrop") < layer("sheet"));
+  // A dialog opened from one of them (the accounts sheet from the phone
+  // menu's account row) covers it with its veil.
+  assert.ok(layer("sheet") < layer("dialog-backdrop"));
+
+  const rule = (css: string, selector: string) => {
+    const at = css.indexOf(`${selector} {`);
+    assert.ok(at >= 0, selector);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  const sheets: [string, string, string][] = [
+    [
+      "src/components/layout/styles/mobile-drawer.css",
+      ".drawer-backdrop",
+      "sheet-backdrop",
+    ],
+    ["src/styles/layout.css", ".notification-backdrop", "sheet-backdrop"],
+    ["src/styles/layout.css", ".notification-dialog", "sheet"],
+    [
+      "src/features/search/styles/global-search.css",
+      ".search-modal-backdrop",
+      "sheet-backdrop",
+    ],
+    [
+      "src/features/search/styles/global-search.css",
+      ".mobile-search-modal",
+      "sheet",
+    ],
+    [
+      "src/features/search/styles/global-search.css",
+      ".cover-modal-backdrop",
+      "sheet-backdrop",
+    ],
+    ["src/features/search/styles/global-search.css", ".cover-modal", "sheet"],
+    [
+      "src/features/cookies/styles/consent.css",
+      ".cookie-modal-backdrop",
+      "sheet-backdrop",
+    ],
+    ["src/features/cookies/styles/consent.css", ".cookie-modal", "sheet"],
+  ];
+  for (const [file, selector, name] of sheets)
+    assert.match(
+      rule(await read(file), selector),
+      new RegExp(`z-index: var\\(--layer-${name}\\);`),
+      selector,
+    );
+  const drawer = await read("src/components/layout/mobile-sidebar.tsx");
+  assert.match(
+    drawer,
+    /className="mobile-drawer fixed inset-y-0 left-0 z-\(--layer-sheet\) /,
+  );
+
+  // The notices: the tray and the XP card on the toast layer, the cookie
+  // notice under it, all of them under an open sheet's veil.
+  const tray = await read(
+    "src/features/screenshots/components/gallery-upload-tray.tsx",
+  );
+  assert.match(tray, /"fixed z-\(--layer-toast\) /);
+  const navigation = await read("src/components/layout/styles/navigation.css");
+  assert.match(
+    rule(navigation, ".xp-feedback"),
+    /z-index: var\(--layer-toast\);/,
+  );
+  const consent = await read("src/features/cookies/styles/consent.css");
+  assert.ok(
+    px(rule(consent, ".cookie-banner"), /z-index: (\d+);/) <
+      layer("sheet-backdrop"),
+  );
 });
 
 test("a copied link stays green under the pointer that copied it", async () => {

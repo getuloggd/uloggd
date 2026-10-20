@@ -116,12 +116,13 @@ export function MobileSidebar({
         />
         <Dialog.Content
           // `mobile-drawer` is kept as a hook for tests.
-          className="mobile-drawer fixed inset-y-0 left-0 z-61 flex max-h-dvh w-[min(82vw,296px)] flex-col overflow-hidden border-0 border-r border-line-strong bg-panel px-4 pt-5 pb-[calc(16px+env(safe-area-inset-bottom))] shadow-[24px_0_60px_var(--shadow-modal)] outline-0 data-open:animate-drawer-in data-closed:animate-drawer-out"
+          className="mobile-drawer fixed inset-y-0 left-0 z-(--layer-sheet) flex max-h-dvh w-[min(82vw,296px)] flex-col overflow-hidden border-0 border-r border-line-strong bg-panel px-4 pt-5 pb-[calc(16px+env(safe-area-inset-bottom))] shadow-[24px_0_60px_var(--shadow-modal)] outline-0 data-open:animate-drawer-in data-closed:animate-drawer-out"
           aria-describedby={undefined}
         >
           <div className="flex flex-none items-center justify-between px-1">
             <Dialog.Title className="sr-only">{labels.menu}</Dialog.Title>
-            <Brand lang={lang} />
+            {/* Home, as the links below are: it closes the menu as it goes. */}
+            <Brand lang={lang} onNavigate={() => setOpen(false)} />
             <Dialog.Close
               aria-label={labels.close}
               className="grid size-10 cursor-pointer place-items-center rounded-7 border-0 bg-hover text-fg"
