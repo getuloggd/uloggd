@@ -259,12 +259,21 @@ test.describe("no page scrolls sideways", () => {
     const context = await browser.newContext({ baseURL });
     await signIn(context, owner);
     const page = await context.newPage();
-    await serveClipMedia(page);
     const failures: string[] = [];
     // OVERFLOW_ONLY=reviews,moderation narrows the walk while fixing one page.
     const only = process.env.OVERFLOW_ONLY?.split(",").filter(Boolean);
+    // The clip fixtures are served only to the pages that draw clips: a
+    // page.route intercepts every request of the page, and with it on, the
+    // prefetches a leaving document starts are registered after the next
+    // commit and never finish, so networkidle can wait forever on any page.
+    let serving = false;
     for (const route of routes) {
       if (only && !only.some((part) => route.includes(part))) continue;
+      const clips = /\/(gallery|clip|shot)\//.test(route);
+      if (clips && !serving) await serveClipMedia(page);
+      if (!clips && serving)
+        await page.unrouteAll({ behavior: "ignoreErrors" });
+      serving = clips;
       for (const viewport of VIEWPORTS) {
         await page.setViewportSize(viewport);
         // Bounded, so a page that never settles fails here and names
