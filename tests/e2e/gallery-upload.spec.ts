@@ -1,7 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Route,
+} from "@playwright/test";
 import {
   canSignIn,
   createAccount,
@@ -89,10 +95,18 @@ async function record(page: Page) {
   await page.route("https://cdn.jsdelivr.net/**", (route) => route.abort());
 }
 
-/** The upload route, answering in order; a send waits for `hold` when given. */
+/**
+ * The upload route, answering in order; a send waits for `hold` when given,
+ * or `delay` milliseconds (a send that takes a while, with `paceUploads`).
+ */
 async function fakeUploads(
   page: Page,
-  answers: { status: number; body: object; hold?: Promise<void> }[],
+  answers: {
+    status: number;
+    body: object;
+    hold?: Promise<void>;
+    delay?: number;
+  }[],
 ) {
   let call = 0;
   await page.route(
@@ -102,14 +116,86 @@ async function fakeUploads(
       const answer = answers[Math.min(call, answers.length - 1)];
       call += 1;
       await answer.hold;
-      await route.fulfill({
-        status: answer.status,
-        contentType: "application/json",
-        body: JSON.stringify(answer.body),
-      });
+      if (answer.delay)
+        await new Promise((resolve) => setTimeout(resolve, answer.delay));
+      // A send called back from the tray is gone by the time it is answered.
+      await route
+        .fulfill({
+          status: answer.status,
+          contentType: "application/json",
+          body: JSON.stringify(answer.body),
+        })
+        .catch(() => {});
     },
   );
   return () => call;
+}
+
+/**
+ * Makes every upload take `ms` to send, as a slow connection would: the
+ * faked route answers at once, so the page's own byte counts are replaced
+ * by counts spread over that time (the request still goes, and is recorded
+ * and answered as before). What the queue makes of a long send (bytes, rate,
+ * time left, "Quase lá") is read from these.
+ */
+async function paceUploads(page: Page, ms: number) {
+  await page.addInitScript((duration) => {
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function (body) {
+      if (!(body instanceof FormData)) return send.call(this, body);
+      let total = 0;
+      for (const [, value] of body.entries())
+        total += typeof value === "string" ? value.length : value.size;
+      const upload = this.upload;
+      const progress = upload.onprogress;
+      const loaded = upload.onload;
+      upload.onprogress = null;
+      upload.onload = null;
+      const started = Date.now();
+      const timer = window.setInterval(() => {
+        const share = Math.min(1, (Date.now() - started) / duration);
+        progress?.call(
+          this,
+          new ProgressEvent("progress", {
+            lengthComputable: true,
+            loaded: Math.floor(total * share),
+            total,
+          }),
+        );
+        if (share < 1) return;
+        window.clearInterval(timer);
+        loaded?.call(this, new ProgressEvent("load"));
+      }, 250);
+      this.addEventListener("loadend", () => window.clearInterval(timer));
+      return send.call(this, body);
+    };
+  }, ms);
+}
+
+/** Whether leaving the tab now would bring up the browser's question. */
+function holdsTab(page: Page) {
+  return page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+}
+
+/** Adds pictures to the open dialog and gets past the picture check's "could not check". */
+async function addShots(page: Page, dialog: Locator, names: string[]) {
+  const logo = await readFile("public/logo.jpg");
+  await dialog
+    .locator('input[type="file"]')
+    .setInputFiles(
+      names.map((name) => ({ name, mimeType: "image/jpeg", buffer: logo })),
+    );
+  const check = page.getByRole("dialog", { name: "Não deu para verificar" });
+  await expect(check).toBeVisible({ timeout: 20_000 });
+  await check.getByRole("button", { name: "Entendi" }).last().click();
+  await expect(check).toBeHidden();
+  await expect(dialog.locator('[data-gallery-item="shot"]')).toHaveCount(
+    names.length,
+  );
 }
 
 /** Pastes pictures one after another, as a capture tool leaves each on the clipboard. */
@@ -284,17 +370,19 @@ test.describe("gallery upload", () => {
       await expect(shared.getByRole("combobox")).toHaveCount(2);
       for (const select of await shared.getByRole("combobox").all())
         await expect(select).toBeDisabled();
-      // Closing now says the clip on its way may be posted all the same,
-      // so a second try after reopening is not a surprise.
-      await page.keyboard.press("Escape");
-      const confirm = page.getByRole("dialog", {
-        name: "Descartar as alterações?",
+      // The batch at a glance over the cards: what went up of what goes,
+      // and one bar for all of it, past the shot's half. (Closing the
+      // dialog now would leave the clip going, in the tray: the specs
+      // below.)
+      const batch = dialog.locator("[data-gallery-progress]");
+      await expect(batch).toContainText("1 de 2 publicados");
+      const overall = batch.getByRole("progressbar", {
+        name: "Progresso do envio",
       });
-      await expect(confirm).toContainText(
-        "O clip que já está sendo enviado pode ser publicado mesmo assim.",
-      );
-      await confirm.getByRole("button", { name: "Continuar editando" }).click();
-      await expect(confirm).toBeHidden();
+      await expect
+        .poll(async () => Number(await overall.getAttribute("aria-valuenow")))
+        .toBeGreaterThan(50);
+      await expect(overall).toHaveAttribute("aria-valuetext", /1 de 2/);
       release();
       await expect(clip).toHaveAttribute("data-phase", "failed");
       await expect(
@@ -647,6 +735,421 @@ test.describe("gallery upload", () => {
         timeout: 20_000,
       });
     } finally {
+      await destroyAccount(owner);
+    }
+  });
+
+  test("closed while sending, the batch goes on in the tray across pages and ends with its links", async ({
+    page,
+    context,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name.startsWith("mobile"),
+      "walks the site through the sidebar",
+    );
+    const owner = await createAccount("gallerytray");
+    let release = () => {};
+    try {
+      await signIn(context, owner);
+      await record(page);
+      await paceUploads(page, 8_000);
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const calls = await fakeUploads(page, [
+        // Answered a second after its bytes are all counted.
+        { status: 201, body: { id: "e2e-shot-3", kind: "shot" }, delay: 9_000 },
+        { status: 201, body: { id: "e2e-clip-3", kind: "clip" }, hold: held },
+      ]);
+
+      const dialog = await openComposer(page);
+      await addShots(page, dialog, ["boss.jpg"]);
+      await dialog.locator('input[type="file"]').setInputFiles({
+        name: "run.webm",
+        mimeType: "video/webm",
+        buffer: await readFile(FIXTURE_CLIP),
+      });
+      const clip = dialog.locator('[data-gallery-item="clip"]');
+      await expect(clip.locator("[data-clip-length]")).toContainText("3,0 s", {
+        timeout: 20_000,
+      });
+      await dialog.getByRole("button", { name: "Publicar 2 itens" }).click();
+      const shotCard = dialog.locator('[data-gallery-item="shot"]');
+      await expect(shotCard).toHaveAttribute("data-phase", "sending", {
+        timeout: 30_000,
+      });
+      expect(await holdsTab(page)).toBe(true);
+
+      // Everything was handed over: closing asks nothing, and the tray
+      // takes the batch.
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(
+        page.getByRole("dialog", { name: "Descartar as alterações?" }),
+      ).toHaveCount(0);
+      const tray = page.locator("[data-upload-tray]");
+      await expect(tray).toBeVisible();
+      await expect(tray.locator("[data-upload-headline]")).toHaveText(
+        "Enviando 1 de 2",
+      );
+      await expect(
+        tray.getByRole("progressbar", { name: "Progresso do envio" }),
+      ).toHaveAttribute("aria-valuetext", /0 de 2 publicados/);
+
+      // Opened: each item, the shot with its bytes and, once the estimate
+      // holds, its rate and time left.
+      await tray.locator("[data-upload-toggle]").click();
+      await expect(tray.locator("[data-upload-toggle]")).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      await expect(tray).toContainText(
+        "O envio continua enquanto você navega pelo site, mas para se a aba for fechada.",
+      );
+      const shotRow = tray.locator('[data-upload-item="shot"]');
+      const clipRow = tray.locator('[data-upload-item="clip"]');
+      await expect(shotRow).toContainText("boss.jpg");
+      await expect(clipRow).toContainText("run.webm");
+      await expect(shotRow).toContainText(
+        /(Enviando|Quase lá) · \d+(,\d)? de \d+(,\d)? (KB|MB) · \d+%/,
+      );
+      await expect(shotRow.locator("[data-upload-detail]")).toContainText(
+        /\/s · falta/,
+        { timeout: 6_000 },
+      );
+      await expect(clipRow).toContainText("Na fila");
+
+      // A page of the site, reached without a full load: the tray and the
+      // queue are the same ones.
+      await page.evaluate(() => {
+        (window as unknown as { __sameTab: boolean }).__sameTab = true;
+      });
+      await page.locator('.sidebar a[href="/pt-BR/search"]').click();
+      await expect(page).toHaveURL(/\/pt-BR\/search/);
+      expect(
+        await page.evaluate(
+          () => (window as unknown as { __sameTab?: boolean }).__sameTab,
+        ),
+      ).toBe(true);
+      await expect(tray).toBeVisible();
+
+      // The shot goes up; the clip is compressed here, then sent.
+      await expect(shotRow).toHaveAttribute("data-phase", "published", {
+        timeout: 30_000,
+      });
+      await expect(
+        shotRow.getByRole("link", { name: "Abrir o shot" }),
+      ).toHaveAttribute("href", "/pt-BR/shot/e2e-shot-3");
+      await expect(clipRow).toHaveAttribute("data-phase", "sending", {
+        timeout: 60_000,
+      });
+      await expect(tray.locator("[data-upload-headline]")).toHaveText(
+        /Enviando 2 de 2|Quase lá|Processando no servidor/,
+      );
+      // The last item, every size known: the whole batch's time left, and
+      // its last stretch.
+      await expect(tray.locator("[data-upload-time]")).toContainText(/falta/, {
+        timeout: 6_000,
+      });
+      await expect(tray.locator("[data-upload-headline]")).toHaveText(
+        /Quase lá|Processando no servidor/,
+        { timeout: 10_000 },
+      );
+      await expect(tray.locator("[data-upload-headline]")).toHaveText(
+        "Processando no servidor",
+        { timeout: 15_000 },
+      );
+      expect(await holdsTab(page)).toBe(true);
+
+      release();
+      await expect(clipRow).toHaveAttribute("data-phase", "published", {
+        timeout: 20_000,
+      });
+      await expect(tray.locator("[data-upload-headline]")).toHaveText(
+        "2 itens publicados",
+      );
+      await expect(
+        clipRow.getByRole("link", { name: "Abrir o clip" }),
+      ).toHaveAttribute("href", "/pt-BR/clip/e2e-clip-3");
+      await expect(
+        tray.getByRole("link", { name: "Ver na galeria" }),
+      ).toHaveAttribute("href", "/pt-BR/gallery?kind=shots");
+      // Said once it ended, in the live region.
+      await expect(
+        page.getByRole("status").filter({ hasText: "Envios concluídos" }),
+      ).toContainText("Envios concluídos: 2 de 2 publicados.");
+      expect(await holdsTab(page)).toBe(false);
+      expect(calls()).toBe(2);
+
+      await tray.getByRole("button", { name: "Fechar" }).click();
+      await expect(tray).toHaveCount(0);
+    } finally {
+      release();
+      await destroyAccount(owner);
+    }
+  });
+
+  test("from the tray: an item waiting is cancelled, one mid-send is called back, a failure is retried", async ({
+    page,
+    context,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await createAccount("gallerytrayx");
+    let releaseFirst = () => {};
+    let releaseSecond = () => {};
+    try {
+      await signIn(context, owner);
+      await record(page);
+      // Long enough for b to be called back while its bytes still go.
+      await paceUploads(page, 8_000);
+      const first = new Promise<void>((resolve) => (releaseFirst = resolve));
+      const second = new Promise<void>((resolve) => (releaseSecond = resolve));
+      const calls = await fakeUploads(page, [
+        { status: 503, body: { error: "busy" }, hold: first },
+        { status: 201, body: { id: "e2e-shot-b", kind: "shot" }, hold: second },
+        { status: 201, body: { id: "e2e-shot-a", kind: "shot" } },
+      ]);
+
+      const dialog = await openComposer(page);
+      await addShots(page, dialog, ["a.jpg", "b.jpg", "c.jpg"]);
+      await dialog.getByRole("button", { name: "Publicar 3 itens" }).click();
+      await expect(
+        dialog.locator('[data-gallery-item="shot"]', { hasText: "a.jpg" }),
+      ).toHaveAttribute("data-phase", "sending", { timeout: 30_000 });
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+
+      const tray = page.locator("[data-upload-tray]");
+      await tray.locator("[data-upload-toggle]").click();
+      const row = (name: string) =>
+        tray.locator("[data-upload-item]", { hasText: name });
+
+      // c, still waiting: it leaves the batch.
+      await tray.getByRole("button", { name: "Cancelar c.jpg" }).click();
+      await expect(row("c.jpg")).toHaveCount(0);
+      await expect(tray.locator("[data-upload-headline]")).toHaveText(
+        "Enviando 1 de 2",
+      );
+
+      // a is refused as busy; b goes, and is called back mid-send.
+      releaseFirst();
+      await expect(row("a.jpg")).toHaveAttribute("data-phase", "failed");
+      await expect(row("a.jpg")).toContainText(
+        "Estamos processando muitas imagens agora.",
+      );
+      await expect(row("b.jpg")).toHaveAttribute("data-phase", "sending", {
+        timeout: 30_000,
+      });
+      await tray
+        .getByRole("button", { name: "Cancelar o envio de b.jpg" })
+        .click();
+      await expect(row("b.jpg")).toHaveAttribute("data-phase", "cancelled");
+      await expect(row("b.jpg")).toContainText(
+        "O servidor pode já ter recebido o shot e publicá-lo",
+      );
+      await expect(
+        row("b.jpg").getByRole("button", { name: "Enviar de novo" }),
+      ).toBeVisible();
+      await expect(tray.locator("[data-upload-headline]")).toHaveText(
+        "0 de 2 publicados",
+      );
+      await expect(tray.locator("[data-upload-time]")).toHaveCount(0);
+
+      // a, again from the tray.
+      await row("a.jpg")
+        .getByRole("button", { name: "Tentar de novo" })
+        .click();
+      await expect(row("a.jpg")).toHaveAttribute("data-phase", "published", {
+        timeout: 30_000,
+      });
+      await expect(
+        row("a.jpg").getByRole("link", { name: "Abrir o shot" }),
+      ).toHaveAttribute("href", "/pt-BR/shot/e2e-shot-a");
+      await expect(tray.locator("[data-upload-headline]")).toHaveText(
+        "1 de 2 publicados",
+      );
+
+      // Sent: a, b (called back), a again. c never left the page.
+      expect(calls()).toBe(3);
+      const sent = await page.evaluate(() => window.__gallerySent);
+      expect(sent).toHaveLength(3);
+      expect(
+        sent.map((body) => (body.image as { size: number }).size > 0),
+      ).toEqual([true, true, true]);
+    } finally {
+      releaseFirst();
+      releaseSecond();
+      await destroyAccount(owner);
+    }
+  });
+
+  test("signing out with uploads going asks first; a yes cancels what has not gone and waits for what is being sent", async ({
+    page,
+    context,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name.startsWith("mobile"),
+      "the account menu is the sidebar's",
+    );
+    const owner = await createAccount("gallerytraysw");
+    let release = () => {};
+    try {
+      await signIn(context, owner);
+      await record(page);
+      await paceUploads(page, 4_000);
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const calls = await fakeUploads(page, [
+        { status: 201, body: { id: "e2e-shot-q", kind: "shot" }, hold: held },
+      ]);
+      // Whether the send was answered or cut off by the page leaving.
+      const sends = { finished: 0, failed: 0 };
+      const isSend = (url: string, method: string) =>
+        method === "POST" && new URL(url).pathname === "/api/screenshots";
+      page.on("requestfinished", (request) => {
+        if (isSend(request.url(), request.method())) sends.finished += 1;
+      });
+      page.on("requestfailed", (request) => {
+        if (isSend(request.url(), request.method())) sends.failed += 1;
+      });
+
+      const dialog = await openComposer(page);
+      await addShots(page, dialog, ["a.jpg", "b.jpg"]);
+      await dialog.getByRole("button", { name: "Publicar 2 itens" }).click();
+      await expect(
+        dialog.locator('[data-gallery-item="shot"]', { hasText: "a.jpg" }),
+      ).toHaveAttribute("data-phase", "sending", { timeout: 30_000 });
+      await page.keyboard.press("Escape");
+      const tray = page.locator("[data-upload-tray]");
+      await expect(tray).toBeVisible();
+
+      // "Continuar enviando": nothing changes.
+      await page.locator(".sidebar button[data-account]").click();
+      await page.getByRole("menuitem", { name: "Sair da conta" }).click();
+      const question = page.getByRole("dialog", { name: "Sair agora?" });
+      await expect(question).toBeVisible();
+      // The menu closed for it, rather than staying over it.
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      // What happens to each: a, being sent, finishes first; b, not
+      // started, is cancelled.
+      await expect(question).toContainText(
+        "Você tem 2 itens indo para a galeria desta conta. O shot que já está sendo enviado termina antes de você sair; se levar mais de 1 minuto, ele é cancelado. Sair cancela o item que ainda não começou a ser enviado.",
+      );
+      await question
+        .getByRole("button", { name: "Continuar enviando" })
+        .click();
+      await expect(question).toBeHidden();
+      await expect(page).toHaveURL(/\/pt-BR\/game\/e2e-game-1/);
+      await expect(tray.locator("[data-upload-headline]")).toHaveText(
+        /Enviando 1 de 2|Quase lá|Processando no servidor/,
+      );
+
+      // "Cancelar e sair": b leaves the queue, and the sign-out waits for
+      // a, whose request leaving the page would cut off.
+      await page.locator(".sidebar button[data-account]").click();
+      await page.getByRole("menuitem", { name: "Sair da conta" }).click();
+      await question.getByRole("button", { name: "Cancelar e sair" }).click();
+      const finishing = page.getByRole("dialog", {
+        name: "Terminando o envio",
+      });
+      await expect(finishing).toBeVisible();
+      await expect(finishing).toContainText(
+        "Você sai assim que o shot terminar de ser enviado. Sair agora cancela esse envio",
+      );
+      await expect(finishing.locator("[data-upload-waiting]")).toContainText(
+        "a.jpg",
+      );
+      await expect(
+        finishing.getByRole("progressbar", {
+          name: /Enviando|Quase lá|Processando no servidor/,
+        }),
+      ).toBeVisible();
+      await expect(
+        finishing.getByRole("button", { name: "Sair agora" }),
+      ).toBeVisible();
+      await expect(
+        finishing.getByRole("button", { name: "Ficar nesta conta" }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(/\/pt-BR\/game\/e2e-game-1/);
+      expect(sends).toEqual({ finished: 0, failed: 0 });
+      // Still sending: closing the tab would still ask.
+      expect(await holdsTab(page)).toBe(true);
+
+      // a is answered, published: then the account signs out, and the
+      // browser does not ask a second time on the way out.
+      release();
+      await expect(page).toHaveURL(/\/pt-BR\/login/, { timeout: 20_000 });
+      // a went once and was answered, not cut off; b was never sent, under
+      // this account or the next.
+      expect(calls()).toBe(1);
+      expect(sends).toEqual({ finished: 1, failed: 0 });
+    } finally {
+      release();
+      await destroyAccount(owner);
+    }
+  });
+
+  test("on a phone the tray is a bar along the bottom, inside the screen", async ({
+    page,
+    context,
+  }) => {
+    const owner = await createAccount("gallerytrayph");
+    let release = () => {};
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signIn(context, owner);
+      await record(page);
+      await paceUploads(page, 4_000);
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await fakeUploads(page, [
+        { status: 201, body: { id: "e2e-shot-p", kind: "shot" }, hold: held },
+      ]);
+      const dialog = await openComposer(page);
+      await addShots(page, dialog, ["phone.jpg"]);
+      await dialog.getByRole("button", { name: "Publicar shot" }).click();
+      await expect(
+        dialog.locator('[data-gallery-item="shot"]'),
+      ).toHaveAttribute("data-phase", "sending", { timeout: 30_000 });
+      await page.keyboard.press("Escape");
+      const tray = page.locator("[data-upload-tray]");
+      await expect(tray).toBeVisible();
+
+      const inside = async () => {
+        const box = await tray.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(390 + 0.5);
+        expect(box!.y).toBeGreaterThanOrEqual(0);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(844 + 0.5);
+        // A bar across the screen, its 12px sides.
+        expect(box!.width).toBeGreaterThan(390 - 2 * 12 - 1);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+          ),
+        ).toBeLessThanOrEqual(0);
+      };
+      await inside();
+      // The phone's header and its buttons are clear of it.
+      const header = await page.locator(".mobile-header").boundingBox();
+      const box = await tray.boundingBox();
+      if (header) expect(box!.y).toBeGreaterThan(header.y + header.height);
+
+      await tray.locator("[data-upload-toggle]").click();
+      await expect(tray.locator("[data-upload-panel]")).toBeVisible();
+      await inside();
+      await expect(tray.locator('[data-upload-item="shot"]')).toContainText(
+        "phone.jpg",
+      );
+
+      release();
+      await expect(tray.locator("[data-upload-headline]")).toHaveText(
+        "Shot publicado",
+        { timeout: 20_000 },
+      );
+      await expect(
+        tray.getByRole("link", { name: "Ver na galeria" }),
+      ).toBeVisible();
+      await inside();
+    } finally {
+      release();
       await destroyAccount(owner);
     }
   });

@@ -17,7 +17,8 @@ import { openingTrim, type ClipTrim } from "./clip-trim";
  * An item moves ready, then waiting while the items before it go, then
  * compressing (a clip only), sending, and published or failed. A failed item
  * keeps everything that was set on it, and goes again from ready or failed;
- * a published one is final.
+ * a published one is final. One called back while it was being sent is
+ * cancelled: the server may have had all of it, so it is not counted as lost.
  */
 
 /** The most files one batch takes; a sentence under the picker says so. */
@@ -81,7 +82,9 @@ export type GalleryItemStatus =
   /** `progress` is the share of the body sent, 0 to 100; null once it is all there and the server is working. */
   | { phase: "sending"; progress: number | null }
   | { phase: "published"; id: string; kind: ScreenshotKind }
-  | { phase: "failed"; failure: GalleryFailure };
+  | { phase: "failed"; failure: GalleryFailure }
+  /** Called back while it was being sent; the server may still publish it. */
+  | { phase: "cancelled" };
 
 export type ClipSettings = ClipTrim & {
   /** Null until the browser has read the video's length. */
@@ -423,11 +426,19 @@ export function readPublishAnswer(
 /**
  * Which other items a refusal stands for. The hourly limit counts shots and
  * clips together, so after it nothing else in the batch would go; the clip
- * quotas refuse every clip and leave the shots free. Those items fail with
- * the same reason without being compressed or sent.
+ * quotas refuse every clip and leave the shots free. A session that ended,
+ * or a browser now on another account, refuses everything after it too, and
+ * nothing is sent on regardless: the rest must never go up under somebody
+ * else. Those items fail with the same reason without being compressed or
+ * sent.
  */
 export function refusalReach(failure: GalleryFailure): "all" | "clips" | null {
-  if (failure.code === "rate_limited") return "all";
+  if (
+    failure.code === "rate_limited" ||
+    failure.code === "unauthorized" ||
+    failure.code === "account_changed"
+  )
+    return "all";
   if (
     failure.code === "clip_quota_daily" ||
     failure.code === "clip_quota_total"

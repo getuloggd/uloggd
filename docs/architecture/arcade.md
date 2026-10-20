@@ -81,7 +81,7 @@ Not guaranteed, and said so to players, developers and staff:
   - `mfaChallengeRequired` asks a two-factor account for a code even after a passkey sign-in.
 - **The site's service worker**: `public/sw.js` passes navigation responses through with their headers intact, and never sees the game frame's requests, which are another origin's.
 - **Layouts and route groups**:
-  - The root `[lang]/layout.tsx` renders `CookieConsent`, `SiteContextMenu`, `InstallPrompt`, `ServiceWorkerManager` and `StaffProvider` on every page. `(editor)/layout.tsx` reserves `--bottom-notice`.
+  - The root `[lang]/layout.tsx` renders `CookieConsent`, `SiteContextMenu`, `InstallPrompt`, `ServiceWorkerManager`, `StaffProvider` and the gallery upload tray (`GalleryUploadTray`, shown only while uploads are queued) on every page. `(editor)/layout.tsx` reserves `--bottom-notice`.
   - Route groups already share URL prefixes (`(platform)/developers` beside `developers/(portal)`), so `(player)` pages can sit beside `(platform)` ones.
 - **Media**:
   - `OWN_MEDIA_PREFIX` is `avatars|banners|screenshots|journal|layout`, and `removeImage` silently skips other prefixes.

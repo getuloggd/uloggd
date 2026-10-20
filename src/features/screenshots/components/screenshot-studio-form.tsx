@@ -3,7 +3,7 @@
 import { ImagePlus, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CommunityScopeSelect,
   type CommunityScope,
@@ -15,12 +15,9 @@ import { useComposerDraft } from "@/features/drafts/components/use-composer-draf
 import type { ComposerDraft } from "@/features/drafts/drafts";
 import {
   canEncodeClips,
-  encodeClip,
-  isClipEncodeAbort,
   type ClipEncoderCapabilities,
 } from "@/features/media/clip-encoder/clip-encoder";
 import { clipNoEncoderText } from "@/features/media/clip-encoder/clip-encoder-text";
-import { ClipEncodeError } from "@/features/media/clip-encoder/clip-rules";
 import {
   ScreeningDialog,
   useImageScreening,
@@ -32,39 +29,49 @@ import {
   prepareImageUpload,
 } from "@/features/media/prepare-image-upload";
 import type { Visibility } from "@/features/privacy/visibility";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
-import { postWithProgress } from "@/features/settings/components/image-upload-progress";
+import { batchProgress } from "@/features/screenshots/upload/upload-progress";
+import {
+  attachGalleryBatch,
+  cancelGalleryItem,
+  detachGalleryBatch,
+  editGalleryBatch,
+  getGalleryQueue,
+  useGalleryQueue,
+} from "@/features/screenshots/upload/upload-queue";
+import {
+  handedOver,
+  queueSending,
+  underWay,
+  type QueuedSend,
+} from "@/features/screenshots/upload/upload-queue-model";
+import { useUploadClock } from "@/features/screenshots/upload/use-upload-clock";
+import { publishGalleryItems } from "@/features/screenshots/upload/upload-runner";
+import { galleryQueuedDiscardText } from "@/features/screenshots/upload/upload-text";
 import { viewerFetch } from "@/shared/api/viewer-fetch";
+import { pageViewer } from "@/shared/api/viewer-header";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-import { posterForUpload } from "./clip-trim";
 import { GalleryUploadItem } from "./gallery-upload-item";
 import {
   GALLERY_ACCEPT,
   GALLERY_BATCH_MAX,
   batchCounts,
-  clipEncodeRequest,
-  clipSignature,
   draftHeir,
   editable,
   galleryFileKind,
   galleryHref,
-  galleryUploadReducer,
   hasOwnAudience,
   landingAfterRun,
   newGalleryItem,
   publishable,
-  readPublishAnswer,
-  refusalReach,
-  type GalleryFailure,
   type GalleryItem,
   type GalleryItemEdit,
-  type GalleryUploadState,
+  type GalleryUploadAction,
 } from "./gallery-upload-model";
+import { GalleryBatchProgress } from "./gallery-upload-progress";
 import {
   batchSummary,
   galleryRefusalText,
-  gallerySendingDiscardText,
   publishLabel,
   type GalleryRefusal,
 } from "./gallery-upload-text";
@@ -79,13 +86,14 @@ export type ScreenshotDraftPayload = {
   commentsScope: CommunityScope;
 };
 
-/** The key of the item a reopened draft brings, its picture already stored. */
-const DRAFT_ITEM = "draft";
-
+/**
+ * The item a reopened draft brings, its picture already stored. Its key is
+ * its own, since the queue holds every dialog's items together.
+ */
 function draftItem(draft: ComposerDraft<ScreenshotDraftPayload>): GalleryItem {
   const from = draft.payload;
   return {
-    key: DRAFT_ITEM,
+    key: `draft-${draft.public_id}-${Date.now().toString(36)}`,
     kind: "shot",
     name: draft.title || "shot",
     file: null,
@@ -100,27 +108,6 @@ function draftItem(draft: ComposerDraft<ScreenshotDraftPayload>): GalleryItem {
     encoded: null,
     status: { phase: "ready" },
   };
-}
-
-/** The code a failed preparation or send stands for. */
-function failureOf(reason: unknown): GalleryFailure {
-  if (reason instanceof ClipEncodeError) return { code: reason.code };
-  const message = reason instanceof Error ? reason.message : "";
-  if (message === "network" || message === "timeout")
-    return { code: "network" };
-  if (
-    message === "animated_image_unsupported" ||
-    message === "transport_too_large"
-  )
-    return { code: message };
-  // The picture could not be decoded or re-encoded in this browser.
-  if (
-    message === "encode_failed" ||
-    message === "canvas_unavailable" ||
-    (reason instanceof DOMException && reason.name === "EncodingError")
-  )
-    return { code: "invalid_image" };
-  return { code: "unknown" };
 }
 
 /**
@@ -140,11 +127,15 @@ function failureOf(reason: unknown): GalleryFailure {
  * when publishing, since every change to the cut would throw an earlier
  * compression away; a failed send keeps the compressed clip for the retry.
  *
- * Publishing sends the items one after another, each showing where it is. A
+ * Publishing hands the items to the tab's upload queue (`upload-queue.ts`),
+ * which sends them one after another, each card showing where it is. A
  * failure stays on its card with the reason and a retry, and the rest carry
  * on, except where the reason stands for them too (the hourly limit, the
- * clip quotas), which fail at once rather than being compressed for nothing.
- * One item published goes to its page; several stay listed with their links.
+ * clip quotas, the session), which fail at once rather than being
+ * compressed for nothing. One item published goes to its page; several stay
+ * listed with their links. The dialog's items live in the queue as its
+ * batch, so the dialog and the tray read one state: closing the dialog
+ * leaves what was handed over going, and the tray shows it.
  */
 export function ScreenshotStudioForm({
   game,
@@ -158,14 +149,14 @@ export function ScreenshotStudioForm({
   lang: UiLang;
   onCancel: () => void;
   /**
-   * Whether anything here would be lost by closing: an item not yet
-   * published. The dialog asks before closing while it is.
+   * Whether anything here would be lost by closing: an item never handed to
+   * the queue. The dialog asks before closing while it is.
    */
   onDirtyChange?: (dirty: boolean) => void;
   /**
-   * What that question should say instead of its usual words, while an item
-   * is being sent (`gallerySendingDiscardText`): closing stops the browser's
-   * side only, and the server may still publish it. Null for the usual words.
+   * What that question should say instead of its usual words, while some of
+   * the batch is already queued (`galleryQueuedDiscardText`): only what was
+   * never sent is lost. Null for the usual words.
    */
   onDiscardTextChange?: (text: string | null) => void;
   draft?: ComposerDraft<ScreenshotDraftPayload> | null;
@@ -173,14 +164,22 @@ export function ScreenshotStudioForm({
   const t = uiText(lang);
   const router = useRouter();
   const from = draft?.payload;
-  const [state, dispatch] = useReducer(
-    galleryUploadReducer,
-    draft,
-    (initial): GalleryUploadState => ({
-      items: initial?.image_url ? [draftItem(initial)] : [],
-    }),
+  // This dialog's batch in the queue. Its first items (a reopened draft's
+  // picture) are made once; the batch is registered when the dialog opens
+  // and handed to the tray when it closes.
+  const [batchId] = useState(
+    () =>
+      `batch-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
   );
-  const { items } = state;
+  const [opening] = useState(() => ({
+    game,
+    items: draft?.image_url ? [draftItem(draft)] : [],
+  }));
+  const queue = useGalleryQueue();
+  // Ticks only while bytes go, so the batch's time left notices a stall.
+  const clock = useUploadClock(queueSending(queue));
+  const batch = queue.batches.find((one) => one.id === batchId) ?? null;
+  const items = batch?.items ?? opening.items;
   const [visibility, setVisibility] = useState<Visibility>(
     from?.visibility ?? "PUBLIC",
   );
@@ -195,28 +194,14 @@ export function ScreenshotStudioForm({
   });
   // The item the draft holds, and whether its picture is stored with it.
   const [draftKey, setDraftKey] = useState<string | null>(
-    draft?.image_url ? DRAFT_ITEM : null,
+    opening.items[0]?.key ?? null,
   );
   const [imageInDraft, setImageInDraft] = useState(Boolean(draft?.image_url));
   const [draftImageFailed, setDraftImageFailed] = useState(false);
   const [refusals, setRefusals] = useState<GalleryRefusal[]>([]);
   const [dragging, setDragging] = useState(false);
   const [encoder, setEncoder] = useState<ClipEncoderCapabilities | null>(null);
-  const [run, setRun] = useState<{ total: number; done: number } | null>(null);
-
-  // The async publishing loop reads the latest items and settings from here.
-  const itemsRef = useRef(items);
-  const settingsRef = useRef({ visibility, commentsScope });
-  const draftRef = useRef({ draft: drafts.draft, draftKey, imageInDraft });
-  // How many items are listed or about to be: a second drop before the
-  // first has rendered still counts the first.
-  const countRef = useRef(items.length);
-  const queueRef = useRef<string[]>([]);
-  const runningRef = useRef(false);
-  const finishedRef = useRef(false);
-  const publishedInRun = useRef(0);
-  const controllers = useRef(new Map<string, AbortController>());
-  const addresses = useRef(new Set<string>());
+  const run = batch?.run ?? null;
   const unmounted = useRef(false);
   const encoderAsked = useRef(false);
   // A draft with no picture in the batch waits for the first shot added,
@@ -228,34 +213,43 @@ export function ScreenshotStudioForm({
   // Files being taken in, from their arrival until the browser's check on
   // them has ended.
   const taking = useRef(false);
-  useEffect(() => {
-    itemsRef.current = items;
-    countRef.current = items.length;
-    settingsRef.current = { visibility, commentsScope };
-    draftRef.current = { draft: drafts.draft, draftKey, imageInDraft };
-  });
 
-  // Closing takes every compression and upload with it; the picked files'
-  // addresses go too.
+  /** The batch's items as they are now, for handlers between renders. */
+  function listed() {
+    return (
+      getGalleryQueue().batches.find((one) => one.id === batchId)?.items ?? []
+    );
+  }
+
+  function dispatch(action: GalleryUploadAction) {
+    editGalleryBatch(batchId, action);
+  }
+
+  // Opening registers the batch, as the page's account. Closing hands what
+  // was queued to the tray; what was only being written goes, with its
+  // files' addresses.
   useEffect(() => {
-    const running = controllers.current;
-    const made = addresses.current;
     unmounted.current = false;
+    attachGalleryBatch({
+      id: batchId,
+      game: opening.game,
+      viewer: pageViewer(),
+      items: opening.items,
+    });
     return () => {
       unmounted.current = true;
-      for (const controller of running.values()) controller.abort();
-      running.clear();
-      for (const address of made) URL.revokeObjectURL(address);
-      made.clear();
+      detachGalleryBatch(batchId);
     };
-  }, []);
+  }, [batchId, opening]);
 
   // Read through a ref, so a caller's inline function does not re-run these.
   const dirtyChange = useRef(onDirtyChange);
   useEffect(() => {
     dirtyChange.current = onDirtyChange;
   });
-  const dirty = items.some((item) => item.status.phase !== "published");
+  // Only what was never handed over is lost by closing: the queue keeps the
+  // rest going, in the tray.
+  const dirty = items.some((item) => !handedOver(item));
   useEffect(() => {
     dirtyChange.current?.(dirty);
   }, [dirty]);
@@ -265,21 +259,26 @@ export function ScreenshotStudioForm({
   useEffect(() => {
     discardTextChange.current = onDiscardTextChange;
   });
-  const sending = items.find((item) => item.status.phase === "sending");
-  const discardText = gallerySendingDiscardText(
-    lang,
-    sending?.kind ?? null,
-    items.some((item) => item !== sending && item.status.phase !== "published"),
-  );
+  const discardText =
+    dirty &&
+    items.some((item) => underWay(item) || item.status.phase === "failed")
+      ? galleryQueuedDiscardText(lang)
+      : null;
   useEffect(() => {
     discardTextChange.current?.(discardText);
   }, [discardText]);
   useEffect(() => () => discardTextChange.current?.(null), []);
 
-  // A run that has ended: one item published goes to its page.
+  // A run that has ended with the dialog open: one item published goes to
+  // its page.
+  const ran = useRef(false);
   useEffect(() => {
-    if (run || !finishedRef.current) return;
-    finishedRef.current = false;
+    if (run) {
+      ran.current = true;
+      return;
+    }
+    if (!ran.current) return;
+    ran.current = false;
     const landing = landingAfterRun(items, lang);
     if (landing) router.push(landing);
   }, [run, items, lang, router]);
@@ -349,17 +348,16 @@ export function ScreenshotStudioForm({
       candidates.push({ file, kind });
     }
     if (unmounted.current) return;
-    const room = Math.max(0, GALLERY_BATCH_MAX - countRef.current);
+    const room = Math.max(0, GALLERY_BATCH_MAX - listed().length);
     const taken = candidates.slice(0, room);
     if (candidates.length > room)
       refused.push({ reason: "full", count: candidates.length - room });
     setRefusals(refused);
     if (!taken.length) return;
-    countRef.current += taken.length;
+    // The queue owns the addresses from here, and revokes each when its
+    // item goes.
     const added = taken.map(({ file, kind }) => {
-      const address = URL.createObjectURL(file);
-      addresses.current.add(address);
-      const item = newGalleryItem(file, kind, address);
+      const item = newGalleryItem(file, kind, URL.createObjectURL(file));
       const words = draftWaits.current;
       if (!words || kind !== "shot") return item;
       draftWaits.current = null;
@@ -424,25 +422,21 @@ export function ScreenshotStudioForm({
   }, []);
 
   function remove(key: string) {
-    const item = itemsRef.current.find((candidate) => candidate.key === key);
+    const item = listed().find((candidate) => candidate.key === key);
     if (!item || item.status.phase === "sending") return;
-    controllers.current.get(key)?.abort();
-    controllers.current.delete(key);
-    queueRef.current = queueRef.current.filter((queued) => queued !== key);
-    if (addresses.current.delete(item.previewUrl))
-      URL.revokeObjectURL(item.previewUrl);
     // The draft's own picture removed: the draft stays, without it, for the
     // first shot still listed, or else the next one added. That shot is
     // saved or published with the draft as a swapped picture always was, its
     // own file going up, and publishing it clears the draft rather than
     // leaving it behind with the picture taken out here.
     if (key === draftKey) {
-      const heir = draftHeir(itemsRef.current, key);
+      const heir = draftHeir(listed(), key);
       setDraftKey(heir);
       setImageInDraft(false);
       draftWaits.current = heir ? null : {};
     }
-    dispatch({ type: "remove", key });
+    // Waiting, it leaves the queue; compressing, it is called back.
+    cancelGalleryItem(key);
   }
 
   function edit(key: string, change: GalleryItemEdit) {
@@ -457,8 +451,9 @@ export function ScreenshotStudioForm({
    * checked.
    */
   async function saveDraft() {
-    const [item] = itemsRef.current;
-    if (!item || item.kind !== "shot" || itemsRef.current.length !== 1) return;
+    const now = listed();
+    const [item] = now;
+    if (!item || item.kind !== "shot" || now.length !== 1) return;
     setDraftImageFailed(false);
     const saved = await drafts.save(
       item.description.trim().slice(0, 80) || game.name,
@@ -493,214 +488,38 @@ export function ScreenshotStudioForm({
     }
   }
 
-  /** Queues items and starts the loop if it is not already going. */
+  /**
+   * Hands items to the queue with what each goes out with: its own
+   * audience or the batch's, and the draft when it is the draft's item.
+   * Fixed now, since the dialog may be closed by the time an item goes.
+   */
   function publish(keys: string[]) {
-    const fresh = keys.filter((key) => !queueRef.current.includes(key));
-    if (!fresh.length) return;
-    dispatch({ type: "queue", keys: fresh });
-    queueRef.current.push(...fresh);
-    setRun((current) =>
-      current
-        ? { ...current, total: current.total + fresh.length }
-        : { total: fresh.length, done: 0 },
-    );
-    if (!runningRef.current) void runQueue();
-  }
-
-  async function runQueue() {
-    runningRef.current = true;
-    try {
-      while (queueRef.current.length && !unmounted.current) {
-        const key = queueRef.current.shift() as string;
-        const item = itemsRef.current.find(
-          (candidate) => candidate.key === key,
-        );
-        if (item && item.status.phase !== "published") {
-          const failure = await publishOne(item);
-          if (unmounted.current) return;
-          const reach = failure ? refusalReach(failure) : null;
-          if (failure && reach) {
-            // The same refusal would meet the rest; they fail now, with it.
-            const left = queueRef.current;
-            queueRef.current = [];
-            for (const other of left) {
-              const queued = itemsRef.current.find(
-                (candidate) => candidate.key === other,
-              );
-              if (reach === "clips" && queued?.kind !== "clip") {
-                queueRef.current.push(other);
-                continue;
-              }
-              dispatch({
-                type: "status",
-                key: other,
-                status: { phase: "failed", failure },
-              });
-              setRun((current) =>
-                current ? { ...current, done: current.done + 1 } : current,
-              );
-            }
-          }
-        }
-        setRun((current) =>
-          current ? { ...current, done: current.done + 1 } : current,
-        );
-      }
-    } finally {
-      runningRef.current = false;
-      if (!unmounted.current) {
-        finishedRef.current = true;
-        setRun(null);
-      }
-      if (publishedInRun.current > 0) requestXpRefresh();
-      publishedInRun.current = 0;
+    const now = listed();
+    const sends: Record<string, QueuedSend> = {};
+    for (const key of keys) {
+      const item = now.find((candidate) => candidate.key === key);
+      if (!item) continue;
+      sends[key] = {
+        visibility: item.visibility ?? visibility,
+        commentsScope: item.commentsScope ?? commentsScope,
+        draft:
+          drafts.draft && draftKey === key
+            ? { publicId: drafts.draft.public_id, imageInDraft }
+            : null,
+      };
     }
-  }
-
-  /** Sends one item; answers the failure, or null when it went up. */
-  async function publishOne(item: GalleryItem): Promise<GalleryFailure | null> {
-    const controller = new AbortController();
-    controllers.current.set(item.key, controller);
-    const { signal } = controller;
-    const settings = settingsRef.current;
-    const kept = draftRef.current;
-    const fromDraft = Boolean(kept.draft && kept.draftKey === item.key);
-    try {
-      const body = new FormData();
-      // The draft's item sends the draft, whose picture is already stored;
-      // a new file sent alongside still wins.
-      if (fromDraft && kept.draft) body.set("draft", kept.draft.public_id);
-      body.set("gameId", String(game.id));
-      body.set("gameSlug", game.slug);
-      body.set("description", item.description);
-      body.set("visibility", item.visibility ?? settings.visibility);
-      body.set("commentsScope", item.commentsScope ?? settings.commentsScope);
-      body.set("spoilers", String(item.spoilers));
-      body.set("sensitive", String(item.sensitive));
-      body.set("sensitiveAuto", String(item.sensitiveAuto));
-
-      if (item.kind === "clip" && item.clip && item.file) {
-        const capabilities = await canEncodeClips().catch(() => null);
-        if (signal.aborted) return null;
-        const trims = capabilities?.canEncode !== false;
-        const signature = clipSignature(item.clip, trims);
-        let encoded =
-          item.encoded?.signature === signature ? item.encoded : null;
-        if (!encoded) {
-          dispatch({
-            type: "status",
-            key: item.key,
-            status: { phase: "compressing", state: "reading", progress: 0 },
-          });
-          const result = await encodeClip(item.file, {
-            ...clipEncodeRequest(item.clip, trims),
-            signal,
-            onProgress: (progress, state) =>
-              dispatch({
-                type: "status",
-                key: item.key,
-                status: { phase: "compressing", state, progress },
-              }),
-          });
-          encoded = { result, signature, posterMs: item.clip.posterMs };
-          dispatch({ type: "encoded", key: item.key, encoded });
-        }
-        const { result } = encoded;
-        const type =
-          result.blob.type ||
-          (result.container === "webm" ? "video/webm" : "video/mp4");
-        body.set(
-          "video",
-          new File([result.blob], `clip.${result.container}`, { type }),
-        );
-        body.set(
-          "posterMs",
-          String(posterForUpload(result, encoded.posterMs, item.clip.posterMs)),
-        );
-      } else if (item.file && !(fromDraft && kept.imageInDraft)) {
-        dispatch({
-          type: "status",
-          key: item.key,
-          status: { phase: "sending", progress: 0 },
-        });
-        body.set(
-          "image",
-          await prepareImageUpload(item.file, { name: "screenshot.webp" }),
-        );
-      }
-      if (signal.aborted) return null;
-
-      dispatch({
-        type: "status",
-        key: item.key,
-        status: { phase: "sending", progress: 0 },
-      });
-      const { ok, json } = await postWithProgress(
-        "/api/screenshots",
-        body,
-        (percent) =>
-          dispatch({
-            type: "status",
-            key: item.key,
-            status: { phase: "sending", progress: percent },
-          }),
-        () =>
-          dispatch({
-            type: "status",
-            key: item.key,
-            status: { phase: "sending", progress: null },
-          }),
-        undefined,
-        signal,
-      );
-      const answer = readPublishAnswer(ok, json, item.kind);
-      if ("failure" in answer) {
-        dispatch({
-          type: "status",
-          key: item.key,
-          status: { phase: "failed", failure: answer.failure },
-        });
-        return answer.failure;
-      }
-      dispatch({
-        type: "status",
-        key: item.key,
-        status: { phase: "published", ...answer.published },
-      });
-      publishedInRun.current += 1;
-      // Publishing with the draft clears it on the server; publishing a new
-      // file leaves a draft behind, so it is cleared here.
-      if (fromDraft && !kept.imageInDraft) void drafts.clear();
-      return null;
-    } catch (reason) {
-      // Removed, or the dialog closed: nothing is left to tell.
-      if (
-        signal.aborted ||
-        isClipEncodeAbort(reason) ||
-        (reason instanceof Error && reason.message === "cancelled")
-      )
-        return null;
-      const failure = failureOf(reason);
-      dispatch({
-        type: "status",
-        key: item.key,
-        status: { phase: "failed", failure },
-      });
-      return failure;
-    } finally {
-      if (controllers.current.get(item.key) === controller)
-        controllers.current.delete(item.key);
-    }
+    publishGalleryItems(batchId, sends);
   }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    publish(publishable(itemsRef.current));
+    publish(publishable(listed()));
   }
 
   const counts = batchCounts(items);
   const waiting = publishable(items);
   const busy = run !== null;
+  const progress = batchProgress(items, queue.transfers, queue.peaks, clock);
   const published = items.filter(
     (item) => item.status.phase === "published",
   ).length;
@@ -893,6 +712,23 @@ export function ScreenshotStudioForm({
         </p>
       )}
 
+      {/* The batch at a glance once any of it was handed over, as the tray
+          shows it when the dialog closes. */}
+      {progress.total > 0 && (
+        <section
+          className="rounded-12 border border-line bg-panel p-3"
+          aria-label={tri(
+            lang,
+            "Progresso do envio",
+            "Upload progress",
+            "Progreso del envío",
+          )}
+          data-gallery-progress
+        >
+          <GalleryBatchProgress progress={progress} lang={lang} />
+        </section>
+      )}
+
       {items.length > 0 && (
         <ol className="m-0 grid list-none gap-3 p-0" data-gallery-items>
           {items.map((item, index) => (
@@ -904,6 +740,8 @@ export function ScreenshotStudioForm({
               shared={{ visibility, commentsScope }}
               several={items.length > 1}
               canTrim={canTrim}
+              transfer={queue.transfers[item.key] ?? null}
+              peak={queue.peaks[item.key] ?? 0}
               onEdit={(change) => edit(item.key, change)}
               onRemove={() => remove(item.key)}
               onRetry={() => publish([item.key])}

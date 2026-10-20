@@ -50,6 +50,11 @@ import {
 } from "@/features/auth/account-switch";
 import { accountSwitchText } from "@/features/auth/account-switch-text";
 import { addAccountPath } from "@/features/auth/add-account";
+import {
+  confirmGalleryAccountChange,
+  galleryAccountChangeFailed,
+  useGalleryAccountChangeAsks,
+} from "@/features/screenshots/upload/upload-queue";
 import { reportStaleAccount } from "@/shared/api/account-change";
 import { pageViewer } from "@/shared/api/viewer-header";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -146,6 +151,11 @@ export function useAccountSwitcher(lang: UiLang, everyAccount: EveryAccount) {
       setDialog(null);
       return;
     }
+    // Gallery uploads still to go are this account's: the session decides
+    // whose gallery they land in, so what has not started is cancelled and
+    // the one being sent is waited for, or nothing changes
+    // (`upload-queue.ts`).
+    if (!(await confirmGalleryAccountChange("switch"))) return;
     setBusy({ kind: "switch", handle: account.handle });
     setProblem(null);
     try {
@@ -160,6 +170,8 @@ export function useAccountSwitcher(lang: UiLang, everyAccount: EveryAccount) {
         ),
       );
     } catch (failure) {
+      // Still this account: the uploads' guards stand again.
+      galleryAccountChangeFailed();
       fail("switch", failureText(failure, text.switchFailed));
       setBusy(null);
     }
@@ -174,6 +186,8 @@ export function useAccountSwitcher(lang: UiLang, everyAccount: EveryAccount) {
   async function leave(account: DeviceAccount | null) {
     if (busy || everyAccount.signingOut) return;
     const leavingActive = !account || account.active;
+    if (leavingActive && !(await confirmGalleryAccountChange("signout")))
+      return;
     setBusy({ kind: "leave", handle: account?.handle ?? null });
     setProblem(null);
     try {
@@ -206,7 +220,7 @@ export function useAccountSwitcher(lang: UiLang, everyAccount: EveryAccount) {
     } catch (failure) {
       // A replica still on the previous build has no such route while a
       // deploy rolls; with no other account in the list, its sign-out route
-      // does the same thing (`leaveBySigningOut`).
+      // does the same thing (`leaveBySigningOut`), without asking again.
       if (
         leavingActive &&
         failure instanceof DeviceAccountsError &&
@@ -216,6 +230,8 @@ export function useAccountSwitcher(lang: UiLang, everyAccount: EveryAccount) {
         if (left) return;
         fail("leave", text.signOutFailed);
       } else fail("leave", failureText(failure, text.signOutFailed));
+      // Still this account: the uploads' guards stand again.
+      galleryAccountChangeFailed();
       setBusy(null);
     }
   }
@@ -375,6 +391,8 @@ export function SwitchAccountEntry({
   onNavigate?: () => void;
 }) {
   const text = accountSwitchText(lang);
+  // Gallery uploads still going make a switch ask first, over the page.
+  const asks = useGalleryAccountChangeAsks();
   if (!nested)
     return (
       <DropdownMenu.Item onSelect={() => switcher.openDialog("switch")}>
@@ -404,7 +422,7 @@ export function SwitchAccountEntry({
                 className="min-h-12 gap-2.5 py-1.5 pointer-coarse:min-h-13"
                 // Open while a switch is on its way, so a refusal is read
                 // where it was asked; the account in use just closes it.
-                closeOnClick={account.active}
+                closeOnClick={account.active || asks}
                 disabled={busy !== null}
                 aria-current={account.active || undefined}
                 onSelect={() => void switcher.switchTo(account)}
@@ -511,11 +529,14 @@ export function SignOutEntries({
   const text = accountSwitchText(lang);
   const leaving = switcher.busy?.kind === "leave";
   const pending = switcher.busy !== null || switcher.signingOutAll;
+  // The rows stay open to show their spinner, unless gallery uploads make
+  // them ask first: the question opens over the page, not under the menu.
+  const asks = useGalleryAccountChangeAsks();
   return (
     <>
       <DropdownMenu.Item
         tone="danger"
-        closeOnClick={false}
+        closeOnClick={asks}
         disabled={pending}
         onSelect={() => void switcher.leave(null)}
       >
@@ -529,7 +550,7 @@ export function SignOutEntries({
       {switcher.several && (
         <DropdownMenu.Item
           tone="danger"
-          closeOnClick={false}
+          closeOnClick={asks}
           disabled={pending}
           onSelect={() => void switcher.signOutAll()}
         >

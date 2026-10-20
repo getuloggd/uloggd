@@ -5,7 +5,6 @@ import {
   ChevronDown,
   Clapperboard,
   Image as ImageIcon,
-  LoaderCircle,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -34,6 +33,14 @@ import {
   visibilityLabel,
   type Visibility,
 } from "@/features/privacy/visibility";
+import type { GalleryTransfer } from "@/features/screenshots/upload/upload-progress";
+import {
+  cancelledText,
+  processingText,
+  publishedText,
+  sendingText,
+  waitingText,
+} from "@/features/screenshots/upload/upload-text";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { ClipTrimEditor } from "./clip-trim-editor";
@@ -46,6 +53,7 @@ import {
   type GalleryItem,
   type GalleryItemEdit,
 } from "./gallery-upload-model";
+import { GalleryItemProgress } from "./gallery-upload-progress";
 import { commentScopeShort, galleryFailureText } from "./gallery-upload-text";
 import { ShotDescriptionField, ShotSelectField } from "./screenshot-fields";
 
@@ -55,7 +63,9 @@ import { ShotDescriptionField, ShotSelectField } from "./screenshot-fields";
  * differs from the rest, and where it is on its way.
  *
  * Fields lock while the item is on its way and once it is published; a
- * failed item stays as it was, with the reason and a retry.
+ * failed item stays as it was, with the reason and a retry. While it goes,
+ * its bar runs across every phase (`GalleryItemProgress`), with the bytes
+ * and the time left the queue measures (`transfer`).
  */
 export function GalleryUploadItem({
   item,
@@ -64,6 +74,8 @@ export function GalleryUploadItem({
   shared,
   several,
   canTrim,
+  transfer = null,
+  peak = 0,
   onEdit,
   onRemove,
   onRetry,
@@ -82,6 +94,10 @@ export function GalleryUploadItem({
    */
   several: boolean;
   canTrim: boolean;
+  /** The bytes of its request while it is sent. */
+  transfer?: GalleryTransfer | null;
+  /** The most of its compressing share a clip has filled. */
+  peak?: number;
   onEdit: (edit: GalleryItemEdit) => void;
   onRemove: () => void;
   onRetry: () => void;
@@ -95,7 +111,11 @@ export function GalleryUploadItem({
   const { status } = item;
   const name = item.name;
   const fieldId = `gallery-item-${item.key}`;
-  const removable = status.phase !== "published" && status.phase !== "sending";
+  // Anything not yet sent can be taken out, a clip being compressed too.
+  const removable =
+    status.phase !== "published" &&
+    status.phase !== "sending" &&
+    status.phase !== "cancelled";
 
   return (
     <li
@@ -150,7 +170,13 @@ export function GalleryUploadItem({
           the card rather than under a clip's long editor. A published card
           keeps it at its foot, after what it became. */}
       {status.phase !== "published" && (
-        <ItemStatus item={item} lang={lang} onRetry={onRetry} />
+        <ItemStatus
+          item={item}
+          lang={lang}
+          transfer={transfer}
+          peak={peak}
+          onRetry={onRetry}
+        />
       )}
 
       {status.phase === "published" ? (
@@ -400,107 +426,52 @@ function ItemAudience({
   );
 }
 
-/** A bar for what the item is doing: a share, or a pulse while there is none. */
-function ProgressBar({
-  value,
-  label,
-}: {
-  /** 0 to 1; null while there is nothing to measure. */
-  value: number | null;
-  label: string;
-}) {
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={value === null ? undefined : Math.round(value * 100)}
-      className="h-1.5 overflow-hidden rounded-full bg-inset"
-    >
-      <span
-        className={cn(
-          "block h-full rounded-full bg-brand-bright transition-[width] duration-(--motion-quick) motion-reduce:transition-none",
-          value === null && "animate-pulse motion-reduce:animate-none",
-        )}
-        style={{ width: `${value === null ? 100 : Math.round(value * 100)}%` }}
-      />
-    </div>
-  );
-}
-
 /**
  * Where the item is on its way. The words a screen reader hears are the
- * stage, without the percentage, in a polite live region: one that changed
+ * stage, without the numbers, in a polite live region: one that changed
  * with every percent would talk over everything else.
  */
 function ItemStatus({
   item,
   lang,
+  transfer = null,
+  peak = 0,
   onRetry,
 }: {
   item: GalleryItem;
   lang: UiLang;
+  transfer?: GalleryTransfer | null;
+  peak?: number;
   onRetry: () => void;
 }) {
   const { status } = item;
   const clip = item.kind === "clip";
   const size = item.encoded?.result.blob.size;
   const done =
-    size !== undefined && status.phase !== "compressing"
+    size !== undefined && status.phase === "published"
       ? clipEncodeDoneText(lang, size)
       : null;
 
   let stage: string | null = null;
-  let shown: string | null = null;
-  let bar: number | null | undefined;
   switch (status.phase) {
     case "waiting":
-      stage = tri(lang, "Na fila", "Waiting", "En espera");
+      stage = waitingText(lang);
       break;
     case "compressing":
       stage = clipEncodeStateText(lang, status.state);
-      shown =
-        status.state === "reading" || status.state === "checking"
-          ? stage
-          : clipEncodeStateText(lang, status.state, status.progress);
-      bar =
-        status.state === "reading" || status.state === "checking"
-          ? null
-          : status.progress;
       break;
     case "sending":
-      if (status.progress === null) {
-        stage = clip
-          ? tri(
-              lang,
-              "Processando o clip",
-              "Processing the clip",
-              "Procesando el clip",
-            )
-          : tri(
-              lang,
-              "Processando o shot",
-              "Processing the shot",
-              "Procesando el shot",
-            );
-        bar = null;
-      } else {
-        stage = tri(lang, "Enviando", "Uploading", "Subiendo");
-        shown =
-          status.progress > 0
-            ? `${stage} ${Math.round(status.progress)}%`
-            : stage;
-        bar = status.progress / 100;
-      }
+      stage =
+        status.progress === null ? processingText(lang) : sendingText(lang);
       break;
     case "published":
-      stage = clip
-        ? tri(lang, "Clip publicado", "Clip posted", "Clip publicado")
-        : tri(lang, "Shot publicado", "Shot posted", "Shot publicado");
+      stage = publishedText(lang, item.kind);
       break;
     case "failed":
       stage = galleryFailureText(lang, item.kind, status.failure);
+      break;
+    case "cancelled":
+      stage = cancelledText(lang, item.kind);
       break;
     default:
       break;
@@ -537,6 +508,17 @@ function ItemStatus({
       </div>
     );
 
+  if (status.phase === "cancelled")
+    return (
+      <p
+        className="m-0 text-12 leading-relaxed text-dim"
+        data-gallery-status="cancelled"
+        role="status"
+      >
+        {stage}
+      </p>
+    );
+
   if (status.phase === "published")
     return (
       <div
@@ -564,21 +546,14 @@ function ItemStatus({
     );
 
   return (
-    <div className="grid min-w-0 gap-1.5" data-gallery-status={status.phase}>
+    <div className="grid min-w-0" data-gallery-status={status.phase}>
       {live}
-      <span
-        aria-hidden
-        className="flex min-w-0 items-center gap-1.5 text-11 text-dim tabular-nums"
-      >
-        {status.phase !== "waiting" && (
-          <LoaderCircle className="spin flex-none" size={13} aria-hidden />
-        )}
-        <span className="min-w-0 truncate">
-          {shown ?? stage}
-          {done && <span className="text-muted"> · {done}</span>}
-        </span>
-      </span>
-      {bar !== undefined && <ProgressBar value={bar} label={stage ?? ""} />}
+      <GalleryItemProgress
+        item={item}
+        transfer={transfer}
+        peak={peak}
+        lang={lang}
+      />
     </div>
   );
 }

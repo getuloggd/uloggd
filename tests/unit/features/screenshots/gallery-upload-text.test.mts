@@ -11,7 +11,6 @@ import {
   commentScopeShort,
   galleryFailureText,
   galleryRefusalText,
-  gallerySendingDiscardText,
   galleryTitle,
   publishLabel,
 } from "@/features/screenshots/components/gallery-upload-text.ts";
@@ -196,31 +195,4 @@ test("the game page's button and the dialog it opens say the same", () => {
   for (const lang of LANGS)
     assert.ok(actions.includes(`"${galleryTitle(lang)}"`), lang);
   assert.doesNotMatch(actions, /Nova captura/);
-});
-
-test("closing while an item is sent says it may still be posted, in three languages", () => {
-  for (const lang of LANGS) {
-    assert.equal(gallerySendingDiscardText(lang, null, true), null, lang);
-    const clip = gallerySendingDiscardText(lang, "clip", false) ?? "";
-    const shot = gallerySendingDiscardText(lang, "shot", false) ?? "";
-    const more = gallerySendingDiscardText(lang, "clip", true) ?? "";
-    for (const text of [clip, shot, more]) {
-      assert.ok(text.length > 40, lang);
-      assert.ok(!text.includes(EM_DASH), lang);
-      assert.doesNotMatch(text, /captura/i);
-    }
-    assert.match(clip, /clip/, lang);
-    assert.match(shot, /shot/, lang);
-    assert.notEqual(clip, shot, lang);
-    // With something still unsent, it also says that part is lost.
-    assert.ok(more.startsWith(clip) && more.length > clip.length, lang);
-  }
-  assert.equal(
-    gallerySendingDiscardText("pt-BR", "clip", false),
-    "O clip que já está sendo enviado pode ser publicado mesmo assim. Confira a sua galeria antes de enviá-lo de novo.",
-  );
-  assert.notEqual(
-    gallerySendingDiscardText("en", "shot", true),
-    gallerySendingDiscardText("es", "shot", true),
-  );
 });

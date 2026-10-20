@@ -400,6 +400,19 @@ test("the hourly limit stands for every item, the clip quotas for every clip", (
   assert.equal(refusalReach({ code: "clip_quota_total" }), "clips");
   for (const code of ["busy", "clip_codec", "network", "screening_unavailable"])
     assert.equal(refusalReach({ code }), null, code);
+  // A session that ended, or a browser now on another account: nothing
+  // after it may go, or it would go up as somebody else.
+  assert.equal(refusalReach({ code: "unauthorized" }), "all");
+  assert.equal(refusalReach({ code: "account_changed" }), "all");
+});
+
+test("an item called back mid-send is cancelled: not editable, not on its way, removable", () => {
+  const item: GalleryItem = { ...shot(), status: { phase: "cancelled" } };
+  assert.equal(editable(item), false);
+  assert.equal(inFlight(item), false);
+  assert.deepEqual(publishable([item]), []);
+  const state = run({ items: [item] }, { type: "remove", key: item.key });
+  assert.deepEqual(state.items, []);
 });
 
 test("one item published goes to its page; several stay; the gallery opens on the kind posted", () => {

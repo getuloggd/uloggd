@@ -42,6 +42,10 @@ import {
   useAccountSwitcher,
 } from "./account-switcher";
 import { listReadsSettled } from "@/features/auth/device-accounts-client";
+import {
+  confirmGalleryAccountChange,
+  galleryAccountChangeFailed,
+} from "@/features/screenshots/upload/upload-queue";
 
 export type NavigationAccount = {
   id: string;
@@ -129,6 +133,10 @@ export function useSignOut(lang: UiLang) {
   const [signingOut, setSigningOut] = useState(false);
   async function signOut() {
     if (signingOut) return false;
+    // Gallery uploads still to go are this account's: what has not started
+    // is cancelled and the one being sent is waited for, or nobody signs
+    // out (`upload-queue.ts`).
+    if (!(await confirmGalleryAccountChange("signout"))) return false;
     setSigningOut(true);
     try {
       const [pushEndpoint] = await Promise.all([
@@ -148,6 +156,8 @@ export function useSignOut(lang: UiLang) {
       window.location.replace(`/${lang}/login`);
       return true;
     } catch {
+      // Still signed in: the uploads' guards stand again.
+      galleryAccountChangeFailed();
       setSigningOut(false);
       return false;
     }

@@ -122,12 +122,14 @@ export function ImageUploadProgress({
 
 /**
  * A form post that reports how much of its body has gone, which `fetch`
- * cannot do. Resolves with the status and the parsed answer.
+ * cannot do: the share, and the bytes behind it for a caller that counts
+ * them (the gallery's upload queue says "2,1 de 6,8 MB" and the time left).
+ * Resolves with the status and the parsed answer.
  */
 export function postWithProgress(
   url: string,
   body: FormData,
-  onSent: (percent: number) => void,
+  onSent: (percent: number, loaded: number, total: number) => void,
   onUploaded: () => void,
   onPhase?: (phase: UploadPhase) => void,
   signal?: AbortSignal,
@@ -189,7 +191,7 @@ export function postWithProgress(
         100,
         Math.floor((event.loaded / event.total) * 100),
       );
-      onSent(percent);
+      onSent(percent, event.loaded, event.total);
       // Some browsers report the last chunk without a separate load event.
       if (event.loaded >= event.total) sent();
     };

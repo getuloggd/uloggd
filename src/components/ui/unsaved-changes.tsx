@@ -73,6 +73,15 @@ export function asksBeforeUnload() {
 }
 
 /**
+ * Whether the page said it is leaving on purpose, for work that asks before
+ * the tab closes on its own terms (the gallery's upload queue, which keeps
+ * going across pages and is not a guard's unsaved edit).
+ */
+export function leavingWithoutAsking() {
+  return leavingOnPurpose;
+}
+
+/**
  * Warns before leaving a screen with unsaved edits.
  *
  * In-app navigation is caught by listening for link clicks in the capture

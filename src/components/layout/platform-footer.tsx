@@ -4,6 +4,7 @@ import { FaGithub, FaXTwitter } from "react-icons/fa6";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
 import { CookieSettingsButton } from "@/features/cookies/components/cookie-settings-button";
 import { tri } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 import { getSiteConfig } from "@/shared/constants/site-config";
 import { STATUS_PAGE_URL } from "@/integrations/better-stack/status-page";
 import { Brand } from "./brand";
@@ -231,8 +232,20 @@ export function PlatformFooter({
     // link can still be scrolled clear of it. Only then: without the bar
     // the room would be an empty strip. Its sides are the page column's
     // (12px, 24px from 621px, 32px from 1024px), so the footer starts where
-    // the page above it does.
-    <footer className="platform-footer @container mt-auto overflow-hidden border-t border-line px-3 pt-10 pb-[calc(24px+env(safe-area-inset-bottom))] text-11 leading-normal text-muted sm:px-6 sm:pb-6 md:pt-12 lg:px-8 [body:has(.play-bar)_&]:pb-[calc(84px+env(safe-area-inset-bottom))]">
+    // the page above it does. The gallery's upload tray floats over the
+    // bottom edge too while it is up (up to 86px tall with its offset,
+    // gallery-upload-tray.tsx), over the play bar where that bar runs edge
+    // to edge, so the footer keeps room for one, or both stacked.
+    <footer
+      className={cn(
+        "platform-footer @container mt-auto overflow-hidden border-t border-line px-3 pt-10 pb-[calc(24px+env(safe-area-inset-bottom))] text-11 leading-normal text-muted sm:px-6 sm:pb-6 md:pt-12 lg:px-8 [body:has(.play-bar)_&]:pb-[calc(84px+env(safe-area-inset-bottom))]",
+        "[body:has([data-upload-tray])_&]:pb-[calc(100px+env(safe-area-inset-bottom))]",
+        // Both up: side by side from 901px (the tray's room, not a tie with
+        // the bar's), stacked at 900px and under.
+        "min-[901px]:[body:has(.play-bar):has([data-upload-tray])_&]:pb-[calc(100px+env(safe-area-inset-bottom))]",
+        "max-[900px]:[body:has(.play-bar):has([data-upload-tray])_&]:pb-[calc(184px+env(safe-area-inset-bottom))]",
+      )}
+    >
       <div className="grid gap-10 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:gap-16">
         <div className="flex max-w-[340px] flex-col gap-7">
           <div className="flex flex-col gap-3 text-fg">

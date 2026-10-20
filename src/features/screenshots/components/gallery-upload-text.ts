@@ -272,39 +272,3 @@ export function commentScopeShort(lang: UiLang, scope: CommentScope) {
     );
   return tri(lang, "Todos comentam", "Anyone comments", "Todos comentan");
 }
-
-/**
- * What the question before closing says while an item is being sent.
- * Closing stops only the browser's side: the server may already have the
- * item, and publish it, so a retry after reopening could post it twice.
- * Null while nothing is being sent, for the question's usual words. One item
- * goes at a time; `others` says whether anything listed is still unsent.
- */
-export function gallerySendingDiscardText(
-  lang: UiLang,
-  sending: ScreenshotKind | null,
-  others: boolean,
-) {
-  if (!sending) return null;
-  const clip = sending === "clip";
-  const first = clip
-    ? tri(
-        lang,
-        "O clip que já está sendo enviado pode ser publicado mesmo assim. Confira a sua galeria antes de enviá-lo de novo.",
-        "The clip already being uploaded may still be posted. Check your gallery before uploading it again.",
-        "El clip que ya se está subiendo puede publicarse de todos modos. Revisa tu galería antes de subirlo de nuevo.",
-      )
-    : tri(
-        lang,
-        "O shot que já está sendo enviado pode ser publicado mesmo assim. Confira a sua galeria antes de enviá-lo de novo.",
-        "The shot already being uploaded may still be posted. Check your gallery before uploading it again.",
-        "El shot que ya se está subiendo puede publicarse de todos modos. Revisa tu galería antes de subirlo de nuevo.",
-      );
-  if (!others) return first;
-  return `${first} ${tri(
-    lang,
-    "O que ainda não foi enviado vai se perder.",
-    "What has not been sent yet will be lost.",
-    "Lo que todavía no se envió se perderá.",
-  )}`;
-}

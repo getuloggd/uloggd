@@ -12,12 +12,19 @@ html[data-sidebar-resizing] .platform-shell {
 
 /* Confirmed XP feedback: a compact progress cartridge, not a generic toast.
    Gold identifies the achievement; blurple is reserved for the actual level
-   progress, matching the badge and its detail dialog. */
+   progress, matching the badge and its detail dialog. The gallery's upload
+   tray shares its corner and its layer, and a run of uploads ends with this
+   card: while the tray is up it measures how much of the bottom edge it
+   covers (--bottom-upload-tray, gallery-upload-tray.tsx) and the card sits
+   12px above that, on a phone too. */
 .xp-feedback {
   position: fixed;
   z-index: var(--layer-toast);
   right: 24px;
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  bottom: max(
+    calc(24px + env(safe-area-inset-bottom)),
+    calc(var(--bottom-upload-tray, 0px) + 12px)
+  );
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 40px;
   gap: 12px;
@@ -206,7 +213,10 @@ html[data-sidebar-resizing] .platform-shell {
   .xp-feedback,
   .xp-feedback[data-level-up] {
     right: 12px;
-    bottom: calc(90px + env(safe-area-inset-bottom));
+    bottom: max(
+      calc(90px + env(safe-area-inset-bottom)),
+      calc(var(--bottom-upload-tray, 0px) + 12px)
+    );
     width: calc(100vw - 24px);
     grid-template-columns: 40px minmax(0, 1fr) 40px;
     gap: 10px;

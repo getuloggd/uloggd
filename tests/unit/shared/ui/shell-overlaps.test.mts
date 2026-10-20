@@ -56,6 +56,42 @@ test("the footer keeps room for the play bar only while it is on screen", async 
   assert.match(component, /className="play-bar"/);
 });
 
+test("the footer keeps room for the gallery's upload tray, and for it over the play bar", async () => {
+  const footer = await read("src/components/layout/platform-footer.tsx");
+  const room = px(
+    footer,
+    /\[body:has\(\[data-upload-tray\]\)_&\]:pb-\[calc\((\d+)px\+env\(safe-area-inset-bottom\)\)\]/,
+  );
+  const stacked = px(
+    footer,
+    /max-\[900px\]:\[body:has\(\.play-bar\):has\(\[data-upload-tray\]\)_&\]:pb-\[calc\((\d+)px\+env\(safe-area-inset-bottom\)\)\]/,
+  );
+  const tray = await read(
+    "src/features/screenshots/components/gallery-upload-tray.tsx",
+  );
+  // The phone's offset, and the tray's line while it works: its padding
+  // and 44px toggle, the bar under it with its padding, and the border.
+  const bottom = px(
+    tray,
+    /"inset-x-3 bottom-\[calc\((\d+)px\+var\(--bottom-notice/,
+  );
+  assert.match(tray, /items-center gap-1 p-1\.5/);
+  assert.match(tray, /flex min-h-11 min-w-0 flex-1/);
+  assert.match(tray, /<div className="px-3\.5 pb-3">/);
+  const covered = bottom + 6 * 2 + 44 + 12 + 6 + 2;
+  assert.ok(
+    room >= covered + 12,
+    `the footer keeps ${room}px; the tray covers ${covered}px`,
+  );
+  // Over the play bar where that bar runs edge to edge.
+  const lifted = px(
+    tray,
+    /max-\[900px\]:\[body:has\(\.play-bar\)_&\]:bottom-\[calc\((\d+)px\+var/,
+  );
+  assert.ok(stacked >= lifted + covered - bottom + 12, `${stacked}px`);
+  assert.match(tray, /data-upload-tray/);
+});
+
 test("a copied link stays green under the pointer that copied it", async () => {
   // The dialog wears the skin and its answers are utilities in the
   // component. The hover's edge and fill stand down while the button says it

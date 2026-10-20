@@ -24,10 +24,9 @@ test("every XP-earning surface requests confirmed feedback", async () => {
       "src/features/lists/components/create-list-form.tsx",
       'api.post<{ data: { public_id: string } }>("/lists"',
     ],
-    [
-      "src/features/screenshots/components/screenshot-studio-form.tsx",
-      "/api/screenshots",
-    ],
+    // The gallery's uploads are published by the tab's queue, which goes on
+    // after the dialog closes; the dialog only hands its items over.
+    ["src/features/screenshots/upload/upload-runner.ts", "/api/screenshots"],
     [
       "src/features/comments/components/content-comments.tsx",
       'api.post<{ data: unknown }>("/comments"',

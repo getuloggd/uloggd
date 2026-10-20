@@ -30,6 +30,7 @@ import { getAuthSession, getAuthUser } from "@/server/auth/session";
 import { getDictionary, hasLocale, locales } from "@/shared/i18n/dictionaries";
 import { VIEWER_META } from "@/shared/api/viewer-header";
 import { AccountWatch } from "@/features/auth/components/account-watch";
+import { GalleryUploadTray } from "@/features/screenshots/components/gallery-upload-tray";
 import "@/styles/globals.css";
 import "@/features/profile/styles/profile.css";
 
@@ -261,6 +262,10 @@ export default async function LocaleLayout({
               <CookieConsent lang={lang} />
             </SiteContextMenu>
           </StaffProvider>
+          {/* Here rather than in a group's layout: the gallery's uploads go
+              on while the member walks from the site to Profile Studio or
+              the developer pages, and their tray goes with them. */}
+          <GalleryUploadTray lang={lang} />
         </TooltipProvider>
       </body>
     </html>

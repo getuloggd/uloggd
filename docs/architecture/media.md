@@ -174,15 +174,29 @@ member's shots and clips go up from the site. It opens from a game page (the
 game's "Publicar na galeria" action, `?screenshot=1`, which the search picker's
 `create=screenshot` mode links to), so the game is fixed by where it opens.
 
-| File                         | Holds                                                                                |
-| ---------------------------- | ------------------------------------------------------------------------------------ |
-| `screenshot-studio-form.tsx` | the dialog's body: picking, the batch settings, the publishing loop, the footer      |
-| `gallery-upload-item.tsx`    | one item's card: preview, description, marks, its own audience, its state            |
-| `clip-trim-editor.tsx`       | a clip's preview, timeline, cut, poster and "Remover áudio"                          |
-| `clip-frames.ts`             | stills for the filmstrip and the poster, from a hidden `<video>`                     |
-| `gallery-upload-model.ts`    | the items' state machine (a reducer), what a file becomes, the route's answers: pure |
-| `clip-trim.ts`               | the trim's arithmetic and the times' format: pure                                    |
-| `gallery-upload-text.ts`     | refusals by code and kind, counts, in pt-BR, English and Spanish                     |
+| File                          | Holds                                                                                  |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| `screenshot-studio-form.tsx`  | the dialog's body: picking, the batch settings, handing items to the queue, the footer |
+| `gallery-upload-item.tsx`     | one item's card: preview, description, marks, its own audience, its state              |
+| `gallery-upload-progress.tsx` | the bars and lines the cards and the tray share: one item's, the batch's               |
+| `gallery-upload-tray.tsx`     | the tray, the tab's leave guard and the question before an account change              |
+| `clip-trim-editor.tsx`        | a clip's preview, timeline, cut, poster and "Remover áudio"                            |
+| `clip-frames.ts`              | stills for the filmstrip and the poster, from a hidden `<video>`                       |
+| `gallery-upload-model.ts`     | the items' state machine (a reducer), what a file becomes, the route's answers: pure   |
+| `clip-trim.ts`                | the trim's arithmetic and the times' format: pure                                      |
+| `gallery-upload-text.ts`      | refusals by code and kind, counts, in pt-BR, English and Spanish                       |
+
+The queue that sends them lives beside, in `src/features/screenshots/upload/`:
+
+| File                    | Holds                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| `upload-queue-model.ts` | the queue's state machine (a reducer over the batches and their items): pure            |
+| `upload-progress.ts`    | one bar per item across its phases, the batch's sums, the rate and time-left estimator  |
+| `upload-queue.ts`       | the tab's store, its hooks, calling an item back, the account question                  |
+| `upload-runner.ts`      | the work: compressing, preparing and sending each item in turn; loaded by the dialog    |
+| `upload-text.ts`        | sizes, rates, times, stages and the tray's lines in pt-BR, English and Spanish          |
+| `use-upload-clock.ts`   | a 1 s clock that runs only while bytes go, so a stall is noticed                        |
+| `gallery-published.ts`  | `GALLERY_PUBLISHED_EVENT` and `useGalleryPublished`, for a page that shows what went up |
 
 How it works:
 
@@ -218,26 +232,25 @@ How it works:
   moving only the poster afterwards moves the uploaded `posterMs` by the same
   amount (`posterForUpload`). Removing an item or closing the dialog aborts its
   pass through the encoder's `AbortSignal`.
-- **Publishing** sends the items one after another to `POST /api/screenshots`
-  (`image` for a shot; `video`, named `.webm` or `.mp4`, and `posterMs` for a
-  clip; the game, description, visibility, comments scope and marks as the
-  route has always read them), each card showing where it is: waiting,
-  compressing (`clipEncodeStateText`, then `clipEncodeDoneText`), sending (the
-  share of the body sent, then the server's processing), published with a link,
-  or failed with the reason and a retry. A failure stays on its card and the
-  rest carry on, except where the reason stands for them too: after
-  `rate_limited` nothing else is sent, after a clip quota no other clip is
-  compressed. The probe's and the quotas' codes read in the encoder's words
-  (`clipEncodeErrorText`, with the wait and the limit when the route gives
-  `retry_after` or `limit`). A batch of one goes to the item's page
-  (`/shot/<id>` or `/clip/<id>`); a larger one stays with its links and
-  "Ver na galeria" (`/gallery?kind=shots|clips`).
-- **Closing** while an item is not yet published asks first (the composer's
+- **Publishing** hands the items to the tab's upload queue (below), which
+  sends them one after another to `POST /api/screenshots` (`image` for a
+  shot; `video`, named `.webm` or `.mp4`, and `posterMs` for a clip; the game,
+  description, visibility, comments scope and marks as the route has always
+  read them), each card showing where it is: waiting, compressing, sending,
+  the server's processing, published with a link, or failed with the reason
+  and a retry. A failure stays on its card and the rest carry on, except
+  where the reason stands for them too: after `rate_limited`, `unauthorized`
+  or `account_changed` nothing else is sent, after a clip quota no other clip
+  is compressed. The probe's and the quotas' codes read in the encoder's
+  words (`clipEncodeErrorText`, with the wait and the limit when the route
+  gives `retry_after` or `limit`). A batch of one, still open, goes to the
+  item's page (`/shot/<id>` or `/clip/<id>`); a larger one stays with its
+  links and "Ver na galeria" (`/gallery?kind=shots|clips`).
+- **Closing** while an item was never handed over asks first (the composer's
   `DiscardChangesDialog`), and `UnsavedChangesGuard` covers leaving the page.
-  While an item is being sent the question says so
-  (`gallerySendingDiscardText`, through `onDiscardTextChange`): closing aborts
-  only the browser's request, and the server may still publish it, so the
-  member checks the gallery before sending it again.
+  What was handed over is not lost by closing: it goes on, in the tray. When
+  both are in the dialog the question says so (`galleryQueuedDiscardText`,
+  through `onDiscardTextChange`).
 - **What the dialog shows is what is sent.** "Remover áudio" always reaches the
   encoder, even while the video's length is unknown (only the cut waits for
   it); where nothing encodes, a source with sound is then refused rather than
@@ -254,3 +267,152 @@ How it works:
   removed, so one removed clip never holds the other clips' filmstrips.
 - The answer's `kind` is optional (a replica on the build before clips answers
   `{ id }` alone), read as the kind sent.
+
+### The upload queue
+
+Uploads outlive the dialog (the owner's decision of 2026-10-20: "Sim, com
+bandeja"). The queue is one store per tab, in `upload-queue.ts`, a module
+outside any component, so nothing that unmounts takes it along: the dialog
+closing, a client-side navigation, a move between the site's shell, Profile
+Studio and the developer pages. It belongs to the screenshots domain, beside
+the dialog's own model, rather than to a domain of its own: it publishes to
+the gallery's route with the gallery's words and refusals, and a second
+folder would only import back and forth.
+
+- **Batches.** Each dialog is a batch in the queue, from the moment it
+  opens: its items and their edits are the queue's state, so the dialog and
+  the tray read one thing. While the dialog is open the batch is attached
+  and its cards are its view. Closing detaches it: what was only being
+  written goes (its files' blob addresses revoked), what was handed over
+  stays for the tray, and a batch the dialog already showed finished leaves
+  nothing behind. A batch the tray has finished with makes room when the
+  next one arrives.
+- **One at a time, in order.** Items go across batches in the order they
+  were queued (`pending`), one on its way (`current`). What each goes out
+  with (its audience or the batch's, and a reopened draft) is fixed when it
+  is queued (`QueuedSend`), since its dialog may be closed when its turn
+  comes. Clips are compressed only on their turn, as before.
+- **The work** is `upload-runner.ts`: the pipeline that used to live in the
+  dialog, moved rather than copied. The dialog loads it (`publishGalleryItems`)
+  and it registers itself with the store, so the locale layout's tray never
+  carries the encoder and the upload code into pages that never upload.
+  Byte counts come from `postWithProgress`, which now hands over `loaded`
+  and `total` with the share. After a run that published anything,
+  `requestXpRefresh()`.
+- **Calling an item back.** One waiting, being compressed, or (a shot) still
+  being prepared is removed: nothing of it left the browser. One whose
+  request has left (the runner reports it, `requested` in the outcome) is
+  aborted and stays as cancelled: the server may already have all of it and
+  publish it, which its line says, with "Enviar de novo".
+- **Published, live.** Each item published fires `GALLERY_PUBLISHED_EVENT`
+  on `window` (`gallery-published.ts`), with its id, kind, game and account;
+  `useGalleryPublished(listening, onPublished)` is how a page that lists the
+  member's items (their own gallery) shows it without a reload.
+
+### Progress
+
+One bar per item, across all its phases, never starting over
+(`upload-progress.ts`): a clip fills its first half while this browser
+compresses it (the encoder's own progress, a second pass filling only what
+the first left, with the peak kept so the bar never goes back) and its second
+half while it is sent; a shot is sent across the whole bar. Once every byte is
+with the server the bar has no number and pulses, "Processando no servidor".
+While bytes go, the line reads "Enviando · 2,1 de 6,8 MB · 30%" (bytes and
+percent rounded down, so neither reads as done early) and, under it, the rate
+and the time left: the rate is a moving average of the intervals between byte
+counts (spaced at least 250 ms), the time left is computed from it and eased
+toward, so one burst moves it a little, and neither is shown until the send
+has gone on 2 s over 4 samples. A stall is different: the browser sends no
+count at all while no bytes move, so the screen keeps a 1 s clock while bytes
+go (`use-upload-clock.ts`, running only then), and once nothing has been
+counted for 3 s the time left gives way to "Aguardando a conexão" in the
+item's line, the batch's and the tray's (`transferQuiet`). The count that
+ends a stall takes at most 1 s off the time shown (`COUNTED_GAP_MS`), so it
+neither drops by half nor climbs back after it. Times are coarse ("faltam
+alguns segundos" under 10 s, then by 5 s, then whole minutes). The last
+stretch is "Quase lá": 90% of the bytes sent, or 5 s left once past half.
+
+The batch, at the top of the dialog and in the tray: items published of
+total, one bar where each item counts the same, and the bytes, as "4,2 de
+9,8 MB" once every size is known (a clip's once compressed) and "4,2 MB
+enviados" until then, so a total never grows under the reader. Its time left
+is the current item's plus the rest of the bytes at the current rate, said
+only when nothing is left to compress. Its bar never moves back: an item
+being sent counts at most 98% of its share, the share the server's work
+counts until it is published.
+
+### The tray
+
+`GalleryUploadTray`, mounted once by the locale layout (`src/app/[lang]/
+layout.tsx`, inside the tooltips' provider), so every route group has it.
+It shows the batches whose dialog closed with items handed over:
+
+- **One line**, collapsed: a mark (working, done, failed), "Enviando 2 de 3",
+  "Quase lá" or "Processando no servidor", the time left, and the batch's bar.
+  Done, it says "3 itens publicados" (or the kind, for one) with "Ver na
+  galeria" and a close button; with failures, "2 de 3 publicados" and how
+  many failed.
+- **Opened**, the batch's count and bytes, that the upload continues while
+  browsing the site but stops if the tab closes, and each item with its
+  picture or poster, its name, its stage and bar, and what can be done: cancel
+  (waiting, compressing, or mid-send, which then says the server may still
+  publish it), try again, upload again, open the published item.
+- **Where**: a bar along a phone's bottom edge above the home indicator and
+  the cookie notice (`--bottom-notice`), a 360px card in the bottom right
+  corner from 621px. Over an open play session's bar where that bar runs edge
+  to edge (900px and under), and out of the way while it is opened; from
+  901px, beside it, narrowed to the room the bar leaves on its right (the
+  sidebar dragged wide leaves less than 360px around 1100 to 1180px). Over
+  Profile Studio's bottom toolbar below lg and over its canvas from lg. The
+  site footer keeps room for it as it does for the play bar. It measures how
+  much of the bottom edge it covers (`--bottom-upload-tray`, as the cookie
+  notice does), and the XP card that ends a run, in the same corner on the
+  same layer, sits above it (`navigation.css`).
+- **Motion and access**: it is never in a page as it loads (the queue is empty
+  then); it slides in (`starting:`) only when a dialog closes on it, and
+  stands still under reduced motion. Every bar is a `progressbar` with its
+  value and its words (`aria-valuetext`); a polite live region, always in the
+  page, says each item's new stage and the end, never a percentage. Nothing
+  takes focus on its own; an action that disappears under the keyboard's
+  focus (retried, sent again, cancelled, or handed to the server) passes it
+  to that item's next action, or to the tray's line. Tooltips are
+  `components/ui/tooltip`.
+
+### Leaving and the account
+
+- **The tab.** The work lives in this tab, so while anything is waiting,
+  compressing or being sent, closing or reloading the tab asks first
+  (`beforeunload`), unless the page said it is leaving on purpose
+  (`leavingWithoutAsking`). The listener exists only while the queue works,
+  as `UnsavedChangesGuard`'s does: Firefox keeps a page with one out of its
+  back/forward cache, and the tray is on every page.
+- **The account.** The session cookie decides whose gallery a request lands
+  in. A batch keeps the account its dialog opened under (`viewer`), and the
+  runner checks the page still names it before each item and again after a
+  clip's compression (a page drawn again for another account names that one
+  in every write); the route's own `account_changed` refusal of a write that
+  names another account than the session's covers the rest. "Mudar de conta",
+  "Sair" and "Sair de todas as contas" ask first while items are still to go
+  or failed (`confirmGalleryAccountChange`, the tray's question), and say what
+  happens to each: only what is waiting, compressing or being sent counts as
+  "indo para a galeria"; what has not started is cancelled; the item being
+  sent finishes first; what failed is dropped with the page. The change ends
+  in a full load, which would abort an item mid-send (the server gets part
+  of its body and publishes nothing, and the queue is gone), so a yes cancels
+  what has not started and then, while an item is being sent, keeps the
+  question up as "Terminando o envio" with that item's bar until it is
+  published or fails. The wait is bounded at 1 minute
+  (`ACCOUNT_CHANGE_WAIT_MS`); past it, or on "Mudar agora" / "Sair agora",
+  the send is called back on purpose and the change goes (one whose every
+  byte had reached the server may still be published, which the words say);
+  "Ficar nesta conta" keeps it going and the account as it is. The page then
+  loads as the new account without the browser asking again; a change that
+  fails (refused, rate limited, no network) clears that
+  (`galleryAccountChangeFailed`), so the next one asks and the tab warns
+  again. A menu row that keeps itself open for its spinner closes instead
+  when the question is coming (`useGalleryAccountChangeAsks`), so the
+  question is not under the menu. Another tab moving the browser to another
+  account (`ACCOUNT_SWITCHED_EVENT`) fails what was waiting with
+  `account_changed` before this tab follows. "Adicionar conta" is a page of
+  its own: the switch happens when the new account signs in there, and from
+  then on the route refuses this tab's writes for the old account.
