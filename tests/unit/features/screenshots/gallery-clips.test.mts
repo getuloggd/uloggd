@@ -116,17 +116,24 @@ test("a clip previews only under a pointer that hovers, and loads nothing before
   );
 });
 
-test("the viewer plays a clip in the browser's own player, and stops it", async () => {
+test("the viewer plays a clip in the site's player, and stops it", async () => {
   const lightbox = await read(
     "src/features/media/components/media-lightbox.tsx",
   );
-  const video = /<video[\s\S]*?\/>/.exec(lightbox)?.[0] ?? "";
+  const video = /<VideoPlayer\s[\s\S]*?\/>/.exec(lightbox)?.[0] ?? "";
   assert.match(video, /key=\{current\.id\}/);
   assert.match(video, /poster=\{current\.url\}/);
-  assert.match(video, /\bcontrols\b/);
-  assert.match(video, /\bplaysInline\b/);
-  assert.match(video, /preload="metadata"/);
-  assert.doesNotMatch(video, /autoPlay/);
+  assert.match(video, /durationMs=\{current\.durationMs\}/);
+  assert.match(video, /audio=\{current\.audio\}/);
+  // The player itself never autoplays, plays inline and reads only the
+  // metadata until it is played.
+  const player = await read(
+    "src/components/shared/video-player/video-player.tsx",
+  );
+  const element = /<video\s[\s\S]*?\/>/.exec(player)?.[0] ?? "";
+  assert.match(element, /\bplaysInline\b/);
+  assert.match(element, /preload="metadata"/);
+  assert.doesNotMatch(element, /autoPlay|\bloop\b|\bcontrols\b/);
   // No zoom or pan on a video, and the arrows are the player's while it has
   // the keyboard.
   assert.match(
@@ -135,7 +142,7 @@ test("the viewer plays a clip in the browser's own player, and stops it", async 
   );
   assert.match(
     lightbox,
-    /if \(event\.target instanceof HTMLVideoElement\) return;\s*if \(event\.key === "ArrowLeft"\) move\(-1\);/,
+    /if \(\s*event\.target instanceof Element &&\s*event\.target\.closest\("\[data-video-player\]"\)\s*\)\s*return;\s*if \(event\.key === "ArrowLeft"\) move\(-1\);/,
   );
   // Paused when the viewer moves on and when it closes.
   assert.equal(lightbox.match(/player\.current\?\.pause\(\);/g)?.length, 4);

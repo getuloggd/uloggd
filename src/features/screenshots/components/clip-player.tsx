@@ -2,15 +2,17 @@
 
 import Image from "next/image";
 import { Eye } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
+import { ClipFailed } from "@/components/shared/video-player/clip-failed";
 import {
-  ClipFailed,
-  clipFailure,
-} from "@/features/media/components/media-lightbox";
+  VideoPlayer,
+  type VideoPlayerHandle,
+} from "@/components/shared/video-player/video-player";
+import type { VideoFailure } from "@/components/shared/video-player/video-player-model";
 import { ShotCover, useShotReveal } from "./shot-reveal";
 import { ShotUnavailable } from "./screenshot-lightbox";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
@@ -18,8 +20,8 @@ import { cn } from "@/shared/utils/utils";
 
 /**
  * The player at the top of a clip's page: the clip in a 16:9 frame (a
- * vertical clip stands in the middle of it), on its poster, with the
- * browser's own controls. Nothing plays until the reader presses play, and
+ * vertical clip stands in the middle of it), on its poster, in the site's
+ * player (`VideoPlayer`). Nothing plays until the reader presses play, and
  * only the clip's length and first frame are read before then
  * (`preload="metadata"`); `playsInline` keeps it on the page on a phone
  * rather than taking the whole screen the moment it starts.
@@ -35,7 +37,8 @@ import { cn } from "@/shared/utils/utils";
  *
  * A video that cannot be loaded is the page's "no longer available" state;
  * one this browser cannot play says so instead, since the clip is there
- * (`clipFailure`, which the viewer asks too).
+ * (the player asks `clipFailure`, also of a video that failed before the
+ * page hydrated, and hands the answer here).
  */
 export function ClipPlayer({
   url,
@@ -43,6 +46,8 @@ export function ClipPlayer({
   width,
   height,
   container,
+  durationMs,
+  audio,
   alt,
   lang,
   spoilers = false,
@@ -55,6 +60,10 @@ export function ClipPlayer({
   height: number;
   /** The clip's container, to tell a missing file from an unplayable one. */
   container?: "webm" | "mp4" | null;
+  /** Its length, shown before the file says its own. */
+  durationMs?: number | null;
+  /** False for a clip recorded without sound. */
+  audio?: boolean | null;
   /** What the clip is, read out in its place. */
   alt: string;
   lang: UiLang;
@@ -66,27 +75,11 @@ export function ClipPlayer({
   const [own, setOwn] = useState(false);
   const revealed = scope ? scope.revealed : own;
   const setRevealed = scope ? scope.setRevealed : setOwn;
-  const [failed, setFailed] = useState<"gone" | "unplayable" | null>(null);
+  const [failed, setFailed] = useState<VideoFailure | null>(null);
   const veil = useRef<HTMLButtonElement>(null);
-  const player = useRef<HTMLVideoElement>(null);
+  const player = useRef<VideoPlayerHandle>(null);
   const veiled = spoilers && !revealed;
   const waiting = gated && !revealed;
-
-  // The player the server drew starts loading before the page hydrates, and
-  // React does not replay a media error that fired before it was listening:
-  // a shared link whose file is gone kept the browser's dead player on the
-  // poster. So the player there at mount is asked once how it went, and a
-  // failure it already had takes the same turn as one heard later. A player
-  // drawn after mount (behind a veil or the cover) is listened to from the
-  // start.
-  useEffect(() => {
-    const video = player.current;
-    if (
-      video &&
-      (video.error || video.networkState === video.NETWORK_NO_SOURCE)
-    )
-      setFailed(clipFailure(video, container));
-  }, [container]);
 
   if (failed === "gone") {
     const gone = <ShotUnavailable lang={lang} clip />;
@@ -145,20 +138,19 @@ export function ClipPlayer({
       ) : waiting ? null : failed === "unplayable" ? (
         <ClipFailed why="unplayable" lang={lang} />
       ) : (
-        <video
+        <VideoPlayer
           ref={player}
-          className="absolute inset-0 size-full object-contain"
+          className="absolute inset-0 size-full"
           src={url}
-          poster={poster ?? undefined}
-          width={width || undefined}
-          height={height || undefined}
-          controls
-          playsInline
-          preload="metadata"
-          aria-label={alt}
-          onError={(event) =>
-            setFailed(clipFailure(event.currentTarget, container))
-          }
+          poster={poster}
+          width={width}
+          height={height}
+          durationMs={durationMs}
+          audio={audio}
+          container={container}
+          label={alt}
+          lang={lang}
+          onFailure={setFailed}
         />
       )}
       {spoilers && revealed && (

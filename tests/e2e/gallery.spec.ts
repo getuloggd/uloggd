@@ -250,17 +250,23 @@ test.describe("the gallery", () => {
       viewer.getByRole("link", { name: "Abrir a página do shot" }),
     ).toHaveAttribute("href", /\/pt-BR\/shot\/[^/]+$/);
 
-    // The arrow steps to the clip: the browser's own player, on its poster,
-    // waiting to be played, and nothing to zoom.
+    // The arrow steps to the clip: the site's player, on its poster with
+    // its large play button, waiting to be played, and nothing to zoom.
     await page.keyboard.press("ArrowRight");
     const clipViewer = page.getByRole("dialog", {
       name: "Clip de E2E Game 02",
     });
     await expect(clipViewer).toBeVisible();
-    const video = clipViewer.locator(".media-lightbox-stage video");
+    const player = clipViewer.locator(
+      ".media-lightbox-stage [data-video-player]",
+    );
+    const video = player.locator("video");
     await expect(video).toHaveAttribute("poster", /\/clips\/.+\.avif$/);
     await expect(video).toHaveAttribute("src", /\/clips\/.+\.webm$/);
-    await expect(video).toHaveAttribute("controls", "");
+    await expect(video).not.toHaveAttribute("controls");
+    await expect(
+      player.getByRole("button", { name: "Reproduzir" }),
+    ).toBeVisible();
     await expect(video).toHaveAttribute("preload", "metadata");
     expect(await video.evaluate((node: HTMLVideoElement) => node.paused)).toBe(
       true,
@@ -271,6 +277,14 @@ test.describe("the gallery", () => {
     await expect(
       clipViewer.getByRole("link", { name: "Abrir a página do clip" }),
     ).toHaveAttribute("href", `/pt-BR/clip/${clip.public_id}`);
+    // With the player focused the arrows are its own: they seek the clip
+    // and leave the set where it is.
+    await player.focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(clipViewer).toBeVisible();
+    await expect(clipViewer.locator(".media-lightbox-caption")).toContainText(
+      "2 / 2",
+    );
 
     // Played, then stepped away from: it stops, and the next step wraps to
     // the shot.
@@ -302,12 +316,22 @@ test.describe("the gallery", () => {
 
     await page.goto(`/pt-BR/clip/${clip.public_id}`);
     const main = itemPage(page, "clip");
-    const video = main.locator("[data-clip-player] video");
+    const video = main.locator("[data-clip-player] [data-video-player] video");
     await expect(video).toBeVisible({ timeout: 30_000 });
     expect(await video.getAttribute("poster")).toMatch(
       new RegExp(`/${clip.poster.replace(/[.]/g, "[.]")}$`),
     );
-    await expect(video).toHaveAttribute("controls", "");
+    // The site's player, not the browser's controls: the large play button
+    // and the clip's length on the poster.
+    await expect(video).not.toHaveAttribute("controls");
+    await expect(
+      main
+        .locator("[data-clip-player]")
+        .getByRole("button", { name: "Reproduzir" }),
+    ).toBeVisible();
+    await expect(
+      main.locator("[data-clip-player] [data-clip-duration]"),
+    ).toHaveText(/0:03$/);
     await expect(video).toHaveAttribute("preload", "metadata");
     expect(await video.getAttribute("autoplay")).toBeNull();
     expect(await video.evaluate((node: HTMLVideoElement) => node.paused)).toBe(
@@ -776,7 +800,13 @@ test.describe("the gallery", () => {
     await page
       .getByRole("button", { name: "Revelar clip com spoiler" })
       .click();
-    await expect(player.locator("video")).toHaveAttribute("controls", "");
+    await expect(player.locator("[data-video-player] video")).toHaveAttribute(
+      "preload",
+      "metadata",
+    );
+    await expect(
+      player.getByRole("button", { name: "Reproduzir" }),
+    ).toBeVisible();
     await expect(page.locator(".screenshot-game + p")).toHaveText("the twist");
 
     // The sensitive one's page: its cover, and no player until it opens.

@@ -6,6 +6,7 @@ import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import Image from "next/image";
 import Link from "next/link";
 import { statusPillClass } from "@/components/ui/status-pill";
+import { VideoPlayer } from "@/components/shared/video-player/video-player";
 import { CRITICAL_REPORT_REASONS } from "@/features/moderation/report-reasons";
 import type {
   ArcadePlayContext,
@@ -23,6 +24,7 @@ import { arcadeAsciiHost } from "@/features/arcade/components/common/urls";
 import { clipDurationText } from "@/components/shared/clip-marks";
 import { targetMedia } from "@/features/moderation/moderation";
 import { getMediaUrl } from "@/features/media/media-url";
+import { clipContainer } from "@/components/shared/video-player/video-player-model";
 import { formatVerdict } from "@/features/reviews/review-rating";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { calendarDate } from "@/shared/utils/dates";
@@ -505,20 +507,39 @@ export function ReportTarget({
           ? (getMediaUrl(target.video_url) ?? null)
           : null;
       // As wide as the picture would be: at most 960px, and no wider than
-      // keeps it under the 28rem the picture is held to.
+      // keeps it under the 28rem the picture is held to. A clip's player is
+      // never under 256px, where its controls have their time and volume.
       const shown = Math.min(width, 960, Math.round((448 * width) / height));
       const image = video ? (
-        <video
+        <VideoPlayer
           src={video}
-          poster={getMediaUrl(target.image_url) ?? undefined}
-          controls
-          playsInline
-          preload="metadata"
+          poster={getMediaUrl(target.image_url) || null}
+          width={width}
+          height={height}
+          durationMs={target.duration_ms}
+          container={clipContainer(video)}
+          label={
+            game
+              ? tri(
+                  lang,
+                  `Clip de ${game}`,
+                  `Clip of ${game}`,
+                  `Clip de ${game}`,
+                )
+              : uiText(lang).clip
+          }
+          lang={lang}
+          // j and k walk the queue (`triage-keys.ts`) even once the player
+          // has the keyboard; Space, the arrows, M and F stay its own.
+          jklKeys={false}
+          // A width of its own (the column caps it): the frame around it is
+          // as wide as what it holds, and a player has no size of its own.
           style={{
-            width: `min(100%, ${shown}px)`,
+            width: `${Math.max(shown, 256)}px`,
+            maxWidth: "100%",
             aspectRatio: `${width} / ${height}`,
           }}
-          className="block h-auto rounded-8 bg-black"
+          className="block rounded-8"
           data-moderation-clip
         />
       ) : target.image_url ? (
@@ -562,6 +583,9 @@ export function ReportTarget({
               lang={lang}
               // Closing the cover hides the clip, and a hidden clip that
               // went on playing went on sounding: it stops with the cover.
+              // The video element itself, so the case stays a plain
+              // function of its target (the player follows its video's
+              // pause like any other).
               onToggle={(event) => {
                 if (event.currentTarget.open) return;
                 for (const clip of event.currentTarget.querySelectorAll(

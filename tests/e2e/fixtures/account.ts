@@ -216,6 +216,8 @@ export async function giveClip(
     sensitive?: boolean;
     spoilers?: boolean;
     durationMs?: number;
+    /** A clip recorded without sound: no audio codec. */
+    silent?: boolean;
   },
 ) {
   const key = (extension: string) =>
@@ -233,7 +235,7 @@ export async function giveClip(
              visibility,contains_spoilers,sensitive,video_url,video_container,
              video_codec,audio_codec,duration_ms,video_bytes,frame_rate)
            values($1,$2,$3,'video',$4,$5,320,180,96,54,$6,$7,$8,$9,$10,'webm',
-             'vp9','opus',$11,7955,10)
+             'vp9',$12,$11,7955,10)
            returning id,public_id`,
           [
             account.id,
@@ -247,6 +249,7 @@ export async function giveClip(
             options.sensitive ?? false,
             video,
             options.durationMs ?? 3000,
+            options.silent ? null : "opus",
           ],
         )
       ).rows[0],

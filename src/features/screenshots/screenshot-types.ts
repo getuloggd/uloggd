@@ -53,6 +53,8 @@ export type ScreenshotPreview = {
   /** A clip's video and length; null or absent on a shot. */
   video_url?: string | null;
   duration_ms?: number | null;
+  /** A clip's sound, null for a clip recorded without any. */
+  audio_codec?: ClipVideo["audio_codec"];
 };
 /**
  * One game of a gallery and how many of the gallery's captures the reader can

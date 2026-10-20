@@ -227,6 +227,10 @@ export function ScreenshotPost({
       width={shot.width}
       height={shot.height}
       container={shot.video_container ?? null}
+      durationMs={shot.duration_ms}
+      audio={
+        shot.audio_codec === undefined ? undefined : shot.audio_codec !== null
+      }
       alt={alt}
       lang={lang}
       spoilers={spoilerVeil}

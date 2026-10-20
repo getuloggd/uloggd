@@ -4,11 +4,11 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { ClipFailed } from "@/components/shared/video-player/clip-failed";
 import {
-  ClipFailed,
   clipContainer,
   clipFailure,
-} from "@/features/media/components/media-lightbox";
+} from "@/components/shared/video-player/video-player-model";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -16,7 +16,8 @@ import type { UiLang } from "@/shared/i18n/ui-text";
  * page only heard the player's error event, which React does not replay when
  * it fired before the page hydrated, so a shared link to a clip whose file
  * is gone opened on the browser's dead player; the viewer had no error state
- * at all. Both now say what the clip page says, from one classification.
+ * at all. Both now say what the clip page says, from one classification,
+ * which the site's player (`components/shared/video-player`) asks for them.
  */
 
 const read = (file: string) => readFile(path.join(process.cwd(), file), "utf8");
@@ -88,19 +89,37 @@ test("a clip that cannot play says why, in every language", () => {
 
 test("the clip's page asks its player how it went once it is live", async () => {
   const player = await read(
-    "src/features/screenshots/components/clip-player.tsx",
+    "src/components/shared/video-player/video-player.tsx",
   );
-  // The player the server drew may have failed before React listened.
+  // The video the server drew may have failed before React listened: its
+  // error is asked at once.
+  const check =
+    /useEffect\(\(\) => \{\s*const element = video\.current;\s*if \(!element\) return;\s*const report = \(\) => \{\s*const why = clipFailure\(element, container\);\s*if \(failureHandler\.current\) failureHandler\.current\(why\);\s*else setFailed\(why\);\s*\};\s*if \(element\.error\) \{\s*report\(\);\s*return;\s*\}([\s\S]*?)\}, \[container\]\);/.exec(
+      player,
+    );
+  assert.ok(check, "the player does not ask its video how it went at mount");
+  // A video just given its source says NETWORK_NO_SOURCE for a moment
+  // without having failed (the viewer's clips all read as gone): that half
+  // is asked once the browser has started choosing the source.
   assert.match(
-    player,
-    /useEffect\(\(\) => \{\s*const video = player\.current;\s*if \(\s*video &&\s*\(video\.error \|\| video\.networkState === video\.NETWORK_NO_SOURCE\)\s*\)\s*setFailed\(clipFailure\(video, container\)\);\s*\}, \[container\]\);/,
+    check[1],
+    /const later = window\.setTimeout\(\(\) => \{\s*if \(\s*element\.error \|\|\s*element\.networkState === element\.NETWORK_NO_SOURCE\s*\)\s*report\(\);\s*\}\);\s*return \(\) => window\.clearTimeout\(later\);/,
   );
   // And a failure heard later takes the same turn.
+  assert.match(player, /onError=\{\(event\) => fail\(event\.currentTarget\)\}/);
   assert.match(
     player,
-    /onError=\{\(event\) =>\s*setFailed\(clipFailure\(event\.currentTarget, container\)\)\s*\}/,
+    /function fail\(element: HTMLVideoElement\) \{\s*const why = clipFailure\(element, container\);/,
   );
-  assert.match(player, /<ClipFailed why="unplayable" lang=\{lang\} \/>/);
+  // The page takes the answer: gone is its own state, unplayable the frame's.
+  const page = await read(
+    "src/features/screenshots/components/clip-player.tsx",
+  );
+  assert.match(
+    page,
+    /<VideoPlayer[\s\S]*?container=\{container\}[\s\S]*?onFailure=\{setFailed\}/,
+  );
+  assert.match(page, /<ClipFailed why="unplayable" lang=\{lang\} \/>/);
 });
 
 test("the viewer's clip says it is gone instead of opening a dead player", async () => {
@@ -109,12 +128,13 @@ test("the viewer's clip says it is gone instead of opening a dead player", async
   );
   assert.match(
     lightbox,
-    /\{clipFailed \? \(\s*<ClipFailed why=\{clipFailed\} lang=\{lang\} \/>\s*\) : \(\s*<video/,
+    /\{clipFailed \? \(\s*<ClipFailed why=\{clipFailed\} lang=\{lang\} \/>\s*\) : \(\s*<div[^>]*>\s*<VideoPlayer/,
   );
-  const video = /<video[\s\S]*?\/>/.exec(lightbox)?.[0] ?? "";
+  const video = /<VideoPlayer\s[\s\S]*?\/>/.exec(lightbox)?.[0] ?? "";
+  assert.match(video, /container=\{clipContainer\(current\.videoUrl\)\}/);
   assert.match(
     video,
-    /onError=\{\(event\) =>\s*setFailedClip\(\{\s*id: current\.id,\s*why: clipFailure\(\s*event\.currentTarget,\s*clipContainer\(current\.videoUrl \?\? ""\),?\s*\),\s*\}\)\s*\}/,
+    /onFailure=\{\(why\) => setFailedClip\(\{ id: current\.id, why \}\)\}/,
   );
   // Only the clip that failed, by its id: the next one in the set plays.
   assert.match(

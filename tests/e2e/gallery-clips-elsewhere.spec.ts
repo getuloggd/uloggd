@@ -235,8 +235,13 @@ test.describe("clips outside the gallery", () => {
     const view = page.locator("[data-case-detail]:visible");
     await expect(view).toBeVisible({ timeout: 15_000 });
 
-    const video = view.locator("video[data-moderation-clip]");
-    await expect(video).toHaveAttribute("controls", "");
+    const clipPlayer = view.locator("[data-moderation-clip]");
+    const video = clipPlayer.locator("video");
+    // The site's player, its large play button on the poster.
+    await expect(video).not.toHaveAttribute("controls");
+    await expect(
+      clipPlayer.getByRole("button", { name: "Reproduzir" }),
+    ).toBeVisible();
     await expect(video).toHaveAttribute("preload", "metadata");
     await expect(video).toHaveAttribute(
       "src",
@@ -324,7 +329,7 @@ test.describe("clips outside the gallery", () => {
     await expect(view).toBeVisible({ timeout: 15_000 });
 
     const cover = view.locator('details[data-cover="sensitive"]');
-    const video = cover.locator("video[data-moderation-clip]");
+    const video = cover.locator("[data-moderation-clip] video");
     await expect(cover).toContainText("Conteúdo sensível");
     await expect(video).toBeHidden();
     await cover.locator("summary").click();

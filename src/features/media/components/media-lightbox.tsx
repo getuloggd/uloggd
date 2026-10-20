@@ -10,7 +10,6 @@ import {
   ChevronRight,
   ExternalLink,
   Play,
-  VideoOff,
   X,
   ZoomIn,
   ZoomOut,
@@ -33,6 +32,15 @@ import {
   type LightboxView,
   type StagePoint,
 } from "@/features/media/lightbox-view";
+import { ClipFailed } from "@/components/shared/video-player/clip-failed";
+import {
+  VideoPlayer,
+  type VideoPlayerHandle,
+} from "@/components/shared/video-player/video-player";
+import {
+  clipContainer,
+  type VideoFailure,
+} from "@/components/shared/video-player/video-player-model";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
@@ -50,11 +58,15 @@ export type LightboxItem = {
   youtubeId?: string;
   /**
    * A clip: the video played in the viewer, `url` being its poster. The
-   * browser's own player, with its controls, so nothing zooms or pans it;
-   * it waits on its poster until it is played, and stops when the viewer
-   * moves on or closes.
+   * site's player (`VideoPlayer`), so nothing zooms or pans it; it waits on
+   * its poster until it is played, and stops when the viewer moves on or
+   * closes.
    */
   videoUrl?: string;
+  /** A clip's length, shown before its file says its own. */
+  durationMs?: number | null;
+  /** False for a clip recorded without sound. */
+  audio?: boolean | null;
   /** The video's display size, so its box is the right shape before it loads. */
   width?: number;
   height?: number;
@@ -77,69 +89,17 @@ export function youtubePosterUrl(id: string) {
   return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 }
 
-/** The two formats a clip can be, as `canPlayType` asks about them. */
-const CLIP_TYPES = {
-  webm: 'video/webm; codecs="vp9"',
-  mp4: 'video/mp4; codecs="avc1.640028"',
-} as const;
-
-/** A clip's format, from its file's address (`clips/<owner>/<uuid>.webm`). */
-export function clipContainer(url: string) {
-  const extension = /\.(webm|mp4)(?:[?#]|$)/i.exec(url)?.[1]?.toLowerCase();
-  return extension === "webm" || extension === "mp4" ? extension : null;
-}
-
 /**
- * Why a clip's video would not load: its file is gone, or this browser
- * cannot play its format. A browser without the clip's codec answers like a
- * missing file; asking it which it is keeps "no longer available" for a
- * clip that really is gone. Shared by the clip's page and the viewer, so
- * both say the same thing about the same file.
+ * A clip's player at its own shape, as large as the stage allows: the whole
+ * width when that fits the height, else the whole height (`cqw` and `cqh`
+ * are the stage's). A clip whose size is not known is 16:9.
  */
-export function clipFailure(
-  video: Pick<HTMLVideoElement, "canPlayType">,
-  container: "webm" | "mp4" | null | undefined,
-): "gone" | "unplayable" {
-  const known = container ? CLIP_TYPES[container] : null;
-  return known && video.canPlayType(known) === "" ? "unplayable" : "gone";
-}
-
-/**
- * What a clip that cannot be played says in its player's place: no longer
- * available (with the clip page's mark), or not playable in this browser,
- * since the clip is there. Over the whole of its frame, in the page's
- * colours.
- */
-export function ClipFailed({
-  why,
-  lang,
-}: {
-  why: "gone" | "unplayable";
-  lang: UiLang;
-}) {
-  return (
-    <div
-      className="absolute inset-0 grid place-content-center justify-items-center gap-2 p-6 text-center text-12 text-muted"
-      data-clip-failed={why}
-    >
-      {why === "gone" && <VideoOff size={22} aria-hidden />}
-      <p className="m-0 max-w-80">
-        {why === "gone"
-          ? tri(
-              lang,
-              "Este clip não está mais disponível.",
-              "This clip is no longer available.",
-              "Este clip ya no está disponible.",
-            )
-          : tri(
-              lang,
-              "Este navegador não consegue tocar este clip. Tente em outro navegador ou atualize este.",
-              "This browser cannot play this clip. Try another browser, or update this one.",
-              "Este navegador no puede reproducir este clip. Prueba otro navegador o actualiza este.",
-            )}
-      </p>
-    </div>
-  );
+function clipBox(width?: number, height?: number) {
+  const ratio = width && height ? width / height : 16 / 9;
+  return {
+    aspectRatio: String(ratio),
+    width: `min(100cqw, calc(100cqh * ${ratio}))`,
+  };
 }
 
 /**
@@ -165,9 +125,9 @@ const overImageButtonClass = cn(
  * Shared cinematic viewer for game media, the Galeria's shots and clips,
  * covers and profile pictures.
  *
- * A clip plays in the browser's own player, keyed by the item, so a set of
- * shots and clips steps through both with the same arrows and strip; the
- * arrows step the set unless the player itself has the keyboard.
+ * A clip plays in the site's player, keyed by the item, so a set of shots
+ * and clips steps through both with the same arrows and strip; the arrows
+ * step the set unless the player itself has the keyboard.
  *
  * A picture can be looked into: a click or a tap zooms in where it lands, a
  * drag (or the wheel, or two fingers) moves around it, a pinch or Ctrl and
@@ -226,13 +186,13 @@ export function MediaLightbox({
   // The clip on screen, paused by hand when the viewer moves on or closes:
   // the dialog's closing transition keeps it mounted, and playing, for a
   // moment after it has been dismissed.
-  const player = useRef<HTMLVideoElement>(null);
+  const player = useRef<VideoPlayerHandle>(null);
   // A clip whose file would not load, by its id: its stage says so, in the
   // clip page's words, rather than opening a dead player on the poster. The
   // viewer only renders in the browser, so the player's own error is heard.
   const [failedClip, setFailedClip] = useState<{
     id: string;
-    why: "gone" | "unplayable";
+    why: VideoFailure;
   } | null>(null);
   const clipFailed =
     current?.videoUrl && failedClip?.id === current.id ? failedClip.why : null;
@@ -452,7 +412,11 @@ export function MediaLightbox({
           onKeyDown={(event) => {
             // A clip's player has the keyboard while it has focus: there
             // the arrows seek it and the space plays it, as in any player.
-            if (event.target instanceof HTMLVideoElement) return;
+            if (
+              event.target instanceof Element &&
+              event.target.closest("[data-video-player]")
+            )
+              return;
             if (event.key === "ArrowLeft") move(-1);
             else if (event.key === "ArrowRight") move(1);
             else if (!picture || event.ctrlKey || event.metaKey || event.altKey)
@@ -592,32 +556,29 @@ export function MediaLightbox({
               {/* Keyed by the item, so walking on unmounts this one (which
                   stops it) instead of handing the next clip a player that
                   is still running. No autoplay: the viewer opens on the
-                  poster, and the reader plays it. */}
+                  poster, and the reader plays it. The player is the clip's
+                  shape, as large as the stage lets it be, so its controls
+                  sit on the picture rather than along the stage's foot. */}
               {clipFailed ? (
                 <ClipFailed why={clipFailed} lang={lang} />
               ) : (
-                <video
-                  key={current.id}
-                  ref={player}
-                  className="absolute inset-0 size-full bg-transparent object-contain"
-                  src={current.videoUrl}
-                  poster={current.url}
-                  width={current.width}
-                  height={current.height}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  aria-label={current.alt ?? title}
-                  onError={(event) =>
-                    setFailedClip({
-                      id: current.id,
-                      why: clipFailure(
-                        event.currentTarget,
-                        clipContainer(current.videoUrl ?? ""),
-                      ),
-                    })
-                  }
-                />
+                <div className="absolute inset-0 grid place-items-center @container-size">
+                  <VideoPlayer
+                    key={current.id}
+                    ref={player}
+                    src={current.videoUrl}
+                    poster={current.url}
+                    width={current.width}
+                    height={current.height}
+                    durationMs={current.durationMs}
+                    audio={current.audio}
+                    container={clipContainer(current.videoUrl)}
+                    label={current.alt ?? title}
+                    lang={lang}
+                    style={clipBox(current.width, current.height)}
+                    onFailure={(why) => setFailedClip({ id: current.id, why })}
+                  />
+                </div>
               )}
             </div>
           ) : (

@@ -709,6 +709,11 @@ export function ShotsGallery({
       url: getMediaUrl(shot.image_url),
       alt: (!shot.contains_spoilers && shot.description) || name,
       videoUrl: clip ? getMediaUrl(shot.video_url) || undefined : undefined,
+      durationMs: clip ? shot.duration_ms : undefined,
+      audio:
+        clip && shot.audio_codec !== undefined
+          ? shot.audio_codec !== null
+          : undefined,
       width: shot.width,
       height: shot.height,
       href: screenshotPath(lang, shot),

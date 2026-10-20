@@ -157,6 +157,7 @@ export function ScreenshotLightbox({
             url,
             alt,
             videoUrl: video?.url,
+            durationMs: video?.durationMs,
             width,
             height,
           },

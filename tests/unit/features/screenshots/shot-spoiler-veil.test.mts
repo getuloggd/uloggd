@@ -125,7 +125,13 @@ test("a clip plays on its page from its poster, and only when asked", () => {
     video,
     /poster="https:\/\/media\.example\.com\/clips\/a\/c\.avif"/,
   );
-  assert.match(video, /\bcontrols=""/);
+  // In the site's player, named by the clip, with its own controls rather
+  // than the browser's.
+  assert.match(
+    plain,
+    /<div role="region" aria-label="Player de vídeo: Clip de Celeste"[^>]*data-video-player/,
+  );
+  assert.doesNotMatch(video, /\bcontrols\b/);
   assert.match(video, /\bplaysinline=""/i);
   assert.match(video, /preload="metadata"/);
   assert.match(video, /aria-label="Clip de Celeste"/);

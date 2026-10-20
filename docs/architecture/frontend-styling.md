@@ -970,15 +970,65 @@ fine)`) and only for a reader who has not asked for less motion (the
 - **The viewer.** It zooms a picture from the pointer (a click or a tap, a
   pinch, Ctrl and the wheel), pans by a drag, the wheel or two fingers, and
   takes + / - / 0; its maths is in `features/media/lightbox-view.ts`. A
-  clip is the browser's own player (`controls`, `playsInline`,
-  `preload="metadata"`, on its poster, no autoplay), with no zoom or pan;
-  it is keyed by the item, so stepping on unmounts it, and it is paused by
-  hand when the viewer closes. The arrows step the set unless the player
-  has the keyboard, where they seek it.
+  clip is the site's player (below), at the clip's own shape as large as
+  the stage allows (`@container-size` and `cqw`/`cqh`), so its controls sit
+  on the picture, with no zoom or pan; it is keyed by the item, so stepping
+  on unmounts it, and it is paused by hand (`VideoPlayerHandle.pause`) when
+  the viewer steps or closes. The arrows step the set unless the player
+  has the keyboard (focus inside `[data-video-player]`), where they seek
+  it.
 - **A clip's page.** The player at the top in a 16:9 frame (a vertical
-  clip stands in its middle), on the poster, with native controls, no
-  autoplay; a clip whose file is gone keeps that frame for its "no longer
-  available" state, and one the browser cannot play says that instead.
+  clip stands in its middle, on black), on the poster, no autoplay; a clip
+  whose file is gone keeps that frame for its "no longer available" state,
+  and one the browser cannot play says that instead.
+- **The player** (2026-10-19; the owner: "vamos ter nosso proprio player
+  de vídeo também, pode ser inspirado na do twitter"). Every place a clip
+  is watched (its page, the gallery's and the feed's viewer, a moderation
+  case) uses `VideoPlayer`
+  (`components/shared/video-player/video-player.tsx`), whose decisions are
+  a pure model beside it (`video-player-model.ts`: the time as `0:12 /
+0:42`, the keys, when the controls may go, the speeds, the remembered
+  volume, `clipFailure`). It is X's look on the tokens: the video in a
+  black frame on its poster; until it is first played only a round 48px
+  (64px from a 288px player) play button, the tiles' dark disc that fills
+  with the accent under the pointer, and the tiles' length pill; then the
+  controls over a black scrim at the foot: a bar of 4px growing to 6px
+  under the pointer (loaded in white, played in `bg-brand`, a round thumb,
+  the time under the pointer in a bubble), then play, the time, the volume
+  (a slider beside the mute button under a pointer that hovers; a finger
+  has the button alone), the speed menu (0.5x to 2x, the site's
+  `DropdownMenu`), picture-in-picture where the browser has it and full
+  screen. The controls go after 2.5s without movement while it plays, and
+  never while it is paused, the pointer is on them, the bar is held, the
+  menu is open or a control has the keyboard's focus; the cursor goes with
+  them in full screen. Which of them fit is a container query on the
+  player (`@container/player`): under 256px only play and full screen, the
+  time and the volume from 256px, the speed from 288px,
+  picture-in-picture from 320px, "Sem áudio" in words from 448px. Under a
+  finger the buttons and the bar are 44px targets, a tap shows or hides
+  the controls and a double tap on a side third moves 5s. The keys, with
+  the player focused: Space and K, J and L and the arrows (5s), Up and
+  Down (volume), M, F, Home and End, 0 to 9; a moderation case turns J, K
+  and L off (`jklKeys={false}`), so the queue's j and k still walk the
+  cases once the player has the keyboard. Full screen is the frame, so
+  the controls come with it, and its tooltips and menu are drawn inside it
+  then (`Tooltip`'s `container`); an iPhone gets the system's player
+  (`webkitEnterFullscreen`). Nothing autoplays or loops; the volume and
+  mute are kept in `localStorage` (`uloggd:video-volume`), sound on by
+  default. A clip without an audio track (`audio_codec` null, or what the
+  browser says once it plays) shows the volume as "Sem áudio", disabled.
+  The fades and pulses honour reduced motion (the site's switch and the
+  system's). A file that will not load is classified as gone or
+  unplayable, also when it failed before the page hydrated, and handed to
+  `onFailure` (or drawn as `ClipFailed` when nobody takes it). A new `src`
+  is a new player (the one for each file is keyed by it), so a moderation
+  case walking from clip to clip carries nothing of the last one over. The
+  player sizes nothing itself: the caller's `className` and `style` give
+  it its box, and a box that sizes to its content (the moderation case's)
+  gives it a width in pixels, since a container has no width of its own.
+  `[data-video-player]`, `[data-video-controls]`,
+  `[data-video-progress]` and `data-controls` (`idle`, `shown`, `hidden`)
+  are the specs' hooks.
 
 `FilterSelect` keeps its name ("Jogo:", "Spoilers:") on a phone, where each
 select has a row of its own. `.media-lightbox-stage`,

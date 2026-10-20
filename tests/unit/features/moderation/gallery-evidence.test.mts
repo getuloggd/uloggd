@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createElement } from "react";
+import {
+  createElement,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { VideoPlayer } from "@/components/shared/video-player/video-player";
+import { playerKeyAction } from "@/components/shared/video-player/video-player-model";
 import {
   caseTitle,
   removalForCase,
@@ -16,6 +23,7 @@ import {
   moderationActionLabel,
   reportContentLabel,
 } from "@/features/moderation/moderation";
+import { TRIAGE_KEYS } from "@/features/moderation/triage-keys";
 import type { CaseTarget } from "@/features/moderation/types";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
@@ -75,7 +83,12 @@ test("a reported clip plays where it is judged, from its poster, never by itself
   const html = render(clip());
   const video = html.match(/<video[^>]*>/)?.[0];
   assert.ok(video, "the clip is not a video");
-  assert.match(video, /\bcontrols=""/);
+  // In the site's player, named by the clip, with its own controls.
+  assert.match(
+    html,
+    /<div role="region" aria-label="Player de vídeo: Clip de Hollow Knight"[^>]*data-video-player="true"[^>]*data-moderation-clip="true"/,
+  );
+  assert.doesNotMatch(video, /\bcontrols\b/);
   assert.match(video, /preload="metadata"/);
   assert.match(video, /poster="\/test\/poster\.avif"/);
   // The target carries the key; the player reads the media address.
@@ -88,6 +101,40 @@ test("a reported clip plays where it is judged, from its poster, never by itself
   assert.match(html, />Clip</);
   assert.match(html, />0:42</);
   assert.doesNotMatch(html, /<img/);
+});
+
+/** The first element of `type` in a tree a component returned. */
+function find(node: ReactNode, type: unknown): ReactElement | null {
+  if (Array.isArray(node)) {
+    for (const one of node) {
+      const hit = find(one, type);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (!isValidElement(node)) return null;
+  if (node.type === type) return node;
+  return find((node.props as { children?: ReactNode }).children, type);
+}
+
+test("the case's player leaves the queue its keys once it has the keyboard", () => {
+  // Played, the player holds the focus; the queue's j and k must still walk
+  // the cases (`triage-keys.ts`), so the case turns the player's J, K and L
+  // off, and no key the queue answers to is the player's.
+  for (const target of [clip(), clip({ sensitive: true })]) {
+    const tree = ReportTarget({ target, reason: "SPAM", lang: "pt-BR" });
+    const player = find(tree, VideoPlayer);
+    assert.ok(player, "the clip is not in the site's player");
+    assert.equal((player.props as { jklKeys?: boolean }).jklKeys, false);
+  }
+  for (const { keys } of TRIAGE_KEYS)
+    for (const key of keys)
+      for (const pressed of key.length === 1 ? [key, key.toUpperCase()] : [key])
+        assert.equal(
+          playerKeyAction({ key: pressed }, { jklKeys: false }),
+          null,
+          `the player takes the queue's "${pressed}"`,
+        );
 });
 
 test("a covered clip waits behind the cover like a covered picture", () => {

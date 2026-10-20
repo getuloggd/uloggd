@@ -16,6 +16,10 @@ import { cn } from "@/shared/utils/utils";
  * `className` goes on the positioner, for a control that is icon-only at
  * some widths alone: a comment's "Responder" shows its word from 700px, and
  * a hint repeating a word on screen is noise (`min-[700px]:hidden`).
+ *
+ * `container` is where the hint is drawn instead of the body: an element in
+ * full screen shows only what is inside it, so a player's controls hand it
+ * their frame while it fills the screen.
  */
 export function Tooltip({
   label,
@@ -23,18 +27,20 @@ export function Tooltip({
   side = "top",
   sideOffset = 6,
   className,
+  container,
 }: {
   label: ReactNode;
   children: ReactElement;
   side?: "top" | "right" | "bottom" | "left";
   sideOffset?: number;
   className?: string;
+  container?: HTMLElement | null;
 }) {
   if (!label) return children;
   return (
     <BaseTooltip.Root>
       <BaseTooltip.Trigger render={children} />
-      <BaseTooltip.Portal>
+      <BaseTooltip.Portal container={container ?? undefined}>
         <BaseTooltip.Positioner
           className={cn("app-tooltip-positioner", className)}
           side={side}
