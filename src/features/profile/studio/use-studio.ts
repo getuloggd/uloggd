@@ -136,9 +136,22 @@ async function saveLayout(
   return data;
 }
 
-/** A stable string for comparing two documents by value. */
+/**
+ * A stable string for comparing two documents by value, whatever order each
+ * object's keys came in. The stored read (`readStudioAnswer`, and the
+ * server's) rebuilds sections with their keys in another order than
+ * `defaultLayout` writes them, so a key that followed the order took the
+ * untouched default for an edited layout: the palette lost its templates
+ * card and a new profile had something to publish.
+ */
 export function layoutKey(layout: ProfileLayout) {
-  return JSON.stringify(layout);
+  return JSON.stringify(layout, (_key, value: unknown) =>
+    value !== null && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : value,
+  );
 }
 
 export function useStudio(

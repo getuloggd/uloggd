@@ -109,6 +109,9 @@ test.describe("public content API", () => {
       };
       const byId = (items: Record<string, unknown>[], publicId: string) =>
         items.find((item) => item.public_id === publicId)!;
+      // The feed's entries are the cards' own shape, in camelCase.
+      const entryOf = (items: Record<string, unknown>[], publicId: string) =>
+        items.find((item) => item.publicId === publicId)!;
 
       // The gallery: both kinds, counted apart for the tabs.
       const base = `/api/v1/profiles/${owner.username}/screenshots`;
@@ -140,17 +143,16 @@ test.describe("public content API", () => {
       const feed = await read(
         `/api/v1/activity?kinds=screenshot&profile=${owner.id}`,
       );
-      const clipEntry = byId(feed.data, clip.public_id);
+      const clipEntry = entryOf(feed.data, clip.public_id);
       expect(clipEntry).toMatchObject({
         kind: "screenshot",
         mediaKind: "clip",
         durationMs: 12480,
       });
       expect(String(clipEntry.videoUrl)).toMatch(media);
-      expect(byId(feed.data, shot.public_id)).toMatchObject({
-        mediaKind: "shot",
-      });
-      expect(byId(feed.data, shot.public_id)).not.toHaveProperty("videoUrl");
+      const shotEntry = entryOf(feed.data, shot.public_id);
+      expect(shotEntry).toMatchObject({ mediaKind: "shot" });
+      expect(shotEntry).not.toHaveProperty("videoUrl");
       const index = await read("/api/v1/index");
       expect(byId(index.data.screenshots, clip.public_id)).toMatchObject({
         kind: "clip",
@@ -302,7 +304,39 @@ test.describe("public content API", () => {
       "/u/" + owner.username + "/year/" + new Date().getFullYear(),
       "/game/e2e-game-1",
     ]) {
-      const url = "/pt-BR" + path + "/opengraph-image";
+      // Each page's own card, at the address the page names. Next serves the
+      // cards of a route group under a hashed name (`opengraph-image-<hash>`),
+      // so the bare `/opengraph-image` beside a page answers 404, and a
+      // previewer reads the address from the page anyway. The private
+      // review's page is its owner's alone, so the owner reads its address;
+      // the card itself is asked for without an account, as a previewer does.
+      const reader = path.includes(reviews.PRIVATE.public_id)
+        ? context.request
+        : request;
+      const html = await reader.get("/pt-BR" + path);
+      expect(html.status(), path).toBe(200);
+      const declared = /<meta property="og:image" content="([^"]+)"/.exec(
+        await html.text(),
+      )?.[1];
+      expect(declared, path + " names no og:image").toBeTruthy();
+      // An absolute production address; only its path is ours to ask.
+      const named = new URL(declared!.replaceAll("&amp;", "&"));
+      // A session's page names its game's cover when the game has one, as
+      // every fixture game does, and its own card only without one
+      // (entry/[id]/page.tsx); a journey's names the game's picture, or the
+      // logo (journal/[id]/page.tsx). That is what a previewer gets there.
+      if (path.startsWith("/entry/") || path.startsWith("/journal/")) {
+        expect(named.pathname, path).toBe("/logo.jpg");
+        const cover = await request.get(named.pathname + named.search);
+        expect(cover.status(), named.pathname).toBe(200);
+        expect(cover.headers()["content-type"]).toMatch(/^image\//);
+        continue;
+      }
+      expect(
+        named.pathname.startsWith("/pt-BR" + path + "/opengraph-image"),
+        path + " names " + named.pathname,
+      ).toBe(true);
+      const url = named.pathname + named.search;
       const image = await request.get(url);
       expect(
         image.status(),

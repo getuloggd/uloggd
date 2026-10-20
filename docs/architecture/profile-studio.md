@@ -263,7 +263,12 @@ the owner's state the API answers it the same way (`readStudioAnswer` in
 `use-studio.ts`, on opening and on a reload), because that request can reach
 the old replica, whose answer still holds canvas sections: drawn as they
 came they would take the editor down, and Discard would put that published
-copy back.
+copy back. The read rebuilds objects with their keys in its own order (a
+section's `kind` comes before its `id`, which `defaultLayout` writes
+first), so the editor compares documents by value whatever that order
+(`layoutKey` sorts every object's keys): a profile that never saved opens
+as the default, with the templates card in the palette and nothing to
+publish.
 A value added at the end of an option list (a metric, a shortcut) needs
 neither: every stored document still parses, a replica that predates the
 value drops only the block that uses it, and the table's checks (0115) look

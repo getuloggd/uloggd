@@ -44,6 +44,18 @@ test.describe("the gallery", () => {
       .click({ timeout: 5_000 })
       .catch(() => {});
 
+  /**
+   * An item's page as it is drawn. Its loading skeleton is a `main` of the
+   * same class and kind, and as the page streams in, React draws it in place
+   * while the server's copy still waits in a hidden <div> (for about 150 ms
+   * on the built server), so a strict locator for the page met two and
+   * failed at once.
+   */
+  const itemPage = (page: Page, kind?: "shot" | "clip") =>
+    page.locator(
+      `main.screenshot-page${kind ? `[data-kind="${kind}"]` : ""}:not([aria-busy]):visible`,
+    );
+
   const solidPicture = {
     contentType: "image/svg+xml",
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="#6655cc"/></svg>',
@@ -289,7 +301,7 @@ test.describe("the gallery", () => {
     await serveClipMedia(page);
 
     await page.goto(`/pt-BR/clip/${clip.public_id}`);
-    const main = page.locator('main.screenshot-page[data-kind="clip"]');
+    const main = itemPage(page, "clip");
     const video = main.locator("[data-clip-player] video");
     await expect(video).toBeVisible({ timeout: 30_000 });
     expect(await video.getAttribute("poster")).toMatch(
@@ -322,17 +334,18 @@ test.describe("the gallery", () => {
     const clip = await giveClip(owner, { game: 2, description: "moving" });
     await serveClipMedia(page);
 
+    // The page of the right kind, and nothing of the loading state left
+    // beside it once it is there.
+    const loading = page.locator('main[aria-busy="true"]');
     await page.goto(`/pt-BR/shot/${clip.public_id}`);
     await expect(page).toHaveURL(new RegExp(`/pt-BR/clip/${clip.public_id}$`));
-    await expect(
-      page.locator('main.screenshot-page[data-kind="clip"]'),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(itemPage(page, "clip")).toBeVisible({ timeout: 30_000 });
+    await expect(loading).toHaveCount(0);
 
     await page.goto(`/pt-BR/clip/${shot.public_id}`);
     await expect(page).toHaveURL(new RegExp(`/pt-BR/shot/${shot.public_id}$`));
-    await expect(
-      page.locator('main.screenshot-page[data-kind="shot"]'),
-    ).toBeVisible({ timeout: 30_000 });
+    await expect(itemPage(page, "shot")).toBeVisible({ timeout: 30_000 });
+    await expect(loading).toHaveCount(0);
   });
 
   test("the old addresses move to the gallery for good, with their query", async ({
@@ -425,6 +438,9 @@ test.describe("the gallery", () => {
     await expect(page).not.toHaveURL(/page=/);
     await expect(page).toHaveURL(/sort=old/);
     await expect(page.locator(".screenshot-gallery-slot")).toHaveCount(48);
+    // A read still on its way when the page closes has no answer left to
+    // rewrite (see the last test of the build before clips).
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
   test("the gallery marks only the viewer's own like", async ({
@@ -500,13 +516,16 @@ test.describe("the gallery", () => {
     const owner = await createAccount("galdelete");
     accounts.push(owner);
     await giveScreenshot(owner, { game: 1, description: "taken down later" });
-    await giveClip(owner, { game: 2, description: "a clip taken down" });
     const context = await browser.newContext();
     await signIn(context, owner);
     const page = await context.newPage();
     await serveClipMedia(page);
 
     // In the stream, beside the same controls a review of theirs carries.
+    // The shot alone, so its card spans the row. Beside a second card it is
+    // half as wide (439px of footer at 1280), and a footer under 30rem puts
+    // these controls on a row of their own on purpose, as a phone does
+    // (content-actions.css): the clip comes after, for the gallery's tab.
     await page.goto(`/pt-BR/u/${owner.username}`);
     // Visible only: while the page is still streaming, Next keeps the next
     // chunk in a hidden <div> at the end of the body before moving it in.
@@ -553,6 +572,7 @@ test.describe("the gallery", () => {
 
     // And on the gallery, over the tile, on each tab. Two presses, like
     // every other removal: the first one only arms it.
+    await giveClip(owner, { game: 2, description: "a clip taken down" });
     for (const tab of ["", "?kind=clips"]) {
       await page.goto(`/pt-BR/gallery/${owner.username}${tab}`);
       const tile = page.locator(".screenshot-gallery-slot");
@@ -681,7 +701,7 @@ test.describe("the gallery", () => {
     // pointer in hand: revealing it moves nothing, the description comes
     // with it, and it covers again.
     await page.goto(`/pt-BR/shot/${spoiler.public_id}`);
-    const main = page.locator("main.screenshot-page");
+    const main = itemPage(page);
     const veil = main.locator('[data-veil="spoiler"]');
     await expect(veil).toContainText("Este shot contém spoilers");
     await expect(
@@ -747,7 +767,7 @@ test.describe("the gallery", () => {
     // The spoiler's page: the poster under the veil, the player once asked.
     await page.goto(`/pt-BR/clip/${spoiler.public_id}`);
     await dismissConsent(page);
-    const player = page.locator("[data-clip-player]");
+    const player = itemPage(page, "clip").locator("[data-clip-player]");
     await expect(player.locator('[data-veil="spoiler"]')).toContainText(
       "Este clip contém spoilers",
       { timeout: 30_000 },
@@ -761,11 +781,12 @@ test.describe("the gallery", () => {
 
     // The sensitive one's page: its cover, and no player until it opens.
     await page.goto(`/pt-BR/clip/${sensitive.public_id}`);
-    const cover = page.locator('details[data-cover="sensitive"]');
+    const clipPage = itemPage(page, "clip");
+    const cover = clipPage.locator('details[data-cover="sensitive"]');
     await expect(cover).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator("[data-clip-player] video")).toHaveCount(0);
+    await expect(clipPage.locator("[data-clip-player] video")).toHaveCount(0);
     await cover.locator("summary").click();
-    await expect(page.locator("[data-clip-player] video")).toBeVisible();
+    await expect(clipPage.locator("[data-clip-player] video")).toBeVisible();
   });
 
   /**
@@ -814,7 +835,7 @@ test.describe("the gallery", () => {
     ).toHaveAttribute("href", `/pt-BR/shot/${shot.public_id}`);
 
     await page.goto(`/pt-BR/shot/${shot.public_id}`);
-    const main = page.locator("main.screenshot-page");
+    const main = itemPage(page);
     await expect(
       main.getByText("Esta imagem não está mais disponível."),
     ).toBeVisible();
@@ -867,7 +888,7 @@ test.describe("the gallery", () => {
     });
 
     await page.goto(`/pt-BR/clip/${clip.public_id}`);
-    const main = page.locator('main.screenshot-page[data-kind="clip"]');
+    const main = itemPage(page, "clip");
     const gone = main.getByText("Este clip não está mais disponível.");
     await expect(gone).toBeVisible({ timeout: 30_000 });
     expect(asked).toContain("webm");
@@ -969,6 +990,11 @@ test.describe("the gallery", () => {
     await expect(tabs.getByRole("link", { name: /^Clips/ })).toHaveText(
       "Clips",
     );
+    // The page may still be reading when the test ends, and the context
+    // closing under a handler between its fetch and its rewrite disposed
+    // the answer it was reading: "Response has been disposed", after every
+    // assertion had passed.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
   /**

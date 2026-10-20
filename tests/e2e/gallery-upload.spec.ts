@@ -605,6 +605,11 @@ test.describe("gallery upload", () => {
       const shared = dialog.locator("[data-gallery-shared]");
       await shared.getByRole("combobox", { name: "Visibilidade" }).click();
       await page.getByRole("option", { name: "Privado", exact: true }).click();
+      // Closed for good before the next one opens. The menu stays in the
+      // page, hidden, and for the moment it takes to fade out its options
+      // are still there to be found: the "Público" below was the batch's,
+      // which then vanished, and the click waited on it until the timeout.
+      await expect(page.getByRole("listbox")).toHaveCount(0);
       const b = dialog.locator('[data-gallery-item="shot"]', {
         hasText: "b.jpg",
       });
