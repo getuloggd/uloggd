@@ -13,7 +13,6 @@ import {
   Clock3,
   Flag,
   Map,
-  MessageCircle,
   NotebookPen,
   Play,
   Star,
@@ -29,6 +28,7 @@ import { ActivityEntryActions } from "./activity-entry-actions";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ReportAction } from "@/features/moderation/components/report-action";
 import { LikeButton } from "@/components/shared/like-button";
+import { CommentButton } from "@/components/shared/reactions";
 import { ReviewMarkdownPreview } from "@/features/reviews/components/review-markdown-preview";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
@@ -39,10 +39,17 @@ import {
 } from "@/features/profile/components/stream-levels";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import { ScreenshotLightbox } from "@/features/screenshots/components/screenshot-lightbox";
-import { Reveal } from "@/components/ui/reveal";
 import { screenshotPath } from "@/features/screenshots/screenshot-kind";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { slugTitle } from "@/shared/utils/slug-title";
+import { cn } from "@/shared/utils/utils";
+import { streamColumns } from "@/features/activity/stream-columns";
+import {
+  streamColumnClass,
+  streamColumnsClass,
+  streamFrameClass,
+  streamGapClass,
+} from "@/features/activity/stream-classes";
 
 /**
  * A session's note and pictures. Marked as a spoiler, both wait behind one
@@ -100,6 +107,7 @@ export function ActivityStream({
   viewerId,
   display = "timeline",
   carousel,
+  tight = false,
   onEntryRemoved,
 }: {
   entries: SocialEntry[];
@@ -107,6 +115,8 @@ export function ActivityStream({
   viewerId?: string | null;
   display?: "timeline" | "archive";
   carousel?: { label: string; autoPlay?: boolean; className?: string };
+  /** Cards 10px apart, as the home's latest logs sit, rather than 12 or 16. */
+  tight?: boolean;
   /**
    * For an owner that fetched these itself, so a deleted post leaves the
    * screen.
@@ -141,6 +151,9 @@ export function ActivityStream({
         )}
       />
     );
+  // Two columns where the stream has room for them and more than one post
+  // to put there; the archive is a plain list.
+  const twoColumns = display === "timeline" && !carousel && entries.length > 1;
   const items = entries.map((entry, index) => {
     // A clip is a screenshot entry whose kind says so; a missing kind (an
     // answer from a replica on the build before clips) is a shot.
@@ -159,15 +172,31 @@ export function ActivityStream({
           : entry.publicId
             ? `/${lang}/entry/${entry.publicId}`
             : null;
+    // What the like and the comment are about, for their names.
+    const subject = {
+      kind:
+        entry.kind === "review"
+          ? "review"
+          : entry.kind === "diary"
+            ? "session"
+            : clip
+              ? "clip"
+              : "shot",
+      name: entry.game?.name ?? slugTitle(entry.gameSlug),
+    } as const;
     return (
-      // A plain wrapper now: entries are part of the feed's first paint, and
-      // a page never fades in (the owner's rule, 2026-10-14).
-      <Reveal key={`${entry.kind}-${entry.id}`} index={index}>
-        {/* Cards side by side are as tall as the taller one; what is left
-            over goes between the post and its footer, so the two footers
-            end on the same line instead of following each post's length. */}
+      // A plain wrapper: entries are part of the feed's first paint, and a
+      // page never fades in (the owner's rule, 2026-10-14). In two columns
+      // it carries the post's place in the feed, where one column puts it
+      // back (below). The card is as tall as what it holds, its footer
+      // right under the post: it was stretched to the row's taller card,
+      // with the space left over above the footer.
+      <div
+        key={`${entry.kind}-${entry.id}`}
+        style={twoColumns ? { order: index } : undefined}
+      >
         <article
-          className="activity-entry content-between"
+          className="activity-entry"
           data-kind={entry.kind}
           data-context-kind={entry.kind}
           data-context-href={detailHref ?? undefined}
@@ -468,38 +497,37 @@ export function ActivityStream({
               the text column: there it had a cover's width less room, and
               the author's controls fell to a second row. */}
           <div className="activity-entry-footer">
+            {/* The site's like and comment buttons (`reaction-classes.ts`),
+                the same pair every card and page draws, named for what they
+                are about.
+
+                The conversation, said out loud. This footer offered a like
+                and a link to read the rest, and nothing that suggested a
+                post could be replied to at all, so liking cost one click and
+                commenting cost noticing a link, leaving the page and finding
+                a box. The site had forty-three likes and six comments, which
+                is what that asymmetry predicts rather than what people want.
+
+                A count when there is one, an invitation when there is not:
+                "0 comentários" is a discouragement printed on every card. */}
             <LikeButton
               contentType={entry.kind}
               contentId={entry.id}
               count={entry.likes ?? 0}
               liked={Boolean(entry.likedByViewer)}
-              canLike={Boolean(viewerId)}
+              // A caller that does not say who is reading leaves it to the
+              // site's frame, which knows.
+              canLike={viewerId ? true : undefined}
               lang={lang}
+              subject={subject}
             />
-            {/* The conversation, said out loud. This footer offered a like and
-                a link to read the rest, and nothing that suggested a post
-                could be replied to at all, so liking cost one click and
-                commenting cost noticing a link, leaving the page and finding
-                a box. The site has forty-three likes and six comments, which
-                is what that asymmetry predicts rather than what people want.
-
-                A count when there is one, an invitation when there is not:
-                "0 comentários" is a discouragement printed on every card. */}
             {detailHref && (
-              <Link
-                className="activity-comment-link"
-                href={`${detailHref}#content-comments-title`}
-              >
-                <MessageCircle size={14} aria-hidden />
-                {entry.comments
-                  ? tri(
-                      lang,
-                      `${entry.comments} comentário${entry.comments === 1 ? "" : "s"}`,
-                      `${entry.comments} comment${entry.comments === 1 ? "" : "s"}`,
-                      `${entry.comments} comentario${entry.comments === 1 ? "" : "s"}`,
-                    )
-                  : t.comment}
-              </Link>
+              <CommentButton
+                href={detailHref}
+                count={entry.comments ?? 0}
+                subject={subject}
+                lang={lang}
+              />
             )}
             {entry.kind === "review" && (
               <Link
@@ -586,7 +614,7 @@ export function ActivityStream({
             </span>
           </div>
         </article>
-      </Reveal>
+      </div>
     );
   });
   // One request for every author in the stream, wrapped around whichever
@@ -605,10 +633,41 @@ export function ActivityStream({
         </ShelfCarousel>
       </StreamLevelProvider>
     );
+  // `.activity-stream` stays as the specs' hook; the archive's look is in
+  // reviews/styles/workspace.css.
+  const streamClass = cn("activity-stream grid", streamGapClass(tight));
+  if (!twoColumns)
+    return (
+      <StreamLevelProvider profileIds={authorIds}>
+        <div className={streamClass} data-display={display}>
+          {items}
+        </div>
+      </StreamLevelProvider>
+    );
+  // Two columns once the stream is 856px wide (stream-classes.ts), each
+  // stacking its posts at their own height (stream-columns.ts). Narrower,
+  // the columns step aside (`contents`) and `order` draws the posts in the
+  // feed's order again.
+  // The keyboard and a screen reader follow the markup, the left column's
+  // posts and then the right's, at every width: `reading-flow` would fix
+  // that in Chromium, but it does not look inside a `contents` box.
   return (
     <StreamLevelProvider profileIds={authorIds}>
-      <div className="activity-stream" data-display={display}>
-        {items}
+      <div className={streamFrameClass}>
+        <div
+          className={cn(streamClass, streamColumnsClass)}
+          data-display={display}
+        >
+          {streamColumns(entries).map((column, side) => (
+            <div
+              key={side}
+              className={streamColumnClass}
+              data-stream-column={side ? "right" : "left"}
+            >
+              {column.map((index) => items[index])}
+            </div>
+          ))}
+        </div>
       </div>
     </StreamLevelProvider>
   );

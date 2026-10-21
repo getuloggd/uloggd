@@ -6,7 +6,15 @@ import { useState } from "react";
 import { ActivityStream } from "./activity-stream";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
 
+/**
+ * A feed's first page and the pages "Carregar mais" brings after it, in one
+ * stream, so a page that arrives continues the columns the first one drew
+ * (stream-columns.ts): each post goes under the shorter column and none of
+ * the posts already there moves. Drawn as a second stream under the first,
+ * the new posts started under the taller column, below a gap.
+ */
 export function LoadMoreActivity({
+  initialEntries,
   lang,
   viewerId,
   profileId,
@@ -22,6 +30,8 @@ export function LoadMoreActivity({
   initialCursor,
   hasMore,
 }: {
+  /** The first page, which the page read. */
+  initialEntries: SocialEntry[];
   lang: UiLang;
   viewerId?: string | null;
   profileId?: string;
@@ -78,12 +88,18 @@ export function LoadMoreActivity({
     setPending(false);
   }
 
-  if (done && !extra.length) return null;
+  // A post can be on both pages when the first one was read again after a
+  // removal moved the boundary; it is drawn once.
+  const shown = new Set(
+    initialEntries.map((entry) => `${entry.kind}-${entry.id}`),
+  );
+  const entries = [
+    ...initialEntries,
+    ...extra.filter((entry) => !shown.has(`${entry.kind}-${entry.id}`)),
+  ];
   return (
     <>
-      {extra.length > 0 && (
-        <ActivityStream entries={extra} lang={lang} viewerId={viewerId} />
-      )}
+      <ActivityStream entries={entries} lang={lang} viewerId={viewerId} />
       {!done && (
         <div className="load-more-row">
           <button type="button" onClick={loadMore} disabled={pending}>

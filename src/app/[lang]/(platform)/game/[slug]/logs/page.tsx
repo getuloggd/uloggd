@@ -5,7 +5,6 @@ import { notFound, redirect } from "next/navigation";
 import { NotebookPen } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader, pageColumnClass } from "@/components/shared/page-sections";
-import { ActivityStream } from "@/features/activity/components/activity-stream";
 import { LoadMoreActivity } from "@/features/activity/components/load-more-activity";
 import { getGameBySlug } from "@/integrations/igdb/igdb";
 import { serverApi } from "@/server/api/api-server";
@@ -86,7 +85,19 @@ export default async function GameLogsPage({ params }: Props) {
           read asks for diary entries of their profile alone), never anybody
           else's or a review, which the stream's own empty state promised. */}
       {stream.length ? (
-        <ActivityStream entries={stream} lang={lang} viewerId={user.id} />
+        // The first page and the ones "Carregar mais" brings, in one stream.
+        <LoadMoreActivity
+          initialEntries={stream}
+          lang={lang}
+          viewerId={user.id}
+          profileId={user.id}
+          gameId={game.id}
+          kind="diary"
+          initialCursor={
+            entries.length ? entries[entries.length - 1].createdAt : null
+          }
+          hasMore={entries.length === 30}
+        />
       ) : (
         <EmptyState
           icon={NotebookPen}
@@ -104,17 +115,6 @@ export default async function GameLogsPage({ params }: Props) {
           )}
         />
       )}
-      <LoadMoreActivity
-        lang={lang}
-        viewerId={user.id}
-        profileId={user.id}
-        gameId={game.id}
-        kind="diary"
-        initialCursor={
-          entries.length ? entries[entries.length - 1].createdAt : null
-        }
-        hasMore={entries.length === 30}
-      />
     </main>
   );
 }

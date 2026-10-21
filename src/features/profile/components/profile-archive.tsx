@@ -171,27 +171,34 @@ export function ProfileArchive({
           )}
           data-stale={archive.stale || undefined}
         >
-          {(entries.length > 0 || (!archive.error && !archive.loading)) && (
-            <ActivityStream entries={entries} lang={lang} viewerId={viewerId} />
-          )}
-          {/* One per tab, and only once that tab's own first page is here. It
-              keeps the entries it loaded and the cursor it reached, so an
-              instance that outlived a tab switch appended the old tab's pages
-              to the new one and paged on from the old tab's cursor. */}
-          {!archive.stale && (
-            <LoadMoreActivity
-              key={type}
-              lang={lang}
-              viewerId={viewerId}
-              profileId={profileId}
-              kind={type === "all" ? undefined : type}
-              pageSize={PAGE}
-              initialCursor={
-                entries.length ? entries[entries.length - 1].createdAt : null
-              }
-              hasMore={entries.length === PAGE}
-            />
-          )}
+          {/* The pages that follow go on in the first page's columns, so
+              the first page is drawn by the same stream. One per tab, and
+              only once that tab's own first page is here. It keeps the
+              entries it loaded and the cursor it reached, so an instance
+              that outlived a tab switch appended the old tab's pages to the
+              new one and paged on from the old tab's cursor. */}
+          {(entries.length > 0 || (!archive.error && !archive.loading)) &&
+            (archive.stale ? (
+              <ActivityStream
+                entries={entries}
+                lang={lang}
+                viewerId={viewerId}
+              />
+            ) : (
+              <LoadMoreActivity
+                key={type}
+                initialEntries={entries}
+                lang={lang}
+                viewerId={viewerId}
+                profileId={profileId}
+                kind={type === "all" ? undefined : type}
+                pageSize={PAGE}
+                initialCursor={
+                  entries.length ? entries[entries.length - 1].createdAt : null
+                }
+                hasMore={entries.length === PAGE}
+              />
+            ))}
         </div>
       )}
     </>

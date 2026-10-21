@@ -15,9 +15,6 @@
   border-color: rgb(88 101 242 / 40%);
 }
 @media (max-width: 620px) {
-  .activity-stream {
-    gap: 12px;
-  }
   .activity-entry {
     grid-template-columns: 60px minmax(0, 1fr);
     gap: 12px;
