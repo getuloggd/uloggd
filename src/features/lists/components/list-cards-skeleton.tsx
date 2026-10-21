@@ -6,7 +6,10 @@ import { listPreviewFrameClass } from "./list-preview-card";
  * A shelf of preview cards, waiting: each card's frame (the picture's own,
  * `listPreviewFrameClass`, so it is the size the fan or the board lands
  * at) and the caption's lines at their heights (`CardCaptionSkeleton`): the
- * name, the facts and a line of the description.
+ * name, the facts on one line with the like and the comment at its end, at
+ * the buttons' 24px whatever the width (the card keeps its facts on one
+ * line, so no width wraps them to a second line the placeholder would not
+ * know about), and a line of the description.
  *
  * Drawn by the route's `loading.tsx` and again by the collection when a
  * filter is asked for with nothing on screen yet, so the two moments show
@@ -33,7 +36,8 @@ export function ListCardSkeleton() {
     <div className="grid min-w-0 content-start gap-1">
       <span className={cn("skeleton-block", listPreviewFrameClass)} />
       <CardCaptionSkeleton
-        facts={["w-10", "w-12", "w-6", "w-6"]}
+        facts={["w-10", "w-12"]}
+        reactions
         note={["w-[86%]"]}
       />
     </div>

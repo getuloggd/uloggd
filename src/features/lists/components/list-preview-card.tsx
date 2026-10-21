@@ -2,7 +2,7 @@ import { getMediaUrl } from "@/features/media/media-url";
 import Link from "next/link";
 import type { Visibility } from "@/features/privacy/visibility";
 import { StaffOverlay } from "@/features/moderation/components/staff-remove";
-import { Heart, MessageCircle, LayoutGrid } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 import type { ReactNode } from "react";
 import { withEmoji } from "@/shared/text/emoji";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -10,13 +10,18 @@ import { SafeImage } from "@/features/media/components/safe-image";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { cn } from "@/shared/utils/utils";
 import {
-  CardVisibilityFact,
-  cardCountClass,
+  tierColorStyle,
+  tierLabelStep,
+  tierNameClass,
+} from "@/features/tierlists/tier-board-classes";
+import {
+  CardFacts,
   cardFactClass,
-  cardFactsClass,
   cardNoteClass,
   cardTitleClass,
+  VISIBILITY_MARKS,
 } from "@/components/shared/card-caption";
+import { Reactions } from "@/components/shared/reactions";
 
 /**
  * The single way a list is previewed anywhere on the platform: a fanned stack
@@ -29,7 +34,11 @@ import {
  * wearing a word.
  *
  * Its caption is the site's one caption (`card-caption.tsx`), which the
- * gallery's shots and clips wear too.
+ * gallery's shots and clips wear too, with the site's like and comment
+ * buttons at the end of its facts. The card is a link through its picture
+ * and its name (`.list-preview-link`, whose layer covers the card); the
+ * byline and the buttons sit over that layer, beside the link rather than
+ * inside it, so nothing interactive is nested in a link.
  */
 export type ListPreviewCover = {
   url: string;
@@ -86,6 +95,11 @@ const FAN_LAYERS = ["z-5", "z-4", "z-3", "z-2", "z-1"];
 export type ListPreviewBoardRow = {
   key: string;
   color: string;
+  /**
+   * The tier's name, set in its colour block as the board sets it; an
+   * edition's categories have none, and keep a stripe of the colour.
+   */
+  label?: string;
   covers: {
     key: string;
     url: string;
@@ -95,14 +109,32 @@ export type ListPreviewBoardRow = {
   }[];
 };
 
+/** Rows a card's board draws, at most. */
+export const LIST_PREVIEW_BOARD_ROWS = 3;
+
+/** The frame's rows for one, two or three of them, literal for Tailwind. */
+const BOARD_ROW_TRACKS = ["grid-rows-1", "grid-rows-2", "grid-rows-3"];
+
 /**
  * A board in miniature, in the card's frame: a tierlist's tiers, or an
- * edition of awards, whose categories are drawn the same way. The rows
- * share the frame's height, three of them, or four when the board has four
- * (the most a preview reads, `getTierlistPreviews`), so a short board keeps
- * the rows a full one has and leaves the room under them, as a short
- * collection keeps its fan's blank slots. With no rows it shows `empty`, the
- * kind's mark, across the frame.
+ * edition of awards, whose categories are drawn the same way. Each row is
+ * the board's row at the card's scale (`tier-board-classes.ts`): a panel
+ * tinted with its colour, opening on the colour's block with the tier's
+ * name bold in it, then its first covers as tall as the row.
+ *
+ * The owner (2026-10-20): "ajeitar a preview das tierlists, ta muito
+ * pequeno isso e claramente tem espaço para preencher mais". Four rows of
+ * 21px covers, beside a 4px stripe, filled half the frame's width and left
+ * the rest bare, so the rows now share the frame between the tiers it
+ * draws, three at most: covers of about 20 by 26px in a 266px card, 32 by
+ * 43px when the board has two tiers. The reader sends up to twelve covers
+ * a tier (`getTierlistPreviews`), more than the widest card's row holds,
+ * so a row is one line of whole-size covers that runs off the frame's edge
+ * and is cut there, never wrapped or squeezed; a tier with fewer games
+ * leaves its tinted row showing after them. The block is 15% of the row
+ * (24 to 40px) for names of a letter or two, and 28% (44 to 72px) when one
+ * of the names is longer, so a card's blocks keep one width. With no rows
+ * it shows `empty`, the kind's mark, across the frame.
  *
  * An edition's winner is ringed inside its cover, over the picture: a ring
  * outside it was cut by the row, which clips the covers that do not fit,
@@ -120,23 +152,39 @@ export function ListPreviewBoard({
   /** Being made: dimmed, as a draft collection's fan is. */
   draft?: boolean;
 }) {
+  const shown = rows.slice(0, LIST_PREVIEW_BOARD_ROWS);
+  const named = shown.some((row) => row.label);
+  const wide = shown.some((row) => row.label && tierLabelStep(row.label) > 0);
   return (
     <span
       className={cn(
         listPreviewFrameClass,
-        "grid auto-rows-fr grid-rows-3 gap-1 bg-inset",
+        "grid gap-0.75 bg-inset p-1",
+        BOARD_ROW_TRACKS[Math.max(1, shown.length) - 1],
+        !named
+          ? "[--card-label:0.25rem]"
+          : wide
+            ? "[--card-label:clamp(2.75rem,28%,4.5rem)]"
+            : "[--card-label:clamp(1.5rem,15%,2.5rem)]",
         draft && "opacity-72",
       )}
       aria-hidden
     >
-      {rows.length ? (
-        rows.map((row) => (
+      {shown.length ? (
+        shown.map((row) => (
           <span
-            className="grid min-h-0 grid-cols-[4px_minmax(0,1fr)] gap-1.25"
+            className="grid min-h-0 min-w-0 grid-cols-[var(--card-label)_minmax(0,1fr)] overflow-hidden rounded-5 bg-[color-mix(in_srgb,var(--tier)_10%,var(--color-panel))] [container-type:size]"
+            style={tierColorStyle(row.color)}
             key={row.key}
           >
-            <span className="rounded-2" style={{ background: row.color }} />
-            <span className="flex min-w-0 gap-0.75 overflow-hidden">
+            <span className="flex min-w-0 items-center justify-center overflow-hidden bg-(--tier) px-0.5 text-center text-(--tier-ink)">
+              {row.label && (
+                <span className={tierNameClass(row.label, "card")}>
+                  {row.label}
+                </span>
+              )}
+            </span>
+            <span className="flex min-w-0 gap-0.5 overflow-hidden p-0.5">
               {row.covers.map((cover) => (
                 <span
                   className="relative aspect-3/4 h-full flex-none overflow-hidden rounded-2 bg-raised"
@@ -147,7 +195,7 @@ export function ListPreviewBoard({
                     fallbackSrc={cover.fallbackUrl}
                     alt=""
                     fill
-                    sizes="40px"
+                    sizes="64px"
                   />
                   {cover.winner && (
                     <span className="absolute inset-0 rounded-2 inset-ring-2 inset-ring-brand" />
@@ -174,6 +222,7 @@ export function ListPreviewCard({
   likes = 0,
   likedByViewer: mine = false,
   comments = 0,
+  canLike,
   nameLines = 1,
 }: {
   list: {
@@ -215,6 +264,11 @@ export function ListPreviewCard({
   likedByViewer?: boolean;
   comments?: number;
   /**
+   * Whether the reader may like it, where the page knows (a profile's
+   * block, from its bundle); the site's frame says otherwise.
+   */
+  canLike?: boolean;
+  /**
    * Two on the home's popular lists, as few as the name needs: the cards
    * are narrow there and the names are the point. One everywhere else.
    */
@@ -231,6 +285,8 @@ export function ListPreviewCard({
   const tierlist = list.kind === "TIERLIST";
   const mode = tierlist ? "tierlist" : ranked ? "ranked" : "collection";
   const slots = listPreviewSlots(covers);
+  const VisibilityMark = VISIBILITY_MARKS[list.visibility];
+  const href = `/${lang}/lists/${list.publicId ?? list.id}`;
   return (
     <StaffOverlay kind="LIST" id={list.id} lang={lang} authorId={list.ownerId}>
       <article
@@ -244,13 +300,14 @@ export function ListPreviewCard({
           prefetch={false}
           className="list-preview-link group/card"
           data-context-link
-          href={`/${lang}/lists/${list.publicId ?? list.id}`}
+          href={href}
         >
           {tierlist ? (
             <ListPreviewBoard
               rows={(tierRows ?? []).map((row, rowIndex) => ({
                 key: String(rowIndex),
                 color: row.color,
+                label: row.label,
                 covers: row.covers.map((cover, index) => ({
                   key: `${cover.url}-${index}`,
                   url: cover.url,
@@ -338,40 +395,69 @@ export function ListPreviewCard({
             <small>@{list.owner.username}</small>
           </Link>
         )}
-        <span className={cardFactsClass}>
+        {/* The likes and the replies are the review card's buttons at the
+            card's size, at the end of the facts (`Reactions`): liked and
+            reached from here, without opening the list first. Always shown,
+            even at zero: hiding it made the count look like it did not exist
+            rather than like nobody had liked the list yet. The heart is
+            filled only when the reader is one of them, which is the middle
+            ground between the two ways this has been wrong: filled for
+            anything with a like at all, so every popular list looked like
+            one you had liked, and then outlined come what may, so your own
+            like left no mark.
+            The facts keep one line, as a shot's do (`line`): two cards to a
+            row on a phone up to 433px, and the home's narrow cards from
+            1101px to 1330px, wrapped them to two lines (three on the
+            narrowest), a line their placeholders could not know about, so
+            the page moved 10.5px when the cards arrived. The word of who
+            sees it gives way first, down to its mark, then the count. */}
+        <CardFacts
+          reactions={
+            <Reactions
+              like={{
+                on: "list",
+                id: list.id,
+                count: likes,
+                liked: mine,
+                canLike,
+              }}
+              comments={{ href, count: comments }}
+              subject={{
+                kind: tierlist ? "tierlist" : "list",
+                name: list.name,
+              }}
+              lang={lang}
+            />
+          }
+          line
+          className="@container/facts"
+        >
           {list.draft ? (
-            <span className={cn("award-preview-draft", cardFactClass)}>
+            <span
+              className={cn("award-preview-draft flex-none", cardFactClass)}
+            >
               {tri(lang, "Rascunho", "Draft", "Borrador")}
             </span>
           ) : (
-            <CardVisibilityFact
-              visibility={list.visibility}
-              label={visibility}
-            />
+            // By the card's width rather than by what fits, so the line
+            // never cuts a word: the mark and its word from 240px (the
+            // longest word, the count and a like in the hundreds), the mark
+            // alone from 168px, under that the count alone. The word stays
+            // for a screen reader.
+            <span
+              className={cn(
+                cardFactClass,
+                "flex-none @max-[10.5rem]/facts:sr-only",
+              )}
+            >
+              <VisibilityMark size={11} aria-hidden />
+              <span className="@max-[15rem]/facts:sr-only">{visibility}</span>
+            </span>
           )}
-          <span className={cardFactClass}>
+          <span className="min-w-0 truncate">
             {list.count} {t.gamesLower}
           </span>
-          {/* Always shown, even at zero: hiding it made the count look like
-            it did not exist rather than like nobody had liked the list yet.
-            The heart is filled only when the reader is one of them, which is
-            the middle ground between the two ways this has been wrong: filled
-            for anything with a like at all, so every popular list looked like
-            one you had liked, and then outlined come what may, so your own
-            like left no mark. */}
-          {/* `list-preview-likes` stays as the specs' hook. */}
-          <span
-            className={cn("list-preview-likes", cardCountClass)}
-            data-mine={mine || undefined}
-          >
-            <Heart size={11} fill={mine ? "currentColor" : "none"} />
-            {likes.toLocaleString(lang)}
-          </span>
-          <span className={cn("list-preview-likes", cardCountClass)}>
-            <MessageCircle size={11} />
-            {comments.toLocaleString(lang)}
-          </span>
-        </span>
+        </CardFacts>
         {list.description && (
           <span className={cardNoteClass}>{withEmoji(list.description)}</span>
         )}

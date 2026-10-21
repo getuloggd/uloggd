@@ -177,23 +177,25 @@ test.describe("panels recover without a document reload", () => {
     });
     await page.goto(`/pt-BR/lists/${list.public_id}`);
     const modes = page.locator(".list-view-mode:visible");
-    const board = page.locator(".tierlist-board:not([aria-busy]):visible");
+    const board = page.locator(
+      "[data-tierlist-board]:not([aria-busy]):visible",
+    );
     const alert = page
       .getByRole("alert")
       .filter({ hasText: "Não foi possível carregar" });
-    await expect(board.locator(".tierlist-row-label").first()).toHaveText(
+    await expect(board.locator("[data-tier-name]").first()).toHaveText(
       initial.tiers[0].label,
     );
     await modes.getByRole("link", { name: "Editar", exact: true }).click();
     await expect(alert).toBeVisible();
     await expect(
-      page.locator('.tierlist-board[aria-busy="true"]:visible'),
+      page.locator('[data-tierlist-board][aria-busy="true"]:visible'),
     ).toHaveCount(0);
     editorFails = false;
     await alert.getByRole("button", { name: "Tentar de novo" }).click();
     await expect(page.locator(".tierlist-editor:visible")).toBeVisible();
     await modes.getByRole("link", { name: "Visualizar", exact: true }).click();
-    await expect(board.locator(".tierlist-row-label").first()).toHaveText(
+    await expect(board.locator("[data-tier-name]").first()).toHaveText(
       "Último salvo",
     );
     await expect(board.locator("img")).toHaveAttribute("src", /\/logo\.jpg$/);
@@ -202,7 +204,7 @@ test.describe("panels recover without a document reload", () => {
     boardFails = true;
     await modes.getByRole("link", { name: "Visualizar", exact: true }).click();
     await expect(alert).toBeVisible();
-    await expect(board.locator(".tierlist-row-label").first()).toHaveText(
+    await expect(board.locator("[data-tier-name]").first()).toHaveText(
       "Último salvo",
     );
     await expect(board.locator("img")).toHaveAttribute("src", /\/logo\.jpg$/);
@@ -211,7 +213,7 @@ test.describe("panels recover without a document reload", () => {
     boardFails = false;
     revision = 2;
     await alert.getByRole("button", { name: "Tentar de novo" }).click();
-    await expect(board.locator(".tierlist-row-label").first()).toHaveText(
+    await expect(board.locator("[data-tier-name]").first()).toHaveText(
       "Atualizado",
     );
     await expect(board.locator("img")).toHaveAttribute(
@@ -245,7 +247,7 @@ test.describe("panels recover without a document reload", () => {
     await expect(board).toHaveCount(0);
     boardFails = false;
     release();
-    await expect(board.locator(".tierlist-row-label").first()).toHaveText(
+    await expect(board.locator("[data-tier-name]").first()).toHaveText(
       "Atualizado",
     );
   });

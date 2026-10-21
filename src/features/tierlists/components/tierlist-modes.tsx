@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isListSaving, whenListSaved } from "@/features/lists/list-saves";
 import { LayoutGrid } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { useApi } from "@/shared/hooks/use-api";
@@ -12,6 +13,15 @@ import type { TierlistResponse } from "@/features/activity/content-types";
 
 type TierlistData = TierlistResponse["data"];
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+
+/**
+ * Where the board asks for its tiers on a visit: `visit` makes each visit
+ * a question of its own, and `saved` the one asked once a save that was on
+ * its way has landed, so it never joins a read sent before the save.
+ */
+export function boardTiersPath(listId: string, visit: number, saved: boolean) {
+  return `/lists/${listId}/tiers?pool=0&visit=${visit}${saved ? "&saved=1" : ""}`;
+}
 
 /**
  * A tierlist, as a board or, for its owner, as the editor.
@@ -66,9 +76,28 @@ export function TierlistModes({
       ? `/lists/${listId}/tiers?pool=1&visit=${visits.edit}`
       : null,
   );
+  // Leaving the editor sends what its autosave had not sent yet
+  // (`list-saves.ts`), and the board is asked for at once, so the answer can
+  // be the board from before that save. When one was on its way, the board
+  // is asked for again once it has landed, at an address of its own
+  // (`boardTiersPath`): asked again at the same one, the read joined the
+  // first, still on its way (`api.get` shares a read in flight), and kept
+  // the board from before the save, once in three on a phone.
+  const [savedVisit, setSavedVisit] = useState(0);
+  useEffect(() => {
+    if (editing || visits.view === 0 || !isListSaving(listId)) return;
+    const visit = visits.view;
+    let live = true;
+    void whenListSaved(listId).then(() => {
+      if (live) setSavedVisit(visit);
+    });
+    return () => {
+      live = false;
+    };
+  }, [editing, visits.view, listId]);
   const board = useApi<TierlistResponse>(
     !editing && visits.view > 0
-      ? `/lists/${listId}/tiers?pool=0&visit=${visits.view}`
+      ? boardTiersPath(listId, visits.view, savedVisit === visits.view)
       : null,
     { keepPrevious: true },
   );

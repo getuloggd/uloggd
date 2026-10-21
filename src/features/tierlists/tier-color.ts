@@ -17,41 +17,32 @@ export const TIER_COLORS = [
 /** Longest a tier label may be. Beyond a short word it stops being a tier. */
 export const TIER_LABEL_MAX = 24;
 
-/**
- * Shrinks the tier label as it gets longer so a one-letter "S" stays big and a
- * long word still fits the plate instead of overflowing or wrapping to a blur.
- * `base` scales the whole ramp for the two sizes the label renders at (board
- * vs. editor).
- */
-export function tierLabelFontSize(label: string, base = 1): number {
-  const n = label.trim().length;
-  const size =
-    n <= 2
-      ? 18
-      : n <= 4
-        ? 15
-        : n <= 7
-          ? 12
-          : n <= 12
-            ? 10
-            : n <= 18
-              ? 8.5
-              : 7.5;
-  return Math.round(size * base * 10) / 10;
+/** WCAG relative luminance of a 0-255 sRGB colour. */
+function luminance(r: number, g: number, b: number) {
+  const linear = (channel: number) => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
 
+/** The near-black ink's luminance (#0b0a0d). */
+const DARK_INK = luminance(0x0b, 0x0a, 0x0d);
+
 /**
- * Black or white for a label sitting on `hex`, by perceived luminance. Keeps a
- * yellow tier's letter readable without a per-colour lookup table.
+ * Black or white for a label sitting on `hex`: whichever has the higher
+ * contrast ratio against it. A cut on perceived brightness (Rec. 601 luma
+ * at 0.6) put white on five of the twelve presets, the green and the blue
+ * at 2.85:1, where black holds 5.1:1 to 6.9:1; by the ratio every preset
+ * takes black, at 5.1:1 or more, and a dark colour an author mixes takes
+ * white.
  */
 export function readableInk(hex: string): "#0b0a0d" | "#ffffff" {
   const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!match) return "#ffffff";
   const value = parseInt(match[1], 16);
-  const r = (value >> 16) & 255;
-  const g = (value >> 8) & 255;
-  const b = value & 255;
-  // Rec. 601 luma; 0.6 is the crossover that reads best on these swatches.
-  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luma > 0.6 ? "#0b0a0d" : "#ffffff";
+  const fill = luminance((value >> 16) & 255, (value >> 8) & 255, value & 255);
+  const onWhite = 1.05 / (fill + 0.05);
+  const onDark = (fill + 0.05) / (DARK_INK + 0.05);
+  return onDark >= onWhite ? "#0b0a0d" : "#ffffff";
 }

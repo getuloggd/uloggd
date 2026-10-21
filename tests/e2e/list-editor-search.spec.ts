@@ -142,8 +142,8 @@ test.describe("catalogue search in list editors", () => {
         .click();
     }
     await input.fill("");
-    const row = page.locator(".tierlist-edit-row").last();
-    const target = row.locator(".tierlist-edit-games");
+    const row = page.locator("[data-tier-row]").last();
+    const target = row.locator("[data-zone]");
     for (const number of [1, 2, 3]) {
       const source = page.locator(
         `[data-zone="pool"] [data-cover="${900_000 + number}"]`,

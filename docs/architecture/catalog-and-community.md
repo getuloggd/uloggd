@@ -482,6 +482,14 @@ The `community` job projects the result into `catalog.community_signals` so the
 catalog database can rank without crossing databases. `GET /api/v1/games/stats`
 and `/api/v1/games/ratings` serve the numbers.
 
+A list's statistics (a tierlist's "Você vs. a comunidade", 2026-10-20) place
+each game by the plain average from `/api/v1/games/ratings`, the number a game
+page shows, with how many people it is of; a game with no rating here is left
+out of the plot and counted, never placed at zero. IGDB's ratings would have
+covered more games, and are not stored or shown, by the rule above. What the
+games are made of (genres, themes, platforms, studios, series, release) is
+IGDB's catalogue, read through `getGameFactsByIds`.
+
 ## Keeping it current
 
 Three paths, all outside any request:

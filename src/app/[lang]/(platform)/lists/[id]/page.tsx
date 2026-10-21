@@ -18,7 +18,23 @@ import { ShareButton } from "@/components/shared/share-button";
 import { ListAddGame } from "@/features/lists/components/list-add-game";
 import { CollectionGridSkeleton } from "@/features/lists/components/collection-grid-skeleton";
 import { ListItemsGrid } from "@/features/lists/components/list-items-grid";
-import { WhenListEditing } from "@/features/lists/components/list-mode";
+import {
+  RefreshWhenViewing,
+  WhenListEditing,
+  WhenListViewing,
+} from "@/features/lists/components/list-mode";
+import { ListStatsSection } from "@/features/lists/components/list-stats-section";
+import { ListStatsSkeleton } from "@/features/lists/components/list-stats-skeleton";
+import {
+  computeListStats,
+  expectedStatTiles,
+  STATS_MIN_GAMES,
+  statsWorthDrawing,
+} from "@/features/lists/list-stats";
+import {
+  readListStatsGames,
+  type ListStatsEntry,
+} from "@/features/lists/server/list-stats-read";
 import { TierlistModes } from "@/features/tierlists/components/tierlist-modes";
 import { ReloadError } from "@/components/ui/reload-error";
 import { ListOwnerControls } from "@/features/lists/components/list-owner-controls";
@@ -160,6 +176,37 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * A list's statistics, streamed under the games: the catalogue's facts and
+ * the community's ratings for every game, which the games themselves do not
+ * wait for. Nothing when there is too little to say.
+ */
+async function ListStatsBody({
+  entries,
+  tiers,
+  ownerName,
+  lang,
+}: {
+  entries: ListStatsEntry[];
+  tiers: TierlistResponse["data"]["tiers"] | null;
+  ownerName: string | null;
+  lang: UiLang;
+}) {
+  const stats = computeListStats({
+    games: await readListStatsGames(entries, lang),
+    tiers: tiers?.map(({ id, label, color }) => ({ id, label, color })) ?? null,
+  });
+  if (!statsWorthDrawing(stats)) return null;
+  return (
+    <ListStatsSection
+      stats={stats}
+      tierlist={tiers !== null}
+      ownerName={ownerName}
+      lang={lang}
+    />
+  );
+}
+
 // Streamed under Suspense: the tier API hydrates IGDB covers, the slow
 // part of the page. The header renders first, this fills in behind the tier
 // skeleton. Owners choose the same read-only board visitors see or the full
@@ -168,25 +215,83 @@ async function TierlistBody({
   listId,
   isOwner,
   isEditing,
+  ownerName,
   lang,
 }: {
   listId: string;
   ownerId: string;
   isOwner: boolean;
   isEditing: boolean;
+  /** Who made the list, for the statistics; null when it is the reader. */
+  ownerName: string | null;
   lang: UiLang;
 }) {
   const { data: tierlist } = await serverApi.get<TierlistResponse>(
     `/lists/${listId}/tiers?pool=${isOwner && isEditing ? 1 : 0}`,
   );
+  // The board's games in its order, tier by tier, for the statistics.
+  const tierOrder = new Map(
+    tierlist.tiers.map((tier, index) => [tier.id, index]),
+  );
+  const entries: ListStatsEntry[] = tierlist.items
+    .filter((item) => tierOrder.has(item.tierId))
+    .sort(
+      (a, b) =>
+        tierOrder.get(a.tierId)! - tierOrder.get(b.tierId)! ||
+        a.position - b.position,
+    )
+    .map((item) => ({
+      igdbId: item.igdbId,
+      slug: item.slug,
+      name: item.name,
+      coverUrl: item.coverUrl,
+      fallbackUrl: item.fallbackUrl,
+      tierId: item.tierId,
+    }));
+  // The figures the placeholder waits with, by how the games sit in tiers.
+  const statTiles = expectedStatTiles(
+    tierlist.tiers.map(
+      (tier) => entries.filter((entry) => entry.tierId === tier.id).length,
+    ),
+  );
   return (
-    <TierlistModes
-      listId={listId}
-      initial={tierlist}
-      initialHasPool={isOwner && isEditing}
-      isOwner={isOwner}
-      lang={lang}
-    />
+    <>
+      <TierlistModes
+        listId={listId}
+        initial={tierlist}
+        initialHasPool={isOwner && isEditing}
+        isOwner={isOwner}
+        lang={lang}
+      />
+      {/* The statistics are not read while the board is edited: every
+          autosave asks for the page again, and each answer would look up the
+          catalogue and the ratings for every game only for the section to
+          stay hidden. Going back to the board asks once more, after the
+          last save, and the section comes with it (`RefreshWhenViewing`,
+          in the same place in both drawings). */}
+      {isOwner && (
+        <RefreshWhenViewing listId={listId} drawnForEditing={isEditing} />
+      )}
+      {entries.length >= STATS_MIN_GAMES && !isEditing && (
+        <WhenListViewing canEdit={isOwner}>
+          <Suspense
+            fallback={
+              <ListStatsSkeleton
+                tiles={statTiles}
+                tiers={new Set(entries.map((entry) => entry.tierId)).size}
+              />
+            }
+          >
+            <ListStatsBody
+              entries={entries}
+              tiers={tierlist.tiers}
+              ownerName={ownerName}
+              lang={lang}
+            />
+          </Suspense>
+        </WhenListViewing>
+      )}
+    </>
   );
 }
 
@@ -211,6 +316,7 @@ async function CollectionBody({
   covers,
   viewerStates,
   editable,
+  editing,
   ownsList,
   viewerEnabled,
   lang,
@@ -223,6 +329,8 @@ async function CollectionBody({
   covers: ListResponse["context"]["covers"];
   viewerStates: ListResponse["viewer_states"];
   editable: boolean;
+  /** Opened to be edited (`?edit=1`), which leaves the statistics out. */
+  editing: boolean;
   /** The owner orders the list; collaborators look after their own picks. */
   ownsList: boolean;
   viewerEnabled: boolean;
@@ -259,6 +367,23 @@ async function CollectionBody({
       />
     );
   const isRanked = Boolean(list.ranked);
+  // The statistics read what the games are made of; the tier plot needs
+  // tiers, so a collection or a ranking gets the figures and the bars.
+  const statsEntries: ListStatsEntry[] = items.flatMap((item) => {
+    const game = byId.get(item.igdb_id);
+    return game
+      ? [
+          {
+            igdbId: item.igdb_id,
+            slug: game.slug || item.game_slug,
+            name: game.name,
+            coverUrl: game.coverUrl,
+            fallbackUrl: game.coverUrl,
+            tierId: null,
+          },
+        ]
+      : [];
+  });
   return (
     <>
       {/* A public list is an ordered set of named things, which is exactly what
@@ -333,6 +458,25 @@ async function CollectionBody({
             "Los juegos añadidos aparecerán aquí.",
           )}
         />
+      )}
+      {/* As on a tierlist: not read while the list is edited, and asked
+          for again when it is read after an edit. */}
+      {editable && (
+        <RefreshWhenViewing listId={list.id} drawnForEditing={editing} />
+      )}
+      {statsEntries.length >= STATS_MIN_GAMES && !editing && (
+        <WhenListViewing canEdit={editable}>
+          <Suspense
+            fallback={<ListStatsSkeleton tiles={expectedStatTiles(null)} />}
+          >
+            <ListStatsBody
+              entries={statsEntries}
+              tiers={null}
+              ownerName={null}
+              lang={lang}
+            />
+          </Suspense>
+        </WhenListViewing>
       )}
     </>
   );
@@ -505,6 +649,9 @@ export default async function ListPage({ params, searchParams }: Props) {
             ownerId={list.profile_id}
             isOwner={canEdit}
             isEditing={isEditing}
+            ownerName={
+              isOwner ? null : owner?.display_name || `@${owner?.username}`
+            }
             lang={lang}
           />
         </Suspense>
@@ -676,6 +823,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           covers={context.covers ?? []}
           viewerStates={response.viewer_states ?? []}
           editable={canEdit}
+          editing={isEditing}
           ownsList={isOwner}
           viewerEnabled={Boolean(user)}
           lang={lang}

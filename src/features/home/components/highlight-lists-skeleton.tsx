@@ -16,7 +16,8 @@ import { cn } from "@/shared/utils/utils";
  *
  * So the row always holds the tallest card: the frame, two lines of the
  * name (13.5px type on the home's 1.25), the byline (its 18px face, pulled
- * 2px up), the facts (10.5px on 1.5), two lines of the description (11.5px
+ * 2px up), the facts with the like and the comment at their end (the
+ * buttons' 24px, `REACTION_CARD_REM`), two lines of the description (11.5px
  * on 1.5) 2px under them, the frame's 7px and the cards' 4px gaps. The frame
  * is the card's width at 5:2 and never under 104px, and a card is a third
  * of the row less its two 16px gaps; the row reads that width from the box
@@ -33,12 +34,13 @@ import { cn } from "@/shared/utils/utils";
  * stretched to the row made the empty room under it part of its link.
  */
 export const HIGHLIGHT_LIST_ROW =
-  "auto-rows-[minmax(calc(max((100cqw_-_32px)*2/15,104px)_+_16px_+_6.8125rem),auto)]";
+  "auto-rows-[minmax(calc(max((100cqw_-_32px)*2/15,104px)_+_16px_+_7.328125rem),auto)]";
 
 /**
  * The popular lists, waiting: three cards in that row, each drawn as the
  * card's own lines at their heights (the picture's frame, one line of the
- * name, the byline, the facts, two lines of the description), so the row is
+ * name, the byline, the facts and the buttons, two lines of the
+ * description), so the row is
  * the page's and the bars sit where the words land. Shorter than the row, as
  * the common card is, so the row's own height is the one that counts at every
  * reading size. The box around the row is the page's, which the row's
@@ -60,7 +62,8 @@ export function HighlightListsSkeleton() {
               title="w-4/5"
               titleLines={2}
               byline
-              facts={["w-10", "w-12", "w-6", "w-6"]}
+              facts={["w-10", "w-12"]}
+              reactions
               note={["w-full", "w-3/5"]}
             />
           </div>

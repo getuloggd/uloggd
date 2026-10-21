@@ -163,11 +163,19 @@ export type TierlistPreviewRow = {
  * seventy-two round trips in a row: measured, the tierlist search took over
  * three seconds to settle. Three queries and one lookup now, however many
  * boards are on the page.
+ *
+ * Twelve covers a tier, so the card's rows (`ListPreviewBoard`) fill its
+ * width: a row of a 266px card holds about ten covers, and six left four
+ * in ten of it bare. The card draws three tiers; the fourth stays in the
+ * answer because the public list routes have always carried four, and an
+ * answer only grows. The items were already read whole; what grows is the
+ * catalogue lookup and the answer, from 24 covers a board to 48 at most
+ * (about 7KB of addresses before compression).
  */
 export async function getTierlistPreviews(
   client: PoolClient,
   listIds: string[],
-  { maxTiers = 4, maxCoversPerTier = 6 } = {},
+  { maxTiers = 4, maxCoversPerTier = 12 } = {},
 ): Promise<Map<string, { rows: TierlistPreviewRow[]; count: number }>> {
   const previews = new Map<
     string,

@@ -26,28 +26,6 @@
   color: var(--screen-dim);
   font-size: 0.75rem;
 }
-/* Same primary action as the review studio and the list dialog. */
-.tierlist-save {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  flex: none;
-  min-height: 40px;
-  padding: 0 18px;
-  border-radius: 9px;
-  background: var(--brand-blurple);
-  color: white;
-  font-size: 0.75rem;
-  font-weight: 620;
-  white-space: nowrap;
-}
-.tierlist-save .spin {
-  flex: none;
-}
-.tierlist-save:disabled {
-  opacity: 0.5;
-}
 .tierlist-editor-error {
   padding: 9px 12px;
   border: 1px solid color-mix(in srgb, var(--danger-text) 30%, transparent);
@@ -59,61 +37,6 @@
 .tierlist-rows {
   display: grid;
   gap: 8px;
-}
-.tierlist-edit-row {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) auto;
-  align-items: stretch;
-  border: 1px solid var(--surface-border);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--console-panel);
-  transition:
-    box-shadow var(--motion-quick) var(--ease-out),
-    opacity var(--motion-quick) var(--ease-out);
-}
-/* The tier being dragged reads as lifted, not faded away, while the rows
-   reflow live around it. */
-.tierlist-edit-row[data-dragging] {
-  position: relative;
-  z-index: 2;
-  opacity: 0.9;
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
-}
-.tierlist-edit-label {
-  display: grid;
-  place-items: center;
-  gap: 2px;
-  padding: 6px 4px;
-  font: 700 1.0625rem var(--interface-font-family);
-}
-.tierlist-edit-label b {
-  overflow-wrap: anywhere;
-  text-align: center;
-}
-.tierlist-tier-handle {
-  display: grid;
-  place-items: center;
-  color: inherit;
-  opacity: 0.75;
-  cursor: grab;
-  touch-action: none;
-}
-.tierlist-edit-games {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-content: flex-start;
-  min-height: 84px;
-  padding: 6px;
-  background: var(--console-inset);
-  transition: background-color var(--motion-quick) var(--ease-out);
-}
-.tierlist-edit-games[data-active] {
-  background: var(--brand-blurple-wash);
-  outline: 1px solid var(--brand-blurple);
-  outline-offset: -1px;
 }
 .tierlist-cover-drag {
   cursor: grab;
@@ -143,36 +66,6 @@
   border-radius: 2px;
   background: var(--brand-blurple);
 }
-.tierlist-edit-tools {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 6px;
-  background: var(--console-panel);
-  border-left: 1px solid var(--shell-line);
-}
-.tierlist-edit-tools button,
-.tierlist-sort > button {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  color: var(--screen-muted);
-}
-.tierlist-edit-tools button:hover,
-.tierlist-sort > button:hover {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.tierlist-edit-tools button[data-danger]:hover {
-  color: var(--danger-text);
-}
-.tierlist-edit-tools button:disabled {
-  opacity: 0.35;
-  pointer-events: none;
-}
-/* Base-UI-portaled menu, so the tier row's overflow no longer clips it. */
 .tierlist-add-tier {
   display: inline-flex;
   align-items: center;
@@ -195,11 +88,15 @@
   overflow: hidden;
   background: var(--console-panel);
 }
+/* The title, the count and "Adicionar jogo" with the search beside them,
+   which takes a line of its own when they do not fit: at 390px it ran 40px
+   past the panel's edge and was cut there. */
 .tierlist-pool > header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 12px;
   padding: 11px 12px;
   border-bottom: 1px solid var(--shell-line);
 }
@@ -228,7 +125,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  width: min(240px, 46vw);
+  width: min(240px, 100%);
   min-height: 40px;
   padding: 0 12px;
   border: 1px solid var(--field-border);
@@ -250,6 +147,11 @@
   background: transparent;
   color: var(--screen-white);
   font-size: 0.75rem;
+}
+@media (max-width: 620px) {
+  .tierlist-pool-search {
+    width: 100%;
+  }
 }
 .tierlist-pool-catalog {
   display: grid;
@@ -452,14 +354,6 @@
 }
 .tierlist-dialog-save:disabled {
   opacity: 0.5;
-}
-@media (max-width: 620px) {
-  .tierlist-edit-row {
-    grid-template-columns: 46px minmax(0, 1fr) auto;
-  }
-  .tierlist-edit-tools {
-    flex-direction: column;
-  }
 }
 
 /* "Add a game" beside the pool's count: the search below it already reaches

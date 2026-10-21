@@ -750,6 +750,94 @@ export async function getGamesByIds(ids: number[]): Promise<Game[]> {
   }
 }
 
+/**
+ * What a pile of games is made of, for counting them: every genre, theme and
+ * platform with the id the search filters take, who developed each game, when
+ * it came out and the series it belongs to (`pickSeries`, the game page's
+ * judgement). A card keeps two genres and no themes, which is too little to
+ * count a list by, so a list's statistics read this. The rows are the ones
+ * `getGamesByIds` reads, from the same lookup and its cache.
+ */
+export type GameFacts = {
+  id: number;
+  releaseYear: number | null;
+  releaseTimestamp: number | null;
+  genres: { id: number; name: string }[];
+  themes: { id: number; name: string }[];
+  platforms: { id: number; name: string }[];
+  developers: { name: string; slug: string | null }[];
+  series: Series | null;
+};
+
+export async function getGameFactsByIds(
+  ids: number[],
+): Promise<Map<number, GameFacts>> {
+  const safeIds = [...new Set(ids)]
+    .filter((id) => Number.isInteger(id) && id > 0)
+    .sort((a, b) => a - b);
+  if (E2E_ENABLED) {
+    const { e2eGamesByIds, e2eCatalogOptions, e2eSeriesOf } =
+      await import("@/integrations/igdb/igdb-e2e");
+    const series = e2eSeriesOf(safeIds);
+    // The fixtures are catalogue cards; their names are matched back to the
+    // fixture filter options for the ids.
+    const named = (options: CatalogOption[], names: string[] = []) =>
+      names.flatMap((name) => {
+        const option = options.find((one) => one.name === name);
+        return option ? [{ id: option.id, name }] : [];
+      });
+    return new Map(
+      (e2eGamesByIds(safeIds) as CatalogGame[]).map((game) => [
+        game.id,
+        {
+          id: game.id,
+          releaseYear: game.releaseYear,
+          releaseTimestamp: game.releaseTimestamp,
+          genres: named(e2eCatalogOptions.genres, game.genres),
+          themes: named(e2eCatalogOptions.themes, game.themes),
+          platforms: game.platformList,
+          developers: game.companies
+            .filter((company) => company.developer)
+            .map(({ name, slug }) => ({ name, slug })),
+          series: series.get(game.id) ?? null,
+        },
+      ]),
+    );
+  }
+  if (!safeIds.length || !catalogConfigured()) return new Map();
+  const listed = (rows: { id: number; name: string }[] | undefined) =>
+    (rows ?? [])
+      .filter((row) => row?.name)
+      .map(({ id, name }) => ({ id, name }));
+  try {
+    const rows = asResponse(await persistentCatalogue.lookup(safeIds, "id"));
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        {
+          id: row.id,
+          releaseYear: row.first_release_date
+            ? new Date(row.first_release_date * 1000).getUTCFullYear()
+            : null,
+          releaseTimestamp: row.first_release_date ?? null,
+          genres: listed(row.genres),
+          themes: listed(row.themes),
+          platforms: listed(row.platforms),
+          developers: (row.involved_companies ?? [])
+            .filter((item) => item.developer && item.company?.name)
+            .map((item) => ({
+              name: item.company!.name,
+              slug: item.company?.slug ?? null,
+            })),
+          series: pickSeries(row.collections, row.franchises),
+        },
+      ]),
+    );
+  } catch (error) {
+    return unavailable("facts of games", new Map<number, GameFacts>())(error);
+  }
+}
+
 // Markdown game cards reference games by slug; cached per slug the same way.
 export async function getGamesBySlugs(slugs: string[]): Promise<Game[]> {
   const safeSlugs = [...new Set(slugs.map((slug) => slug.trim().toLowerCase()))]

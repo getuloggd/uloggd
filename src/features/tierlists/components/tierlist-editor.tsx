@@ -36,8 +36,14 @@ import {
   readableInk,
   TIER_COLORS,
   TIER_LABEL_MAX,
-  tierLabelFontSize,
 } from "@/features/tierlists/tier-color";
+import {
+  tierColorStyle,
+  tierGamesClass,
+  tierLabelClass,
+  tierNameClass,
+  tierRowClass,
+} from "@/features/tierlists/tier-board-classes";
 import type {
   TierlistData,
   TierlistGame,
@@ -45,10 +51,36 @@ import type {
 } from "@/features/tierlists/tierlists";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { Tooltip } from "@/components/ui/tooltip";
+import { iconButtonClass } from "@/components/ui/button";
+import { TierCount } from "./tierlist-board";
+import { queueListSave } from "@/features/lists/list-saves";
 
 // "pool" or "tier:<id>", the zone a game currently sits in.
 const POOL = "pool";
 const tierZone = (id: string) => `tier:${id}`;
+
+/**
+ * A tier being edited is the board's row (`tier-board-classes.ts`) with its
+ * tools after the games: a column at the end from 621px, and on a phone a
+ * strip under the covers, so the label keeps the board's width and the
+ * covers their three to a row. The tier being dragged reads as lifted, not
+ * faded away, while the rows reflow live around it.
+ */
+const editRowClass = cn(
+  tierRowClass,
+  "sm:grid-cols-[var(--tier-label)_minmax(0,1fr)_auto]",
+  "transition-[box-shadow,opacity] duration-(--motion-quick)",
+  "data-dragging:relative data-dragging:z-2 data-dragging:opacity-90 data-dragging:outline-2 data-dragging:outline-offset-2 data-dragging:outline-brand data-dragging:outline-solid",
+);
+/** The drop zone: the board's covers, lit in the accent while a game is over it. */
+const editGamesClass = cn(
+  tierGamesClass,
+  "transition-colors duration-(--motion-quick) data-active:bg-brand-wash data-active:outline-1 data-active:-outline-offset-1 data-active:outline-brand data-active:outline-solid",
+);
+/** Stacked from 621px to 1023px, so the covers keep five to a line at 768px. */
+const editToolsClass =
+  "col-start-2 flex items-center justify-end gap-0.5 px-1.5 pb-1.5 sm:col-start-3 sm:flex-col sm:justify-center sm:border-l sm:border-line sm:p-1.5 lg:flex-row";
+const editToolClass = iconButtonClass({ size: "sm" });
 
 type Drag =
   | { kind: "game"; igdbId: number; zone: string }
@@ -431,35 +463,49 @@ export function TierlistEditor({
   }
 
   // ── Save ────────────────────────────────────────────────────────────────
+  // The board as it stands, as the save sends it.
+  function payload() {
+    return {
+      tiers: tiers.map((tier, index) => ({
+        id: tier.id,
+        label: tier.label,
+        color: tier.color,
+        position: index,
+      })),
+      items: tiers.flatMap((tier) =>
+        (zones[tierZone(tier.id)] ?? []).map((igdbId, index) => {
+          const game = gamesById.get(igdbId);
+          return {
+            tier_id: tier.id,
+            igdb_id: igdbId,
+            game_slug: game?.slug ?? "",
+            position: index,
+          };
+        }),
+      ),
+    };
+  }
+
+  // The newest change sent or on its way (`version`), and -1 when the last
+  // one sent failed, so leaving the editor sends it again.
+  const queuedVersion = useRef(0);
+  const mounted = useRef(false);
+
   async function save() {
     if (saving) return;
     const sending = version.current;
+    queuedVersion.current = sending;
     setSaving(true);
     setError(null);
-    const tierPayload = tiers.map((tier, index) => ({
-      id: tier.id,
-      label: tier.label,
-      color: tier.color,
-      position: index,
-    }));
-    const itemPayload = tiers.flatMap((tier) =>
-      (zones[tierZone(tier.id)] ?? []).map((igdbId, index) => {
-        const game = gamesById.get(igdbId);
-        return {
-          tier_id: tier.id,
-          igdb_id: igdbId,
-          game_slug: game?.slug ?? "",
-          position: index,
-        };
-      }),
-    );
-    const { error: saveError } = await settle(
-      api.put<{ data: unknown }>(`/lists/${listId}/tiers`, {
-        tiers: tierPayload,
-        items: itemPayload,
-      }),
+    const body = payload();
+    // Queued behind any write to this list still on its way, and waited on
+    // by what reads the list back (`list-saves.ts`).
+    const { error: saveError } = await queueListSave(listId, () =>
+      settle(api.put<{ data: unknown }>(`/lists/${listId}/tiers`, body)),
     );
     if (saveError) {
+      if (queuedVersion.current === sending) queuedVersion.current = -1;
+      if (!mounted.current) return;
       setError(
         tri(
           lang,
@@ -471,6 +517,9 @@ export function TierlistEditor({
       setSaving(false);
       return;
     }
+    // Left already: the board that replaced the editor reads the list again
+    // once this has landed, and asks for the page itself.
+    if (!mounted.current) return;
     setSaving(false);
     // Changed again while this was in flight: stay dirty, and the effect
     // below sends the newer state.
@@ -483,14 +532,36 @@ export function TierlistEditor({
   // Saved as you go, like a list: a moment after the last change, never in
   // the middle of a drag. There is no save button to forget.
   const saveRef = useRef(save);
+  const payloadRef = useRef(payload);
   useEffect(() => {
     saveRef.current = save;
+    payloadRef.current = payload;
   });
   useEffect(() => {
     if (!dirty || saving || drag || error) return;
     const timer = window.setTimeout(() => void saveRef.current(), 700);
     return () => window.clearTimeout(timer);
   }, [dirty, saving, drag, error, tiers, zones]);
+  // Leaving the editor, for the board or for another page, used to drop a
+  // change made in the moment before the autosave: unmounting cleared its
+  // timer and nothing sent it. What has not been sent yet goes now, queued
+  // after any save on its way, once; the board and the page's statistics
+  // read the list back only after it (`whenListSaved`).
+  useEffect(() => {
+    mounted.current = true;
+    const versions = version;
+    const queued = queuedVersion;
+    const latest = payloadRef;
+    return () => {
+      mounted.current = false;
+      if (versions.current === queued.current) return;
+      const body = latest.current();
+      queued.current = versions.current;
+      void queueListSave(listId, () =>
+        settle(api.put<{ data: unknown }>(`/lists/${listId}/tiers`, body)),
+      );
+    };
+  }, [listId]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -628,23 +699,19 @@ export function TierlistEditor({
           const isDropZone = drag?.kind === "game" && dropTarget?.zone === zone;
           return (
             <div
-              className="tierlist-edit-row"
+              className={editRowClass}
+              style={tierColorStyle(tier.color)}
               key={tier.id}
               data-tier-row={tier.id}
               data-dragging={
                 (drag?.kind === "tier" && drag.tierId === tier.id) || undefined
               }
             >
-              <span
-                className="tierlist-edit-label"
-                style={{
-                  background: tier.color,
-                  color: readableInk(tier.color),
-                }}
-              >
+              <div className={cn(tierLabelClass, "row-span-2 sm:row-span-1")}>
                 <button
                   type="button"
-                  className="tierlist-tier-handle"
+                  data-ui
+                  className="grid size-6 cursor-grab touch-none place-items-center rounded-6 text-current opacity-75 transition-opacity duration-(--motion-quick) hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright focus-visible:outline-solid pointer-coarse:size-8"
                   aria-label={tri(
                     lang,
                     "Mover tier",
@@ -654,14 +721,17 @@ export function TierlistEditor({
                   onPointerDown={(event) => startTierDrag(event, tier.id)}
                   onContextMenu={(event) => event.preventDefault()}
                 >
-                  <GripVertical size={13} />
+                  <GripVertical size={14} aria-hidden />
                 </button>
-                <b style={{ fontSize: tierLabelFontSize(tier.label) }}>
-                  {tier.label}
-                </b>
-              </span>
+                <Tooltip label={tier.label}>
+                  <span className={tierNameClass(tier.label)} data-tier-name>
+                    {tier.label}
+                  </span>
+                </Tooltip>
+                <TierCount count={ids.length} lang={lang} />
+              </div>
               <div
-                className="tierlist-edit-games"
+                className={editGamesClass}
                 data-zone={zone}
                 data-active={isDropZone || undefined}
               >
@@ -720,10 +790,12 @@ export function TierlistEditor({
                   <span className="tierlist-drop-tail" aria-hidden />
                 )}
               </div>
-              <div className="tierlist-edit-tools">
+              <div className={editToolsClass}>
                 <TierSortMenu tierId={tier.id} onSort={sortTier} lang={lang} />
                 <button
                   type="button"
+                  data-ui
+                  className={editToolClass}
                   aria-label={tri(
                     lang,
                     "Editar tier",
@@ -732,11 +804,15 @@ export function TierlistEditor({
                   )}
                   onClick={() => setEditingTier(tier)}
                 >
-                  <Pencil size={13} />
+                  <Pencil size={13} aria-hidden />
                 </button>
                 <button
                   type="button"
-                  data-danger
+                  data-ui
+                  className={cn(
+                    editToolClass,
+                    "hover:not-disabled:text-danger",
+                  )}
                   aria-label={tri(
                     lang,
                     "Excluir tier",
@@ -746,7 +822,7 @@ export function TierlistEditor({
                   onClick={() => deleteTier(tier.id)}
                   disabled={tiers.length <= 1}
                 >
-                  <Trash2 size={13} />
+                  <Trash2 size={13} aria-hidden />
                 </button>
               </div>
             </div>
@@ -955,6 +1031,8 @@ function TierSortMenu({
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
+          data-ui
+          className={editToolClass}
           aria-label={tri(lang, "Ordenar tier", "Sort tier", "Ordenar tier")}
         >
           <ArrowDownUp size={13} />
@@ -982,6 +1060,13 @@ function TierSortMenu({
  * it still scrolls, and the title is not announced. The shared dialog brings
  * all four, so the tier that is being edited keeps its own key and the panel
  * remounts with fresh drafts each time one is opened.
+ *
+ * The popup stays in the portal while the dialog closes, and the tier with
+ * it. Base UI takes the portal and its veil away only once the popup's exit
+ * animation has run, and it looks for that animation on the popup: a popup
+ * that left with the tier, the moment Salvar, Cancelar or Escape cleared it,
+ * had none to run, so the veil stayed over the page and took every click
+ * after it.
  */
 function TierEditDialog({
   tier,
@@ -994,6 +1079,10 @@ function TierEditDialog({
   onCancel: () => void;
   onSave: (tier: TierlistTier) => void;
 }) {
+  // Kept through the closing animation, as the accounts dialog keeps its
+  // title. Null only before the first opening, when the portal is not drawn.
+  const [shown, setShown] = useState(tier);
+  if (tier && tier !== shown) setShown(tier);
   return (
     <Dialog.Root
       open={Boolean(tier)}
@@ -1005,14 +1094,19 @@ function TierEditDialog({
         <Dialog.Overlay
           className={cn("tierlist-dialog-overlay", rootVeilClass("frame"))}
         />
-        {tier && (
-          <TierEditPanel
-            key={tier.id}
-            tier={tier}
-            lang={lang}
-            onSave={onSave}
-          />
-        )}
+        <Dialog.Content
+          className="tierlist-dialog"
+          aria-describedby={undefined}
+        >
+          {shown && (
+            <TierEditPanel
+              key={shown.id}
+              tier={shown}
+              lang={lang}
+              onSave={onSave}
+            />
+          )}
+        </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
@@ -1031,7 +1125,7 @@ function TierEditPanel({
   const [label, setLabel] = useState(tier.label);
   const [color, setColor] = useState(tier.color);
   return (
-    <Dialog.Content className="tierlist-dialog" aria-describedby={undefined}>
+    <>
       <header>
         <Dialog.Title>
           {tri(lang, "Editar tier", "Edit tier", "Editar tier")}
@@ -1086,6 +1180,6 @@ function TierEditPanel({
           {t.save}
         </button>
       </footer>
-    </Dialog.Content>
+    </>
   );
 }

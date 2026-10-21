@@ -532,52 +532,9 @@ article[id^="comment-"][data-highlight]:focus-visible {
 }
 
 /* ── Tierlist ─────────────────────────────────────────────────────────────
-   Board (read-only) and editor share the row shape: a coloured label plate on
-   the left, covers flowing on the right. */
-.tierlist-board {
-  display: grid;
-  border: 1px solid var(--surface-border);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--console-panel);
-}
-.tierlist-row {
-  display: grid;
-  grid-template-columns: 60px minmax(0, 1fr);
-  align-items: stretch;
-  min-height: 80px;
-}
-.tierlist-row + .tierlist-row {
-  border-top: 1px solid var(--shell-line);
-}
-.tierlist-row-label {
-  display: grid;
-  place-items: center;
-  padding: 8px 6px;
-  font: 700 1.125rem var(--interface-font-family);
-  letter-spacing: -0.02em;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.tierlist-row-games {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-content: flex-start;
-  padding: 6px;
-  background: var(--console-inset);
-}
-.tierlist-board[data-compact] .tierlist-row {
-  min-height: 0;
-  grid-template-columns: 34px minmax(0, 1fr);
-}
-.tierlist-board[data-compact] .tierlist-row-label {
-  font-size: 0.75rem;
-}
-.tierlist-board[data-compact] .tierlist-row-games {
-  padding: 3px;
-  gap: 3px;
-}
+   The board, its rows and their placeholder are utilities
+   (features/tierlists/tier-board-classes.ts). What stays here is the
+   editor's: its draggable covers and the pool's empty line. */
 .tierlist-cover {
   display: block;
   flex: none;
@@ -585,29 +542,12 @@ article[id^="comment-"][data-highlight]:focus-visible {
   overflow: hidden;
   background: var(--console-raised);
 }
-/* The loading board reuses the cover for its placeholders, and this class is
-   declared after .skeleton-block, so the placeholders were pulsing in the
-   panel colour instead of the skeleton one: the shimmer ran, on the wrong
-   shade, which reads as a board that has loaded and is empty. The corner
-   radius stays the cover's, because a placeholder should be the shape of the
-   thing it stands in for. */
-.tierlist-cover.skeleton-block {
-  background: var(--skeleton-fill);
-}
 .tierlist-cover img {
   display: block;
   width: 84px;
   height: 112px;
   object-fit: cover;
 }
-.tierlist-board[data-compact] .tierlist-cover img {
-  width: 34px;
-  height: 45px;
-}
-.tierlist-row-empty {
-  min-height: 112px;
-}
-.tierlist-board-empty,
 .tierlist-pool-empty {
   padding: 16px;
   color: var(--screen-muted);

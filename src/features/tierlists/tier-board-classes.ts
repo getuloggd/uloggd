@@ -1,0 +1,137 @@
+import type { CSSProperties } from "react";
+import { cn } from "@/shared/utils/utils";
+import { readableInk } from "@/features/tierlists/tier-color";
+
+/**
+ * A tier as the board draws it, in class strings that the board, the editor,
+ * their placeholder, the statistics' dot plot and the list card's miniature
+ * all read, so the five stay one family. A plain module, so Server and
+ * Client Components both import it.
+ *
+ * The owner, comparing the board with a friend's anime ranking site
+ * (2026-10-20): "o tamanho da fonte também nas tierlists são bem pequenas,
+ * seria bom algo tipo no tamanho dessa do meu amigo, claro que não tão
+ * grande, mas elegante". So each tier is a rounded panel faintly tinted with
+ * its colour, opening on a block painted in it, where the name is set large
+ * and bold over a pill with how many games the tier holds. The name used to
+ * shrink with its length down to 7.5px; now it steps down to the body size
+ * (13px) and wraps to two lines, cut with an ellipsis past them, its whole
+ * text in the tooltip.
+ */
+
+/**
+ * The tier's colour, the ink over it and the pill's fill, as properties the
+ * classes below read. The colour is the author's, so it comes from data and
+ * goes in `style`. The pill takes the ink's opposite, translucent, so it
+ * lifts the number away from the colour rather than darkening the text's
+ * ground (black ink at 10% darker fell under 4.5:1 on the grey and the
+ * violet).
+ */
+export function tierColorStyle(color: string): CSSProperties {
+  const ink = readableInk(color);
+  return {
+    "--tier": color,
+    "--tier-ink": ink,
+    "--tier-pill":
+      ink === "#ffffff" ? "rgb(0 0 0 / 0.28)" : "rgb(255 255 255 / 0.38)",
+  } as CSSProperties;
+}
+
+/**
+ * The label's width: 76px on a phone, which keeps three covers to a line at
+ * 375px and up, and 60px below that (three at 360px); 100px from 621px,
+ * which keeps six at 768px beside the rail; 120px from 1024px. A custom
+ * property, so the board's two columns, the editor's three and the
+ * placeholder's share it. Measured in Inter bold, the block holds the
+ * longest word of each step on one line: "Obra-prima" is 71px at 13px
+ * against the phone's 72px, 76px at 14px against 84px from 621px.
+ */
+const labelWidth =
+  "[--tier-label:4.75rem] max-[374px]:[--tier-label:3.75rem] sm:[--tier-label:6.25rem] lg:[--tier-label:7.5rem]";
+
+/** The rows, one under the other. */
+export const tierBoardClass = "grid min-w-0 gap-2";
+
+/**
+ * One tier: the label block and its games, in a panel at the cards' 12px
+ * with the tier's colour mixed faintly into its fill (8%) and edge (22%),
+ * low enough that the covers stay what the eye goes to in every theme. A
+ * row without a colour (the placeholder) is the plain panel.
+ */
+export const tierRowClass = cn(
+  labelWidth,
+  "grid min-w-0 grid-cols-[var(--tier-label)_minmax(0,1fr)] overflow-hidden rounded-12 border",
+  "border-[color-mix(in_srgb,var(--tier,var(--color-edge))_22%,var(--color-edge))]",
+  "bg-[color-mix(in_srgb,var(--tier,var(--color-panel))_8%,var(--color-panel))]",
+);
+
+/** The block in the tier's colour: the name over the count, centred. */
+export const tierLabelClass =
+  "flex min-w-0 flex-col items-center justify-center gap-1.5 bg-(--tier) px-0.5 py-2 text-center text-(--tier-ink) sm:px-2 lg:px-2.5";
+
+/** The covers, wrapping; an empty tier keeps one cover's height. */
+export const tierGamesClass =
+  "flex min-h-31 min-w-0 flex-wrap content-start gap-1 p-1.5";
+
+/** A cover on the board, 84 by 112. */
+export const tierCoverClass =
+  "block flex-none overflow-hidden rounded-5 bg-raised";
+export const tierCoverImageClass = "block h-28 w-21 object-cover";
+
+export type TierLabelScale = "board" | "plot" | "card";
+
+/**
+ * The name's size by how long it is: a letter or two is a display letter, a
+ * short word a heading, and longer names step down to what still sets their
+ * longest word on one line of the block, never under the body size on the
+ * board. Each scale is a row of literal classes so Tailwind sees them.
+ */
+const labelSizes: Record<TierLabelScale, readonly string[]> = {
+  board: [
+    "text-28 leading-none sm:text-30",
+    "text-20 leading-none sm:text-24",
+    "text-16 leading-[1.1] sm:text-19",
+    "text-14 leading-[1.15] sm:text-17",
+    "text-13 leading-[1.15] sm:text-14 lg:text-15",
+  ],
+  plot: [
+    "text-20 leading-none",
+    "text-16 leading-none",
+    "text-13 leading-[1.1]",
+    "text-12 leading-[1.1]",
+    "text-11 leading-[1.15]",
+  ],
+  // In a card the rows are 21 to 80px tall with the frame, so the name is
+  // sized by its row (a size container, `cqh`): half the row for a letter,
+  // between 12 and 24px; never under 10px for the longest.
+  card: [
+    "text-[clamp(0.75rem,50cqh,1.5rem)] leading-none",
+    "text-[clamp(0.6875rem,34cqh,1.125rem)] leading-none",
+    "text-[clamp(0.625rem,30cqh,1rem)] leading-[1.1]",
+    "text-[clamp(0.625rem,26cqh,0.875rem)] leading-[1.1]",
+    "text-[clamp(0.625rem,24cqh,0.8125rem)] leading-[1.1]",
+  ],
+};
+
+/** 0 for a letter or two, then up to 4 for long names with long words. */
+export function tierLabelStep(label: string) {
+  const text = label.trim();
+  const longest = Math.max(0, ...text.split(/\s+/).map((word) => word.length));
+  if (text.length <= 2) return 0;
+  if (text.length <= 4) return 1;
+  if (longest <= 6 && text.length <= 9) return 2;
+  if (longest <= 9 && text.length <= 14) return 3;
+  return 4;
+}
+
+/** The tier's name: bold, its size by its length, two lines at most. */
+export function tierNameClass(label: string, scale: TierLabelScale = "board") {
+  return cn(
+    "line-clamp-2 max-w-full font-bold tracking-[-0.02em] wrap-break-word hyphens-auto",
+    labelSizes[scale][tierLabelStep(label)],
+  );
+}
+
+/** How many games the tier holds, on the ink's opposite. */
+export const tierCountClass =
+  "rounded-full bg-(--tier-pill) px-1.5 text-11 leading-4.5 font-semibold whitespace-nowrap tabular-nums";
