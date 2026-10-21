@@ -42,6 +42,7 @@ import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
 import { contentKey } from "@/shared/utils/public-id";
 import type { CommentScope } from "@/features/privacy/comment-scope";
 import { slugTitle } from "@/shared/utils/slug-title";
+import { reviewPlainText } from "@/features/reviews/review-excerpt";
 
 type Props = { params: Promise<{ lang: string; id: string }> };
 type RatingMode = NonNullable<SocialEntry["ratingMode"]>;
@@ -76,7 +77,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         `A spoiler review published by @${owner?.username}.`,
         `Una reseña con spoilers publicada por @${owner?.username}.`,
       )
-    : (review.content ?? "").slice(0, 160) ||
+    : reviewPlainText(review.content, 160) ||
       tri(
         lang,
         `Avaliação de ${slugTitle(review.game_slug)} publicada por @${owner?.username}.`,
@@ -212,9 +213,12 @@ export default async function ReviewPage({ params }: Props) {
             inLanguage: lang,
             // Spoiler text stays out: the flag exists so the words are not read
             // before someone chooses to, and a search snippet is not a choice.
+            // The same for the spoilers inside an unflagged review (`||...||`,
+            // `<spoiler>`), left out of its words read as plain text; it was
+            // the raw Markdown, spoilers and marks and all.
             reviewBody: review.contains_spoilers
               ? undefined
-              : (review.content ?? undefined),
+              : reviewPlainText(review.content) || undefined,
             author: {
               "@type": "Person",
               name: profile?.display_name || `@${profile?.username}`,

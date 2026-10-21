@@ -22,10 +22,11 @@ export const HIGHLIGHT_SHOT_TILE = cn(
  * The gallery's grid, and the room it keeps whatever the shots are: its
  * tiles at their tallest. A tile is the picture's height
  * (`.home-highlight-photo-loading` and `.home-highlight-shot-image`,
- * clamp(104px, 9vw, 130px)), the 7px under it, a line of the name (13.5px
+ * clamp(104px, 9vw, 160px)), the 7px under it, a line of the name (13.5px
  * type on the page's 1.5), the byline (its 18px face, which 1.125rem holds,
- * pulled 2px up as `.list-preview-owner` pulls it), the facts (10.5px on
- * 1.5), two lines of the words (11.5px on 1.5) 2px under them, and its four
+ * pulled 2px up as `.list-preview-owner` pulls it), the facts with the like
+ * and the comment at their end (the buttons' 24px, `REACTION_CARD_REM`), two
+ * lines of the words (11.5px on 1.5) 2px under them, and its four
  * 4px gaps: the px parts in px, the type and the 7px in rem, so it follows
  * the reading size. Two rows of them 12px apart from 621px, one on a phone,
  * which shows the first two; a gallery of two shots or fewer fills one row
@@ -39,9 +40,9 @@ export const HIGHLIGHT_SHOT_TILE = cn(
  */
 export function highlightShotGridClass(count = 4) {
   return cn(
-    "home-highlight-photo-grid content-start min-h-[calc(clamp(104px,9vw,130px)_+_16px_+_5.96875rem)]",
+    "home-highlight-photo-grid content-start min-h-[calc(clamp(104px,9vw,160px)_+_16px_+_6.484375rem)]",
     count > 2 &&
-      "sm:min-h-[calc(2*(clamp(104px,9vw,130px)_+_16px_+_5.96875rem)_+_12px)]",
+      "sm:min-h-[calc(2*(clamp(104px,9vw,160px)_+_16px_+_6.484375rem)_+_12px)]",
   );
 }
 
@@ -65,7 +66,8 @@ export function HighlightShotsSkeleton() {
           <CardCaptionSkeleton
             title="w-3/4"
             byline
-            facts={["w-12", "w-6", "w-6"]}
+            facts={["w-12"]}
+            reactions
             note={["w-full", "w-3/5"]}
           />
         </div>

@@ -2,10 +2,10 @@ import type {
   ContentResponse,
   ReviewRecord,
 } from "@/features/activity/content-types";
+import { reviewPlainText } from "@/features/reviews/review-excerpt";
 import { formatRating } from "@/features/reviews/review-rating";
 import { getGameBySlug } from "@/integrations/igdb/igdb";
 import {
-  clamp,
   ogResponse,
   safeOgResponse,
   OG_CONTENT_TYPE,
@@ -90,7 +90,7 @@ async function card({ params }: Props) {
           "Contains spoilers.",
           "Contiene spoilers.",
         )
-      : clamp(review.content, 150),
+      : reviewPlainText(review.content, 150) || null,
     image: cover,
     fallbackText: gameName ?? review.title ?? "uloggd",
     badge:

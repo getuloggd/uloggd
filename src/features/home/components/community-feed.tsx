@@ -4,12 +4,17 @@ import type { SocialEntry } from "@/features/activity/types";
 import Link from "next/link";
 import { ArrowRight, Star } from "lucide-react";
 import { useApi } from "@/shared/hooks/use-api";
-import { ShelfSkeleton } from "./shelf-skeleton";
-import { homeSectionLinkClass, homeSectionRowClass } from "./home-ui";
+import {
+  HOME_UPDATES,
+  homeSectionLinkClass,
+  homeSectionRowClass,
+} from "./home-ui";
 import { LoadError } from "@/components/ui/load-error";
 import { sectionTitleClass } from "@/components/shared/page-sections";
 import { ActivityStream } from "@/features/activity/components/activity-stream";
+import { StreamSkeleton } from "@/features/activity/components/stream-skeleton";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { HOME_RECENT_REVIEWS } from "@/features/home/featured-reviews";
 
 /**
  * What the community has been doing, in the two shapes the home page shows it.
@@ -36,12 +41,14 @@ export function CommunityFeed({
     keepPrevious: true,
   });
   const entries = feed.payload?.data ?? [];
+  // The four newest: the highlights' featured reviews are chosen from the
+  // ones before these, so no review is on the home twice.
   const reviews = entries
     .filter((entry) => entry.kind === "review")
-    .slice(0, 4);
+    .slice(0, HOME_RECENT_REVIEWS);
   const updates = entries
     .filter((entry) => entry.kind !== "review")
-    .slice(0, 6);
+    .slice(0, HOME_UPDATES);
 
   return (
     <>
@@ -72,7 +79,7 @@ export function CommunityFeed({
           </Link>
         </div>
         {feed.loading && !feed.payload ? (
-          <ShelfSkeleton layout="reviews" count={4} />
+          <StreamSkeleton posts="reviews" count={HOME_RECENT_REVIEWS} />
         ) : feed.error && !feed.payload ? (
           // Not "the next reviews will appear here": that is a claim about the
           // community, and the page only knows its request failed.
@@ -120,12 +127,13 @@ export function CommunityFeed({
             </h2>
           </div>
           {feed.loading && !feed.payload ? (
-            <ShelfSkeleton layout="rows" count={3} />
+            <StreamSkeleton posts="updates" count={HOME_UPDATES} tight />
           ) : feed.error && !feed.payload ? null : (
             <ActivityStream
               entries={updates}
               lang={lang}
               viewerId={viewerId}
+              tight
               onEntryRemoved={() => void feed.reload()}
             />
           )}

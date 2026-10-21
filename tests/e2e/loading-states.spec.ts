@@ -6,6 +6,7 @@ import {
   destroyAccount,
   fileReport,
   giveClip,
+  giveJourney,
   giveLibrary,
   giveScreenshot,
   makeStaff,
@@ -578,6 +579,7 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
   let reader: TestAccount | null = null;
   let photographer: TestAccount | null = null;
   let clipId: string | null = null;
+  let journeyId: string | null = null;
   let listId: string | null = null;
   let awardId: string | null = null;
   let unplayedGame: number | null = null;
@@ -693,6 +695,25 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
         })
       ).public_id;
 
+      // A journey of somebody of its own, on a game no case opens, read by a
+      // visitor: seventy-five days from its first session to its last, so
+      // it covers two months or more and the phone draws the index of them
+      // over the path, as the skeleton does.
+      const traveller = await createAccount("loadingjourney");
+      accounts.push(traveller);
+      journeyId = (
+        await giveJourney(traveller, {
+          game: 9,
+          // Short, so the title is one line on a phone, as its skeleton is.
+          title: "Uma troca",
+          sessions: [
+            { daysAgo: 75, minutes: 95, note: "Uma sessão para medir." },
+            { daysAgo: 40, minutes: 30 },
+            { daysAgo: 3, minutes: 60 },
+          ],
+        })
+      ).public_id;
+
       // The player counts as the catalogue sync would have them now.
       await rebuildCommunityStats();
       const ids = [PLAYED_GAME, COVERS_GAME, ...UNPLAYED_GAMES].map(
@@ -790,10 +811,14 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
     {
       // The intro band, then the recent reviews under the community
       // highlights: the popular lists, in a row that keeps the room of the
-      // tallest card whatever the lists are (HIGHLIGHT_LIST_ROW), beside the
-      // four screenshots, which wait in the tiles they land in
-      // (HighlightShotsSkeleton), whether the route or the section itself
-      // is waiting.
+      // tallest card whatever the lists are (HIGHLIGHT_LIST_ROW), and the
+      // featured reviews under them in a row that keeps a review card's
+      // (HIGHLIGHT_REVIEW_ROW), beside the four screenshots, which wait in
+      // the tiles they land in (HighlightShotsSkeleton), whether the route
+      // or the section itself is waiting. The test data has hundreds of
+      // reviews, so the featured row is always there. From 1101px the
+      // column of lists and reviews is the taller one, so the recent
+      // reviews' top is its bottom.
       name: "home",
       path: () => "/pt-BR",
       as: null,
@@ -802,6 +827,13 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
           what: "the intro band",
           skeleton: '[data-page-skeleton="home"] .home-community-intro',
           page: '.home-shell:not([aria-busy="true"]) .home-community-intro',
+          edge: "bottom",
+        },
+        {
+          what: "the featured reviews",
+          skeleton:
+            '[data-page-skeleton="home"] .home-highlight-lists > section:nth-child(2)',
+          page: '.home-shell:not([aria-busy="true"]) .home-highlight-lists > section[aria-labelledby="home-featured-reviews-title"]',
           edge: "bottom",
         },
         {
@@ -908,6 +940,23 @@ test.describe("the hand-over from skeleton to page stays within a layout-shift b
           what: "the post",
           skeleton: 'main.content-detail-skeleton-clip [data-shot-part="card"]',
           page: 'main.screenshot-page:not([aria-busy="true"]) [data-shot-part="card"]',
+          edge: "top",
+        },
+      ],
+    },
+    {
+      // A journey's page (2026-10-20): the hero with the share alone and no
+      // line of facts (the run declared none, and a visitor has no
+      // "Editar"), then the path of sessions where the skeleton drew it.
+      name: "a journey",
+      path: () => `/pt-BR/journal/${journeyId}`,
+      as: null,
+      landmarks: [
+        {
+          what: "the path",
+          skeleton:
+            'main[data-journey-page][aria-busy="true"] [data-journey-path]',
+          page: 'main[data-journey-page]:not([aria-busy="true"]) [data-journey-path]',
           edge: "top",
         },
       ],

@@ -48,3 +48,9 @@ export const homeSectionLinkClass = cn(sectionLinkClass, "-my-2");
 
 /** The line under a shelf's title that says what is on it. */
 export const homeSectionLeadClass = "m-0 mt-1 text-11 text-pretty text-muted";
+
+/**
+ * How many posts "Últimos registros da comunidade" shows (`CommunityFeed`),
+ * and how many cards it and the route's placeholder wait in.
+ */
+export const HOME_UPDATES = 6;

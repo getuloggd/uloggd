@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { serveClipMedia } from "./fixtures/clip-media";
 import {
   canSignIn,
   createAccount,
@@ -56,7 +58,7 @@ test.describe("reading the community", () => {
     // page and finding a box; the site has forty-three likes and six
     // comments. This is the affordance that was missing entirely.
     const conversation = page
-      .locator('[data-kind="review"] .activity-comment-link')
+      .locator('[data-kind="review"] [data-reaction="comment"]')
       .first();
     await expect(conversation).toBeVisible();
     // Straight to the thread rather than the top of the page, so the reader
@@ -65,12 +67,16 @@ test.describe("reading the community", () => {
       "href",
       /\/review\/.+#content-comments-title/,
     );
-    // And the like button is still beside it: these two are the pair of things
-    // you can do with a post, and asserting only the new one would pass on a
-    // footer that had lost the other.
+    // And the like is still beside it: these two are the pair of things you
+    // can do with a post, and asserting only the new one would pass on a
+    // footer that had lost the other. Signed out, the like is the way in to
+    // sign in, named for the review.
     await expect(
-      page.locator('[data-kind="review"]').first().getByRole("button"),
-    ).toBeTruthy();
+      page
+        .locator('[data-kind="review"]')
+        .first()
+        .locator('[data-reaction="like"]'),
+    ).toHaveAttribute("aria-label", /^Entre para curtir a avaliação de /);
   });
 
   test("lists say whether anybody replied, the same way posts do", async ({
@@ -87,11 +93,16 @@ test.describe("reading the community", () => {
       .locator(".entity-search-grid > :not(.entity-result-loading)")
       .first();
     await expect(card).toBeVisible({ timeout: 20_000 });
-    // Two counts side by side. Asserting only the new one would pass on a card
-    // that had lost its likes, and the point of this change is that the pair
-    // reads as a pair wherever a post appears.
-    const counts = card.locator(".list-preview-likes");
+    // The like and the comment side by side, the site's buttons. Asserting
+    // only the new one would pass on a card that had lost its likes, and the
+    // point of this change is that the pair reads as a pair wherever a post
+    // appears.
+    const counts = card.locator("[data-reaction]");
     expect(await counts.count()).toBe(2);
+    await expect(card.locator('[data-reaction="comment"]')).toHaveAttribute(
+      "href",
+      /\/pt-BR\/lists\/.+#content-comments-title$/,
+    );
     const author = card.locator("a.list-preview-owner");
     await expect(author).toHaveAttribute("href", /\/pt-BR\/u\/.+/);
     await expect(author.locator("a")).toHaveCount(0);
@@ -168,23 +179,254 @@ test.describe("reading the community", () => {
         )
         .toBe(accent);
     }
+    // The like and the comment, the site's buttons at a card's size: signed
+    // out, the like is the way in to sign in, back to the home; the comment
+    // leads to the item's conversation.
     const counts = page.locator(".home-highlight-shot-meta").first();
     await expect(
-      counts.getByRole("link", { name: /^Ver curtidas do (shot|clip)$/ }),
-    ).toHaveAttribute("href", /\/(shot|clip)\/.+/);
+      counts.getByRole("link", {
+        name: /^Entre para curtir o (shot|clip) de /,
+      }),
+    ).toHaveAttribute("href", "/pt-BR/login?next=%2Fpt-BR");
     await expect(
-      counts.getByRole("link", { name: /^Ver comentários do (shot|clip)$/ }),
-    ).toHaveAttribute("href", /#content-comments-title$/);
+      counts.getByRole("link", {
+        name: /^\d+ comentários? no (shot|clip) de /,
+      }),
+    ).toHaveAttribute("href", /\/(shot|clip)\/.+#content-comments-title$/);
     await expect(
-      page
-        .locator(".home-highlight-shot")
-        .first()
-        .locator(".list-preview-likes"),
+      page.locator(".home-highlight-shot").first().locator("[data-reaction]"),
     ).toHaveCount(2);
     const destination = await author.getAttribute("href");
     await author.click();
     await expect(page).toHaveURL(new RegExp(`${destination}$`));
     await expect(page.locator("main h1").first()).toBeVisible();
+  });
+
+  // Under the popular lists, three reviews the feed's "Avaliações recentes"
+  // does not show: the four newest are the feed's, and of the ones before
+  // them the written, most liked and replied to come first, one per author.
+  // Seeded here: five reviews of one critic, the oldest of them liked by
+  // four other accounts, more than any review the test data holds.
+  test("the home features reviews past the newest four, each with its like and comment", async ({
+    page,
+  }) => {
+    test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+    test.setTimeout(90_000);
+    const critic = await createAccount("featured");
+    const fans: TestAccount[] = [];
+    try {
+      const made: { id: string; public_id: string }[] = [];
+      for (const [index, game] of [11, 12, 13, 14, 15].entries())
+        made.push(
+          (
+            await fixtureQuery<{ id: string; public_id: string }>(
+              critic,
+              `insert into public.reviews(profile_id,igdb_id,game_slug,rating,rating_mode,title,content,visibility,created_at)
+               values($1,$2,$3,80,'score_10',$4,$5,'PUBLIC',now()-$6::interval)
+               returning id,public_id`,
+              [
+                critic.id,
+                900_000 + game,
+                `e2e-game-${game}`,
+                `Destaque ${game}`,
+                "Uma avaliação com **palavras** para a home, e ||um segredo|| no meio.",
+                `${5 - index} seconds`,
+              ],
+            )
+          )[0],
+        );
+      for (const label of ["one", "two", "three", "four"]) {
+        const fan = await createAccount(`featuredfan${label}`);
+        fans.push(fan);
+        await fixtureQuery(
+          fan,
+          "insert into public.content_likes(profile_id,content_type,content_id) values($1,'review',$2)",
+          [fan.id, made[0].id],
+        );
+      }
+      await page.goto("/pt-BR");
+      const featured = page.getByRole("region", {
+        name: "Avaliações em destaque",
+      });
+      const card = featured.locator("article").filter({
+        has: page.locator(`a[href="/pt-BR/review/${made[0].public_id}"]`),
+      });
+      await expect(card).toBeVisible({ timeout: 20_000 });
+      // The card is a link to the review, named for it since the name it
+      // shows is the game's, with the verdict.
+      await expect(
+        card.getByRole("link", {
+          name: "Avaliação de E2E Game 11 por E2E featured: 8/10",
+        }),
+      ).toHaveAttribute("href", `/pt-BR/review/${made[0].public_id}`);
+      await expect(
+        card.getByText("E2E Game 11", { exact: true }),
+      ).toBeVisible();
+      // Its words without their Markdown, the title first, the spoiler
+      // covered until it is asked for.
+      await expect(card.locator("p")).toContainText(
+        "Destaque 11 Uma avaliação com palavras para a home",
+      );
+      await expect(card.locator("p")).not.toContainText("**");
+      const spoiler = card.getByRole("button", { name: "Revelar spoiler" });
+      await expect(spoiler).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+      await spoiler.click();
+      await expect(card.locator('[data-spoiler="revealed"]')).toHaveText(
+        "um segredo",
+      );
+      await expect(page).toHaveURL(/\/pt-BR$/);
+      // The site's like and comment at the card's size: signed out, the like
+      // is the way in, back to the home, and says how many; the comment
+      // leads to the review's conversation.
+      const like = card.locator('[data-reaction="like"]');
+      await expect(like).toHaveAccessibleName(
+        "Entre para curtir a avaliação de E2E Game 11",
+      );
+      await expect(like).toHaveAttribute("href", "/pt-BR/login?next=%2Fpt-BR");
+      await expect(like).toContainText("4");
+      await expect(card.locator('[data-reaction="comment"]')).toHaveAttribute(
+        "href",
+        `/pt-BR/review/${made[0].public_id}#content-comments-title`,
+      );
+      await expect(card.locator("[data-reaction]")).toHaveCount(2);
+      // The four newest are in the feed further down, not here.
+      const recent = page.getByRole("region", { name: "Avaliações recentes" });
+      await expect(
+        recent.locator(`a[href="/pt-BR/review/${made[4].public_id}"]`).first(),
+      ).toBeVisible({ timeout: 20_000 });
+      for (const review of made.slice(1))
+        await expect(
+          featured.locator(`a[href^="/pt-BR/review/${review.public_id}"]`),
+        ).toHaveCount(0);
+      // A row of three.
+      await expect(featured.locator("article")).toHaveCount(3);
+    } finally {
+      for (const fan of fans) await destroyAccount(fan);
+      await destroyAccount(critic);
+    }
+  });
+
+  // "Últimos registros da comunidade" in two columns, each post at its own
+  // height: a session of one line beside a clip was stretched to the clip's
+  // height, its buttons at the bottom of an empty card (the owner,
+  // 2026-10-21), and the next post started under the clip. The feed's read
+  // is answered here (a clip, then two sessions of a line, newest first), so
+  // the posts and their order are known whatever the test data holds.
+  test("the latest logs stack each post at its own height", async ({
+    page,
+  }, testInfo) => {
+    const author = randomUUID();
+    const post = (extra: Record<string, unknown>) => ({
+      id: randomUUID(),
+      profileId: author,
+      profile: {
+        username: "e2estack",
+        display_name: "E2E Stack",
+        avatar_url: null,
+        verified: false,
+      },
+      igdbId: 900001,
+      gameSlug: "e2e-game-1",
+      game: null,
+      spoilers: false,
+      sensitive: false,
+      visibility: "PUBLIC",
+      createdAt: new Date().toISOString(),
+      likes: 0,
+      likedByViewer: false,
+      comments: 0,
+      ...extra,
+    });
+    const session = (publicId: string) =>
+      post({
+        publicId,
+        kind: "diary",
+        playedOn: "2026-10-20",
+        minutes: 45,
+        content: null,
+        images: [],
+      });
+    const clipKey = (extension: string) =>
+      `https://media.uloggd.com/clips/${author}/${randomUUID()}.${extension}`;
+    await serveClipMedia(page);
+    await page.route(
+      (url) =>
+        url.pathname === "/api/v1/activity" &&
+        url.searchParams.get("limit") === "18",
+      (route) =>
+        route.fulfill({
+          json: {
+            data: [
+              post({
+                publicId: "StackClip1",
+                kind: "screenshot",
+                mediaKind: "clip",
+                imageUrl: clipKey("avif"),
+                thumbnailUrl: clipKey("webp"),
+                thumbnailWidth: 320,
+                thumbnailHeight: 180,
+                imageWidth: 1920,
+                imageHeight: 1080,
+                videoUrl: clipKey("webm"),
+                durationMs: 42_000,
+              }),
+              session("StackSess1"),
+              session("StackSess2"),
+            ],
+          },
+        }),
+    );
+    await page.goto("/pt-BR");
+    const latest = page.getByRole("region", {
+      name: "Últimos registros da comunidade",
+    });
+    const card = (href: string) =>
+      latest
+        .locator("article")
+        .filter({ has: page.locator(`a[href="${href}"]`) });
+    const clip = card("/pt-BR/clip/StackClip1");
+    const first = card("/pt-BR/entry/StackSess1");
+    const second = card("/pt-BR/entry/StackSess2");
+    await expect(clip.locator("img").first()).toBeVisible({ timeout: 20_000 });
+    const box = (locator: typeof clip) =>
+      locator.evaluate((node) => {
+        const { left, top, width, height } = node.getBoundingClientRect();
+        return { left, top, width, height, bottom: top + height };
+      });
+
+    if (testInfo.project.name.startsWith("mobile")) {
+      // One column on a phone, in the feed's order.
+      const [a, b, c] = [await box(clip), await box(first), await box(second)];
+      expect(b.top).toBeGreaterThan(a.bottom);
+      expect(c.top).toBeGreaterThan(b.bottom);
+      expect(Math.abs(b.left - a.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(c.left - a.left)).toBeLessThanOrEqual(1);
+      return;
+    }
+
+    // The clip at the top left, the first session beside it.
+    await expect
+      .poll(async () => {
+        const [a, b] = [await box(clip), await box(first)];
+        return Math.abs(a.top - b.top) <= 1 && b.left > a.left + a.width;
+      })
+      .toBe(true);
+    const [a, b, c] = [await box(clip), await box(first), await box(second)];
+    // The session is as tall as what it holds, not as the clip beside it:
+    // its buttons follow the post at the card's own 16px.
+    expect(b.height).toBeLessThan(a.height - 100);
+    const slack = await first.evaluate((node) => {
+      const footer = node.querySelector(".activity-entry-footer")!;
+      const above = [...node.children]
+        .filter((child) => child !== footer)
+        .map((child) => child.getBoundingClientRect().bottom);
+      return footer.getBoundingClientRect().top - Math.max(...above);
+    });
+    expect(slack).toBeLessThanOrEqual(20);
+    // And the next post goes under the shorter column: right under the
+    // session, the section's 10px down, rather than under the clip.
+    expect(Math.abs(c.left - b.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(c.top - b.bottom - 10)).toBeLessThanOrEqual(1);
   });
 
   test("the ratings sort is offered and holds", async ({ page }) => {

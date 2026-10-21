@@ -2,7 +2,7 @@
 import { getMediaUrl } from "@/features/media/media-url";
 
 import Link from "next/link";
-import { ArrowRight, Heart, MessageCircle } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ListPreviewCard } from "@/features/lists/components/list-preview-card";
 import type { SocialEntry } from "@/features/activity/types";
 import { SafeImage } from "@/features/media/components/safe-image";
@@ -12,14 +12,19 @@ import { LoadError } from "@/components/ui/load-error";
 import { sectionTitleClass } from "@/components/shared/page-sections";
 import { RelativeTime } from "@/components/shared/relative-time";
 import {
-  cardCountLinkClass,
+  CardFacts,
   cardFactTimeClass,
-  cardFactsLineClass,
   cardNoteClass,
   cardPictureSpaceClass,
   cardTitleLinkClass,
 } from "@/components/shared/card-caption";
+import { Reactions } from "@/components/shared/reactions";
 import type { ListPreview } from "@/features/lists/lists-types";
+import { ReviewPreviewCard } from "@/features/reviews/components/review-preview-card";
+import {
+  FEATURED_REVIEWS_PATH,
+  pickFeaturedReviews,
+} from "@/features/home/featured-reviews";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { useApi } from "@/shared/hooks/use-api";
 import { slugTitle } from "@/shared/utils/slug-title";
@@ -33,13 +38,31 @@ import {
   HighlightShotsSkeleton,
   highlightShotGridClass,
 } from "./highlight-shots-skeleton";
+import {
+  HIGHLIGHT_REVIEW_ROW,
+  HighlightReviewsSkeleton,
+} from "./highlight-reviews-skeleton";
 import { homeSectionLinkClass, homeSectionRowClass } from "./home-ui";
 
+/**
+ * What the community made, at the top of the home: the popular lists and,
+ * under them, the featured reviews, in a column beside the community
+ * gallery. One column under 1101px, in that order.
+ *
+ * The owner (2026-10-20): "essa parte na home que ta meio vazia, bora
+ * enriquecer mais". The lists were one row of three cards beside a gallery
+ * of two rows, so the half under the lists was empty; the reviews are the
+ * second row, the same cards' frame and caption (`ReviewPreviewCard`), and
+ * the site's most written thing, which the home only showed further down,
+ * four at a time as they arrive. These are not those four
+ * (`pickFeaturedReviews`).
+ */
 export function CommunityHighlights({ lang }: { lang: UiLang }) {
   const t = uiText(lang);
   const popular = useApi<{ data: ListPreview[] }>(
     "/search/lists?kind=ALL&sort=likes&limit=3",
   );
+  const featured = useApi<{ data: SocialEntry[] }>(FEATURED_REVIEWS_PATH);
   const gallery = useApi<{ data: SocialEntry[] }>(
     // Six for four slots: the spoilers and sensitive ones are dropped below,
     // and asking for eight hydrated eight games from the catalogue to draw
@@ -47,116 +70,175 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
     "/activity?kinds=screenshot&spoilers=hide&limit=6",
   );
   const lists = popular.payload?.data ?? [];
+  const reviews = pickFeaturedReviews(featured.payload?.data ?? []);
   const shots = (gallery.payload?.data ?? [])
     .filter((entry) => entry.imageUrl && !entry.spoilers && !entry.sensitive)
     .slice(0, 4);
+  // Each part while it waits, when it failed (with its retry) and when it
+  // has something to show; none of them when it came back empty.
+  const showLists =
+    popular.loading || Boolean(popular.error) || lists.length > 0;
+  const showReviews =
+    featured.loading || Boolean(featured.error) || reviews.length > 0;
+  const showShots =
+    gallery.loading || Boolean(gallery.error) || shots.length > 0;
 
-  if (
-    !popular.loading &&
-    !gallery.loading &&
-    !popular.error &&
-    !gallery.error &&
-    lists.length === 0 &&
-    shots.length === 0
-  )
-    return null;
+  if (!showLists && !showReviews && !showShots) return null;
 
   return (
     <div
       className="home-community-highlights"
       data-single={
-        !popular.loading && !popular.error && lists.length === 0
-          ? "shots"
-          : !gallery.loading && !gallery.error && shots.length === 0
-            ? "lists"
-            : undefined
+        !showLists && !showReviews ? "shots" : !showShots ? "lists" : undefined
       }
     >
-      {(popular.loading || popular.error || lists.length > 0) && (
-        <section
-          className="home-highlight-lists"
-          aria-labelledby="home-popular-lists-title"
-        >
-          <div className={homeSectionRowClass}>
-            <h2 id="home-popular-lists-title" className={sectionTitleClass}>
-              {tri(
-                lang,
-                "Listas populares",
-                "Popular lists",
-                "Listas populares",
-              )}
-            </h2>
-            {/* `home-highlight-links` is a hook for the discovery spec. */}
-            <nav
-              className="home-highlight-links flex flex-none items-center gap-3"
-              aria-label={tri(
-                lang,
-                "Explorar listas",
-                "Explore lists",
-                "Explorar listas",
-              )}
+      {/* One column for the lists and the reviews, the cell beside the
+          gallery (`.home-highlight-lists`: its padding, its edge and its
+          canvas), the two sections 28px apart; the lists' row keeps room
+          for two lines of a name, so a row of short names reads further
+          from the next title than that. */}
+      {(showLists || showReviews) && (
+        <div className="home-highlight-lists flex flex-col gap-7">
+          {showLists && (
+            <section
+              className="min-w-0"
+              aria-labelledby="home-popular-lists-title"
             >
-              <Link
-                href={`/${lang}/search?scope=lists`}
-                className={homeSectionLinkClass}
-                data-ui
-              >
-                {t.lists}
-              </Link>
-              <Link
-                href={`/${lang}/search?scope=tierlists`}
-                className={homeSectionLinkClass}
-                data-ui
-              >
-                Tierlists <ArrowRight size={14} aria-hidden />
-              </Link>
-            </nav>
-          </div>
-          {popular.loading ? (
-            <HighlightListsSkeleton />
-          ) : popular.error ? (
-            <LoadError lang={lang} onRetry={popular.reload} />
-          ) : (
-            // As tall as the tallest card whatever the lists are, so the
-            // gallery and the reviews under it land where they waited;
-            // the box around the row is what its minimum measures the
-            // cards' width by. Each card is as tall as its own content, at
-            // the top of the row: stretched to the row, the room under a
-            // short card was part of its link (the link's layer covers the
-            // whole card).
-            <div className="@container">
-              <div
-                className={cn(
-                  "home-highlight-list-grid *:self-start",
-                  HIGHLIGHT_LIST_ROW,
-                )}
-              >
-                {/* Names of two lines at most, and as few as the name
-                    needs. It used to reserve both whatever the name was,
-                    which left a card called "all game come" with an empty
-                    line between it and its author: the name and who made it
-                    read as one thing, and a blank line is what takes that
-                    apart. */}
-                {lists.map((list) => (
-                  <ListPreviewCard
-                    key={list.id}
-                    list={list}
-                    covers={list.covers}
-                    tierRows={list.tierRows}
-                    lang={lang}
-                    likes={list.likes}
-                    likedByViewer={list.likedByViewer}
-                    comments={list.comments}
-                    nameLines={2}
-                  />
-                ))}
+              <div className={homeSectionRowClass}>
+                <h2 id="home-popular-lists-title" className={sectionTitleClass}>
+                  {tri(
+                    lang,
+                    "Listas populares",
+                    "Popular lists",
+                    "Listas populares",
+                  )}
+                </h2>
+                {/* `home-highlight-links` is a hook for the discovery spec. */}
+                <nav
+                  className="home-highlight-links flex flex-none items-center gap-3"
+                  aria-label={tri(
+                    lang,
+                    "Explorar listas",
+                    "Explore lists",
+                    "Explorar listas",
+                  )}
+                >
+                  <Link
+                    href={`/${lang}/search?scope=lists`}
+                    className={homeSectionLinkClass}
+                    data-ui
+                  >
+                    {t.lists}
+                  </Link>
+                  <Link
+                    href={`/${lang}/search?scope=tierlists`}
+                    className={homeSectionLinkClass}
+                    data-ui
+                  >
+                    Tierlists <ArrowRight size={14} aria-hidden />
+                  </Link>
+                </nav>
               </div>
-            </div>
+              {popular.loading ? (
+                <HighlightListsSkeleton />
+              ) : popular.error ? (
+                <LoadError lang={lang} onRetry={popular.reload} />
+              ) : (
+                // As tall as the tallest card whatever the lists are, so the
+                // gallery and the reviews under it land where they waited;
+                // the box around the row is what its minimum measures the
+                // cards' width by. Each card is as tall as its own content, at
+                // the top of the row: stretched to the row, the room under a
+                // short card was part of its link (the link's layer covers the
+                // whole card).
+                <div className="@container">
+                  <div
+                    className={cn(
+                      "home-highlight-list-grid *:self-start",
+                      HIGHLIGHT_LIST_ROW,
+                    )}
+                  >
+                    {/* Names of two lines at most, and as few as the name
+                        needs. It used to reserve both whatever the name was,
+                        which left a card called "all game come" with an empty
+                        line between it and its author: the name and who made it
+                        read as one thing, and a blank line is what takes that
+                        apart. */}
+                    {lists.map((list) => (
+                      <ListPreviewCard
+                        key={list.id}
+                        list={list}
+                        covers={list.covers}
+                        tierRows={list.tierRows}
+                        lang={lang}
+                        likes={list.likes}
+                        likedByViewer={list.likedByViewer}
+                        comments={list.comments}
+                        nameLines={2}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
           )}
-        </section>
+          {showReviews && (
+            <section
+              className="min-w-0"
+              aria-labelledby="home-featured-reviews-title"
+            >
+              <div className={homeSectionRowClass}>
+                <h2
+                  id="home-featured-reviews-title"
+                  className={sectionTitleClass}
+                >
+                  {tri(
+                    lang,
+                    "Avaliações em destaque",
+                    "Featured reviews",
+                    "Reseñas destacadas",
+                  )}
+                </h2>
+                <Link
+                  href={`/${lang}/search?scope=reviews`}
+                  className={homeSectionLinkClass}
+                  data-ui
+                >
+                  {tri(lang, "Ver todas", "See all", "Ver todas")}
+                  <ArrowRight size={14} aria-hidden />
+                </Link>
+              </div>
+              {featured.loading ? (
+                <HighlightReviewsSkeleton />
+              ) : featured.error ? (
+                <LoadError lang={lang} onRetry={featured.reload} />
+              ) : (
+                // The lists' grid and box, with a review card's room at its
+                // tallest (HIGHLIGHT_REVIEW_ROW), each card at its own height
+                // at the top of the row, as the lists' are.
+                <div className="@container">
+                  <div
+                    className={cn(
+                      "home-highlight-list-grid *:self-start",
+                      HIGHLIGHT_REVIEW_ROW,
+                    )}
+                  >
+                    {reviews.map((review) => (
+                      <ReviewPreviewCard
+                        key={review.id}
+                        review={review}
+                        lang={lang}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
       )}
 
-      {(gallery.loading || gallery.error || shots.length > 0) && (
+      {showShots && (
         <section
           className="home-highlight-shots"
           aria-labelledby="home-gallery-title"
@@ -286,70 +368,32 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                       {shot.profile.verified && <VerifiedMark size={11} />}
                       <small>@{shot.profile.username}</small>
                     </Link>
-                    <span
-                      className={cn(
-                        "home-highlight-shot-meta",
-                        cardFactsLineClass,
-                      )}
+                    {/* When, then the like and the comment, the review
+                        card's buttons at the card's size: liked from the
+                        home, and a press from the conversation. */}
+                    <CardFacts
+                      line
+                      className="home-highlight-shot-meta"
+                      reactions={
+                        <Reactions
+                          like={{
+                            on: "screenshot",
+                            id: shot.id,
+                            count: shot.likes ?? 0,
+                            liked: Boolean(shot.likedByViewer),
+                          }}
+                          comments={{ href, count: shot.comments ?? 0 }}
+                          subject={{ kind: clip ? "clip" : "shot", name: game }}
+                          lang={lang}
+                        />
+                      }
                     >
                       <RelativeTime
                         value={shot.createdAt}
                         lang={lang}
                         className={cardFactTimeClass}
                       />
-                      <Link
-                        prefetch={false}
-                        href={href}
-                        aria-label={
-                          clip
-                            ? tri(
-                                lang,
-                                "Ver curtidas do clip",
-                                "View clip likes",
-                                "Ver me gusta del clip",
-                              )
-                            : tri(
-                                lang,
-                                "Ver curtidas do shot",
-                                "View shot likes",
-                                "Ver me gusta del shot",
-                              )
-                        }
-                        className={cn("list-preview-likes", cardCountLinkClass)}
-                        data-ui
-                        data-mine={shot.likedByViewer || undefined}
-                      >
-                        <Heart
-                          size={11}
-                          fill={shot.likedByViewer ? "currentColor" : "none"}
-                        />
-                        {(shot.likes ?? 0).toLocaleString(lang)}
-                      </Link>
-                      <Link
-                        prefetch={false}
-                        href={`${href}#content-comments-title`}
-                        className={cn("list-preview-likes", cardCountLinkClass)}
-                        data-ui
-                        aria-label={
-                          clip
-                            ? tri(
-                                lang,
-                                "Ver comentários do clip",
-                                "View clip comments",
-                                "Ver comentarios del clip",
-                              )
-                            : tri(
-                                lang,
-                                "Ver comentários do shot",
-                                "View shot comments",
-                                "Ver comentarios del shot",
-                              )
-                        }
-                      >
-                        <MessageCircle size={11} />
-                        {(shot.comments ?? 0).toLocaleString(lang)}
-                      </Link>
-                    </span>
+                    </CardFacts>
                     {shot.content && (
                       <p className={cardNoteClass}>{shot.content}</p>
                     )}

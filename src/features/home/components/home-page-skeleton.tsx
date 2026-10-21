@@ -1,9 +1,15 @@
 import { sectionTitleClass } from "@/components/shared/page-sections";
 import { cn } from "@/shared/utils/utils";
 import { HighlightListsSkeleton } from "./highlight-lists-skeleton";
+import { HighlightReviewsSkeleton } from "./highlight-reviews-skeleton";
 import { HighlightShotsSkeleton } from "./highlight-shots-skeleton";
-import { homeIntroActionsClass, homeSectionRowClass } from "./home-ui";
-import { ShelfSkeleton } from "./shelf-skeleton";
+import {
+  HOME_UPDATES,
+  homeIntroActionsClass,
+  homeSectionRowClass,
+} from "./home-ui";
+import { StreamSkeleton } from "@/features/activity/components/stream-skeleton";
+import { HOME_RECENT_REVIEWS } from "@/features/home/featured-reviews";
 
 /**
  * A section heading while the route waits: the heading's own element, so the
@@ -30,9 +36,10 @@ function HeadingBar({ width = "w-44" }: { width?: string }) {
 
 /**
  * Home, waiting, in the order and the frames the page and its client
- * sections draw: the intro band, the community highlights (popular lists
- * beside the gallery, two thirds and one third, one column on a phone),
- * then the recent reviews. Each part uses the placeholders its section shows
+ * sections draw: the intro band, the community highlights (the popular
+ * lists and the featured reviews under them, beside the gallery, two thirds
+ * and one third, one column under 1101px), then the recent reviews and the
+ * latest logs. Each part uses the placeholders its section shows
  * on its own first read, so the hand-over from the route to the sections
  * changes nothing.
  *
@@ -75,13 +82,24 @@ export function HomePageSkeleton() {
             row is its title's line with or without them, and a bar stands in
             for the links. */}
         <div className="home-community-highlights">
-          <section className="home-highlight-lists">
-            <div className={homeSectionRowClass}>
-              <HeadingBar />
-              <span className="skeleton-block h-3 w-24 flex-none rounded-4" />
-            </div>
-            <HighlightListsSkeleton />
-          </section>
+          {/* The column of the popular lists and the featured reviews, the
+              page's own (community-highlights.tsx). */}
+          <div className="home-highlight-lists flex flex-col gap-7">
+            <section className="min-w-0">
+              <div className={homeSectionRowClass}>
+                <HeadingBar />
+                <span className="skeleton-block h-3 w-24 flex-none rounded-4" />
+              </div>
+              <HighlightListsSkeleton />
+            </section>
+            <section className="min-w-0">
+              <div className={homeSectionRowClass}>
+                <HeadingBar width="w-56" />
+                <span className="skeleton-block h-3 w-16 flex-none rounded-4" />
+              </div>
+              <HighlightReviewsSkeleton />
+            </section>
+          </div>
           <section className="home-highlight-shots">
             <div className={homeSectionRowClass}>
               <HeadingBar width="w-52" />
@@ -94,7 +112,15 @@ export function HomePageSkeleton() {
             <HeadingBar width="w-48" />
             <span className="skeleton-block h-3 w-16 flex-none rounded-4" />
           </div>
-          <ShelfSkeleton layout="reviews" count={4} />
+          <StreamSkeleton posts="reviews" count={HOME_RECENT_REVIEWS} />
+        </section>
+        {/* The latest logs, which the page draws under the reviews while
+            the feed is read, in the same placeholder. */}
+        <section className="home-activity-section">
+          <div className={homeSectionRowClass}>
+            <HeadingBar width="w-78" />
+          </div>
+          <StreamSkeleton posts="updates" count={HOME_UPDATES} tight />
         </section>
       </div>
     </div>

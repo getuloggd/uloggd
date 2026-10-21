@@ -31,6 +31,16 @@ import {
   HIGHLIGHT_LIST_ROW,
   HighlightListsSkeleton,
 } from "@/features/home/components/highlight-lists-skeleton.tsx";
+import {
+  HIGHLIGHT_REVIEW_ROW,
+  HighlightReviewsSkeleton,
+} from "@/features/home/components/highlight-reviews-skeleton.tsx";
+import {
+  REACTION_CARD_REM,
+  reactionCardSkeletonClass,
+  reactionClass,
+  reactionsClass,
+} from "@/components/shared/reaction-classes.ts";
 import { AwardDetailSkeleton } from "@/features/awards/components/award-skeleton.tsx";
 import { listDetailPageClass } from "@/features/lists/list-detail-classes.ts";
 import { WorkspaceHeroSkeleton } from "@/components/shared/workspace-hero-skeleton.tsx";
@@ -620,7 +630,7 @@ test("home's screenshot tiles wait with the caption's lines, in the room the gri
     ".home-highlight-shot-image",
   ])
     assert.ok(
-      blocks(css, selector)[0].includes("height: clamp(104px, 9vw, 130px);"),
+      blocks(css, selector)[0].includes("height: clamp(104px, 9vw, 160px);"),
       selector,
     );
   const fixed =
@@ -629,7 +639,9 @@ test("home's screenshot tiles wait with the caption's lines, in the room the gri
     bracketPx(cardNoteClass, "mt");
   // The facts are one line whatever the tile's width, the language or the
   // reading size: the row never wraps and its time gives way with an
-  // ellipsis (cardFactTimeClass), at the list card's type.
+  // ellipsis (cardFactTimeClass), at the list card's type. The like and the
+  // comment sit at its end, 24px tall (h-6, 1.5rem), taller than the facts'
+  // line, so the line is theirs.
   const facts = tokens(cardFactsLineClass);
   assert.ok(facts.includes("flex"), facts.join(" "));
   assert.ok(!facts.includes("flex-wrap"), facts.join(" "));
@@ -641,17 +653,21 @@ test("home's screenshot tiles wait with the caption's lines, in the room the gri
     "min-w-0",
     "truncate",
   ]);
+  const button = tokens(reactionClass({ size: "card", kind: "like" }));
+  assert.ok(button.includes("h-6"), button.join(" "));
+  assert.equal(REACTION_CARD_REM, 1.5);
+  assert.ok(REACTION_CARD_REM > 1.5 * typeRem(cardFactsLineClass));
   const lines =
     0.4375 +
     1.5 * typeRem(cardTitleClass()) +
     1.125 +
-    1.5 * typeRem(cardFactsLineClass) +
+    REACTION_CARD_REM +
     2 * 1.5 * typeRem(cardNoteClass);
   assert.equal(fixed, 16);
-  assert.equal(lines, 5.96875);
+  assert.equal(lines, 6.484375);
   const gap = px(blocks(css, ".home-highlight-photo-grid")[0], "gap");
   assert.equal(gap, 12);
-  const tile = `clamp(104px,9vw,130px)_+_${fixed}px_+_${lines}rem`;
+  const tile = `clamp(104px,9vw,160px)_+_${fixed}px_+_${lines}rem`;
   assert.deepEqual(tokens(highlightShotGridClass()), [
     "home-highlight-photo-grid",
     "content-start",
@@ -676,11 +692,24 @@ test("home's screenshot tiles wait with the caption's lines, in the room the gri
     .split(`<div class="${attr(HIGHLIGHT_SHOT_TILE)}">`)
     .slice(1);
   assert.equal(tiles.length, 4);
-  for (const tile of tiles)
+  // The facts' line at the buttons' 24px, with the like's and the
+  // comment's placeholders at its end, at their size.
+  const reactions = `<span class="${attr(cn(reactionsClass("card"), "ml-auto"))}"><span class="${attr(reactionCardSkeletonClass)}"></span><span class="${attr(reactionCardSkeletonClass)}"></span></span>`;
+  assert.ok(tokens(reactionCardSkeletonClass).includes("h-6"));
+  assert.ok(
+    tokens(reactionCardSkeletonClass).includes(
+      tokens(reactionClass({ size: "card", kind: "like" })).find((name) =>
+        name.startsWith("rounded-"),
+      )!,
+    ),
+  );
+  for (const tile of tiles) {
     assert.match(
       tile,
-      /^<span class="skeleton-block home-highlight-photo-loading mb-1\.75"><\/span><span class="flex h-\[1\.5em\] items-center text-\[0\.84375rem\]">.*<span class="-mt-0\.5 flex h-4\.5 [^"]*">.*<span class="flex h-\[1\.5em\] items-center gap-2\.5 text-\[0\.65625rem\]">.*<span class="mt-0\.5 block text-\[0\.71875rem\]"><span class="flex h-\[1\.5em\] items-center">.*<span class="flex h-\[1\.5em\] items-center">/,
+      /^<span class="skeleton-block home-highlight-photo-loading mb-1\.75"><\/span><span class="flex h-\[1\.5em\] items-center text-\[0\.84375rem\]">.*<span class="-mt-0\.5 flex h-4\.5 [^"]*">.*<span class="flex items-center gap-2\.5 h-6 text-\[0\.65625rem\]">.*<span class="mt-0\.5 block text-\[0\.71875rem\]"><span class="flex h-\[1\.5em\] items-center">.*<span class="flex h-\[1\.5em\] items-center">/,
     );
+    assert.ok(tile.includes(`${reactions}</span><span class="mt-0.5 block`));
+  }
   // The route draws these tiles; the section's own first read is to draw
   // the same ones, and its tiles are drawn in the same classes and room.
   assert.match(
@@ -693,7 +722,7 @@ test("home's screenshot tiles wait with the caption's lines, in the room the gri
   assert.match(section, /gallery\.loading \? \(\s*<HighlightShotsSkeleton \/>/);
   assert.match(
     section,
-    /<div className=\{highlightShotGridClass\(shots\.length\)\}>[\s\S]*className=\{HIGHLIGHT_SHOT_TILE\}[\s\S]*cardPictureSpaceClass[\s\S]*cardTitleLinkClass[\s\S]*list-preview-owner home-highlight-shot-author[\s\S]*"home-highlight-shot-meta",\s*cardFactsLineClass,?\s*\)[\s\S]*className=\{cardFactTimeClass\}[\s\S]*cardNoteClass/,
+    /<div className=\{highlightShotGridClass\(shots\.length\)\}>[\s\S]*className=\{HIGHLIGHT_SHOT_TILE\}[\s\S]*cardPictureSpaceClass[\s\S]*cardTitleLinkClass[\s\S]*list-preview-owner home-highlight-shot-author[\s\S]*<CardFacts\s+line\s+className="home-highlight-shot-meta"\s+reactions=\{\s*<Reactions[\s\S]*className=\{cardFactTimeClass\}[\s\S]*cardNoteClass/,
   );
 });
 
@@ -748,9 +777,10 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
     bracketPx(cardNoteClass, "mt");
   // The lines, in rem: two of the name (the home's, on lines of 1.25 and
   // cut at two: the card's `nameLines={2}`), the byline at its 18px face
-  // (1.125rem holds it, and the 11px line beside it), the facts' line on
-  // the page's 1.5, two of the description (`leading-normal`, Tailwind's
-  // 1.5).
+  // (1.125rem holds it, and the 11px line beside it), the facts' line at
+  // the like's and the comment's 24px (REACTION_CARD_REM, taller than the
+  // facts on the page's 1.5), two of the description (`leading-normal`,
+  // Tailwind's 1.5).
   const homeName = tokens(cardTitleClass({ lines: 2 }));
   assert.ok(homeName.includes("leading-[1.25]"), homeName.join(" "));
   assert.ok(homeName.includes("line-clamp-2"), homeName.join(" "));
@@ -764,13 +794,15 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
   assert.ok(note.includes("line-clamp-2"), note.join(" "));
   assert.equal(px(rule(".list-preview-owner-avatar"), "height"), 18);
   assert.ok(1.5 * rem(rule(".list-preview-owner"), "font-size") <= 1.125);
+  assert.ok(REACTION_CARD_REM > 1.5 * typeRem(cardFactsClass));
+  assert.match(preview, /<CardFacts\s+reactions=\{\s*<Reactions/);
   const lines =
     2 * 1.25 * typeRem(cardTitleClass({ lines: 2 })) +
     1.125 +
-    1.5 * typeRem(cardFactsClass) +
+    REACTION_CARD_REM +
     2 * 1.5 * typeRem(cardNoteClass);
   assert.equal(fixed, 16);
-  assert.equal(lines, 6.375);
+  assert.equal(lines, 6.890625);
   // The row reads its width from the box around it (100cqw), so the
   // minimum is the tallest card at the width its cards have: the frame at a
   // third of the row less its gaps, 2/5 of that being (row - 32px) * 2/15.
@@ -780,11 +812,11 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
   );
   const tallest = (row: number, root = 16) =>
     frameFor((row - 2 * gap) / 3) + fixed + (0.4375 + lines) * root;
-  // A phone's row (229px; the minimum for a 395px card, 283px, left about
-  // 70px of empty room under a 220px card) and the widest row, below a
-  // window about 2300px wide.
-  assert.equal(tallest(366), 229);
-  assert.equal(tallest(1217), 283);
+  // A phone's row (237.25px; the minimum for a 395px card, 291.25px, left
+  // about 70px of empty room under a 220px card) and the widest row, below
+  // a window about 2300px wide.
+  assert.equal(tallest(366), 237.25);
+  assert.equal(tallest(1217), 291.25);
   // The placeholder sits in that row: the picture's own frame, one line of
   // the name, the byline, the facts and two lines of the description, each
   // at its height.
@@ -804,7 +836,7 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
     assert.match(
       card,
       new RegExp(
-        `^<span class="${placeholderFrame}"><\\/span><span class="flex h-\\[1\\.25em\\] items-center text-\\[0\\.84375rem\\]">.*<span class="-mt-0\\.5 flex h-4\\.5 [^"]*">.*<span class="flex h-\\[1\\.5em\\] items-center gap-2\\.5 text-\\[0\\.65625rem\\]">.*<span class="mt-0\\.5 block text-\\[0\\.71875rem\\]"><span class="flex h-\\[1\\.5em\\] items-center">.*<span class="flex h-\\[1\\.5em\\] items-center">`,
+        `^<span class="${placeholderFrame}"><\\/span><span class="flex h-\\[1\\.25em\\] items-center text-\\[0\\.84375rem\\]">.*<span class="-mt-0\\.5 flex h-4\\.5 [^"]*">.*<span class="flex items-center gap-2\\.5 h-6 text-\\[0\\.65625rem\\]">.*<span class="skeleton-block h-6 [^"]*"><\\/span><span class="skeleton-block h-6 [^"]*"><\\/span><\\/span><\\/span><span class="mt-0\\.5 block text-\\[0\\.71875rem\\]"><span class="flex h-\\[1\\.5em\\] items-center">.*<span class="flex h-\\[1\\.5em\\] items-center">`,
       ),
     );
   // In rem where Tailwind's spacing is: 7px, the four 4px gaps and the 2px
@@ -813,7 +845,7 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
   // the row's height is the one both sides have.
   const placeholder = (root: number) =>
     (1.4375 + lines - 1.25 * 0.84375) * root;
-  assert.equal(placeholder(16), 108.125);
+  assert.equal(placeholder(16), 116.375);
   for (const root of [16, 16 * 1.12, 16 * 1.24])
     assert.ok(
       placeholder(root) <= fixed + (0.4375 + lines) * root,
@@ -845,6 +877,113 @@ test("home's popular lists hold the room of the tallest card, whatever the lists
     /(?:\.list-preview|\.home-highlight-list-grid > \*)\s*\{[^}]*align-self:/,
   );
   assert.ok(!css.includes(".home-highlight-list-loading"));
+});
+
+test("home's featured reviews hold a review card's room under the lists, whatever the reviews", async () => {
+  const css = await globals();
+  const rule = (selector: string) => {
+    const [block] = blocks(css, selector);
+    assert.ok(block, selector);
+    return block;
+  };
+  // A review card is a list card's frame, link and caption
+  // (review-preview-card.tsx): the frame's class, the name on one line, the
+  // byline, the facts with the like and the comment, then the words.
+  const card = await read(
+    "src/features/reviews/components/review-preview-card.tsx",
+  );
+  assert.match(card, /cn\(\s*listPreviewFrameClass,\s*"flex /);
+  assert.match(
+    card,
+    /className="list-preview-link group\/card"[\s\S]*cardTitleClass\(\)[\s\S]*className="list-preview-owner"[\s\S]*<CardFacts\s+line\s+reactions=\{\s*<Reactions[\s\S]*className=\{cardFactTimeClass\}[\s\S]*className=\{cardNoteClass\}/,
+  );
+  assert.doesNotMatch(card, /cardTitleClass\(\{ lines: 2 \}\)/);
+  // The row: the lists' grid and its 16px gap, with the room of the
+  // tallest review card at the width its cards have. The px parts are the
+  // card's gaps, the byline's pull and the words' 2px; the rem parts the
+  // frame's 7px, one line of the name on the page's 1.5, the byline's 18px
+  // face, the buttons' 24px and two lines of the words.
+  const gap = px(blocks(css, ".home-highlight-list-grid")[0], "gap");
+  assert.equal(gap, 16);
+  const fixed =
+    px(rule(".list-preview-link"), "gap") +
+    3 * px(rule(".list-preview"), "gap") +
+    px(rule(".list-preview-owner"), "margin-top") +
+    bracketPx(cardNoteClass, "mt");
+  const lines =
+    0.4375 +
+    1.5 * typeRem(cardTitleClass()) +
+    1.125 +
+    REACTION_CARD_REM +
+    2 * 1.5 * typeRem(cardNoteClass);
+  assert.equal(fixed, 16);
+  assert.equal(lines, 6.484375);
+  assert.equal(
+    HIGHLIGHT_REVIEW_ROW,
+    `auto-rows-[minmax(calc(max((100cqw_-_${2 * gap}px)*2/15,104px)_+_${fixed}px_+_${lines}rem),auto)]`,
+  );
+  // The placeholder: three cards in that row, each the frame and the
+  // caption's lines at their heights, the name on one line.
+  const html = renderToStaticMarkup(createElement(HighlightReviewsSkeleton));
+  assert.ok(
+    html.startsWith(
+      `<div class="@container" aria-hidden="true"><div class="home-highlight-list-grid *:self-start ${HIGHLIGHT_REVIEW_ROW}">`,
+    ),
+  );
+  const cards = html.split(
+    `<div class="grid min-w-0 content-start ${cardLineGapClass}">`,
+  );
+  assert.equal(cards.length - 1, 3);
+  const preview = await read(
+    "src/features/lists/components/list-preview-card.tsx",
+  );
+  const frame = /export const listPreviewFrameClass =\s*"([^"]+)";/.exec(
+    preview,
+  )?.[1];
+  assert.ok(frame, "listPreviewFrameClass");
+  for (const placeholder of cards.slice(1))
+    assert.ok(
+      placeholder.startsWith(
+        `<span class="${attr(cn("skeleton-block", frame))}"></span><span class="flex h-[1.5em] items-center text-[0.84375rem]">`,
+      ) &&
+        /<span class="-mt-0\.5 flex h-4\.5 [^"]*">.*<span class="flex items-center gap-2\.5 h-6 text-\[0\.65625rem\]">.*<span class="mt-0\.5 block text-\[0\.71875rem\]"><span class="flex h-\[1\.5em\] items-center">.*<span class="flex h-\[1\.5em\] items-center">/.test(
+          placeholder,
+        ),
+      placeholder,
+    );
+  // The row's height at any reading size: the bars' lines are the card's,
+  // in rem, its four gaps the card's 4px, and the byline's pull and the
+  // words' 2px (-mt-0.5 and mt-0.5) cancel out.
+  for (const root of [16, 16 * 1.12, 16 * 1.24])
+    assert.ok(
+      4 * bracketPx(cardLineGapClass, "gap") + lines * root <=
+        fixed + lines * root + 1e-9,
+    );
+  // The route draws it under the lists' placeholder, in the column the page
+  // draws; the section's own first read draws it too, and its cards sit in
+  // the same row and box.
+  const route = await read(
+    "src/features/home/components/home-page-skeleton.tsx",
+  );
+  assert.match(
+    route,
+    /<div className="home-highlight-lists flex flex-col gap-7">[\s\S]*<HighlightListsSkeleton \/>[\s\S]*<HighlightReviewsSkeleton \/>[\s\S]*home-highlight-shots/,
+  );
+  const section = await read(
+    "src/features/home/components/community-highlights.tsx",
+  );
+  assert.match(
+    section,
+    /<div className="home-highlight-lists flex flex-col gap-7">/,
+  );
+  assert.match(
+    section,
+    /featured\.loading \? \(\s*<HighlightReviewsSkeleton \/>/,
+  );
+  assert.match(
+    section,
+    /<div className="@container">\s*<div\s*className=\{cn\(\s*"home-highlight-list-grid \*:self-start",\s*HIGHLIGHT_REVIEW_ROW,?\s*\)\}\s*>\s*\{reviews\.map\(\(review\) => \(\s*<ReviewPreviewCard/,
+  );
 });
 
 test("a cover waits with the card's caption, in the library and on a profile", async () => {
@@ -1023,15 +1162,16 @@ test("an award edition waits in its page's header rows", async () => {
     assert.doesNotMatch(await read(file), /social-page/, file);
   assert.doesNotMatch(loading, /list-detail-loading-header/);
   const page = await read("src/features/awards/components/award-detail.tsx");
-  // The same rows, in the same order, as AwardDetail's header.
+  // The same rows, in the same order, as AwardDetail's header, which opens
+  // on its title as a list's page does: the eyebrow over it ("2026 · Meus
+  // vencedores") is gone from both (2026-10-20).
   let at = 0;
-  let pageAt = page.indexOf("<header");
+  let pageAt = page.indexOf('<header className="list-detail-header');
   for (const row of [
     'className="list-detail-header',
-    "<span>",
-    '<h1 className={cn(pageHeadingClass, "mt-2.25")}>',
-    'className="list-detail-author"',
-    'className="list-detail-meta"',
+    "<h1 className={pageHeadingClass}>",
+    'className="list-detail-author',
+    'className="list-detail-meta flex-wrap"',
     'className="list-detail-social"',
   ]) {
     const inPage = page.indexOf(row, pageAt);
@@ -1041,6 +1181,15 @@ test("an award edition waits in its page's header rows", async () => {
     assert.ok(next >= at, `the skeleton draws ${row} in order`);
     at = next;
   }
+  // Nothing between the header's opening and the title in either.
+  for (const [source, from] of [
+    [page, '<header className="list-detail-header">'],
+    [loading, '<header className="list-detail-header" aria-hidden="true">'],
+  ] as const)
+    assert.match(
+      source.slice(source.indexOf(from) + from.length),
+      /^\s*<h1 className=\{pageHeadingClass\}>/,
+    );
 });
 
 test("an edition's address waits in the edition, from outside /awards too", async () => {
@@ -1072,11 +1221,21 @@ test("an edition's address waits in the edition, from outside /awards too", asyn
 test("the report button sits level with like and share", async () => {
   const css = await globals();
   const [report] = blocks(css, ".list-report-trigger");
-  const [like] = blocks(css, ".content-like");
-  assert.equal(px(report, "min-height"), px(like, "min-height"));
+  // The like is utilities in its component now (reaction-classes.ts): at a
+  // post's size 32px tall (min-h-8), 10px in (px-2.5), edged in the card
+  // edge (border-edge, `--surface-border`), as the report button is.
+  assert.deepEqual(blocks(css, ".content-like"), []);
+  const like = tokens(reactionClass({ size: "post", kind: "like" }));
+  assert.ok(like.includes("min-h-8"), like.join(" "));
+  assert.ok(like.includes("px-2.5"), like.join(" "));
+  assert.ok(like.includes("border-edge"), like.join(" "));
+  assert.equal(px(report, "min-height"), 32);
   assert.match(report, /padding: 0 10px;/);
   assert.match(report, /border: 1px solid var\(--surface-border\);/);
-  assert.match(like, /border: 1px solid var\(--surface-border\);/);
+  assert.match(
+    await read("src/styles/tokens.css"),
+    /--color-edge: var\(--surface-border\);/,
+  );
   assert.match(
     await read("src/features/lists/components/list-detail-skeleton.tsx"),
     /\{signedIn && <span className="skeleton-block h-8 w-23\.5 rounded-8" \/>\}/,
@@ -1277,4 +1436,170 @@ test("the studio's image lists wait in tiles with the tiles' own corners", async
     '"skeleton-block aspect-video rounded-8"',
     '"skeleton-block aspect-[3/4] rounded-8"',
   ]);
+});
+
+test("a feed waits in its own columns, its cards at the posts' usual heights", async () => {
+  const { StreamSkeleton, STREAM_SKELETON_CARD } =
+    await import("@/features/activity/components/stream-skeleton.tsx");
+  const { streamColumnsClass, streamFrameClass, streamGapClass } =
+    await import("@/features/activity/stream-classes.ts");
+  const { ActivityStream } =
+    await import("@/features/activity/components/activity-stream.tsx");
+  const { BlockSkeleton } =
+    await import("@/features/profile/components/layout/block-skeletons.tsx");
+  const { createBlock } =
+    await import("@/features/profile/layout/layout-blocks.ts");
+  const skeleton = (props: Parameters<typeof StreamSkeleton>[0]) =>
+    renderToStaticMarkup(createElement(StreamSkeleton, props));
+  const cards = (html: string, posts: keyof typeof STREAM_SKELETON_CARD) =>
+    html.split(`${STREAM_SKELETON_CARD[posts]}"`).length - 1;
+
+  // The stream's own frame and threshold: two columns where the posts take
+  // two (the stream's 856px), one on a phone, at the stream's gaps.
+  const reviews = skeleton({ posts: "reviews", count: 4 });
+  assert.ok(
+    reviews.startsWith(
+      `<div class="${streamFrameClass}" aria-busy="true" aria-hidden="true" data-shelf-skeleton="stream"><div class="grid ${streamGapClass(false)} ${streamColumnsClass}">`,
+    ),
+    reviews,
+  );
+  assert.equal(cards(reviews, "reviews"), 4);
+  assert.ok(
+    skeleton({ posts: "updates", count: 6, tight: true }).includes(
+      `<div class="grid ${streamGapClass(true)} ${streamColumnsClass}">`,
+    ),
+  );
+  assert.doesNotMatch(skeleton({ posts: "mixed", count: 1 }), /grid-cols-2/);
+  const entry = {
+    id: "e1",
+    kind: "diary",
+    profileId: "p1",
+    profile: {
+      username: "ana",
+      display_name: null,
+      avatar_url: null,
+      verified: false,
+    },
+    igdbId: 1,
+    gameSlug: "celeste",
+    game: null,
+    playedOn: "2026-10-20",
+    spoilers: false,
+    visibility: "PUBLIC",
+    createdAt: "2026-10-21T12:00:00.000Z",
+  };
+  const { AppRouterContext } =
+    await import("next/dist/shared/lib/app-router-context.shared-runtime");
+  const router = {
+    back() {},
+    forward() {},
+    refresh() {},
+    push() {},
+    replace() {},
+    prefetch() {},
+  };
+  const stream = renderToStaticMarkup(
+    createElement(
+      AppRouterContext.Provider,
+      { value: router as never },
+      createElement(ActivityStream, {
+        entries: [entry, { ...entry, id: "e2" }] as never,
+        lang: "pt-BR",
+      }),
+    ),
+  );
+  assert.ok(stream.startsWith(`<div class="${streamFrameClass}">`), stream);
+  assert.ok(
+    stream.includes(
+      `class="activity-stream grid ${streamGapClass(false)} ${streamColumnsClass}"`,
+    ),
+  );
+
+  // The heights against what the feed measured (stream-skeleton.tsx): in two
+  // columns half the cards and their gaps come within 40px of the median
+  // feed at 1440 and at 1920; in one column, within 40px of the middle of
+  // what a phone and 768px measured (a share moves with the width there).
+  const height = (posts: keyof typeof STREAM_SKELETON_CARD, wide: boolean) =>
+    Number(
+      (wide ? /@min-\[856px\]\/stream:h-\[(\d+)px\]/ : /^h-\[(\d+)px\]/).exec(
+        STREAM_SKELETON_CARD[posts],
+      )![1],
+    );
+  for (const [posts, count, gap, [phone, tablet], measured] of [
+    ["reviews", 4, 16, [1064, 1069], [577, 550]],
+    ["updates", 6, 10, [1958, 1899], [1073, 1093]],
+    ["mixed", 8, 16, [2269, 2570], [1316, 1298]],
+  ] as const) {
+    const rows = count / 2;
+    const wide = rows * height(posts, true) + (rows - 1) * gap;
+    for (const median of measured)
+      assert.ok(Math.abs(wide - median) <= 40, `${posts}: ${wide} ${median}`);
+    const narrow =
+      count * height(posts, false) +
+      (count - 1) * (posts === "updates" ? 10 : 12);
+    const middle = (phone + tablet) / 2;
+    assert.ok(Math.abs(narrow - middle) <= 40, `${posts}: ${narrow} ${middle}`);
+  }
+
+  // The home's two feeds wait in it, the route's placeholder and the
+  // section's own alike, a card for each post they show.
+  const home = renderToStaticMarkup(createElement(HomePageSkeleton));
+  const recent = home.slice(home.indexOf('class="home-reviews-section"'));
+  const latest = home.slice(home.indexOf('class="home-activity-section"'));
+  assert.ok(
+    home.indexOf("home-activity-section") >
+      home.indexOf("home-reviews-section"),
+  );
+  assert.equal(
+    cards(recent.slice(0, recent.indexOf("home-activity-section")), "reviews"),
+    4,
+  );
+  assert.equal(cards(latest, "updates"), 6);
+  assert.match(latest, /<div class="grid gap-2\.5 @min-\[856px\]/);
+  const feed = await read("src/features/home/components/community-feed.tsx");
+  assert.match(
+    feed,
+    /<StreamSkeleton posts="reviews" count=\{HOME_RECENT_REVIEWS\} \/>/,
+  );
+  assert.match(
+    feed,
+    /<StreamSkeleton posts="updates" count=\{HOME_UPDATES\} tight \/>/,
+  );
+  assert.match(feed, /\.slice\(0, HOME_UPDATES\)/);
+  assert.match(feed, /\.slice\(0, HOME_RECENT_REVIEWS\)/);
+
+  // A profile's feed blocks: a card for each post the block asks for, up
+  // to six.
+  const block = (
+    type: "activity" | "reviews",
+    config: Record<string, unknown>,
+  ) => {
+    const base = createBlock(type, `b-${type}`) as unknown as {
+      config: Record<string, unknown>;
+    };
+    return renderToStaticMarkup(
+      createElement(BlockSkeleton, {
+        block: { ...base, config: { ...base.config, ...config } } as never,
+        lang: "pt-BR",
+      }),
+    );
+  };
+  assert.equal(cards(block("activity", { count: 20 }), "mixed"), 6);
+  assert.equal(cards(block("activity", { count: 4 }), "mixed"), 4);
+  assert.equal(
+    cards(block("reviews", { count: 3, kinds: "reviews" }), "reviews"),
+    3,
+  );
+  assert.equal(
+    cards(block("reviews", { count: 5, kinds: "both" }), "mixed"),
+    5,
+  );
+
+  // Nothing of the one-column placeholders they replace is left to win
+  // over the utilities.
+  const css = await readProjectCss(path.join(ROOT, "src/styles/globals.css"));
+  assert.doesNotMatch(
+    css,
+    /\.home-loading-(reviews|rows)|\.skeleton-stream|\.skeleton-entry[ {>]/,
+  );
 });

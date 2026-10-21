@@ -19,8 +19,11 @@ export function ShelfSkeleton({
   count,
   className,
 }: {
-  /** Which of the home page's placeholder grids to stand in for. */
-  layout: "covers" | "reviews" | "rows";
+  /**
+   * Which of the home page's placeholder grids to stand in for. The feed's
+   * sections wait in the feed's own (`StreamSkeleton`), in its columns.
+   */
+  layout: "covers";
   count: number;
   /** The room above it, where the shelf it stands for has some. */
   className?: string;
@@ -32,17 +35,13 @@ export function ShelfSkeleton({
       aria-hidden
       data-shelf-skeleton={layout}
     >
-      {Array.from({ length: count }).map((_, index) =>
-        layout === "covers" ? (
-          <div className="shelf-cover-placeholder" key={index}>
-            <span className="skeleton-block" />
-            <i className="skeleton-block" />
-            <i className="skeleton-block" />
-          </div>
-        ) : (
-          <span className="skeleton-block" key={index} />
-        ),
-      )}
+      {Array.from({ length: count }).map((_, index) => (
+        <div className="shelf-cover-placeholder" key={index}>
+          <span className="skeleton-block" />
+          <i className="skeleton-block" />
+          <i className="skeleton-block" />
+        </div>
+      ))}
     </div>
   );
 }

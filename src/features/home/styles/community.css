@@ -179,14 +179,18 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+/* Up to 160px from a window of about 1780px: beside the column of the
+   popular lists and the featured reviews, whose frames grow with the window
+   there, two rows of 130px left the gallery about 70px short of it. Under
+   1445px the clamp is 9vw, as it was. */
 .home-highlight-photo-loading {
-  height: clamp(104px, 9vw, 130px);
+  height: clamp(104px, 9vw, 160px);
   border-radius: 8px;
 }
 .home-highlight-shot-image {
   position: relative;
   display: block;
-  height: clamp(104px, 9vw, 130px);
+  height: clamp(104px, 9vw, 160px);
   overflow: hidden;
   border: 1px solid var(--control-border);
   border-radius: 8px;
@@ -347,9 +351,6 @@
   font-size: 0.6875rem;
   line-height: 1.5;
 }
-.home-activity-section .activity-stream {
-  gap: 10px;
-}
 .home-activity-section .activity-entry {
   border-radius: 10px;
 }
@@ -381,26 +382,6 @@
 .shelf-cover-placeholder > i:last-child {
   width: 70%;
   height: 12px;
-}
-
-.home-loading-reviews {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-}
-
-.home-loading-reviews > span {
-  height: 154px;
-  border-radius: 12px;
-}
-
-.home-loading-rows {
-  display: grid;
-  gap: 8px;
-}
-
-.home-loading-rows > span {
-  height: 108px;
 }
 
 .game-route-skeleton-stage {
