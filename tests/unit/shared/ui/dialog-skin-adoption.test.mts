@@ -397,3 +397,68 @@ test("Studio keeps its own centred dialog, at the 16px every dialog has", async 
   assert.ok(classes.includes("rounded-16"));
   assert.ok(!classes.includes("rounded-14"));
 });
+
+test("both level dialogs wear the skin, with one head and one bar, and no rule names them", async () => {
+  // The XP breakdown and reaching a level were the verified badge's frame,
+  // grey in light, each with its own panel, title and button (2026-10-20).
+  const breakdown = await read(
+    "src/features/profile/components/profile-level-badge.tsx",
+  );
+  const levelUp = await read(
+    "src/features/profile/components/level-up-dialog.tsx",
+  );
+  // The breakdown's backdrop is forced: the account menu opens it from inside
+  // the phone's drawer, and Base UI skips a nested dialog's backdrop.
+  assert.match(
+    breakdown,
+    /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} forceRender \/>/,
+  );
+  for (const [name, source] of Object.entries({ breakdown, levelUp })) {
+    assert.match(
+      source,
+      /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\}( forceRender)? \/>/,
+      name,
+    );
+    assert.match(
+      source,
+      /dialogPopupClass\(\{\s*size: "sm",\s*className: "level(-up)?-dialog gap-5 text-left",\s*\}\)/,
+      name,
+    );
+    assert.match(
+      source,
+      /<LevelProgress lang=\{lang\} standing=\{\w+\} \/>/,
+      name,
+    );
+    assert.doesNotMatch(
+      source,
+      /verified-dialog|level-dialog-(?!ring)|level-up-(?!dialog)/,
+      name,
+    );
+    // Nothing in them pops, fades or fills in past the skin's own opening.
+    assert.doesNotMatch(source, /initial=\{\{/, name);
+  }
+  // One head for the two, the skin's header row with its close button.
+  assert.match(
+    breakdown,
+    /export function LevelDialogHeader\b[\s\S]*?<header className=\{dialogHeaderClass\}>[\s\S]*?className=\{dialogCloseClass\}/,
+  );
+  assert.match(
+    breakdown,
+    /<LevelDialogHeader lang=\{lang\} standing=\{standing\}>/,
+  );
+  assert.match(levelUp, /<LevelDialogHeader\b/);
+  assert.match(levelUp, /dialogActionClass\(\{ tone: "primary" \}\)/);
+
+  // The two classes are hooks for the specs; a rule on either, or on any of
+  // the old parts, would beat the utilities. The ring's size is the one rule
+  // they keep, since the ring beside a name is sized by an unlayered rule.
+  const css = (await globals()).replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(
+    css,
+    /\.level-dialog(?!-ring\b)|\.level-up-|\.level-source-/,
+  );
+  assert.match(
+    css,
+    /\.level-dialog-ring \.level-ring \{\s*width: 100%;\s*height: 100%;/,
+  );
+});

@@ -24,10 +24,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
-  levelProgress,
+  levelPosition,
   points,
   profileXpChange,
-  profileXpTenths,
   type ProfileLevel,
   type XpActivity,
 } from "@/features/profile/profile-level";
@@ -38,6 +37,7 @@ import {
 } from "@/features/wallet/minerals";
 import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
 import { LevelUpDialog } from "@/features/profile/components/level-up-dialog";
+import { levelRemainingText } from "@/features/profile/components/level-progress";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
   XP_REFRESH_EVENT,
@@ -144,14 +144,13 @@ function XpNotice({
   const still = useStill();
   const [paused, setPaused] = useState(false);
   const leveledUp = notice.levelsGained > 0;
-  const exactXp = points(profileXpTenths(notice.next));
-  const progress = levelProgress({ ...notice.next, xp: exactXp });
+  // Read as the level's other surfaces read it (`levelPosition`), so the
+  // card, the badge, the dialogs and the wallet print the same number.
+  const position = levelPosition(notice.next);
+  const progress = position.progress;
   const previousProgress = leveledUp
     ? 0
-    : levelProgress({
-        ...notice.previous,
-        xp: points(profileXpTenths(notice.previous)),
-      });
+    : levelPosition(notice.previous).progress;
   const number = useMemo(
     () => new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }),
     [lang],
@@ -233,7 +232,7 @@ function XpNotice({
           )}
           aria-valuemin={notice.next.level_floor}
           aria-valuemax={notice.next.next_level_at}
-          aria-valuenow={exactXp}
+          aria-valuenow={position.xp}
         >
           <motion.span
             initial={{ scaleX: previousProgress }}
@@ -253,10 +252,7 @@ function XpNotice({
               `Nivel ${notice.next.level}`,
             )}
           </span>
-          <span>
-            {number.format(exactXp)}/{number.format(notice.next.next_level_at)}{" "}
-            XP
-          </span>
+          <span>{levelRemainingText(lang, position)}</span>
         </div>
         {notice.grants.length > 0 && (
           <div className="xp-feedback-rewards">

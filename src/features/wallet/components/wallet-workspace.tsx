@@ -8,13 +8,13 @@ import {
   ArrowUpRight,
   ChevronDown,
   History,
-  Sparkles,
 } from "lucide-react";
 import { LoadError } from "@/components/ui/load-error";
 import { Tooltip } from "@/components/ui/tooltip";
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { IconTile } from "@/components/shared/page-sections";
+import { NextDraw } from "@/features/wallet/components/next-draw";
 import { api, settle, isReadAccessFailure } from "@/shared/api/api-client";
 import {
   MINERAL_ART,
@@ -96,54 +96,6 @@ function MineralArt({
         style={{ width: size, height: size }}
       />
     </span>
-  );
-}
-
-/** Where the next level, and so the next draw, stands. */
-function NextDraw({
-  lang,
-  standing,
-}: {
-  lang: UiLang;
-  standing: ProfileLevel;
-}) {
-  const span = Math.max(1, standing.next_level_at - standing.level_floor);
-  const done = Math.min(span, Math.max(0, standing.xp - standing.level_floor));
-  const percent = Math.round((done / span) * 100);
-  return (
-    <section
-      className={cn(panel, "flex items-center gap-4 p-4 sm:p-5")}
-      aria-label={tri(lang, "Próximo sorteio", "Next draw", "Próximo sorteo")}
-    >
-      <IconTile icon={Sparkles} />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <strong className="text-14 font-semibold text-fg">
-            {tri(
-              lang,
-              `Próximo sorteio no nível ${standing.level + 1}`,
-              `Next draw at level ${standing.level + 1}`,
-              `Próximo sorteo en el nivel ${standing.level + 1}`,
-            )}
-          </strong>
-          <span className="text-12 text-muted tabular-nums">
-            {done.toLocaleString(lang)} / {span.toLocaleString(lang)} XP
-          </span>
-        </div>
-        <div
-          className="h-2 overflow-hidden rounded-full bg-inset"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-        >
-          <div
-            className="h-full rounded-full bg-brand transition-[width] duration-(--motion-normal) ease-out"
-            style={{ width: `${percent}%` }}
-          />
-        </div>
-      </div>
-    </section>
   );
 }
 

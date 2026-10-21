@@ -121,3 +121,46 @@ test("every place that shows a level also shows it the same way twice", async ()
     `these use the inert level mark without being one of the two places that must:\n${found.join("\n")}`,
   );
 });
+
+test("the account menu's two badges close the menu and open their dialogs beside it", async () => {
+  // A badge inside the menu owned its dialog, so closing the menu would have
+  // unmounted the dialog with it, and the menu stayed open under the veil.
+  // There the badges only ask (`onOpen`); the menu is controlled, closes,
+  // and the dialogs live beside it, giving focus back to the account button.
+  const source = await readFile(
+    path.join(process.cwd(), "src/components/layout/account-menu.tsx"),
+    "utf8",
+  );
+  assert.match(source, /<DropdownMenu\.Root\s+open=\{menuOpen\}/);
+  assert.match(
+    source,
+    /const openBadgeDialog = \(which: "level" \| "verified"\) => \{\s*setMenuOpen\(false\);\s*setBadgeDialog\(which\);/,
+  );
+  assert.match(
+    source,
+    /<ProfileLevelBadge[^>]*onOpen=\{\(\) => openBadgeDialog\("level"\)\}/,
+  );
+  assert.match(
+    source,
+    /<VerifiedBadge[^>]*onOpen=\{\(\) => openBadgeDialog\("verified"\)\}/,
+  );
+  const outside = source.slice(source.indexOf("</DropdownMenu.Root>"));
+  for (const dialog of ["LevelDialog", "VerifiedDialog"])
+    assert.match(
+      outside,
+      new RegExp(`<${dialog}[^>]*finalFocus=\\{trigger\\}`),
+      `${dialog} lives beside the menu and returns focus to its trigger`,
+    );
+
+  // Everywhere else a badge keeps its own dialog.
+  const asking: string[] = [];
+  for (const root of ROOTS)
+    for (const file of await tsxFiles(path.join(process.cwd(), root))) {
+      const relative = path.relative(process.cwd(), file);
+      if (MIXED_ALLOWED.has(relative)) continue;
+      const text = await readFile(file, "utf8");
+      if (/<(ProfileLevelBadge|VerifiedBadge)\b[^>]*\bonOpen=/.test(text))
+        asking.push(relative);
+    }
+  assert.deepEqual(asking, []);
+});

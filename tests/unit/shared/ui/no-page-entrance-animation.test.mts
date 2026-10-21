@@ -273,8 +273,9 @@ test("server HTML painted with the page is the final frame, not a first one", as
   );
   assert.equal(row, "<li>row</li>");
 
-  // The level ring beside a name is drawn at its value from the first frame.
-  // Only the one in the XP dialog fills from empty, as the dialog opens.
+  // The level ring beside a name is drawn at its value from the first frame,
+  // as are the ones in the two level dialogs, which no longer fill as they
+  // open.
   const standing = {
     level: 4,
     xp: 150,

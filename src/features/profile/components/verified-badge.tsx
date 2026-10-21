@@ -11,7 +11,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, X } from "lucide-react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { useState } from "react";
+import { useCallback, useEffect, useState, type RefObject } from "react";
 
 export function VerifiedMark({ size = 18 }: { size?: number }) {
   return (
@@ -57,25 +57,20 @@ type Verification = {
   verifier_avatar_url: string | null;
 };
 
-export function VerifiedBadge({
-  lang,
-  profileId,
-}: {
-  lang: UiLang;
-  /** Whose badge this is. The dialog reads the details when it opens. */
-  profileId: string;
-}) {
-  const t = uiText(lang);
+/**
+ * Who granted a badge and when, read once the dialog opens.
+ *
+ * Read on open, not with the page. These used to be passed in, which only the
+ * profile page could do, so the same account's badge credited a moderator
+ * there and uloggd everywhere else.
+ */
+function useVerification(profileId: string) {
   const [details, setDetails] = useState<Verification | null>(null);
   // Whether the answer is in. Until it is, "verified by uloggd" (the credit
   // for a grant with no recorded reviewer) would show and then be replaced
   // by the moderator who granted it; a placeholder holds the spot instead.
   const [loaded, setLoaded] = useState(false);
-
-  // Read on open, not with the page. These props used to be passed in, which
-  // only the profile page could do, so the same account's badge credited a
-  // moderator there and uloggd everywhere else.
-  async function load() {
+  const load = useCallback(async () => {
     if (details) return;
     const { data } = await settle(
       api.get<{ data: Verification | null }>(
@@ -84,8 +79,108 @@ export function VerifiedBadge({
     );
     if (data) setDetails(data);
     setLoaded(true);
-  }
+  }, [details, profileId]);
+  return { details, loaded, load };
+}
 
+type VerificationRead = ReturnType<typeof useVerification>;
+
+/**
+ * The check mark beside a name, opening what the badge means and who granted
+ * it.
+ *
+ * It owns its dialog, except where it is given `onOpen`: inside the account
+ * menu, whose closing would unmount a dialog living in it. There it only asks,
+ * and the menu closes and opens `VerifiedDialog` beside itself, as the level
+ * badge beside it does.
+ */
+export function VerifiedBadge({
+  lang,
+  profileId,
+  onOpen,
+}: {
+  lang: UiLang;
+  /** Whose badge this is. The dialog reads the details when it opens. */
+  profileId: string;
+  /** Open the dialog somewhere else instead of in one of its own. */
+  onOpen?: () => void;
+}) {
+  const verification = useVerification(profileId);
+  const badge = (
+    <button
+      className="verified-badge"
+      type="button"
+      aria-label={tri(
+        lang,
+        "Saiba mais sobre esta conta verificada",
+        "Learn about this verified account",
+        "Más sobre esta cuenta verificada",
+      )}
+      {...(onOpen && { "aria-haspopup": "dialog" as const, onClick: onOpen })}
+    >
+      <VerifiedMark />
+    </button>
+  );
+  if (onOpen) return badge;
+  return (
+    <Dialog.Root
+      onOpenChange={(open) => {
+        if (open) void verification.load();
+      }}
+    >
+      <Dialog.Trigger asChild>{badge}</Dialog.Trigger>
+      <VerifiedDetails lang={lang} verification={verification} />
+    </Dialog.Root>
+  );
+}
+
+/**
+ * What a verified badge means, with nothing to open it: for a badge given
+ * `onOpen`, the account menu's. `finalFocus` is where focus goes when it
+ * closes, since the badge that asked for it went with its menu.
+ */
+export function VerifiedDialog({
+  lang,
+  profileId,
+  open,
+  onOpenChange,
+  finalFocus,
+}: {
+  lang: UiLang;
+  profileId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  finalFocus?: RefObject<HTMLElement | null>;
+}) {
+  const verification = useVerification(profileId);
+  const { load } = verification;
+  // Opened from outside, so no trigger tells it; the read starts with it.
+  useEffect(() => {
+    if (open) void load();
+  }, [open, load]);
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <VerifiedDetails
+        lang={lang}
+        verification={verification}
+        finalFocus={finalFocus}
+      />
+    </Dialog.Root>
+  );
+}
+
+/** The dialog's content, inside whichever root opened it. */
+function VerifiedDetails({
+  lang,
+  verification,
+  finalFocus,
+}: {
+  lang: UiLang;
+  verification: VerificationRead;
+  finalFocus?: RefObject<HTMLElement | null>;
+}) {
+  const t = uiText(lang);
+  const { details, loaded } = verification;
   const verifiedAt = details?.verified_at ?? null;
   const verifiedBy: Verifier | null = details?.verifier_username
     ? {
@@ -97,160 +192,143 @@ export function VerifiedBadge({
   const grantedOn = verifiedAt ? localDate(verifiedAt, lang, "long") : null;
 
   return (
-    <Dialog.Root
-      onOpenChange={(open) => {
-        if (open) void load();
-      }}
-    >
-      <Dialog.Trigger asChild>
-        <button
-          className="verified-badge"
-          type="button"
-          aria-label={tri(
+    <Dialog.Portal>
+      {/* Forced for the account menu's, which opens from inside the
+          phone's drawer, itself a dialog. */}
+      <Dialog.Overlay
+        className={cn(
+          "verified-dialog-overlay z-(--layer-dialog-backdrop)",
+          rootVeilClass("frame"),
+        )}
+        forceRender
+      />
+      <Dialog.Content
+        className="verified-dialog z-(--layer-dialog)"
+        finalFocus={finalFocus}
+      >
+        <Dialog.Close className="verified-dialog-close" aria-label={t.close}>
+          <X size={18} />
+        </Dialog.Close>
+
+        <div className="verified-dialog-mark" aria-hidden="true">
+          <VerifiedMark size={46} />
+        </div>
+        <Dialog.Title>
+          {tri(
             lang,
-            "Saiba mais sobre esta conta verificada",
-            "Learn about this verified account",
-            "Más sobre esta cuenta verificada",
+            "Esta conta é verificada",
+            "This account is verified",
+            "Esta cuenta está verificada",
           )}
-        >
-          <VerifiedMark />
-        </button>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay
-          className={cn(
-            "verified-dialog-overlay z-(--layer-dialog-backdrop)",
-            rootVeilClass("frame"),
+        </Dialog.Title>
+        <Dialog.Description>
+          {tri(
+            lang,
+            "O uloggd confirmou que esta conta representa a pessoa, marca ou organização indicada no perfil.",
+            "uloggd confirmed that this account represents the person, brand, or organization shown on the profile.",
+            "uloggd confirmó que esta cuenta representa a la persona, marca u organización indicada en el perfil.",
           )}
-        />
-        <Dialog.Content className="verified-dialog z-(--layer-dialog)">
-          <Dialog.Close className="verified-dialog-close" aria-label={t.close}>
-            <X size={18} />
-          </Dialog.Close>
+        </Dialog.Description>
 
-          <div className="verified-dialog-mark" aria-hidden="true">
-            <VerifiedMark size={46} />
+        {!loaded ? (
+          <div
+            className="verified-dialog-source verified-dialog-source-loading"
+            aria-busy="true"
+            aria-label={tri(lang, "Carregando", "Loading", "Cargando")}
+          >
+            <span className="verified-dialog-source-mark skeleton-block" />
+            <p>
+              <span className="skeleton-block" />
+              <span className="skeleton-block" />
+            </p>
           </div>
-          <Dialog.Title>
-            {tri(
-              lang,
-              "Esta conta é verificada",
-              "This account is verified",
-              "Esta cuenta está verificada",
-            )}
-          </Dialog.Title>
-          <Dialog.Description>
-            {tri(
-              lang,
-              "O uloggd confirmou que esta conta representa a pessoa, marca ou organização indicada no perfil.",
-              "uloggd confirmed that this account represents the person, brand, or organization shown on the profile.",
-              "uloggd confirmó que esta cuenta representa a la persona, marca u organización indicada en el perfil.",
-            )}
-          </Dialog.Description>
+        ) : (
+          <div className="verified-dialog-source">
+            <span className="verified-dialog-source-mark" aria-hidden>
+              {verifiedBy?.avatar_url ? (
+                // A remote avatar the Next optimizer is configured to skip.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={getMediaUrl(verifiedBy.avatar_url)} alt="" />
+              ) : (
+                <VerifiedMark size={20} />
+              )}
+            </span>
+            <p>
+              <strong>
+                {tri(lang, "Verificado por", "Verified by", "Verificado por")}
+              </strong>
+              {verifiedBy ? (
+                <Link
+                  className="verified-dialog-source-account"
+                  href={`/${lang}/u/${verifiedBy.username}`}
+                >
+                  {verifiedBy.display_name || `@${verifiedBy.username}`}
+                  <small>@{verifiedBy.username}</small>
+                </Link>
+              ) : (
+                <span>uloggd</span>
+              )}
+              {grantedOn && <small>{grantedOn}</small>}
+            </p>
+          </div>
+        )}
 
-          {!loaded ? (
-            <div
-              className="verified-dialog-source verified-dialog-source-loading"
-              aria-busy="true"
-              aria-label={tri(lang, "Carregando", "Loading", "Cargando")}
-            >
-              <span className="verified-dialog-source-mark skeleton-block" />
-              <p>
-                <span className="skeleton-block" />
-                <span className="skeleton-block" />
-              </p>
-            </div>
-          ) : (
-            <div className="verified-dialog-source">
-              <span className="verified-dialog-source-mark" aria-hidden>
-                {verifiedBy?.avatar_url ? (
-                  // A remote avatar the Next optimizer is configured to skip.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={getMediaUrl(verifiedBy.avatar_url)} alt="" />
-                ) : (
-                  <VerifiedMark size={20} />
+        <div className="verified-dialog-facts">
+          <div>
+            <p>
+              <strong>
+                {tri(
+                  lang,
+                  "Identidade confirmada",
+                  "Identity confirmed",
+                  "Identidad confirmada",
+                )}
+              </strong>
+              <span>
+                {tri(
+                  lang,
+                  "A badge é atribuída pela moderação após análise.",
+                  "The badge is assigned by moderation after review.",
+                  "La insignia la asigna la moderación tras revisar.",
                 )}
               </span>
-              <p>
-                <strong>
-                  {tri(lang, "Verificado por", "Verified by", "Verificado por")}
-                </strong>
-                {verifiedBy ? (
-                  <Link
-                    className="verified-dialog-source-account"
-                    href={`/${lang}/u/${verifiedBy.username}`}
-                  >
-                    {verifiedBy.display_name || `@${verifiedBy.username}`}
-                    <small>@{verifiedBy.username}</small>
-                  </Link>
-                ) : (
-                  <span>uloggd</span>
-                )}
-                {grantedOn && <small>{grantedOn}</small>}
-              </p>
-            </div>
-          )}
-
-          <div className="verified-dialog-facts">
-            <div>
-              <p>
-                <strong>
-                  {tri(
-                    lang,
-                    "Identidade confirmada",
-                    "Identity confirmed",
-                    "Identidad confirmada",
-                  )}
-                </strong>
-                <span>
-                  {tri(
-                    lang,
-                    "A badge é atribuída pela moderação após análise.",
-                    "The badge is assigned by moderation after review.",
-                    "La insignia la asigna la moderación tras revisar.",
-                  )}
-                </span>
-              </p>
-            </div>
-            <div>
-              <p>
-                <strong>
-                  {tri(
-                    lang,
-                    "Sinal de autenticidade",
-                    "Authenticity signal",
-                    "Señal de autenticidad",
-                  )}
-                </strong>
-                <span>
-                  {tri(
-                    lang,
-                    "A verificação identifica a conta; ela não endossa o conteúdo publicado.",
-                    "Verification identifies the account; it does not endorse published content.",
-                    "La verificación identifica la cuenta; no respalda el contenido publicado.",
-                  )}
-                </span>
-              </p>
-            </div>
+            </p>
           </div>
+          <div>
+            <p>
+              <strong>
+                {tri(
+                  lang,
+                  "Sinal de autenticidade",
+                  "Authenticity signal",
+                  "Señal de autenticidad",
+                )}
+              </strong>
+              <span>
+                {tri(
+                  lang,
+                  "A verificação identifica a conta; ela não endossa o conteúdo publicado.",
+                  "Verification identifies the account; it does not endorse published content.",
+                  "La verificación identifica la cuenta; no respalda el contenido publicado.",
+                )}
+              </span>
+            </p>
+          </div>
+        </div>
 
-          <Link
-            className="verified-dialog-learn"
-            href={`/${lang}/verification`}
-          >
-            {tri(
-              lang,
-              "Saiba mais sobre verificação",
-              "Learn more about verification",
-              "Más sobre la verificación",
-            )}
-            <ArrowRight size={14} />
-          </Link>
-          <Dialog.Close className="verified-dialog-confirm">
-            {t.gotIt}
-          </Dialog.Close>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        <Link className="verified-dialog-learn" href={`/${lang}/verification`}>
+          {tri(
+            lang,
+            "Saiba mais sobre verificação",
+            "Learn more about verification",
+            "Más sobre la verificación",
+          )}
+          <ArrowRight size={14} />
+        </Link>
+        <Dialog.Close className="verified-dialog-confirm">
+          {t.gotIt}
+        </Dialog.Close>
+      </Dialog.Content>
+    </Dialog.Portal>
   );
 }

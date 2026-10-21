@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  exactXp,
   levelProgress,
   profileXpChange,
   profileXpTenths,
@@ -95,4 +96,29 @@ test("XP feedback detects a level crossed by confirmed source totals", () => {
     activities: ["REVIEW"],
     levelsGained: 1,
   });
+});
+
+test("the exact total is the sum of the lines, at the floored total's level", () => {
+  // 4.1 XP of lines: the database publishes 4, the dialog prints 4.1, and
+  // both are level 2, whose threshold is a whole 4.
+  const mixed = standing(2, 36, 5);
+  mixed.xp = 4;
+  assert.equal(exactXp(mixed), 4.1);
+  assert.equal(Math.floor(exactXp(mixed)), mixed.xp);
+
+  // Whole lines print whole.
+  assert.equal(exactXp(standing(1, 6, 4)), 1);
+});
+
+test("the exact total falls back to the published one when the lines disagree", () => {
+  // No lines at all, as a standing read without them would arrive.
+  assert.equal(
+    exactXp({ xp: 150, sources: [] }),
+    150,
+    "an empty breakdown does not print zero over a level-4 ring",
+  );
+  // Lines that floor to something else are not believed either.
+  const stale = standing(2, 36, 5);
+  stale.xp = 9;
+  assert.equal(exactXp(stale), 9);
 });

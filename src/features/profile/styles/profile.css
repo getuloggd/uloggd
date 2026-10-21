@@ -2500,29 +2500,6 @@ a.year-top-game:hover .year-top-copy strong {
   min-width: 0;
 }
 
-/* "Log a session" on a journey page. Sits beside share in the hero, styled as
-   the primary action there because continuing the journey is what someone
-   reading their own is most likely to want. */
-.journal-page-log {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 13px;
-  border: 1px solid rgb(88 101 242 / 34%);
-  border-radius: 8px;
-  background: var(--brand-blurple-wash);
-  color: var(--screen-white);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.journal-page-log:hover {
-  border-color: rgb(121 131 245 / 68%);
-  background: rgb(88 101 242 / 23%);
-}
-
 /* The level, beside the name.
    Sized off the exact slot the verified mark uses, in `em` against the name it
    follows, so the two are the same size in a heading, in a comment byline and
@@ -2588,191 +2565,14 @@ a.year-top-game:hover .year-top-copy strong {
      right for two digits, and levels run from one to three. */
   dominant-baseline: central;
 }
-/* Rides on `.verified-dialog` for position, backdrop, shadow and the open and
-   close animations, and only states its differences. Declaring the box on its
-   own left the content with no positioning and no surface, so the dialog
-   opened into nothing. */
-/* Qualified with the base class on purpose: both are single class selectors,
-   so which one wins would otherwise depend on which stylesheet the bundler
-   emitted last.
-   Width and padding are deliberately not restated. Below 620px the base turns
-   the dialog into a bottom sheet, and a narrower width declared here outranked
-   that media query on specificity: the sheet kept its `left: 0` and became a
-   380px box stuck against the left edge. */
-.verified-dialog.level-dialog {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  text-align: left;
-}
-.level-dialog-heading {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding-right: 32px;
-}
-.level-dialog-heading > div:last-child {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.level-dialog-eyebrow {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.level-dialog-heading p {
-  margin: 0;
-  color: var(--screen-dim);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
-.level-dialog-ring {
-  display: flex;
-  flex: none;
-  width: 56px;
-  height: 56px;
-}
-/* The badge sizes itself in `em` against the name it sits beside; in the
-   dialog it is the subject, so it fills the box it was given. */
+/* The badge sizes itself in `em` against the name it sits beside, in an
+   unlayered rule no utility can beat; at the head of the two level dialogs
+   (`LevelDialogHeader`, on the dialog skin as utilities) it is the subject,
+   so it fills the box the markup gives it (`size-14`). The only rule the
+   level dialogs keep here. */
 .level-dialog-ring .level-ring {
   width: 100%;
   height: 100%;
-}
-/* The title's size, weight and tracking are `.verified-dialog h2`'s
-   (identity.css), in both level dialogs. A second set here tied with that
-   rule, so the global sheet or this one won depending on which file the
-   bundler linked last; the dialog was reviewed with the global one. */
-.level-dialog h2 {
-  margin: 0;
-}
-/* This level as a panel: XP into it, what is left, the bar and its ends. */
-.level-dialog-progress {
-  display: grid;
-  gap: 9px;
-  padding: 14px;
-  border: 1px solid var(--surface-border);
-  border-radius: 12px;
-  background: var(--console-inset);
-}
-.level-dialog-progress-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.level-dialog-progress-head strong {
-  color: var(--screen-white);
-  font-size: 1.0625rem;
-  font-weight: 700;
-}
-.level-dialog-progress-head strong > span {
-  color: var(--screen-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.level-dialog-progress-head > span {
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  text-align: right;
-}
-/* The track has its own colour. On the dialog's background it was invisible,
-   and the bar read as a line that stopped three quarters across. */
-.level-dialog-bar {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--skeleton-fill);
-  overflow: hidden;
-}
-.level-dialog-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    var(--brand-blurple),
-    var(--brand-blurple-bright)
-  );
-}
-.level-dialog-scale {
-  display: flex;
-  justify-content: space-between;
-  margin: 0;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-variant-numeric: tabular-nums;
-}
-.level-dialog-section {
-  margin: 4px 0 -6px;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.level-dialog-sources {
-  display: grid;
-  gap: 2px;
-  margin: 0 -6px;
-  padding: 0;
-  list-style: none;
-}
-.level-dialog-sources li {
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  padding: 7px 6px;
-  border-radius: 9px;
-  font-size: 0.75rem;
-  text-align: left;
-}
-.level-dialog-sources li:hover {
-  background: var(--console-hover);
-}
-/* Kept rather than hidden: the list doubles as "how do I earn XP". */
-.level-dialog-sources li[data-empty] .level-source-icon,
-.level-dialog-sources li[data-empty] .level-source-total {
-  opacity: 0.45;
-}
-.level-source-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--brand-blurple-wash);
-  color: var(--brand-blurple-bright);
-}
-.level-source-label {
-  display: grid;
-  gap: 1px;
-  flex: 1;
-  min-width: 0;
-  color: var(--screen-white);
-  font-weight: 600;
-}
-.level-source-note {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 500;
-}
-.level-source-total {
-  display: grid;
-  justify-items: end;
-  gap: 1px;
-  color: var(--screen-white);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.level-source-count {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 500;
 }
 
 /* The follow control on a connection card.
@@ -2816,29 +2616,6 @@ a.year-top-game:hover .year-top-copy strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* The link out of the level dialog to the wallet page. The wallet itself used
-   to be rendered here, which put it somewhere nobody could be told to go. */
-.level-dialog-wallet {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  justify-content: center;
-  align-self: center;
-  min-height: 38px;
-  margin-top: 14px;
-  padding: 0 14px;
-  border: 1px solid var(--control-border);
-  border-radius: 9px;
-  background: var(--console-raised);
-  color: var(--screen-white);
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-.level-dialog-wallet:hover {
-  border-color: var(--brand-blurple);
-  background: var(--console-hover);
 }
 
 /* An empty slot in the level dialog's minerals is a neutral silhouette, not
@@ -3014,15 +2791,6 @@ a.year-top-game:hover .year-top-copy strong {
   }
 }
 
-/* Why a column of fractions can total less than their sum. */
-.level-dialog-footnote {
-  margin: 0;
-  color: var(--screen-dim);
-  font-size: 0.625rem;
-  line-height: 1.5;
-  text-align: left;
-}
-
 /* Save feedback, in the footer beside the button that caused it and coloured
    by what happened. It used to be an uncoloured span that said "Perfil
    atualizado" in the same grey as everything around it, and the failure case
@@ -3132,84 +2900,4 @@ a.year-top-game:hover .year-top-copy strong {
 }
 .profile-crop-progress .image-upload-progress {
   background: var(--console-inset);
-}
-
-/* Reaching a level: the level breakdown's surface, centred on the ring. */
-.verified-dialog.level-up-dialog {
-  align-items: stretch;
-  gap: 16px;
-}
-.level-up-ring {
-  display: flex;
-  align-self: center;
-  width: 92px;
-  height: 92px;
-  margin-top: 6px;
-  padding: 6px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    var(--brand-blurple-wash) 0%,
-    transparent 70%
-  );
-}
-.level-up-ring .level-ring {
-  width: 100%;
-  height: 100%;
-}
-.level-up-copy {
-  display: grid;
-  gap: 3px;
-  justify-items: center;
-  text-align: center;
-}
-.level-up-copy p {
-  margin: 0;
-  color: var(--screen-dim);
-  font-size: 0.75rem;
-}
-.level-up-rewards {
-  display: grid;
-  gap: 10px;
-}
-.level-up-rewards ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.level-up-rewards li {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 9px 10px;
-  border: 1px solid var(--surface-border);
-  border-radius: 10px;
-  background: var(--console-inset);
-}
-.level-up-rewards li > span {
-  display: grid;
-  gap: 1px;
-  color: var(--screen-white);
-  font-size: 0.75rem;
-  font-weight: 650;
-}
-.level-up-rewards li small {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 500;
-}
-.level-up-continue {
-  min-height: 42px;
-  border-radius: 10px;
-  background: var(--brand-blurple);
-  color: white;
-  font-size: 0.8125rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-.level-up-continue:hover {
-  background: var(--brand-blurple-bright);
 }

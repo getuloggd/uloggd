@@ -19,9 +19,14 @@ const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
 
 const DIALOGS = [
   "src/features/media/components/image-screening.tsx",
+  "src/features/profile/components/verified-badge.tsx",
+];
+
+// The two level dialogs, off the frame and on the dialog skin since
+// 2026-10-20, which carries the same two layers in its own classes.
+const SKINNED = [
   "src/features/profile/components/level-up-dialog.tsx",
   "src/features/profile/components/profile-level-badge.tsx",
-  "src/features/profile/components/verified-badge.tsx",
 ];
 
 // The classes a part names itself: a plain string, or the first string of a
@@ -88,5 +93,30 @@ test("the verified frame's dialogs take their stacking from the layer tokens", a
       .split(",")
       .some((selector) => frame.test(selector.trim()));
     if (framed) assert.doesNotMatch(body, /z-index\s*:/, selectors.trim());
+  }
+});
+
+test("the dialogs that left the frame for the skin keep the dialog layer", async () => {
+  const { dialogBackdropClass, dialogPopupClass } =
+    await import("@/components/ui/dialog-skin.ts");
+  assert.ok(
+    dialogBackdropClass().split(" ").includes("z-(--layer-dialog-backdrop)"),
+  );
+  assert.ok(dialogPopupClass().split(" ").includes("z-(--layer-dialog)"));
+  for (const file of SKINNED) {
+    const source = await read(file);
+    // Forced where the dialog can open from inside the phone's drawer.
+    assert.match(
+      source,
+      /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\}( forceRender)? \/>/,
+      file,
+    );
+    assert.match(
+      source,
+      /<Dialog\.Content\s+className=\{dialogPopupClass\(/,
+      file,
+    );
+    // Half on the frame would stack by whichever class won.
+    assert.doesNotMatch(source, /verified-dialog/, file);
   }
 });

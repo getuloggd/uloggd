@@ -174,22 +174,15 @@ test("no selector is styled both by the global sheet and by profile.css", async 
  * the comparison's pictures, the level dialog's title once the dialog was
  * opened on the Turbopack build, the rest in states neither reached (a
  * pending request, the minerals dialog), found by reading the two files.
+ * The level dialogs' pairs went with the dialogs' rules (2026-10-20): both
+ * are on the dialog skin, and dialog-skin-adoption.test.mts keeps any rule
+ * from naming their classes again.
  */
 const SAME_ELEMENT: Array<{ global: string; profile: string; why: string }> = [
   {
     global: ".content-comments",
     profile: ".profile-comments",
     why: "content-comments.tsx puts both classes on its section",
-  },
-  {
-    global: ".verified-dialog h2",
-    profile: ".level-dialog h2",
-    why: "both level dialogs wear .verified-dialog",
-  },
-  {
-    global: ".verified-dialog h2",
-    profile: ".level-up-copy h2",
-    why: "the level-up title sits in .level-up-copy inside .verified-dialog",
   },
   {
     global: ".profile-follow-control button[data-requested]",
