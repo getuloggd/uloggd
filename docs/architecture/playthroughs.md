@@ -153,6 +153,43 @@ now:
   from `GET /journal/journeys`; a caller whose runs carry none gets the rest
   of the order. A draft's run or the one in the address still wins, and the
   list of runs keeps its oldest-first order.
+- **The journey page is a path of sessions** (2026-10-20; the owner: "ela ta
+  muito feia ... precisa de um reajuste urgente"). Drawn by
+  `journal/components/journey-page.tsx` from the rules in
+  `journal/journey-timeline.ts`, in the classes its placeholder shares
+  (`journal/journey-page-classes.ts`). The hero is a workspace's hero with
+  the game's art where the banner goes: the cover, "Jornada" and the run's
+  state (a pill in the profile runs list's colours), the title, the game, the
+  author, the run's facts (its declared start and finish among them), the
+  owner's "Registrar sessão" and the share, and four counters. The sessions
+  follow by month and then by day, each said once; a session is compact
+  (its hour, length, range, marks, who sees it, its words cut to a few
+  lines, its pictures and the shots and clips it claims as small pictures,
+  its likes and replies); a session with nothing but a date is one row; a
+  day of more than four shows three and folds the rest; three or more quiet
+  days side by side fold into one stretch ("31 dias seguidos sem
+  anotações"), which is what a stretch painted on the calendar is; a pause
+  of a week or more is said where it falls ("46 anos depois"). The index of
+  months, by year with counts, jumps to a month on whichever page it is: a
+  card in the rail that stays from 1024px, a row over the path below that.
+  - **The period is what was logged.** The counter reads the first and last
+    day the sessions cover; the dates written on the run are its facts
+    ("Começou em ..."), so each is read for what it is. Found on a member's
+    run that showed a day in the 1970s under a period from 2021: a batch of
+    sessions written within a minute of each other, all dated decades before
+    the run's declared start. Nothing refuses a past date
+    (`save_diary_entry` refuses only the future), so it was the member's
+    data, shown against the declared start. "Sessões" counted one page of
+    sessions (40) rather than the whole run; it reads the whole summary now.
+  - **`GET /journal/journeys/{id}/entries` answers `reactions` and
+    `moments`** for its page of sessions, keyed by the session's id as
+    `images` is: each session's likes (the reader's own among them) and
+    replies, through `get_content_likes` and `get_content_comment_counts` as
+    the feed counts them, and the shots and clips a SHOT event on it claims,
+    with the screenshots' own policy deciding what the reader sees
+    (`journal/server/api/journey-session-read.ts`). The page leaves likes
+    and replies out when an answer has none (a replica on the build before
+    them) rather than drawing zeros.
 
 ## The aggregate is the read
 

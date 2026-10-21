@@ -8,7 +8,7 @@ import {
 export function ContentDetailSkeleton({
   kind = "review",
 }: {
-  kind?: "review" | "entry" | "screenshot" | "clip" | "journal";
+  kind?: "review" | "entry" | "screenshot" | "clip";
 }) {
   if (kind === "review")
     return (
@@ -54,53 +54,6 @@ export function ContentDetailSkeleton({
           <span className="skeleton-block" />
           <span className="skeleton-block" />
         </section>
-      </main>
-    );
-
-  if (kind === "journal")
-    return (
-      <main
-        className="social-page social-skeleton journal-page content-detail-skeleton content-detail-skeleton-journal"
-        aria-busy="true"
-      >
-        <article className="journal-page-card skeleton-journal-detail">
-          <header>
-            <span className="skeleton-block" />
-            <div>
-              <span className="skeleton-block" />
-              <span className="skeleton-block" />
-              <span className="skeleton-block" />
-            </div>
-          </header>
-          <div className="skeleton-journal-stats">
-            {Array.from({ length: 4 }, (_, index) => (
-              <span className="skeleton-block" key={index} />
-            ))}
-          </div>
-          <div className="skeleton-journal-layout">
-            <section>
-              <span className="skeleton-block" />
-              <div>
-                {Array.from({ length: 3 }, (_, index) => (
-                  <article key={index}>
-                    <span className="skeleton-block" />
-                    <div>
-                      <span className="skeleton-block" />
-                      <span className="skeleton-block" />
-                      <span className="skeleton-block" />
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-            <aside>
-              <span className="skeleton-block" />
-              {Array.from({ length: 4 }, (_, index) => (
-                <span className="skeleton-block" key={index} />
-              ))}
-            </aside>
-          </div>
-        </article>
       </main>
     );
 

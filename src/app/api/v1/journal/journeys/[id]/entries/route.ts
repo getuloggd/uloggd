@@ -1,5 +1,9 @@
 import { readContent } from "@/features/activity/server/api/content-read";
 import { readJournalImages } from "@/features/journal/server/api/journal-image-read";
+import {
+  readSessionMoments,
+  readSessionReactions,
+} from "@/features/journal/server/api/journey-session-read";
 import { segmentBefore, LIST_ID } from "@/server/api/path";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 import type {
@@ -42,11 +46,21 @@ export const GET = apiRoute({
         [journey.id, (page - 1) * 40],
       );
       const result = rows[0];
-      const images = await readJournalImages(
-        client,
-        result.data.map((entry) => entry.id),
-      );
-      return { ...result, images };
+      const ids = result.data.map((entry) => entry.id);
+      const images = await readJournalImages(client, ids);
+      // What the journey's page shows on each session of this page beside
+      // its words: its likes and replies, and the shots and clips it claims
+      // (the first few, and how many in all), keyed by the session's id as
+      // the images are.
+      const reactions = await readSessionReactions(client, ids);
+      const { moments, counts } = await readSessionMoments(client, ids);
+      return {
+        ...result,
+        images,
+        reactions,
+        moments,
+        moment_counts: counts,
+      };
     });
   },
 });

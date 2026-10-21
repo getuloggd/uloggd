@@ -43,8 +43,12 @@ const STYLES = {
   dayMonthPadded: { day: "2-digit", month: "short" },
   /** `fevereiro de 2026` */
   monthYear: { month: "long", year: "numeric" },
+  /** `fev. de 2026`, for a span of years told by its months. */
+  monthYearShort: { month: "short", year: "numeric" },
   /** `fev.` */
   month: { month: "short" },
+  /** `qui.`, beside a day whose month is already named. */
+  weekdayShort: { weekday: "short" },
   /** `S`, for a calendar's column headings. */
   weekdayNarrow: { weekday: "narrow" },
   /** `05:42`, for a moment on a day already named. */

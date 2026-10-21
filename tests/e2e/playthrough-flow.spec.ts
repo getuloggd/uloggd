@@ -147,13 +147,13 @@ test.describe("a playthrough, end to end", () => {
     );
 
     await page.locator(".review-page-journey").click();
-    const facts = page.locator(".journey-facts");
+    const facts = page.locator("[data-journey-facts]");
     await expect(facts).toBeVisible({ timeout: 25_000 });
     // The stop moved the run's progress with it, without anybody typing it
     // into the run.
     await expect(facts).toContainText("antes do chefe da torre");
 
-    await facts.locator(".journey-fact-edit").click();
+    await facts.locator('[data-journey-fact="edit"]').click();
     const details = page.locator(".journey-details-dialog");
     await expect(details).toBeVisible();
     // The copy is one of the options, named the way the card names it.
@@ -161,9 +161,12 @@ test.describe("a playthrough, end to end", () => {
     await page.getByRole("option", { name: /Digital/ }).click();
     await details.getByRole("button", { name: "Salvar" }).click();
     await expect(details).toBeHidden({ timeout: 20_000 });
-    await expect(page.locator(".journey-facts")).toContainText("Digital", {
-      timeout: 25_000,
-    });
+    await expect(page.locator("[data-journey-facts]")).toContainText(
+      "Digital",
+      {
+        timeout: 25_000,
+      },
+    );
 
     // 8. And the numbers know about all of it.
     await page.goto(`/pt-BR/u/${owner.username}/stats`);

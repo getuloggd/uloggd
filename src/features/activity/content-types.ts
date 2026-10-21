@@ -214,6 +214,12 @@ export type JourneyResponse = {
     at: string;
     kind?: ScreenshotKind;
   } & Partial<ClipVideo>)[];
+  /**
+   * How many pictures the run claims that the reader may see, each counted
+   * once however often it was claimed; `shots` is the first 24 of them.
+   * Absent from a replica on the build before it.
+   */
+  moment_count?: number;
 };
 
 /**

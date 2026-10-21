@@ -1,9 +1,6 @@
 import { readContent } from "@/features/activity/server/api/content-read";
-import {
-  screenshotKindColumns,
-  withScreenshotKind,
-} from "@/features/activity/server/api/screenshot-kind";
 import type { JourneyRecord } from "@/features/activity/content-types";
+import { readJourneyMoments } from "@/features/journal/server/api/journey-session-read";
 import {
   jsonBody,
   optionalBool,
@@ -178,27 +175,14 @@ export const GET = apiRoute({
         [data.profile_id, data.id],
       );
       // The pictures of this run, and only the ones it actually claims: a
-      // SHOT event on one of its sessions. Nothing is associated by falling
-      // between two dates, which is how a screenshot of another game ends up
-      // in somebody's playthrough. A moment may be a clip: its kind, its
-      // poster in image_url and its video.
-      const shots = await client.query(
-        `select distinct shot.public_id, shot.image_url, shot.contains_spoilers,
-                shot.sensitive, event.at, ${screenshotKindColumns("shot")}
-           from public.diary_entry_events event
-           join public.diary_entries entry on entry.id = event.entry_id
-           join public.screenshots shot on shot.id = event.screenshot_id
-          where entry.journey_id = $1
-            and event.kind = 'SHOT'
-            and shot.deleted_at is null
-          order by event.at
-          limit 24`,
-        [data.id],
-      );
+      // SHOT event on one of its sessions (`readJourneyMoments`). The first
+      // 24 are a preview; moment_count is how many the reader may see.
+      const moments = await readJourneyMoments(client, data.id);
       return {
         data,
         ...rows[0],
-        shots: shots.rows.map(withScreenshotKind),
+        shots: moments.shots,
+        moment_count: moments.total,
       };
     }),
 });

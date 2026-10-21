@@ -234,109 +234,6 @@ and lists */
   width: 92px;
   height: 32px;
 }
-.skeleton-journal-detail > header {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 20px;
-  padding: 24px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.skeleton-journal-detail > header > span {
-  aspect-ratio: 3 / 4;
-  height: auto;
-  border-radius: 9px;
-}
-.skeleton-journal-detail > header > div {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-}
-.skeleton-journal-detail > header > div > span:first-child {
-  width: 72px;
-  height: 10px;
-}
-.skeleton-journal-detail > header > div > span:nth-child(2) {
-  width: min(360px, 82%);
-  height: 34px;
-}
-.skeleton-journal-detail > header > div > span:last-child {
-  width: 180px;
-  height: 24px;
-}
-.skeleton-journal-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-bottom: 1px solid var(--shell-line);
-}
-.skeleton-journal-stats > span {
-  height: 62px;
-  border-radius: 0;
-}
-.skeleton-journal-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-.skeleton-journal-layout > section {
-  padding: 24px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.skeleton-journal-layout > section > span {
-  width: 170px;
-  height: 20px;
-}
-.skeleton-journal-layout > section > div {
-  display: grid;
-  gap: 10px;
-  margin-top: 18px;
-  padding-left: 18px;
-}
-.skeleton-journal-layout > section article {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: 12px;
-}
-.skeleton-journal-layout > section article > span {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-}
-.skeleton-journal-layout > section article > div {
-  display: grid;
-  gap: 9px;
-  min-height: 106px;
-  padding: 14px;
-  border: 1px solid var(--surface-border);
-  border-radius: 10px;
-}
-.skeleton-journal-layout > section article > div > span:first-child {
-  width: 42%;
-  height: 12px;
-}
-.skeleton-journal-layout > section article > div > span:nth-child(2) {
-  width: 88%;
-  height: 10px;
-}
-.skeleton-journal-layout > section article > div > span:last-child {
-  width: 64%;
-  height: 10px;
-}
-.skeleton-journal-layout > aside {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  padding: 24px 18px;
-  background: var(--console-inset);
-}
-.skeleton-journal-layout > aside > span:first-child {
-  width: 116px;
-  height: 16px;
-  margin-bottom: 5px;
-}
-.skeleton-journal-layout > aside > span:not(:first-child) {
-  width: 100%;
-  height: 44px;
-  border-radius: 8px;
-}
 .skeleton-review-comments {
   display: grid;
   gap: 12px;
@@ -365,68 +262,12 @@ and lists */
     width: 92%;
     height: 22px;
   }
-  .skeleton-journal-detail > header {
-    grid-template-columns: 76px minmax(0, 1fr);
-    gap: 14px;
-    padding: 18px 14px;
-  }
-  .skeleton-journal-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .skeleton-journal-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .skeleton-journal-layout > section {
-    padding: 20px 14px;
-    border-right: 0;
-  }
-  .skeleton-journal-layout > section > div {
-    padding-left: 0;
-  }
-  .skeleton-journal-layout > aside {
-    padding: 18px 14px;
-  }
   .skeleton-review-verdict span:last-child {
     display: none;
   }
   .skeleton-review-aspects > div {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-.skeleton-stream {
-  display: grid;
-  gap: 0;
-  max-width: 780px;
-  margin-top: 46px;
-  border-top: 1px solid var(--shell-line);
-}
-.skeleton-entry {
-  display: grid;
-  grid-template-columns: 72px 1fr;
-  gap: 16px;
-  padding: 20px 0;
-  border-bottom: 1px solid var(--shell-line);
-}
-.skeleton-entry > span {
-  width: 72px;
-  height: 96px;
-}
-.skeleton-entry > div {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-}
-.skeleton-entry > div span:nth-child(1) {
-  width: 34%;
-  height: 12px;
-}
-.skeleton-entry > div span:nth-child(2) {
-  width: 58%;
-  height: 14px;
-}
-.skeleton-entry > div span:nth-child(3) {
-  width: 88%;
-  height: 34px;
 }
 @keyframes skeleton-pulse {
   to {
@@ -497,17 +338,6 @@ and lists */
 }
 .game-community-section {
   margin-bottom: 36px;
-}
-/* The eyebrow over the title, and only that. The author line is a span and a
-   direct child too, so it was being tracked out like a label: "por UesleiDev"
-   with a tenth of an em between every letter. */
-.list-detail-header > span:not(.list-detail-author) {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--brand-blurple-bright);
-  font: 600 0.6875rem var(--interface-font-family);
-  letter-spacing: 0.09em;
 }
 /* The title is `pageHeadingClass` on the h1 itself (a list's, an edition's
    and their skeletons'), the scale every in-app page title has. */
@@ -620,35 +450,8 @@ and lists */
   color: var(--screen-muted);
   font-size: 0.6875rem;
 }
-.activity-stream {
-  display: grid;
-  gap: 16px;
-}
-/* Two columns wherever two readable cards fit. One card spanning the page
-   left a short review as a single thin line with the rest of the row empty;
-   two of them fill it, and each line of text comes back to a length that
-   reads. At 600px a column, a 1440px screen (about 880 to 1120px of content
-   beside the sidebar) never had room for two; 420px still holds the cover and
-   a comfortable line. Never three: a column is at least half the row. Narrow
-   columns keep one card per row. */
-.activity-stream[data-display="timeline"] {
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(min(100%, max(420px, calc((100% - 16px) / 2))), 1fr)
-  );
-}
-/* Cards side by side end on the same line. */
-.activity-stream[data-display="timeline"] > * > .activity-entry {
-  height: 100%;
-}
-/* An odd card out at the end takes the whole row rather than leaving half of
-   it empty. With one column it already does. */
-.activity-stream[data-display="timeline"] > :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-.activity-stream + .activity-stream {
-  margin-top: 16px;
-}
+/* The stream's columns are utilities in ActivityStream (activity-stream.tsx)
+   and stream-columns.ts. */
 .load-more-row {
   display: grid;
   gap: 8px;

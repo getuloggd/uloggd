@@ -3,8 +3,10 @@ import {
   canSignIn,
   createAccount,
   destroyAccount,
+  fixtureQuery,
   giveJourney,
   giveLibrary,
+  giveScreenshot,
   signIn,
   type TestAccount,
 } from "./fixtures/account";
@@ -13,10 +15,12 @@ import {
  * A named playthrough, read on its own page.
  *
  * The page has two halves that are easy to break apart without noticing: the
- * timeline of sessions, and the rail that jumps between them. The rail spent
- * some time rendering underneath the timeline at every width, where a jump
- * list is four sessions named a second time below the four cards it points
- * at, and nothing failed.
+ * path of sessions, and the index of the months it was played in, which
+ * jumps between them. The old jump rail spent some time rendering underneath
+ * the timeline at every width, where a jump list is the sessions named a
+ * second time below the cards it points at, and nothing failed. Since
+ * 2026-10-20 the index is a card beside the path from 1024px and a row over
+ * it below that, never a column after the last session.
  */
 test.describe("journal", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
@@ -24,6 +28,7 @@ test.describe("journal", () => {
 
   const accounts: TestAccount[] = [];
   let publicId = "";
+  let shotId = "";
 
   test.beforeAll(async () => {
     const owner = await createAccount("journal");
@@ -32,13 +37,31 @@ test.describe("journal", () => {
     const journey = await giveJourney(owner, {
       game: 1,
       title: "Primeira run, sem guia",
+      // Seventy-five days from the first to the last, so the run always
+      // covers at least two months (the index shows only then) and has a
+      // pause of over a month to be told.
       sessions: [
-        { daysAgo: 20, minutes: 95, note: "Começou hoje.", marksStart: true },
-        { daysAgo: 14, minutes: 130 },
+        { daysAgo: 75, minutes: 95, note: "Começou hoje.", marksStart: true },
+        { daysAgo: 40, minutes: 130 },
         { daysAgo: 3, minutes: 210, note: "Terminei.", marksFinish: true },
       ],
     });
     publicId = journey.public_id;
+    // A shot the last session claims, through a SHOT event on it, as the
+    // play bar's "Shot" makes one: the session's moment, and the run's.
+    const shot = await giveScreenshot(owner, {
+      game: 1,
+      description: "Um momento da jornada.",
+    });
+    shotId = shot.public_id;
+    await fixtureQuery(
+      owner,
+      `insert into public.diary_entry_events (entry_id, profile_id, kind, screenshot_id)
+       select entry.id, $1, 'SHOT', $2::uuid from public.diary_entries entry
+        where entry.profile_id = $1 and entry.journey_id = $3::uuid
+          and entry.marks_finish`,
+      [owner.id, shot.id, journey.id],
+    );
   });
 
   test.afterAll(async () => {
@@ -46,7 +69,7 @@ test.describe("journal", () => {
     accounts.length = 0;
   });
 
-  test("the jump rail sits beside the timeline, then under it", async ({
+  test("the index of months sits beside the path, then over it", async ({
     page,
     context,
   }) => {
@@ -54,40 +77,136 @@ test.describe("journal", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/pt-BR/journal/${publicId}`);
 
-    const timeline = page.locator(".journal-page-timeline:visible");
-    const rail = page.locator(".journal-page-rail:visible");
-    await expect(timeline).toHaveCount(1);
+    const path = page.locator("[data-journey-path]:visible");
+    const rail = page.locator('[data-journey-index="rail"]:visible');
+    await expect(path).toHaveCount(1);
     await expect(rail).toHaveCount(1);
-    await expect(timeline).toBeVisible();
-    await expect(rail).toBeVisible();
+    await expect(
+      page.locator('[data-journey-index="strip"]:visible'),
+    ).toHaveCount(0);
 
     const wide = await page.evaluate(() => {
       const a = document
-        .querySelector(".journal-page-timeline")!
+        .querySelector("[data-journey-path]")!
         .getBoundingClientRect();
       const b = document
-        .querySelector(".journal-page-rail")!
+        .querySelector('[data-journey-index="rail"]')!
         .getBoundingClientRect();
-      return {
-        beside: b.left >= a.right - 2,
-        railTop: b.top,
-        timelineTop: a.top,
-      };
+      return b.left >= a.right - 2;
     });
-    expect(wide.beside).toBe(true);
+    expect(wide).toBe(true);
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(300);
+    const strip = page.locator('[data-journey-index="strip"]:visible');
+    await expect(strip).toHaveCount(1);
+    await expect(rail).toHaveCount(0);
+    // Over the first session, not after the last one.
     const narrow = await page.evaluate(() => {
-      const a = document
-        .querySelector(".journal-page-timeline")!
+      const index = document
+        .querySelector('[data-journey-index="strip"]')!
         .getBoundingClientRect();
-      const b = document
-        .querySelector(".journal-page-rail")!
+      const first = document
+        .querySelector("[data-journey-session]")!
         .getBoundingClientRect();
-      return b.top >= a.bottom - 2;
+      return index.bottom <= first.top + 1;
     });
     expect(narrow).toBe(true);
+    const size = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(size.scroll).toBeLessThanOrEqual(size.client + 1);
+  });
+
+  /**
+   * The counters said "Sessões 40" for a run of seventy-eight: the number
+   * was one page of sessions. Each session now carries its likes and its
+   * replies, and a pause of a month is said where it falls.
+   */
+  test("the path counts the whole run, and each session can be liked and answered", async ({
+    page,
+    context,
+  }) => {
+    await signIn(context, accounts[0]);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/pt-BR/journal/${publicId}`);
+
+    await expect(page.locator("[data-journey-stats] dd").first()).toHaveText(
+      "3",
+    );
+    const sessions = page.locator("[data-journey-session]");
+    await expect(sessions).toHaveCount(3);
+    // The site's like and comment, the feed's pair, named for the run's
+    // game as the feed names a session's.
+    for (const session of await sessions.all()) {
+      const like = session.locator("button.content-like");
+      await expect(like).toHaveCount(1);
+      await expect(like).toHaveAttribute(
+        "aria-label",
+        /^Curtir a sessão de \S/,
+      );
+      const reply = session.locator('a[data-reaction="comment"]');
+      await expect(reply).toHaveCount(1);
+      await expect(reply).toHaveAttribute(
+        "aria-label",
+        /^Comentar na sessão de \S/,
+      );
+      await expect(reply).toHaveText("Comentar");
+    }
+    await expect(page.locator("[data-journey-gap]").first()).toContainText(
+      "depois",
+    );
+
+    // The answer the page reads carries them, keyed by each session's id.
+    const answer = await context.request.get(
+      `/api/v1/journal/journeys/${publicId}/entries`,
+    );
+    expect(answer.status(), await answer.text()).toBe(200);
+    const body = await answer.json();
+    for (const session of body.data)
+      expect(body.reactions[session.id]).toEqual({
+        like_count: 0,
+        liked_by_viewer: false,
+        comment_count: 0,
+      });
+    // The last session's moment, keyed by it, and drawn in it.
+    const finished = body.data.find(
+      (session: { marks_finish: boolean }) => session.marks_finish,
+    );
+    expect(Object.keys(body.moments)).toEqual([finished.id]);
+    expect(body.moments[finished.id]).toEqual([
+      expect.objectContaining({ public_id: shotId, kind: "shot" }),
+    ]);
+    // And how many it has in all, which the card's "+N" reads past the
+    // first few the answer carries.
+    expect(body.moment_counts).toEqual({ [finished.id]: 1 });
+    await expect(
+      page.locator(
+        `#session-${finished.public_id} [data-journey-moments] a[href$="/shot/${shotId}"]`,
+      ),
+    ).toBeVisible();
+
+    // A like from the path lands on the session, and comes off again.
+    const like = sessions.first().locator("button.content-like");
+    await like.click();
+    await expect(like).toHaveAttribute("aria-pressed", "true");
+    await expect(like).toContainText("1");
+    await like.click();
+    await expect(like).toHaveAttribute("aria-pressed", "false");
+  });
+
+  /**
+   * A page past the last one said "Nenhuma sessão ainda" with no page links,
+   * under a hero that counted every session. It goes to the last page now.
+   */
+  test("a page past the last one lands on the last one", async ({
+    page,
+    context,
+  }) => {
+    await signIn(context, accounts[0]);
+    await page.goto(`/pt-BR/journal/${publicId}?page=9`);
+    await expect(page).toHaveURL(new RegExp(`/pt-BR/journal/${publicId}$`));
+    await expect(page.locator("[data-journey-session]")).toHaveCount(3);
   });
 
   test("the hero actions fit the phone they are on", async ({
@@ -98,7 +217,7 @@ test.describe("journal", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/pt-BR/journal/${publicId}`);
 
-    const log = page.locator(".journal-page-log:visible");
+    const log = page.locator("[data-journey-log]:visible");
     await expect(log).toHaveCount(1);
     await expect(log).toBeVisible();
     // The label used to be wider than the button, because the link landed in
@@ -198,7 +317,7 @@ test.describe("journal", () => {
     // range always ended in an ellipsis.
     const cut = await page.evaluate(() => {
       const tiles = Array.from(
-        document.querySelectorAll<HTMLElement>(".journal-page-stats dd"),
+        document.querySelectorAll<HTMLElement>("[data-journey-stats] dd"),
       );
       return tiles
         .filter(
@@ -216,10 +335,10 @@ test.describe("journal", () => {
 
     // Nothing filled in is the ordinary state of a run, so the only thing on
     // the line is the offer to say something.
-    const facts = page.locator(".journey-facts:visible");
+    const facts = page.locator("[data-journey-facts]:visible");
     await expect(facts).toHaveCount(1, { timeout: 25_000 });
     await expect(facts).toBeVisible({ timeout: 25_000 });
-    await facts.locator(".journey-fact-edit").click();
+    await facts.locator('[data-journey-fact="edit"]').click();
 
     const dialog = page.locator(".journey-details-dialog");
     await expect(dialog).toBeVisible();
@@ -229,16 +348,17 @@ test.describe("journal", () => {
     await dialog.getByRole("button", { name: "Salvar" }).click();
 
     // The platform comes from a copy, which the run points at: saying "PS5"
-    // is a library entry with the platform filled in and nothing else.
-    await expect(facts).toContainText("Concluída", { timeout: 25_000 });
+    // is a library entry with the platform filled in and nothing else. The
+    // state is the hero's, beside the word "Jornada", since 2026-10-20; the
+    // rest stays on the run's line of facts.
+    const status = page.locator("[data-journey-status]:visible");
+    await expect(status).toHaveText("Concluída", { timeout: 25_000 });
     await expect(facts).toContainText("Difícil");
 
     await page.reload();
-    await expect(page.locator(".journey-facts:visible")).toContainText(
+    await expect(page.locator("[data-journey-status]:visible")).toHaveText(
       "Concluída",
-      {
-        timeout: 25_000,
-      },
+      { timeout: 25_000 },
     );
   });
 });

@@ -1,47 +1,23 @@
-import { getMediaUrl } from "@/features/media/media-url";
 import { getJourney } from "@/features/activity/server/content";
-import { calendarFormatter } from "@/shared/utils/dates";
-import { formatVerdict } from "@/features/reviews/review-rating";
-import { playtime } from "@/features/play/playtime";
 import { serverApi, settleServer } from "@/server/api/api-server";
-import type { JourneySessions } from "@/features/activity/content-types";
+import type {
+  DiaryRecord,
+  JourneySessions,
+} from "@/features/activity/content-types";
 import type { Copy } from "@/features/library/library-copies";
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
-import {
-  Plus,
-  ArrowRight,
-  CalendarDays,
-  Check,
-  Clock3,
-  Flag,
-  Gamepad2,
-  Map,
-  Play,
-  Star,
-  X,
-} from "lucide-react";
-import { notFound, permanentRedirect } from "next/navigation";
-import { ActivityEntryActions } from "@/features/activity/components/activity-entry-actions";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import type { SocialEntry } from "@/features/activity/types";
-import { JournalGallery } from "@/features/journal/components/journal-gallery";
-import { ClipPlayMark } from "@/components/shared/clip-marks";
-import { isClip, screenshotPath } from "@/features/screenshots/screenshot-kind";
-import { SpoilerCover } from "@/components/shared/spoiler-cover";
-import { Avatar } from "@/components/shared/avatar";
+import { workspacePageClass } from "@/components/shared/workspace-hero";
 import {
-  SpoilerVeil,
-  veiledPictureClass,
-} from "@/components/shared/spoiler-veil";
-import { PageLinks } from "@/components/shared/page-links";
-import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
-import { ShareButton } from "@/components/shared/share-button";
-import { VerifiedBadge } from "@/features/profile/components/verified-badge";
-import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
-import { JourneyDetails } from "@/features/journal/components/journey-details";
+  JourneyBody,
+  JourneyHero,
+} from "@/features/journal/components/journey-page";
+import {
+  JOURNEY_PAGE_SIZE,
+  type JourneySessionExtras,
+} from "@/features/journal/journey-timeline";
 import { getGamesForRows } from "@/integrations/igdb/igdb";
-import { formatEntryTime } from "@/features/journal/journal-entry";
 import {
   jsonLd,
   localeAlternates,
@@ -49,17 +25,14 @@ import {
   socialLocale,
 } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
-import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { slugTitle } from "@/shared/utils/slug-title";
-import { cn } from "@/shared/utils/utils";
 
 type Props = {
   params: Promise<{ lang: string; id: string }>;
   searchParams: Promise<{ page?: string }>;
 };
-
-const SESSION_PAGE_SIZE = 40;
 
 const publicIdPattern = /^[23456789A-HJ-NP-Za-km-z]{10}$/;
 const uuidPattern = /^[0-9a-f-]{36}$/i;
@@ -68,35 +41,6 @@ function journeyKey(id: string) {
   if (publicIdPattern.test(id)) return ["public_id", id] as const;
   if (uuidPattern.test(id)) return ["id", id] as const;
   return null;
-}
-
-/**
- * Distinct calendar days a set of entries touches.
- *
- * Summing each entry's span would double-count now that a day can hold several
- * entries: three sessions logged on one afternoon are one day played, not
- * three. Ranges still contribute every day they cover.
- */
-function distinctPlayedDays(
-  entries: Array<{ played_on: string; ended_on: string | null }>,
-) {
-  const days = new Set<string>();
-  for (const entry of entries) {
-    const start = Date.parse(`${entry.played_on}T00:00:00Z`);
-    const end = entry.ended_on
-      ? Date.parse(`${entry.ended_on}T00:00:00Z`)
-      : start;
-    // Guard against a malformed range standing in for an unbounded loop.
-    const span = Math.min(
-      Math.max(0, Math.round((end - start) / 86_400_000)),
-      3650,
-    );
-    for (let offset = 0; offset <= span; offset += 1)
-      days.add(
-        new Date(start + offset * 86_400_000).toISOString().slice(0, 10),
-      );
-  }
-  return days.size;
 }
 
 async function getJourneyRecord(id: string) {
@@ -199,6 +143,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * A journey: a run through one game, read as a path of sessions. The page
+ * reads the run and one page of its sessions; what it draws is
+ * `JourneyHero` and `JourneyBody` (`features/journal/components/
+ * journey-page.tsx`), which `loading.tsx` waits for in the same classes.
+ */
 export default async function JournalPage({ params, searchParams }: Props) {
   const { lang, id } = await params;
   if (!hasLocale(lang) || !journeyKey(id)) notFound();
@@ -217,46 +167,34 @@ export default async function JournalPage({ params, searchParams }: Props) {
     : journey.profiles;
   if (!profile?.username) notFound();
 
-  const standing = record.standing;
-  const page = Math.max(1, Math.trunc(Number((await searchParams).page) || 1));
+  const asked = Math.max(1, Math.trunc(Number((await searchParams).page) || 1));
+  // The answer refuses a page past 1000.
+  const page = Math.min(asked, 1000);
   const [games, sessions] = await Promise.all([
     getGamesForRows([journey]),
-    serverApi.get<JourneySessions>(
+    serverApi.get<JourneySessions & JourneySessionExtras>(
       `/journal/journeys/${journey.public_id}/entries?page=${page}`,
     ),
   ]);
-  const reviews = sessions.reviews;
-  const overview = record.overview ?? null;
+  // A page past the last one (an old link, a run that lost sessions, a
+  // typed number) goes to the last one. Drawn as it was, it said "Nenhuma
+  // sessão ainda" with no way on, under a hero that counted every session
+  // and an index that listed every month.
+  const pageCount = Math.max(
+    1,
+    Math.ceil(sessions.summary.length / JOURNEY_PAGE_SIZE),
+  );
+  if (asked > pageCount)
+    redirect(
+      pageCount === 1
+        ? `/${lang}/journal/${journey.public_id}`
+        : `/${lang}/journal/${journey.public_id}?page=${pageCount}`,
+    );
   // The pictures this run claims, through a SHOT event on one of its
   // sessions. Never by date: a screenshot that happens to fall between two
   // days is not a screenshot of this run.
   const shots = record.shots ?? [];
   const game = games[0] ?? null;
-  const allSessions = sessions.summary;
-  const visibleSessions = sessions.data;
-  const imagesByEntry = sessions.images;
-  const publicSessions = allSessions.filter(
-    (session) => session.visibility === "PUBLIC",
-  );
-  const totalMinutes = allSessions.reduce(
-    (total, session) => total + (session.minutes ?? 0),
-    0,
-  );
-  const totalDays = distinctPlayedDays(allSessions);
-  const sessionTotal = allSessions.length;
-  const pageCount = Math.max(1, Math.ceil(sessionTotal / SESSION_PAGE_SIZE));
-  const journeyPageHref = (next: number) =>
-    next === 1
-      ? `/${lang}/journal/${journey.public_id}`
-      : `/${lang}/journal/${journey.public_id}?page=${next}`;
-  const firstSession = allSessions[0] ?? null;
-  const lastSession = allSessions.at(-1) ?? null;
-  // Numbered across the whole journey, not the page: day 3 must stay day 3 on
-  // page two. A plain record, not a Map, because `Map` is the lucide icon here.
-  const dayNumbers: Record<string, number> = {};
-  for (const session of allSessions)
-    if (!(session.played_on in dayNumbers))
-      dayNumbers[session.played_on] = Object.keys(dayNumbers).length + 1;
   const isOwner = user?.id === journey.profile_id;
   // Only the owner is offered the editor, and the copies in it are their own,
   // so nobody else pays for the read.
@@ -269,32 +207,11 @@ export default async function JournalPage({ params, searchParams }: Props) {
         )
       ).data?.data ?? [])
     : [];
-  const t = uiText(lang);
-  const date = calendarFormatter(lang);
-  const routeDate = calendarFormatter(lang, "dayMonthPadded");
-  const dayMonth = calendarFormatter(lang, "dayMonth");
-  /**
-   * The span of a journey, short enough to read in a quarter of a row.
-   *
-   * Both ends carried the year, so a range was always wider than its tile and
-   * always ended in an ellipsis. A journey that starts and ends in the same
-   * year says the year once. Where the range is still wider than its tile (a
-   * phone's half row), it wraps rather than being cut, and only after the
-   * dash: each date's spaces are no-break spaces, so a date stays whole.
-   */
-  function periodLabel(from: string, to: string) {
-    const start = new Date(`${from}T00:00:00Z`);
-    const end = new Date(`${to}T00:00:00Z`);
-    const whole = (text: string) => text.replace(/ /g, "\u00a0");
-    if (from === to) return whole(date.format(start));
-    const first =
-      start.getUTCFullYear() === end.getUTCFullYear()
-        ? dayMonth.format(start)
-        : date.format(start);
-    return `${whole(first)}\u00a0– ${whole(date.format(end))}`;
-  }
   const gameName = game?.name ?? slugTitle(journey.game_slug);
   const canonicalUrl = `${SITE_URL}/${lang}/journal/${journey.public_id}`;
+  const publicSessions = sessions.summary.filter(
+    (session) => session.visibility === "PUBLIC",
+  );
   const publicUpdatedAt = publicSessions.reduce(
     (latest, session) =>
       Date.parse(session.updated_at) > Date.parse(latest)
@@ -308,9 +225,39 @@ export default async function JournalPage({ params, searchParams }: Props) {
     gameName,
     publicSessions.length,
   );
+  // The owner's edit and remove on each session, which open the same
+  // dialog the feed's card does.
+  const ownerEntry = (session: DiaryRecord): SocialEntry | null =>
+    isOwner
+      ? {
+          id: session.id,
+          publicId: session.public_id,
+          kind: "diary",
+          profileId: session.profile_id,
+          profile,
+          igdbId: journey.igdb_id,
+          gameSlug: journey.game_slug,
+          game,
+          playedOn: session.played_on,
+          endedOn: session.ended_on,
+          startedAt: session.started_at,
+          minutes: session.minutes,
+          content: session.note,
+          marksStart: session.marks_start,
+          marksFinish: session.marks_finish,
+          journeyId: journey.id,
+          journeyTitle: journey.title,
+          journeyPublicId: journey.public_id,
+          spoilers: session.contains_spoilers,
+          visibility: session.visibility,
+          commentsScope: session.comments_scope,
+          createdAt: session.created_at,
+          updatedAt: session.updated_at,
+        }
+      : null;
 
   return (
-    <main className="social-page journal-page">
+    <main className={workspacePageClass} data-journey-page>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={jsonLd({
@@ -372,560 +319,30 @@ export default async function JournalPage({ params, searchParams }: Props) {
           ],
         })}
       />
-
-      <article className="journal-page-card">
-        <header className="journal-page-hero">
-          <Link
-            className="journal-page-cover"
-            href={`/${lang}/game/${journey.game_slug}`}
-          >
-            {game?.coverUrl && (
-              <Image src={game.coverUrl} alt="" fill sizes="112px" priority />
-            )}
-          </Link>
-          <div className="journal-page-heading">
-            <span className="journal-page-eyebrow">
-              <Map size={12} />
-              {tri(lang, "JORNADA", "JOURNEY", "RECORRIDO")}
-            </span>
-            <h1>{journey.title}</h1>
-            <Link
-              className="journal-page-game"
-              href={`/${lang}/game/${journey.game_slug}`}
-            >
-              {game?.name ?? slugTitle(journey.game_slug)}
-              <ArrowRight size={13} />
-            </Link>
-            <div className="review-page-byline">
-              {/* On the panel colour with the line around it: the hero is
-                  the raised colour the avatar's own fill had, so without a
-                  picture the circle was gone and the letter floated. The
-                  name beside it is the same link, for the keyboard and
-                  screen readers. */}
-              <Link
-                className="flex-none rounded-full"
-                href={`/${lang}/u/${profile.username}`}
-                tabIndex={-1}
-                aria-hidden
-              >
-                <Avatar
-                  person={profile}
-                  size="sm"
-                  eager
-                  className="size-7 border border-line bg-panel text-11"
-                />
-              </Link>
-              <Link href={`/${lang}/u/${profile.username}`}>
-                <strong>
-                  {profile.display_name || `@${profile.username}`}
-                </strong>
-              </Link>
-              {standing && (
-                <ProfileLevelBadge lang={lang} standing={standing} />
-              )}
-              {profile.verified && (
-                <VerifiedBadge lang={lang} profileId={journey.profile_id} />
-              )}
-            </div>
-            {/* What kind of run this was, beside who it belongs to. */}
-            <JourneyDetails
-              journeyId={journey.id}
-              overview={overview}
-              copies={copies}
-              platforms={game?.platformList ?? []}
-              game={{ id: journey.igdb_id, slug: journey.game_slug }}
-              isOwner={isOwner}
-              lang={lang}
-            />
-          </div>
-          {/* The two actions travel together. They were separate children of
-              the hero grid, so on a phone the log link landed in the cover's
-              76px column and its label ran out of the button and under the
-              share button beside it. */}
-          <div className="journal-page-actions">
-            {isOwner && (
-              /* Straight to the game page's log form with this journey already
-                 chosen. Adding a session was only reachable from the game,
-                 which meant leaving the journey to continue it: the one thing
-                 someone reading their own journey most wants to do. */
-              <Link
-                className="journal-page-log"
-                href={`/${lang}/game/${journey.game_slug}?session=1&journey=${journey.id}`}
-              >
-                <Plus size={15} />
-                {tri(
-                  lang,
-                  "Registrar sessão",
-                  "Log a session",
-                  "Registrar sesión",
-                )}
-              </Link>
-            )}
-            <ShareButton
-              className="content-share-action journal-page-share"
-              title={`${journey.title} · ${game?.name ?? slugTitle(journey.game_slug)}`}
-              text={tri(
-                lang,
-                `Jornada de ${game?.name ?? slugTitle(journey.game_slug)} por @${profile.username}`,
-                `${game?.name ?? slugTitle(journey.game_slug)} journey by @${profile.username}`,
-                `Recorrido de ${game?.name ?? slugTitle(journey.game_slug)} por @${profile.username}`,
-              )}
-              label={t.share}
-              copiedLabel={t.linkCopied}
-              lang={lang}
-            />
-          </div>
-        </header>
-
-        <dl className="journal-page-stats">
-          <div>
-            <dt>
-              <CalendarDays size={13} />
-              {t.sessions}
-            </dt>
-            <dd>{visibleSessions.length}</dd>
-          </div>
-          <div>
-            <dt>
-              <CalendarDays size={13} />
-              {tri(lang, "Dias", "Days", "Días")}
-            </dt>
-            <dd>{totalDays || "-"}</dd>
-          </div>
-          <div>
-            <dt>
-              <Clock3 size={13} />
-              {tri(lang, "Tempo", "Time", "Tiempo")}
-            </dt>
-            <dd>{totalMinutes ? playtime(totalMinutes) : "-"}</dd>
-          </div>
-          <div>
-            <dt>
-              <Flag size={13} />
-              {tri(lang, "Período", "Period", "Período")}
-            </dt>
-            <dd>
-              {/* What the person declared, when they declared it: the run's
-                  own dates say more than the first and last session do, and
-                  the two would otherwise be the same fact twice. */}
-              {overview?.started_on
-                ? periodLabel(
-                    overview.started_on,
-                    overview.finished_on ??
-                      lastSession?.ended_on ??
-                      lastSession?.played_on ??
-                      overview.started_on,
-                  )
-                : firstSession && lastSession
-                  ? periodLabel(
-                      firstSession.played_on,
-                      lastSession.ended_on ?? lastSession.played_on,
-                    )
-                  : "-"}
-            </dd>
-          </div>
-        </dl>
-
-        <div
-          className="journal-page-layout"
-          data-has-rail={
-            visibleSessions.length > 0 || (reviews ?? []).length > 0
-              ? ""
-              : undefined
-          }
-        >
-          <section className="journal-page-timeline" data-pagination-scope>
-            <header data-pagination-start>
-              <div>
-                <h2>
-                  {tri(
-                    lang,
-                    "O caminho desta jornada",
-                    "This journey's path",
-                    "El camino de este recorrido",
-                  )}
-                </h2>
-              </div>
-              <Gamepad2 size={18} />
-            </header>
-
-            {visibleSessions.length ? (
-              <div className="journal-timeline-list">
-                {visibleSessions.map((session, index) => {
-                  // A day can hold several entries, so the timeline numbers
-                  // days rather than rows: repeating the same date down three
-                  // consecutive cards read as duplicated sessions.
-                  const previous = visibleSessions[index - 1];
-                  // The first row of a page has no predecessor here, so a day
-                  // split across the page boundary would restate its date and
-                  // its number. The whole-journey day map settles it: if the
-                  // page starts mid-day, that row continues one.
-                  const continuesDay = previous
-                    ? previous.played_on === session.played_on
-                    : page > 1 &&
-                      allSessions[(page - 1) * SESSION_PAGE_SIZE - 1]
-                        ?.played_on === session.played_on;
-                  const activityEntry: SocialEntry = {
-                    id: session.id,
-                    publicId: session.public_id,
-                    kind: "diary",
-                    profileId: session.profile_id,
-                    profile,
-                    igdbId: journey.igdb_id,
-                    gameSlug: journey.game_slug,
-                    game,
-                    playedOn: session.played_on,
-                    endedOn: session.ended_on,
-                    startedAt: session.started_at,
-                    minutes: session.minutes,
-                    content: session.note,
-                    marksStart: session.marks_start,
-                    marksFinish: session.marks_finish,
-                    journeyId: journey.id,
-                    journeyTitle: journey.title,
-                    journeyPublicId: journey.public_id,
-                    spoilers: session.contains_spoilers,
-                    visibility: session.visibility,
-                    commentsScope: session.comments_scope,
-                    createdAt: session.created_at,
-                    updatedAt: session.updated_at,
-                  };
-                  return (
-                    <article
-                      className="journal-session"
-                      data-continues-day={continuesDay || undefined}
-                      id={`session-${session.public_id}`}
-                      key={session.id}
-                    >
-                      <span className="journal-session-node" aria-hidden>
-                        {continuesDay ? "" : dayNumbers[session.played_on]}
-                      </span>
-                      <div>
-                        <header>
-                          {continuesDay ? (
-                            <span className="journal-session-same-day">
-                              {tri(
-                                lang,
-                                "No mesmo dia",
-                                "Same day",
-                                "El mismo día",
-                              )}
-                            </span>
-                          ) : (
-                            <time dateTime={session.played_on}>
-                              {date.format(
-                                new Date(`${session.played_on}T00:00:00Z`),
-                              )}
-                              {session.ended_on
-                                ? ` – ${date.format(new Date(`${session.ended_on}T00:00:00Z`))}`
-                                : ""}
-                            </time>
-                          )}
-                          {session.started_at && (
-                            <span>
-                              <Clock3 size={12} />
-                              {formatEntryTime(session.started_at, lang)}
-                            </span>
-                          )}
-                          {session.minutes ? (
-                            <span>
-                              <Clock3 size={12} />
-                              {playtime(session.minutes)}
-                            </span>
-                          ) : null}
-                        </header>
-                        {(session.marks_start || session.marks_finish) && (
-                          <div className="journal-session-milestones">
-                            {session.marks_start && (
-                              <span data-milestone="start">
-                                <Play size={11} fill="currentColor" />
-                                {t.start}
-                              </span>
-                            )}
-                            {session.marks_finish && (
-                              <span data-milestone="finish">
-                                <Flag size={11} fill="currentColor" />
-                                {t.finish}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {session.note &&
-                          (session.contains_spoilers ? (
-                            <SpoilerCover
-                              kind="session"
-                              lang={lang}
-                              className="journal-session-note"
-                            >
-                              <MarkdownContent
-                                content={session.note}
-                                lang={lang}
-                                variant="review"
-                              />
-                            </SpoilerCover>
-                          ) : (
-                            <div className="journal-session-note">
-                              <MarkdownContent
-                                content={session.note}
-                                lang={lang}
-                                variant="review"
-                              />
-                            </div>
-                          ))}
-                        <JournalGallery
-                          images={imagesByEntry[session.id] ?? []}
-                          lang={lang}
-                          spoilers={session.contains_spoilers}
-                          sensitive={Boolean(session.sensitive)}
-                          className="journal-session-gallery"
-                        />
-                        <footer>
-                          <Link href={`/${lang}/entry/${session.public_id}`}>
-                            {tri(
-                              lang,
-                              "Abrir sessão",
-                              "Open session",
-                              "Abrir sesión",
-                            )}
-                            <ArrowRight size={13} />
-                          </Link>
-                          {isOwner && (
-                            <ActivityEntryActions
-                              entry={activityEntry}
-                              lang={lang}
-                            />
-                          )}
-                        </footer>
-                      </div>
-                    </article>
-                  );
-                })}
-                <PageLinks
-                  page={page}
-                  pageCount={pageCount}
-                  hrefFor={journeyPageHref}
-                  lang={lang}
-                  label={tri(
-                    lang,
-                    "Páginas da jornada",
-                    "Journey pages",
-                    "Páginas del recorrido",
-                  )}
-                  className="journal-timeline-pages"
-                />
-              </div>
-            ) : (
-              <div className="journal-page-empty">
-                <Map size={24} />
-                <strong>
-                  {tri(
-                    lang,
-                    "Nenhuma sessão visível",
-                    "No visible sessions",
-                    "No hay sesiones visibles",
-                  )}
-                </strong>
-                <p>
-                  {tri(
-                    lang,
-                    "As sessões públicas desta jornada aparecerão aqui.",
-                    "Public sessions from this journey will appear here.",
-                    "Las sesiones públicas de este recorrido aparecerán aquí.",
-                  )}
-                </p>
-              </div>
-            )}
-          </section>
-
-          {(visibleSessions.length > 0 || (reviews ?? []).length > 0) && (
-            <aside className="journal-page-rail">
-              {visibleSessions.length > 0 && (
-                <nav
-                  className="journal-route-map"
-                  aria-label={tri(
-                    lang,
-                    "Mapa da jornada",
-                    "Journey map",
-                    "Mapa del recorrido",
-                  )}
-                >
-                  <header>
-                    <strong>
-                      {tri(
-                        lang,
-                        "Navegue pelas sessões",
-                        "Jump between sessions",
-                        "Navega por las sesiones",
-                      )}
-                    </strong>
-                  </header>
-                  <div>
-                    {visibleSessions.map((session, index) => (
-                      <a
-                        href={`#session-${session.public_id}`}
-                        key={session.public_id}
-                      >
-                        {/* The same number the timeline gives it. The rail
-                            padded its own to two digits, so the fourth
-                            session was 4 on the left and 04 on the right. */}
-                        <span>{index + 1}</span>
-                        <div>
-                          <strong>
-                            {routeDate.format(
-                              new Date(`${session.played_on}T00:00:00Z`),
-                            )}
-                          </strong>
-                          <small>
-                            {session.marks_start
-                              ? t.start
-                              : session.marks_finish
-                                ? t.finish
-                                : session.minutes
-                                  ? playtime(session.minutes)
-                                  : tri(lang, "Sessão", "Session", "Sesión")}
-                          </small>
-                        </div>
-                        <ArrowRight size={12} />
-                      </a>
-                    ))}
-                  </div>
-                </nav>
-              )}
-
-              {shots.length > 0 && (
-                <section className="journal-page-shots">
-                  <header>
-                    <h2>
-                      {tri(
-                        lang,
-                        "Momentos desta jornada",
-                        "Moments from this run",
-                        "Momentos de este recorrido",
-                      )}
-                    </h2>
-                    <span>{shots.length}</span>
-                  </header>
-                  <ul className="m-0 grid list-none auto-cols-[136px] grid-flow-col gap-2 overflow-x-auto p-0 pb-1 [scrollbar-width:thin] sm:auto-cols-[168px]">
-                    {shots.map((shot) => {
-                      // Covered when it is marked, the same way the galleries
-                      // cover one: a run's strip is not a way around
-                      // somebody's own spoiler mark.
-                      const veiled = shot.contains_spoilers || shot.sensitive;
-                      // A clip is its poster with the play mark, and opens
-                      // its own page. An answer that does not name the kind
-                      // yet is a shot, and `/shot/` sends a clip on.
-                      const clip = isClip(shot);
-                      return (
-                        <li key={shot.public_id}>
-                          <Link
-                            href={screenshotPath(lang, shot)}
-                            data-ui
-                            aria-label={
-                              clip
-                                ? tri(
-                                    lang,
-                                    "Abrir clip",
-                                    "Open clip",
-                                    "Abrir clip",
-                                  )
-                                : tri(
-                                    lang,
-                                    "Abrir shot",
-                                    "Open shot",
-                                    "Abrir shot",
-                                  )
-                            }
-                            className="relative block aspect-[168/94] overflow-hidden rounded-9 border border-edge transition-colors duration-(--motion-quick) hover:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright"
-                          >
-                            <Image
-                              src={getMediaUrl(shot.image_url)}
-                              alt=""
-                              fill
-                              sizes="168px"
-                              className={cn(
-                                "object-cover",
-                                veiled && veiledPictureClass,
-                              )}
-                            />
-                            {veiled ? (
-                              <SpoilerVeil
-                                lang={lang}
-                                sensitive={shot.sensitive}
-                                compact
-                              />
-                            ) : (
-                              clip && <ClipPlayMark size="sm" />
-                            )}
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              )}
-
-              {(reviews ?? []).length > 0 && (
-                <section className="journal-page-reviews">
-                  <span>
-                    {tri(
-                      lang,
-                      "AVALIAÇÕES VINCULADAS",
-                      "LINKED REVIEWS",
-                      "RESEÑAS VINCULADAS",
-                    )}
-                  </span>
-                  <div>
-                    {(reviews ?? []).map((review) => {
-                      const score = formatVerdict(
-                        review.rating,
-                        review.rating_mode,
-                        review.recommended,
-                        lang,
-                      );
-                      return (
-                        <Link
-                          href={`/${lang}/review/${review.public_id}`}
-                          key={review.public_id}
-                        >
-                          <div>
-                            <strong>
-                              {review.title ||
-                                tri(
-                                  lang,
-                                  "Avaliação da jornada",
-                                  "Journey review",
-                                  "Reseña del recorrido",
-                                )}
-                            </strong>
-                            <small>
-                              {date.format(new Date(review.created_at))}
-                            </small>
-                          </div>
-                          {score && (
-                            <span>
-                              {review.rating_mode === "recommend" ? (
-                                review.recommended ? (
-                                  <Check size={12} />
-                                ) : (
-                                  <X size={12} />
-                                )
-                              ) : (
-                                <Star size={12} fill="currentColor" />
-                              )}
-                              {score}
-                            </span>
-                          )}
-                          <ArrowRight size={14} />
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
-            </aside>
-          )}
-        </div>
-      </article>
+      <JourneyHero
+        journey={journey}
+        profile={profile}
+        standing={record.standing}
+        overview={record.overview ?? null}
+        game={game}
+        gameName={gameName}
+        copies={copies}
+        summary={sessions.summary}
+        isOwner={isOwner}
+        lang={lang}
+      />
+      <JourneyBody
+        journey={journey}
+        sessions={sessions}
+        shots={shots}
+        momentCount={record.moment_count}
+        page={page}
+        viewerId={user?.id ?? null}
+        isOwner={isOwner}
+        ownerEntry={ownerEntry}
+        gameName={gameName}
+        lang={lang}
+      />
     </main>
   );
 }

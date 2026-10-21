@@ -24,35 +24,6 @@
   color: var(--state-completed-text);
 }
 
-/* The pictures a run claims, through a SHOT event on one of its sessions.
-   A strip rather than a gallery: the journey page is a timeline, and this is
-   a reminder that there are pictures in it. */
-.journal-page-shots {
-  display: grid;
-  gap: 10px;
-}
-.journal-page-shots > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.journal-page-shots h2 {
-  color: var(--screen-white);
-  font-size: 0.875rem;
-  font-weight: 620;
-}
-.journal-page-shots > header span {
-  min-width: 22px;
-  padding: 2px 7px;
-  border: 1px solid var(--control-border);
-  border-radius: 999px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
 /* The marker palette.
  *
  * Nine colours, named and nothing more: the site never decides that red is

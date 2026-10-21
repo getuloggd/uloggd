@@ -4,9 +4,9 @@ import pg from "pg";
 import type { PoolClient } from "pg";
 
 /**
- * Runs two API readers, the profile summary and the list previews, against
- * the local test database, inside one transaction that is always rolled back,
- * and prints what they answered. Run in a child process by
+ * Runs API readers (the profile summary, the list previews, and a journey's
+ * moments and reactions) against the local test database, inside one
+ * transaction that is always rolled back, and prints what they answered. Run in a child process by
  * `tests/db/api-readers.test.mts`: the readers carry the `server-only` marker,
  * which needs the react-server condition, and the catalogue they ask for game
  * names is replaced (module mocks have to be in place before the import).
@@ -47,6 +47,8 @@ const { readProfileSummary } =
   await import("@/features/profile/server/api/profile-read");
 const { readListPreviews } =
   await import("@/features/lists/server/api/list-preview-read");
+const { readSessionMoments, readSessionReactions, readJourneyMoments } =
+  await import("@/features/journal/server/api/journey-session-read");
 
 const url = process.env.DIRECT_URL ?? "";
 if (!url) {
@@ -253,7 +255,133 @@ try {
     }),
   };
 
-  console.log(JSON.stringify({ summaries, lists }));
+  // A run of five public sessions, each with the claims one rule is about.
+  // Every picture is the owner's unless said, every claim a minute after the
+  // one before, so the order taken is the order written here.
+  const stranger = await person("readerstranger");
+  const blockedAuthor = await person("readerblocked");
+  await client.query(
+    "insert into public.blocks (blocker_id, blocked_id) values ($1, $2)",
+    [stranger.id, blockedAuthor.id],
+  );
+  const { id: journey } = await one<{ id: string }>(
+    `insert into public.journeys (profile_id, igdb_id, game_slug, title)
+     values ($1, 9401, 'game-9401', 'Run') returning id`,
+    [owner.id],
+  );
+  const session = async (day: number) =>
+    (
+      await one<{ id: string }>(
+        `insert into public.diary_entries
+           (profile_id, igdb_id, game_slug, journey_id, played_on, visibility)
+         values ($1, 9401, 'game-9401', $2, date '2024-01-01' + $3::int, 'PUBLIC')
+         returning id`,
+        [owner.id, journey, day],
+      )
+    ).id;
+  const pictureNames = new Map<string, string>();
+  const picture = async (
+    name: string,
+    extra: { author?: string; visibility?: string; deleted?: boolean } = {},
+  ) => {
+    const author = extra.author ?? owner.id;
+    const row = await one<{ id: string; public_id: string }>(
+      `insert into public.screenshots
+         (profile_id, igdb_id, game_slug, width, height, image_url, visibility, deleted_at)
+       values ($1::uuid, 9401, 'game-9401', 1920, 1080,
+               'screenshots/' || $1::text || '/' || gen_random_uuid() || '.webp',
+               $2::"Visibility", case when $3::boolean then now() end)
+       returning id, public_id`,
+      [author, extra.visibility ?? "PUBLIC", extra.deleted ?? false],
+    );
+    pictureNames.set(row.public_id, name);
+    return row.id;
+  };
+  let minute = 0;
+  const claim = async (entry: string, screenshot: string) =>
+    client.query(
+      `insert into public.diary_entry_events (entry_id, profile_id, kind, screenshot_id, at)
+       values ($1, $2, 'SHOT', $3, timestamptz '2024-01-01 00:00:00+00' + make_interval(mins => $4))`,
+      [entry, owner.id, screenshot, minute++],
+    );
+
+  const seen = await session(0);
+  const shared = await picture("shared");
+  await claim(seen, shared);
+  await claim(seen, await picture("private", { visibility: "PRIVATE" }));
+  await claim(seen, await picture("followers", { visibility: "FOLLOWERS" }));
+  await claim(seen, await picture("deleted", { deleted: true }));
+  await claim(seen, await picture("blocked", { author: blockedAuthor.id }));
+  const capped = await session(1);
+  for (let n = 1; n <= 13; n++) await claim(capped, await picture(`cap${n}`));
+  const twice = await session(2);
+  const again = await picture("again");
+  await claim(twice, again);
+  await claim(twice, again);
+  const unseen = await session(3);
+  await claim(unseen, await picture("onlyPrivate", { visibility: "PRIVATE" }));
+  // The picture of the first session claimed once more here, on another
+  // session: one moment of each session, and one of the run.
+  const more = await session(4);
+  await claim(more, shared);
+  for (let n = 1; n <= 12; n++) await claim(more, await picture(`more${n}`));
+  // A session nobody has claimed anything on.
+  const bare = await session(5);
+  await client.query(
+    `insert into public.content_likes (profile_id, content_type, content_id)
+     values ($1, 'diary', $2)`,
+    [stranger.id, seen],
+  );
+
+  const sessionNames = new Map([
+    [seen, "seen"],
+    [capped, "capped"],
+    [twice, "twice"],
+    [unseen, "unseen"],
+    [more, "more"],
+    [bare, "bare"],
+  ]);
+  const byName = <T,>(record: Record<string, T>) =>
+    Object.fromEntries(
+      Object.entries(record).map(([id, value]) => [
+        sessionNames.get(id),
+        value,
+      ]),
+    );
+  const ids = [...sessionNames.keys()];
+  const journeyAs = async (as: "anon" | "stranger" | "owner") => {
+    await become(
+      as === "anon" ? "anon" : "authenticated",
+      as === "anon" ? "" : as === "stranger" ? stranger.id : owner.id,
+    );
+    const sessions = await readSessionMoments(reader, ids);
+    const reactions = await readSessionReactions(reader, ids);
+    const run = await readJourneyMoments(reader, journey);
+    await become("base");
+    return {
+      moments: byName(
+        Object.fromEntries(
+          Object.entries(sessions.moments).map(([id, list]) => [
+            id,
+            list.map((moment) => pictureNames.get(moment.public_id)),
+          ]),
+        ),
+      ),
+      counts: byName(sessions.counts),
+      reactions: byName(reactions),
+      run: {
+        shots: run.shots.map((shot) => pictureNames.get(shot.public_id)),
+        total: run.total,
+      },
+    };
+  };
+  const journeys = {
+    stranger: await journeyAs("stranger"),
+    anon: await journeyAs("anon"),
+    owner: await journeyAs("owner"),
+  };
+
+  console.log(JSON.stringify({ summaries, lists, journeys }));
 } finally {
   await client.query("rollback").catch(() => {});
   await client.end().catch(() => {});

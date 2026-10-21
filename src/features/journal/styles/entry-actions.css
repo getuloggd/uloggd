@@ -4,21 +4,6 @@
    button styling already applied to editor footers carries over; only the
    primary action needs saying. */
 
-/* Beside the like button, and deliberately the same weight as it. The two are
-   the pair of things you can do with somebody's post, and one of them used to
-   be invisible. */
-.activity-comment-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-.activity-comment-link:hover {
-  color: var(--screen-white);
-}
-
 .social-empty-inline[data-loading] {
   display: flex;
   align-items: center;

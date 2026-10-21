@@ -1,26 +1,3 @@
-/* Journey workspaces stay start-anchored and dense enough to expose the
-   complete month before any secondary controls. */
-@media (max-width: 980px) {
-  .journal-page-layout[data-has-rail] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .journal-page-layout[data-has-rail] .journal-page-timeline {
-    border-right: 0;
-    border-bottom: 1px solid var(--shell-line);
-  }
-  .journal-page-rail {
-    position: static;
-  }
-  .journal-route-map > div {
-    grid-template-columns: minmax(0, 1fr);
-    max-height: none;
-    overflow: visible;
-  }
-  .journal-route-map > div::before {
-    display: none;
-  }
-}
-
 @media (max-width: 620px) {
   .journey-studio-dialog .journey-editor,
   .journey-studio-dialog .journey-day-sheet,
@@ -132,13 +109,6 @@
   .review-history-strip li > a {
     min-width: 174px;
     max-width: 220px;
-  }
-  .journal-page-rail {
-    gap: 20px;
-    padding: 18px 14px;
-  }
-  .journal-route-map > div {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

@@ -16,6 +16,7 @@ import {
   MapPin,
   Monitor,
   Pencil,
+  Play,
   Repeat,
   Star,
   Trophy,
@@ -37,6 +38,8 @@ import {
   announceCopies,
 } from "@/features/library/copies-event";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { calendarDate } from "@/shared/utils/dates";
+import { cn } from "@/shared/utils/utils";
 import { journeyStatusLabel } from "@/features/games/game-status";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import { DiscardChangesDialog } from "@/features/library/components/confirm-dialog";
@@ -61,6 +64,20 @@ const STATUSES: Status[] = [
 function statusLabel(status: Status, lang: UiLang) {
   return journeyStatusLabel(status, lang);
 }
+
+/**
+ * One fact about the run, a chip on the raised step under the byline: a
+ * chip rather than a definition list, because most runs carry one or two of
+ * these and a table of mostly empty rows reads as a form somebody failed to
+ * fill in. Over the game's art on the raised step at 88%, so a busy picture
+ * behind the hero never shows through its words.
+ */
+const factClass =
+  "inline-flex min-h-6.5 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-control bg-raised/88 px-2.25 text-11 font-[550] text-dim [&>svg]:flex-none [&>svg]:text-muted";
+
+/** The review and the owner's "Editar", which take the pointer. */
+const factLinkClass =
+  "no-underline transition-colors duration-(--motion-quick) hover:border-brand hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
 
 /** The dialog's fields as the run has them now, empty where it says nothing. */
 function fieldsOf(overview: JourneyOverview | null): JourneyDetailsFields {
@@ -236,9 +253,31 @@ export function JourneyDetails({
     return () => window.removeEventListener(COPIES_CHANGED_EVENT, heard);
   }, [game.id]);
 
+  // The state itself is the hero's, beside the word "Jornada", where it is
+  // read first. What stays here is what the run says about itself, the
+  // dates it was declared to start and end on among it: the journey's period
+  // is the span of its sessions, and these two say what was written.
   const facts: { icon: typeof Flag; text: string }[] = [];
-  if (overview?.status)
-    facts.push({ icon: Flag, text: statusLabel(overview.status, lang) });
+  if (overview?.started_on)
+    facts.push({
+      icon: Play,
+      text: tri(
+        lang,
+        `Começou em ${calendarDate(overview.started_on, lang)}`,
+        `Started on ${calendarDate(overview.started_on, lang)}`,
+        `Empezó el ${calendarDate(overview.started_on, lang)}`,
+      ),
+    });
+  if (overview?.finished_on)
+    facts.push({
+      icon: Flag,
+      text: tri(
+        lang,
+        `Terminou em ${calendarDate(overview.finished_on, lang)}`,
+        `Finished on ${calendarDate(overview.finished_on, lang)}`,
+        `Terminó el ${calendarDate(overview.finished_on, lang)}`,
+      ),
+    });
   // One chip for the copy, not one per field of it: "PS5 · Digital ·
   // PlayStation Store" is a thing, and three chips beside each other are a
   // form somebody filled in.
@@ -360,17 +399,25 @@ export function JourneyDetails({
   if (!facts.length && !overview?.review_public_id && !isOwner) return null;
 
   return (
-    <div className="journey-facts">
+    <div
+      className="flex min-w-0 flex-wrap items-center gap-1.5"
+      data-journey-facts
+    >
       {facts.map(({ icon: Icon, text }) => (
-        <span key={text} className="journey-fact">
+        <span key={text} className={factClass}>
           <Icon size={12} aria-hidden />
-          {text}
+          <span className="truncate">{text}</span>
         </span>
       ))}
       {overview?.review_public_id && (
         <Link
-          className="journey-fact journey-fact-review"
+          className={cn(
+            factClass,
+            factLinkClass,
+            "border-wishlist-border text-wishlist [&>svg]:text-wishlist",
+          )}
           href={`/${lang}/review/${overview.review_public_id}`}
+          data-ui
         >
           <Star size={12} aria-hidden />
           {tri(lang, "Avaliação", "Review", "Reseña")}
@@ -380,11 +427,17 @@ export function JourneyDetails({
         <>
           <button
             type="button"
-            className="journey-fact journey-fact-edit"
+            className={cn(
+              factClass,
+              factLinkClass,
+              "cursor-pointer border-dashed bg-transparent text-muted",
+            )}
+            data-ui
+            data-journey-fact="edit"
             onClick={openEditor}
           >
             <Pencil size={12} aria-hidden />
-            {facts.length
+            {facts.length || overview?.status
               ? t.edit
               : tri(
                   lang,
