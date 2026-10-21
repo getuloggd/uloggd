@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Heart, MessageCircle, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { getMediaUrl } from "@/features/media/media-url";
 import { avatarInitial } from "@/features/profile/avatar";
 import { withEmoji } from "@/shared/text/emoji";
@@ -8,39 +8,135 @@ import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { visibilityLabel } from "@/features/privacy/visibility";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import type { AwardPreview } from "@/features/awards/awards";
-import { ListPreviewBoard } from "@/features/lists/components/list-preview-card";
+import { listPreviewFrameClass } from "@/features/lists/components/list-preview-card";
 import {
-  CardVisibilityFact,
-  cardCountClass,
+  CardFacts,
   cardFactClass,
-  cardFactsClass,
   cardNoteClass,
   cardTitleClass,
+  VISIBILITY_MARKS,
 } from "@/components/shared/card-caption";
+import { Reactions } from "@/components/shared/reactions";
+import { tabCountClass } from "@/components/ui/tabs";
 import { cn } from "@/shared/utils/utils";
 import "@/features/awards/styles/award-preview.css";
 
 /**
- * The colour down the left of each category row.
+ * An edition's picture: its first categories side by side, each drawn by
+ * who won it, a cover as tall as the frame, as a list's fan draws its
+ * covers (`listPreviewFrameClass`, so the card is a list card's size and
+ * its placeholder is `ListCardsSkeleton`'s), with the category's number in
+ * the site's count badge in its corner (`tabCountClass`), the badge the
+ * edition's page numbers its categories with.
  *
- * Fixed rather than chosen: an edition has no colours of its own, and the
- * point of the swatches is to tell four rows apart at a glance, the way a
- * tierlist's do. Same order every time, so the first category of every card
- * wears the same colour.
+ * The owner (2026-10-20), of the board it used to draw: too small, with
+ * room to fill. Four rows of a category's five nominees at 26px, beside a
+ * 4px stripe, left most of each row bare, and a category rarely has more
+ * nominees than that to fill a row with. What an edition is about is who
+ * won, so the winners are the picture, at the fan's size. The frame is
+ * 5:2, so three whole covers fit in any card and two in a phone's narrow
+ * one (its frame is held at 104px): the grid makes as many columns of a
+ * cover's width as fit (`auto-fill`, 75cqh, the frame being the size
+ * container) and spreads them across the frame (`justify-between`), so the
+ * covers reach both edges, none is cut, and a card with fewer categories
+ * keeps them where a full one has them. A cover that does not fit goes to
+ * a second row, which the frame hides. The reader sends the first four
+ * categories, winner first (`/api/v1/awards`), more than any card shows.
+ *
+ * A category nobody has won yet (a prediction not made, a draft) shows the
+ * field still in it, its first four nominees two by two in the cover's
+ * place; one with no nominees yet is a blank cover. Whether it was won is
+ * the row's `winner`, not whether the winner's cover arrived: the reader
+ * leaves out the covers the catalogue has no picture for, and a decided
+ * category whose winner has none was drawn as its field, as if nobody had
+ * won it. It is the blank cover instead, with its number, as a category
+ * with no nominees is. With no categories to draw, the frame shows the
+ * trophy.
  */
-const ROW_COLORS = ["#f5c84b", "#5b8def", "#e46a8a", "#45c08a"];
+function AwardPreviewWinners({
+  rows,
+  draft,
+}: {
+  rows: AwardPreview["rows"];
+  draft: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        listPreviewFrameClass,
+        "flex bg-inset [container-type:size]",
+        draft && "opacity-72",
+      )}
+      aria-hidden
+    >
+      {rows.length ? (
+        <span className="grid h-[100cqh] w-[100cqw] auto-rows-[100cqh] grid-cols-[repeat(auto-fill,75cqh)] justify-between gap-x-1 overflow-hidden">
+          {rows.map((row, index) => {
+            const decided = row.winner != null;
+            const winner = decided
+              ? row.covers.find((cover) => cover.id === row.winner)
+              : undefined;
+            const field = !decided && row.covers.length > 0;
+            return (
+              <span
+                className={cn(
+                  "relative min-w-0 overflow-hidden rounded-6 bg-raised",
+                  field && "grid grid-cols-2 grid-rows-2 gap-px",
+                  !winner && !field && "list-preview-blank border border-edge",
+                )}
+                key={`${row.name}-${index}`}
+              >
+                {winner ? (
+                  <SafeImage
+                    src={winner.url}
+                    alt=""
+                    fill
+                    sizes="120px"
+                    className="object-cover"
+                  />
+                ) : (
+                  field &&
+                  row.covers.slice(0, 4).map((cover) => (
+                    <span className="relative min-h-0" key={cover.id}>
+                      <SafeImage
+                        src={cover.url}
+                        alt=""
+                        fill
+                        sizes="60px"
+                        className="object-cover"
+                      />
+                    </span>
+                  ))
+                )}
+                <span
+                  className={tabCountClass({
+                    className: "absolute top-1 left-1",
+                  })}
+                >
+                  {index + 1}
+                </span>
+              </span>
+            );
+          })}
+        </span>
+      ) : (
+        <span className="list-preview-blank grid w-full place-items-center rounded-6 bg-raised text-muted">
+          <Trophy size={22} />
+        </span>
+      )}
+    </span>
+  );
+}
 
 /**
- * An award edition, previewed the way a tierlist is.
+ * An award edition, previewed by who won it (`AwardPreviewWinners`).
  *
  * The card used to be a box of text: the year, a badge, the name, "3
  * categories, 2 winners". Every other thing somebody makes on this site is
- * previewed by what is in it, and a tierlist's board is the shape closest to
- * an award's: rows of covers, each row a category, the winner first. It wears
- * the same classes as a list card, the same caption (`card-caption.tsx`) and
- * draws the same board (`ListPreviewBoard`), so it sits in the same grid and
- * is the same size as one, with the same byline and the same likes and
- * comments under it.
+ * previewed by what is in it. It wears the same classes as a list card and
+ * the same caption (`card-caption.tsx`), so it sits in the same grid and is
+ * the same size as one, with the same byline and the same like and comment
+ * buttons at the end of its facts.
  */
 export function AwardPreviewCard({
   award,
@@ -53,10 +149,11 @@ export function AwardPreviewCard({
   showAuthor?: boolean;
 }) {
   const draft = award.status === "DRAFT";
+  const href = `/${lang}/awards/${award.public_id}`;
+  const VisibilityMark = VISIBILITY_MARKS[award.visibility];
   return (
     <article
       className="list-preview award-preview"
-      data-mode="tierlist"
       data-draft={draft || undefined}
       data-context-kind="award"
       data-context-title={award.name}
@@ -65,21 +162,9 @@ export function AwardPreviewCard({
         prefetch={false}
         className="list-preview-link group/card"
         data-context-link
-        href={`/${lang}/awards/${award.public_id}`}
+        href={href}
       >
-        <ListPreviewBoard
-          rows={award.rows.map((row, index) => ({
-            key: `${row.name}-${index}`,
-            color: ROW_COLORS[index % ROW_COLORS.length],
-            covers: row.covers.map((cover) => ({
-              key: String(cover.id),
-              url: cover.url,
-              winner: cover.id === row.winner,
-            })),
-          }))}
-          empty={<Trophy size={22} />}
-          draft={draft}
-        />
+        <AwardPreviewWinners rows={award.rows} draft={draft} />
         <span
           className={cn(
             cardTitleClass(),
@@ -113,43 +198,66 @@ export function AwardPreviewCard({
           <small>@{award.author.username}</small>
         </Link>
       )}
-      <span className={cardFactsClass}>
+      {/* The like and the comment, as on a list card. A draft is its
+          owner's alone, so there is nobody to like it yet, and its row
+          keeps the buttons' 24px anyway, as its placeholder draws it.
+          The facts keep one line, as a list card's do: three of them
+          wrapped to three lines on a phone ("Público", "2026", "4
+          categorias"), which the shelf's placeholder could not know. By
+          the card's width, so nothing is cut mid-word: the mark and its
+          word from 280px, the mark from 232px, the year from 200px, the
+          categories always. What is hidden stays for a screen reader. */}
+      <CardFacts
+        reactions={
+          !draft && (
+            <Reactions
+              like={{
+                on: "award",
+                id: award.id,
+                count: award.like_count,
+                liked: award.liked_by_viewer,
+              }}
+              comments={{ href, count: award.comment_count }}
+              subject={{ kind: "award", name: award.name }}
+              lang={lang}
+            />
+          )
+        }
+        line
+        className="@container/facts min-h-6"
+      >
         {draft ? (
-          <span className={cn("award-preview-draft", cardFactClass)}>
+          <span className={cn("award-preview-draft flex-none", cardFactClass)}>
             {tri(lang, "Rascunho", "Draft", "Borrador")}
           </span>
         ) : (
-          <CardVisibilityFact
-            visibility={award.visibility}
-            label={visibilityLabel(award.visibility, lang)}
-          />
+          <span
+            className={cn(
+              cardFactClass,
+              "flex-none @max-[14.5rem]/facts:sr-only",
+            )}
+          >
+            <VisibilityMark size={11} aria-hidden />
+            <span className="@max-[17.5rem]/facts:sr-only">
+              {visibilityLabel(award.visibility, lang)}
+            </span>
+          </span>
         )}
-        <span className={cardFactClass}>{award.year}</span>
-        <span className={cardFactClass}>
+        <span
+          className={cn(
+            cardFactClass,
+            "flex-none @max-[12.5rem]/facts:sr-only",
+          )}
+        >
+          {award.year}
+        </span>
+        <span className="min-w-0 truncate">
           {award.category_count}{" "}
           {award.category_count === 1
             ? tri(lang, "categoria", "category", "categoría")
             : tri(lang, "categorias", "categories", "categorías")}
         </span>
-        {!draft && (
-          <>
-            <span
-              className={cn("list-preview-likes", cardCountClass)}
-              data-mine={award.liked_by_viewer || undefined}
-            >
-              <Heart
-                size={11}
-                fill={award.liked_by_viewer ? "currentColor" : "none"}
-              />
-              {award.like_count.toLocaleString(lang)}
-            </span>
-            <span className={cn("list-preview-likes", cardCountClass)}>
-              <MessageCircle size={11} />
-              {award.comment_count.toLocaleString(lang)}
-            </span>
-          </>
-        )}
-      </span>
+      </CardFacts>
       {award.rules && (
         <span className={cardNoteClass}>{withEmoji(award.rules)}</span>
       )}

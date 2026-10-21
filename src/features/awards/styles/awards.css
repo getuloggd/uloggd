@@ -106,50 +106,6 @@
   margin-top: 24px;
   border-top: 1px solid var(--shell-line);
 }
-.awards-categories {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-.awards-category {
-  padding: 22px;
-  border: 1px solid var(--surface-border);
-  border-radius: 12px;
-  background: var(--console-panel);
-  min-width: 0;
-}
-.awards-category-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  margin-bottom: 18px;
-}
-.awards-category-header > div:first-of-type {
-  flex: 1;
-  min-width: 0;
-}
-.awards-category-header h2 {
-  font-size: 1.2rem;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-.awards-category-header p {
-  font-size: 0.8125rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--screen-muted);
-  margin-top: 6px;
-}
-.awards-category-number {
-  font-size: 0.8125rem;
-  color: var(--brand-blurple-bright);
-  padding-top: 4px;
-  font-variant-numeric: tabular-nums;
-}
-.awards-category-controls {
-  display: flex;
-  gap: 4px;
-}
 .awards-category-limit {
   display: flex;
   align-items: center;
@@ -167,16 +123,6 @@
 .awards-category-limit input {
   width: 68px !important;
 }
-.awards-nominees {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 16px;
-  margin-bottom: 18px;
-}
-.awards-nominee {
-  min-width: 0;
-  max-width: 210px;
-}
 .awards-nominee-cover {
   display: block;
   position: relative;
@@ -187,38 +133,6 @@
 }
 .awards-nominee-cover img {
   object-fit: cover;
-}
-.awards-nominee[data-winner] .awards-nominee-cover {
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
-}
-.awards-winner {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 1;
-  background: var(--brand-blurple);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.awards-game-name {
-  display: block;
-  margin-top: 10px;
-  font-weight: 600;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  text-decoration: none !important;
-  overflow-wrap: anywhere;
-}
-.awards-game-name:hover {
-  color: var(--brand-blurple-bright);
 }
 .awards-nominee-actions {
   display: flex;
@@ -236,11 +150,6 @@
 .awards-nominee-actions .awards-icon-button {
   flex: none;
   width: 28px;
-}
-.awards-empty-category {
-  padding: 28px 0;
-  color: var(--screen-muted);
-  font-size: 0.875rem;
 }
 .awards-notice,
 .awards-error {
@@ -471,36 +380,7 @@
   border-color: var(--brand-blurple);
   color: var(--brand-blurple-bright);
 }
-.awards-category-loading > .skeleton-block {
-  width: 40%;
-  height: 24px;
-  margin-bottom: 12px;
-}
-.awards-category-loading > .skeleton-block:nth-child(2) {
-  height: 16px;
-  width: 60%;
-}
-.awards-category-loading > .awards-nominees {
-  margin-top: 18px;
-}
 @media (max-width: 600px) {
-  .awards-category {
-    padding: 16px;
-  }
-  .awards-category-header {
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .awards-category-controls {
-    margin-left: auto;
-  }
-  .awards-nominees {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-  }
-  .awards-nominee {
-    max-width: none;
-  }
   .awards-picker-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
@@ -537,90 +417,21 @@
   }
 }
 
-/* ── An edition's page: the list page's header. ───────────────────────── */
-.awards-detail-header .list-detail-author > a > span img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.awards-detail-header > p {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.awards-draft-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border: 1px dashed var(--control-border);
-  border-radius: 999px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  font-weight: 650;
-}
-.list-detail-meta .awards-source-line,
+/* An edition's facts, each after its mark. Its categories and its covers
+   are utilities (award-detail-classes.ts); `.awards-nominee-cover` above is
+   the nominee picker's. */
 .list-detail-meta small {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-.awards-detail .awards-categories {
-  margin-top: 8px;
 }
 .awards-detail .content-comments,
 .awards-detail > section:last-of-type {
   margin-top: 28px;
 }
 
-/* The nominees, at the size covers are everywhere else: a row of game cards,
-   not a wall of posters. Four columns of 210 px on a desktop and two of half
-   the screen on a phone made one category taller than a whole list. */
-.awards-detail .awards-nominees {
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: 14px;
-}
-.awards-detail .awards-nominee {
-  max-width: 160px;
-}
-
 /* ── The editor on a phone ─────────────────────────────────────────────── */
 @media (max-width: 620px) {
-  .awards-detail .awards-nominees {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .awards-detail .awards-nominee {
-    max-width: none;
-  }
-  .awards-winner {
-    padding: 5px 2px;
-    font-size: 0.625rem;
-    gap: 4px;
-  }
-  .awards-game-name {
-    font-size: 0.75rem;
-  }
-
-  /* Number and name on one line, the description under them at full width,
-     the reorder and delete buttons on their own line: side by side, the
-     name field was squeezed to a third of the card. */
-  .awards-category-header {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
-    gap: 8px 10px;
-  }
-  .awards-category-header > div:first-of-type {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .awards-category-controls {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
-    margin-left: 0;
-  }
-
   /* Under a cover a third of the screen wide there is room for two small
      buttons, not a labelled one and an icon. The trophy alone says it; the
      label stays for screen readers. */

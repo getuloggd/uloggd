@@ -6,13 +6,17 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   ArrowDown,
+  CalendarDays,
   Eye,
   FilePen,
   Layers3,
+  Library,
+  ListChecks,
   Pencil,
   Plus,
   Save,
   Settings2,
+  Telescope,
   Trash2,
   Trophy,
   X,
@@ -21,7 +25,11 @@ import {
 import { getMediaUrl } from "@/features/media/media-url";
 import { avatarInitial } from "@/features/profile/avatar";
 import { LikeButton } from "@/components/shared/like-button";
-import { pageHeadingClass } from "@/components/shared/page-sections";
+import {
+  pageHeadingClass,
+  sectionTitleClass,
+} from "@/components/shared/page-sections";
+import { emptyStateClass } from "@/components/shared/empty-state";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { ShareButton } from "@/components/shared/share-button";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
@@ -39,6 +47,8 @@ import {
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
 import { Tooltip } from "@/components/ui/tooltip";
+import { statusPillClass } from "@/components/ui/status-pill";
+import { tabCountClass } from "@/components/ui/tabs";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import { SafeImage } from "@/features/media/components/safe-image";
 import { api, ApiError } from "@/shared/api/api-client";
@@ -55,6 +65,15 @@ import {
   type AwardGame,
   type AwardRecord,
 } from "@/features/awards/awards";
+import {
+  awardCategoriesClass,
+  awardCategoryClass,
+  awardCategoryHeaderClass,
+  awardCategoryNameClass,
+  awardCoverClass,
+  awardNomineeClass,
+  awardNomineesClass,
+} from "@/features/awards/award-detail-classes";
 import { AwardSettings } from "./award-settings";
 import { AwardNomineePicker } from "./award-nominee-picker";
 
@@ -202,18 +221,26 @@ export function AwardDetail({
   return (
     <main className={cn(listDetailPageClass, "awards-page awards-detail")}>
       <UnsavedChangesGuard dirty={dirty && !pending} lang={lang} />
-      <header className="list-detail-header awards-detail-header">
-        <span>
-          <Trophy size={14} />
-          {doc.year} · {awardModeLabel(doc.mode, lang)}
-        </span>
-        <h1 className={cn(pageHeadingClass, "mt-2.25")}>{doc.name}</h1>
+      {/* A list's page's header (`list-detail-header`): the title first,
+          the author, the words, the facts, then the like and share row.
+          It opened on an eyebrow, a trophy and "2026 · Meus vencedores" in
+          small accent capitals, which the owner (2026-10-20) found too
+          small to be worth having: the year is a fact on the facts' line
+          now, and what kind of edition it is shows only when it is the one
+          that changes what the page means, a prediction, as a pill there,
+          the way a draft says it is one. */}
+      <header className="list-detail-header">
+        <h1 className={pageHeadingClass}>{doc.name}</h1>
         <span className="list-detail-author">
           <Link href={`/${lang}/u/${initial.author.username}`}>
             <span>
               {initial.author.avatar_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={getMediaUrl(initial.author.avatar_url)} alt="" />
+                <img
+                  className="size-full object-cover"
+                  src={getMediaUrl(initial.author.avatar_url)}
+                  alt=""
+                />
               ) : (
                 avatarInitial(initial.author)
               )}
@@ -228,14 +255,29 @@ export function AwardDetail({
             <VerifiedBadge lang={lang} profileId={initial.author.id} />
           )}
         </span>
-        {doc.rules && <p>{doc.rules}</p>}
-        <div className="list-detail-meta">
-          {saved.status === "DRAFT" ? (
-            <span className="awards-draft-chip">
-              <FilePen size={13} aria-hidden />
+        {doc.rules && <p className="wrap-anywhere">{doc.rules}</p>}
+        {/* Each fact with its mark, wrapping onto a second line on a phone
+            rather than squeezing the list's name beside the count. */}
+        <div className="list-detail-meta flex-wrap">
+          {saved.status === "DRAFT" && (
+            <span className={statusPillClass()}>
+              <FilePen size={11} aria-hidden />
               {tri(lang, "Rascunho", "Draft", "Borrador")}
             </span>
-          ) : null}
+          )}
+          {doc.mode === "PREDICTIONS" && (
+            <span className={statusPillClass()}>
+              <Telescope size={11} aria-hidden />
+              {awardModeLabel(doc.mode, lang)}
+            </span>
+          )}
+          {/* The games of a year say which year already. */}
+          {doc.source !== "PLAYED_YEAR" && (
+            <small>
+              <CalendarDays size={13} aria-hidden />
+              {doc.year}
+            </small>
+          )}
           <small>
             <Layers3 size={13} aria-hidden />
             {doc.categories.length}{" "}
@@ -243,42 +285,51 @@ export function AwardDetail({
               ? tri(lang, "categoria", "category", "categoría")
               : tri(lang, "categorias", "categories", "categorías")}
           </small>
-          <small className="awards-source-line">
+          <small className="min-w-0">
             {doc.source === "LIST" ? (
               <>
-                {tri(
-                  lang,
-                  "Jogos da lista ",
-                  "Games from ",
-                  "Juegos de la lista ",
-                )}
-                {initial.source_list &&
-                doc.source_list_id === initial.data.source_list_id ? (
-                  <Link
-                    className="text-link"
-                    href={`/${lang}/lists/${initial.source_list.public_id}`}
-                  >
-                    {sourceName}
-                  </Link>
-                ) : (
-                  sourceName ||
-                  tri(lang, "Lista base", "Source list", "Lista base")
-                )}
+                <ListChecks size={13} aria-hidden />
+                <span className="min-w-0">
+                  {tri(
+                    lang,
+                    "Jogos da lista ",
+                    "Games from ",
+                    "Juegos de la lista ",
+                  )}
+                  {initial.source_list &&
+                  doc.source_list_id === initial.data.source_list_id ? (
+                    <Link
+                      className="text-link"
+                      href={`/${lang}/lists/${initial.source_list.public_id}`}
+                    >
+                      {sourceName}
+                    </Link>
+                  ) : (
+                    sourceName ||
+                    tri(lang, "Lista base", "Source list", "Lista base")
+                  )}
+                </span>
               </>
             ) : doc.source === "PLAYED_YEAR" ? (
-              tri(
-                lang,
-                `Jogos registrados em ${doc.year}`,
-                `Games logged in ${doc.year}`,
-                `Juegos registrados en ${doc.year}`,
-              )
+              <>
+                <CalendarDays size={13} aria-hidden />
+                {tri(
+                  lang,
+                  `Jogos registrados em ${doc.year}`,
+                  `Games logged in ${doc.year}`,
+                  `Juegos registrados en ${doc.year}`,
+                )}
+              </>
             ) : (
-              tri(
-                lang,
-                "Todo o catálogo é elegível",
-                "The whole catalogue is eligible",
-                "Todo el catálogo es elegible",
-              )
+              <>
+                <Library size={13} aria-hidden />
+                {tri(
+                  lang,
+                  "Todo o catálogo é elegível",
+                  "The whole catalogue is eligible",
+                  "Todo el catálogo es elegible",
+                )}
+              </>
             )}
           </small>
         </div>
@@ -400,14 +451,22 @@ export function AwardDetail({
           )}
         </p>
       )}
-      <div className="awards-categories">
+      <div className={awardCategoriesClass}>
         {doc.categories.map((category, index) => (
-          <section className="awards-category" key={category.id}>
-            <header className="awards-category-header">
-              <span className="awards-category-number">
-                {String(index + 1).padStart(2, "0")}
+          <section className={awardCategoryClass} key={category.id}>
+            <header className={awardCategoryHeaderClass}>
+              {/* Its place in the edition, in the site's count badge (lilac,
+                  white, as a tab's count): it was "01" in thin accent text.
+                  Centred on the name's first line, or on the name's field
+                  in the editor. */}
+              <span
+                className={tabCountClass({
+                  className: edit ? "mt-2.75" : "mt-0.75",
+                })}
+              >
+                {index + 1}
               </span>
-              <div>
+              <div className="min-w-0 flex-1">
                 {edit ? (
                   <>
                     <input
@@ -450,13 +509,21 @@ export function AwardDetail({
                   </>
                 ) : (
                   <>
-                    <h2>{category.name}</h2>
-                    {category.description && <p>{category.description}</p>}
+                    <h2
+                      className={cn(sectionTitleClass, awardCategoryNameClass)}
+                    >
+                      {category.name}
+                    </h2>
+                    {category.description && (
+                      <p className="m-0 mt-1 max-w-160 text-13 leading-normal whitespace-pre-wrap wrap-anywhere text-muted">
+                        {category.description}
+                      </p>
+                    )}
                   </>
                 )}
               </div>
               {edit && (
-                <div className="awards-category-controls">
+                <div className="flex flex-none gap-1 max-sm:basis-full max-sm:justify-end">
                   <Tooltip
                     label={tri(lang, "Mover para cima", "Move up", "Subir")}
                   >
@@ -554,103 +621,118 @@ export function AwardDetail({
                 </span>
               </div>
             )}
-            <div className="awards-nominees">
-              {/* Alphabetical, like the picker they were chosen from, rather
-                  than in the order somebody happened to add them. */}
-              {category.nominees
-                .map((id) => gameMap.get(id))
-                .filter((game): game is NonNullable<typeof game> =>
-                  Boolean(game),
-                )
-                .sort((a, b) =>
-                  a.name.localeCompare(b.name, lang, {
-                    sensitivity: "base",
-                    numeric: true,
-                  }),
-                )
-                .map((game) => {
-                  const id = game.id;
-                  const winner = category.winner === id;
-                  return (
-                    <article
-                      className="awards-nominee"
-                      data-winner={winner || undefined}
-                      key={id}
-                    >
-                      <Link
-                        href={`/${lang}/game/${game.slug}`}
-                        className="awards-nominee-cover"
+            {category.nominees.length > 0 && (
+              <div className={awardNomineesClass}>
+                {/* Alphabetical, like the picker they were chosen from, rather
+                  than in the order somebody happened to add them; to a reader
+                  the winner comes first, so every category's winner is at the
+                  start of its row, as on the edition's card. Not while
+                  editing, where choosing one would move the covers under the
+                  pointer. */}
+                {category.nominees
+                  .map((id) => gameMap.get(id))
+                  .filter((game): game is NonNullable<typeof game> =>
+                    Boolean(game),
+                  )
+                  .sort(
+                    (a, b) =>
+                      (edit
+                        ? 0
+                        : Number(b.id === category.winner) -
+                          Number(a.id === category.winner)) ||
+                      a.name.localeCompare(b.name, lang, {
+                        sensitivity: "base",
+                        numeric: true,
+                      }),
+                  )
+                  .map((game) => {
+                    const id = game.id;
+                    const winner = category.winner === id;
+                    return (
+                      <article
+                        className={awardNomineeClass}
+                        data-winner={winner || undefined}
+                        key={id}
                       >
-                        <SafeImage
-                          src={game.coverUrl}
-                          alt={game.name}
-                          fill
-                          sizes="(max-width: 600px) 40vw, 180px"
-                        />
-                        {winner && (
-                          <span className="awards-winner">
-                            <Trophy size={15} />
-                            {winnerLabel}
-                          </span>
-                        )}
-                      </Link>
-                      <Link
-                        className="awards-game-name"
-                        href={`/${lang}/game/${game.slug}`}
-                      >
-                        {game.name}
-                      </Link>
-                      {edit && (
-                        <div className="awards-nominee-actions">
-                          <button
-                            type="button"
-                            disabled={pending}
-                            className="awards-button"
-                            data-selected={winner || undefined}
-                            aria-pressed={winner}
-                            aria-label={`${winnerLabel}: ${game.name}`}
-                            onClick={() =>
-                              updateCategory(category.id, {
-                                winner: winner ? null : id,
-                              })
-                            }
-                          >
-                            <Trophy size={14} />
-                            {winnerLabel}
-                          </button>
-                          <Tooltip
-                            label={tri(
-                              lang,
-                              "Remover indicado",
-                              "Remove nominee",
-                              "Eliminar nominado",
-                            )}
-                          >
+                        <Link
+                          href={`/${lang}/game/${game.slug}`}
+                          className={awardCoverClass({ winner })}
+                        >
+                          <SafeImage
+                            src={game.coverUrl}
+                            alt={game.name}
+                            fill
+                            sizes="(max-width: 620px) 33vw, 160px"
+                            className="object-cover"
+                          />
+                          {winner && (
+                            <span className="awards-winner absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-brand px-1 py-2 text-12 font-semibold text-white max-sm:gap-1 max-sm:py-1.25 max-sm:text-11">
+                              <Trophy
+                                className="size-3.75 flex-none max-sm:size-3.25"
+                                aria-hidden
+                              />
+                              {winnerLabel}
+                            </span>
+                          )}
+                        </Link>
+                        <Link
+                          className="awards-game-name mt-2.5 block text-13 leading-[1.4] font-semibold wrap-anywhere text-fg no-underline max-sm:mt-2 max-sm:text-12"
+                          href={`/${lang}/game/${game.slug}`}
+                        >
+                          {game.name}
+                        </Link>
+                        {edit && (
+                          <div className="awards-nominee-actions">
                             <button
                               type="button"
                               disabled={pending}
-                              className="awards-icon-button"
-                              aria-label={`${tri(lang, "Remover", "Remove", "Eliminar")} ${game.name}`}
+                              className="awards-button"
+                              data-selected={winner || undefined}
+                              aria-pressed={winner}
+                              aria-label={`${winnerLabel}: ${game.name}`}
                               onClick={() =>
                                 updateCategory(category.id, {
-                                  nominees: category.nominees.filter(
-                                    (n) => n !== id,
-                                  ),
-                                  winner: winner ? null : category.winner,
+                                  winner: winner ? null : id,
                                 })
                               }
                             >
-                              <X size={16} />
+                              <Trophy size={14} />
+                              {winnerLabel}
                             </button>
-                          </Tooltip>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-            </div>
+                            <Tooltip
+                              label={tri(
+                                lang,
+                                "Remover indicado",
+                                "Remove nominee",
+                                "Eliminar nominado",
+                              )}
+                            >
+                              <button
+                                type="button"
+                                disabled={pending}
+                                className="awards-icon-button"
+                                aria-label={`${tri(lang, "Remover", "Remove", "Eliminar")} ${game.name}`}
+                                onClick={() =>
+                                  updateCategory(category.id, {
+                                    nominees: category.nominees.filter(
+                                      (n) => n !== id,
+                                    ),
+                                    winner: winner ? null : category.winner,
+                                  })
+                                }
+                              >
+                                <X size={16} />
+                              </button>
+                            </Tooltip>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+              </div>
+            )}
             {!category.nominees.length && (
-              <p className="awards-empty-category">
+              <p className={emptyStateClass({ variant: "inline" })}>
                 {tri(
                   lang,
                   "Nenhum indicado nesta categoria ainda.",
@@ -660,14 +742,16 @@ export function AwardDetail({
               </p>
             )}
             {edit && (
-              <AwardNomineePicker
-                awardId={saved.public_id}
-                category={category}
-                unrestricted={doc.source === "CATALOG"}
-                disabled={pending || sourceChanged}
-                onAdd={(g) => add(category, g)}
-                lang={lang}
-              />
+              <div className="mt-4">
+                <AwardNomineePicker
+                  awardId={saved.public_id}
+                  category={category}
+                  unrestricted={doc.source === "CATALOG"}
+                  disabled={pending || sourceChanged}
+                  onAdd={(g) => add(category, g)}
+                  lang={lang}
+                />
+              </div>
             )}
           </section>
         ))}

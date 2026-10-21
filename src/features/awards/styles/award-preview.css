@@ -1,7 +1,8 @@
 /* Imported by the card itself, since it is drawn outside /awards too: in
    catalogue search and on profiles. The rest of it is the list card. */
-/* ── The card: a list card in tierlist mode, plus who won. The board, the
-   winner's ring and a draft's dimming are ListPreviewBoard's utilities. ── */
+/* ── The card: a list card's frame and caption, drawn by who won. The
+   winners, their badges and a draft's dimming are utilities in
+   award-preview-card.tsx (AwardPreviewWinners). ── */
 .award-preview-draft {
   padding: 1px 7px;
   border-radius: 999px;

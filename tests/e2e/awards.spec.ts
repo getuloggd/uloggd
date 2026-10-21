@@ -190,6 +190,25 @@ test.describe("custom game awards", () => {
         shared.getByRole("heading", { name: "Favorite story", exact: true }),
       ).toBeVisible();
       await expect(shared.locator(".awards-winner")).toBeVisible();
+      // The edition opens on its title: the eyebrow over it ("2026 · Meus
+      // vencedores") is gone, the year is a fact under the author, and the
+      // category is numbered in the site's count badge, lilac with white
+      // text (2026-10-20).
+      await expect(shared.getByText("Meus vencedores")).toHaveCount(0);
+      await expect(shared.locator(".list-detail-meta")).toContainText("2026");
+      const number = shared.locator(".awards-category-header > span").first();
+      await expect(number).toHaveText("1");
+      expect(
+        await number.evaluate((badge) => {
+          const probe = document.createElement("span");
+          probe.style.backgroundColor = "var(--brand-blurple)";
+          document.body.append(probe);
+          const brand = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          const style = getComputedStyle(badge);
+          return [style.backgroundColor === brand, style.color];
+        }),
+      ).toEqual([true, "rgb(255, 255, 255)"]);
       expect(
         await shared
           .locator(".awards-game-name")
@@ -218,6 +237,22 @@ test.describe("custom game awards", () => {
       `/api/v1/awards/${pathname.split("/").at(-1)}`,
     );
     expect(read.ok()).toBe(true);
+    // On the shelf, the card is drawn by who won: the winner's cover as
+    // tall as the frame, with the category's number in the same badge.
+    await page.goto(`/pt-BR/awards/${owner.username}`);
+    const picture = page
+      .locator(".award-preview")
+      .filter({ hasText: "My test awards" })
+      .locator(".list-preview-link > span")
+      .first();
+    await expect(picture.getByText("1", { exact: true })).toBeVisible();
+    await expect(picture.locator("img")).toHaveCount(1);
+    const [frame, cover] = await Promise.all([
+      picture.boundingBox(),
+      picture.locator("img").boundingBox(),
+    ]);
+    // The frame's 1px edge and 5px inside it, top and bottom.
+    expect(cover!.height).toBeGreaterThan(frame!.height - 14);
   });
 
   test("a published edition can be liked and commented on, and its owner hears about it", async ({
@@ -388,6 +423,11 @@ test.describe("custom game awards", () => {
         ).status(),
       ).toBe(401);
       await page.goto(`/pt-BR/awards/${award.public_id}?edit=1`);
+      // A prediction says so, in a pill beside the facts: its winners are
+      // guesses.
+      await expect(page.locator(".list-detail-meta")).toContainText(
+        "Previsões",
+      );
       await page
         .getByRole("button", { name: "Adicionar indicado", exact: true })
         .click();
