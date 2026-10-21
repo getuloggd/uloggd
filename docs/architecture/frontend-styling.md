@@ -228,8 +228,11 @@ page arrives. A list's page, a tierlist's and an edition of awards, with
 their placeholders, open at that top too, in `listDetailPageClass`
 (`features/lists/list-detail-classes.ts`, the same utilities) rather than
 `.social-page`, which put a list's title at 111px against 90px at 1440px;
-an edition's first line is its eyebrow (the year and the kind), its title
-under it.
+an edition opens on its title too, as a list's page does (2026-10-20: the
+eyebrow over it, "2026 · Meus vencedores" in small accent capitals, was too
+small to be worth having); the year is a fact on its facts' line, and a
+prediction or a draft says so in a status pill (`statusPillClass`) at the
+start of that line.
 The workspaces' hero (`WorkspaceHero` on the
 library, lists, reviews, gallery, wallet and awards) takes the same title,
 `heroTitleClass` being `pageHeadingClass` (the owner's decision of
@@ -421,10 +424,29 @@ list card's picture is one frame whatever the list is
 (`listPreviewFrameClass`, in `list-preview-card.tsx`): a bordered panel the
 card's width at 5:2, never under 104px, with 7px under it, which a
 collection's fan (five covers as tall as the panel, spread across its
-width) and a tierlist's or an edition's board (`ListPreviewBoard`) both
-fill, so cards side by side keep one frame and their titles on one line.
+width), a tierlist's board (`ListPreviewBoard`) and an edition's winners
+(`AwardPreviewWinners`) all fill, so cards side by side keep one frame and their titles on one line.
 The 104px is a phone's: at 5:2 a card two to a row had a 67px board with
 covers of 12 by 16px.
+
+**An edition of awards.** Its card is drawn by who won (decided
+2026-10-20; the owner found the board it drew too small for its frame, with
+room to fill): its first categories side by side in the list card's frame,
+each the winner's cover as tall as the frame, as many whole covers as fit
+(`grid-cols-[repeat(auto-fill,75cqh)]` with `justify-between`: three in any
+card at 5:2, two in a phone's narrow card), none cut; a category nobody has
+won yet shows its first four nominees two by two in the cover's place, and
+one with no nominees a blank cover. Each wears the category's number in the
+site's count badge (`tabCountClass`, lilac with white text), the badge the
+edition's page numbers its categories with. On the page a category is the
+list statistics' panel (12px, `border-edge`, `bg-panel`, 14px in on a phone
+and 20px from 621px); its head is the badge, then the name as a section
+title (`sectionTitleClass`) with the description in muted 13px under it;
+its nominees are three to a row on a phone and columns of 118 to 160px from
+621px, the winner first to a reader (alphabetical in the editor), ringed
+2px out in the accent with its band. The classes are in
+`features/awards/award-detail-classes.ts`, read by the page and its
+placeholder.
 
 **Card captions.** Every card previewed by a picture wears the list card's
 caption (decided 2026-10-20), from one place, `components/shared/card-caption.tsx`:
@@ -438,18 +460,139 @@ author, the home's community gallery; never on a Galeria or a profile's
 gallery block, where every item is the page owner's); one row of facts at 10.5px
 (`cardFactsClass`), who sees it first where the reader is the owner (the
 mark of the visibility control and its word), then the card's own facts
-(a shot's or a clip's time), the likes and the replies last, always shown,
-the reader's own like in the liked colour with its heart filled
-(`cardCountClass`). A list's or an award's facts wrap; a shot's or a
-clip's stay on one line (`cardFactsLineClass`), because their grids and
-placeholders count one: the time gives way first with an ellipsis
-(`cardFactTimeClass`), then the word of who sees it
-(`CardVisibilityFact` with `line`), and the counts and the marks are never
-cut. Then the words, 11.5px, two lines at most, 2px under the facts
+(a shot's or a clip's time), and at the row's end the like and the
+comment buttons (`CardFacts` with `Reactions`, below), always shown, the
+reader's own like pressed in the liked colour with its heart filled. The
+row is the buttons' 24px. Every card's facts stay on one line
+(`cardFactsLineClass`), a list's and an award's since 2026-10-20: wrapped,
+they took a second line under some cards and not others, which their
+placeholders could not know. A list or an award chooses what to show by
+the card's width (`@container/facts`), never cutting a word: a list shows
+the mark and the word of who sees it from 240px, the mark alone from
+168px, and the count alone below that; an award shows the mark and its
+word from 280px, the mark from 232px, the year from 200px, and the
+categories always. What is hidden stays for screen readers. A shot's or a
+clip's facts give way by truncation instead: the time first with an
+ellipsis (`cardFactTimeClass`), then the word of who sees it
+(`CardVisibilityFact` with `line`), and the buttons and the marks are
+never cut. Then the words, 11.5px, two lines at most, 2px under the facts
 (`cardNoteClass`). The media tiles used to set their name, their
 words and a row of when and how many apart, each with a size and a gap of
 its own. Placeholders draw the same lines at their heights
-(`CardCaptionSkeleton`).
+(`CardCaptionSkeleton`, with `reactions` for the buttons), the facts one
+line at every width.
+
+**Review cards** (2026-10-20, the home's "Avaliações em destaque"; the
+owner found the highlights half empty: "bora enriquecer mais a home"). A
+review shown as a card is `ReviewPreviewCard`
+(`features/reviews/components/review-preview-card.tsx`): the list card's
+frame, link layer and caption, so it is a list card's size and sits in the
+same rows. In the frame, the game's cover as tall as the frame, then the
+verdict in the review card's gold: the score in its author's scale in a
+pill with a star, its 10% gold mixed over the panel as the feed's pill sits (over the frame's grey well the gold read at 4.42:1), or a gold round with the ✓ or ✗ above
+"Recomendo"/"Não recomendo" (the feed card's words), or a muted quote mark
+when there is neither. The verdict's type is the room the cover leaves
+(`(100cqw - 75cqh - 12px)` shared by about 6.5 letters for a score, 8 for a
+recommendation, 11px to 24px); in a card under 154px the cover is 80% of
+the frame's height and the score drops its star. The caption is the game's
+name on one line, the byline, the time with `Reactions` (the like on the
+review, the comment to its thread), then the words: the review's title in
+bold and its text through `reviewExcerpt` (Markdown read as words;
+pictures, embeds and addresses dropped, links keep their words, code stays
+code), two lines at most. Words between `||` are `SpoilerMark`s lifted over
+the link layer (`relative z-2`); a review marked as a spoiler is not
+featured. Where nothing can cover a spoiler (a review's page description
+and its share card) the words come through `reviewPlainText`, each spoiler
+left out with an ellipsis in its place. The link is named "Avaliação de
+<jogo> por <pessoa>: <veredito>". On the home, the popular lists and the
+featured reviews share one column 28px apart beside the gallery from
+1101px, one column below that; the reviews row is the lists' grid with
+`HIGHLIGHT_REVIEW_ROW` (the frame, 16px and 6.484375rem), and its
+placeholder keeps the card's 4px gaps in px so it is the row's height at
+every reading size. Featured are three of the eight reviews before the four
+newest that "Avaliações recentes" shows (`HOME_RECENT_REVIEWS`,
+`pickFeaturedReviews`): written ones first, then likes and comments, then
+newest, one per author while there are enough authors. The gallery's
+pictures are `clamp(104px, 9vw, 160px)`.
+
+**Likes and comments** (decided 2026-10-20, the owner: "fazer botões pra
+dar like e comentar em qualquer lugar, igual é os de review"). One like
+and one comment button on every card and post that can be liked or
+replied to (a comment inside a thread keeps its own quieter heart,
+`CommentLike`, in the thread's row of words):
+`LikeButton` (`components/shared/like-button.tsx`) and `CommentButton`
+(`components/shared/reactions.tsx`), with `Reactions` for the pair. Their
+look is utilities in `reaction-classes.ts` (`reactionClass({ size, kind })`),
+the review row's bordered button: `post`, 32px at 11px with 8px corners,
+under a post in the feed and on an item's own page; `card`, 24px at the
+facts' 10.5px with 6px corners, at the end of a card's facts (24px is the
+smallest target WCAG 2.5.8 accepts). At rest the quiet card edge and the
+dim text; a like takes the liked edge, wash and text under the pointer and
+while it is the reader's (`data-liked`); a comment the neutral hover. A
+card's sits over the card's link layer (`.list-preview-link::after`), as a
+sibling of the link, never inside it: the picture and the title are the
+card's link, then the byline, then the like, then the comment, in that
+order for the keyboard. The like toggles at once and takes the database's
+answer, or puts back what was there when the write is refused
+(`turnLikeOver`); it is never disabled while the answer is on its way,
+since a disabled button drops the keyboard's focus. Its name says what it
+likes ("Curtir a lista Congresso Games", `reaction-labels.ts`, in the three
+languages) and stays when pressed, `aria-pressed` saying which; the count is
+its description. The comment leads to the item's page at its thread
+(`#content-comments-title`) or, given `onClick`, opens a thread already on
+the page; a post's says "Comentar" until somebody has replied and the count
+after, a card's shows the count. Signed out, the like is a link to sign in
+that comes back to the page. Who is reading comes from `canLike` where the
+page knows it, and otherwise from the site's frame (`useStaff`), so a card
+is never handed a viewer to draw a like. `.content-like` stays on the like
+as the specs' hook; `data-reaction="like"` and `data-reaction="comment"`
+name both. The buttons go where the database has the reaction: likes on
+reviews, sessions, lists, shots and clips and published editions of
+awards; comments on the same, a session only once it has a page. Nothing
+else gets them.
+
+**The feed's columns** (decided 2026-10-21; the owner: "cada um ter seu
+tamanho e as coisas irem encaixando perfeitamente", a session of one line
+stretched to the height of the clip beside it). Every stream of posts
+(`ActivityStream`: the home's "Avaliações recentes" and "Últimos registros
+da comunidade", a profile's activity and reviews blocks, the archive at
+/reviews, a game's community and its logs, the reviews search) is two
+columns once the stream itself is 856px wide (`@container/stream`, two
+420px cards and the gap, so a block in a narrow column of a profile stays
+one column), and each column stacks its posts at their own height, 16px
+apart (12px on a phone, 10px in the home's latest logs, `tight`). No card
+is stretched to its neighbour: its footer follows the post at the card's
+16px. This replaces the footers that ended on one line (2026-10-17) and
+the odd last card that took the whole row (2026-10-05); one post alone
+still does. Which column a post goes in is decided from the posts alone
+(`streamColumns`, `features/activity/stream-columns.ts`): newest first,
+each under the column that is shorter so far, by an estimate of its height
+from what it holds (a clip or a shot about 400px, a session of one line
+190px, words by the line up to the preview's five, a session's pictures by
+the row). The server draws the columns and the browser draws the same
+ones, so the feed arrives in its final places and nothing is measured or
+moves when the page wakes. A post's place depends only on the posts before
+it, so "Carregar mais" (`LoadMoreActivity`, which draws the first page
+too) puts the next page under the shorter columns and moves nothing.
+Narrower than 856px the columns are `contents` and `order` draws the posts
+in the feed's order, one column as before. The keyboard and a screen
+reader follow the markup, the left column's posts and then the right's:
+no browser lays out masonry natively yet (`display: grid-lanes` is not in
+Chromium 149), and Chromium's `reading-flow` does not look inside a
+`contents` box. The estimate is tuned to a column of about 550px; at the
+narrowest two columns a session's pictures stack one per row and that
+column can end a few hundred pixels lower, a gap at a column's end rather
+than inside a card.
+While a feed is read it waits in `StreamSkeleton`
+(`features/activity/components/stream-skeleton.tsx`: the home's two feeds,
+the route's placeholder and a profile's feed blocks), in the stream's own
+frame from `stream-classes.ts`, so it takes two columns at the same 856px,
+with a card for each post the section shows (4 reviews, 6 latest logs, a
+block's count up to six), each the median share of a mixed feed's height
+(`STREAM_SKELETON_CARD`: reviews 255px in one column and 276px in two, the
+latest logs 313 and 356, a profile's every kind 290 and 315), which brings
+the home's placeholder and a profile's activity within about 20px of the
+loaded feed at 1440 and 1920.
 
 **Gutters.** Every page's side margin is `pageColumnClass`'s: 12px on a
 phone, 24px from 621px, 32px from 1024px. The workspace body, the hero's
@@ -462,6 +605,114 @@ and Rascunhos', and their placeholders, hung 2px past it on a phone
 first tab's focus ring pads inside by as much as it reaches out (the
 library's shelves, `max-sm:-mx-0.5 max-sm:px-0.5`), so its tabs still start
 on the gutter.
+
+**A list's statistics** (2026-10-20; the owner showed a friend's anime
+ranking site, "estatísticas legais para enriquecer mais a nossa
+tierlist"). Under a list's games and over its comments, at the comments'
+36px, an "Estatísticas" section (`ListStatsSection`,
+`features/lists/components/list-stats-section.tsx`) worked out from the
+games on that list alone (`computeListStats`, `features/lists/list-stats.ts`,
+pure and unit-tested). The score is the community's average, the "Nota da
+comunidade" a game's page shows, never IGDB's (see
+`catalog-and-community.md`), and a game nobody here has rated is counted
+and said, never drawn at zero. In order:
+
+- figures in the stat tile's anatomy (a label, a number at 20px, a line
+  under it), laid out as "Os números" lays its own (two to a row on a
+  phone, four from 768px, the first wide when one would be alone):
+  the average community score, and only where they mean something, how
+  often the tiers' order agrees with the scores (of every two rated games
+  in different tiers, the share where the higher tier has the higher score,
+  from six pairs), the game furthest from the crowd (its place by tier
+  against its place by score, from six rated games, a gap of 0.4, and at
+  least 10 points from the median of the games on the other side of it;
+  the line under it says which way, "tier S, acima da comunidade"), the
+  best-rated game (a list without tiers only), the oldest and the
+  newest release;
+- on a tierlist with three rated games or more, "Você vs. a comunidade"
+  ("{name} vs. a comunidade" to anybody but the author), a dot plot
+  (`TierScorePlot`, the one client part): a row per tier that holds a game,
+  in the list's order, its plate as on the board, each rated game an 8px
+  dot in the tier's colour with a 2px ring in the panel's colour, equal
+  scores stacked on lines above and below the middle, the tier's median a
+  2px mark in the text colour and its value at the row's end; one axis in
+  tens, at least forty points wide, solid hairlines; a legend, a line on
+  what was left out, and the same numbers as a table behind "Ver como
+  tabela" (a native details). The tier's colour is the author's, so the
+  tier's name is beside every row and colour is never the only cue. A dot
+  is a link to the game with a spoken label, its tooltip (`Tooltip`, never
+  a title) the cover, the score, how many rated it and the tier; the plot
+  is one tab stop, the arrows walking a row and moving between rows to the
+  nearest score. On a phone the plate and the median move to a line over
+  each row, so the track has the panel's width, and every other tick keeps
+  its label;
+- what the games are made of, in the bars "Os números" draws: genres,
+  decades (oldest first), platforms, studios, series and themes, the
+  count at the bar's end, one accent bar from one baseline (10px, a
+  rounded end), past eight names the rest folded into "Outros" when that
+  is two names or more (the games that have any of them, in grey), the
+  bars drawn against the longest named one and "Outros" never past the
+  full width, each name a link to the search filtered
+  by it or the studio's page. A breakdown with one name, or none shared by
+  two games, is left out.
+
+A collection or a ranking gets the figures and the bars, which describe
+any set of games; the plot needs tiers. The section streams in its own
+Suspense after the games (`ListStatsSkeleton`, in the same frames from
+`list-stats-classes.ts`), from a read the page's own server makes (the
+catalogue's facts through `getGameFactsByIds` and the ratings endpoint, in
+pages of 200), so the board paints as before, and lists of under three
+games have none. It is not read while the list is edited: the server
+leaves it out of a page drawn for editing, which every autosave asks for
+again. Somebody who can edit gets `RefreshWhenViewing` in both drawings,
+told how the server drew the page, so reading the list after an edit asks
+for the page once, after the editor's last save has landed
+(`whenListSaved`, `features/lists/list-saves.ts`), even when a save's
+refresh drawn for editing lands after the switch. A visitor on an
+`?edit=1` link is drawn the page for reading and keeps the section.
+Leaving the editor sends a change its autosave had not sent yet, queued
+behind any save on its way, and the board asks for the tiers again once it
+has landed. The placeholder waits with the figures the page expects
+(`expectedStatTiles`), the contrarian pick left out.
+
+**Tier labels** (2026-10-20; the owner, comparing a friend's anime ranking
+site: "algo tipo no tamanho dessa do meu amigo, claro que não tão grande,
+mas elegante"). A tier is drawn from one set of class strings,
+`features/tierlists/tier-board-classes.ts`, read by the board
+(`TierlistBoard`), the editor's rows, their placeholder
+(`TierlistSkeleton`), the statistics' dot plot and the list card's
+miniature (`ListPreviewBoard`), so the five stay one family. Each row is a
+panel at 12px with the tier's colour mixed into its fill (8%) and edge
+(22%), low enough that the covers stay what the eye goes to in every
+theme. It opens on a block in the tier's colour holding the name, bold,
+over a pill with how many games the tier holds ("12 jogos", the word left
+to screen readers under 375px). The colour is the author's, so it reaches
+the classes as custom properties from `tierColorStyle` (`--tier`,
+`--tier-ink`, `--tier-pill`); a row without one, the placeholder, is the
+plain panel. The ink is black or white by whichever holds the higher
+contrast ratio (`readableInk`): the old cut on brightness put white on
+five of the twelve presets, the green and the blue at 2.85:1, and every
+preset now takes black at 5.1:1 or more. The pill is the ink's opposite,
+translucent, so it lifts the number rather than darkening its ground. The
+name's size steps by its length and its longest word (`tierLabelStep`,
+`tierNameClass`): a letter or two is a 28px display letter (30px from
+621px), and longer names come down to the body's 13px on a phone and 14 to
+15px wider, on two lines at most, cut with an ellipsis past them; it used
+to shrink to 7.5px. The block is 76px on a phone (60px under 375px), which
+keeps three covers to a line from 360px, 100px from 621px (six at 768px
+beside the rail) and 120px from 1024px, one custom property
+(`--tier-label`) that the board's two columns and the editor's three
+share. The editor draws the board's row with its tools after the covers: a
+column from 621px (stacked to 1023px, so five covers still fit at 768px),
+and a strip under the covers on a phone. `[data-tierlist-board]`,
+`[data-tier-name]`, `[data-tier-row]` and `[data-zone]` are the specs'
+hooks; no stylesheet names them. The dot plot's plates are the label block
+at the plot's scale, joined to a track tinted at the same 8%. A list
+card's board draws at most three rows, each the row in miniature with its
+name sized by the row's own height (`cqh`). The reader sends up to twelve
+covers a tier (`getTierlistPreviews`), more than the widest card's row
+holds, so each row is one line of covers cut at the frame's edge, about 20
+by 26px in a 266px card.
 
 ## When a stylesheet is still right
 
@@ -721,6 +972,17 @@ own darkness. Only the root's colour changes, so the page does not move. A
 backdrop in a new colour adds its veil there. The editors' and the
 player's frames drop the gutter, so their own backdrops need none.
 
+A dialog's popup (`Dialog.Content`) is written straight in its portal and
+stays there while the dialog closes. Base UI takes the portal and its veil
+away only once the popup's exit animation has run, and it reads that
+animation off the popup, so a popup that leaves with the dialog's subject
+(`{tier && <Panel />}`) leaves the veil over the page, taking every click
+after it: the tier editor's did, from 2026-09-06 to 2026-10-21. What
+depends on the subject goes inside the popup, the last one kept through the
+close in state (`TierEditDialog`, `AccountsDialog`), and a portal drawn by a
+component of its own is rendered in its root whatever happens.
+`dialog-popup-mounted.test.mts` reads every dialog for both.
+
 On the skin (2026-10-16): Settings', the moderation console's, the portal's
 and Arcade's dialogs, sharing and a list's members, the comment wall's
 notice and block question, making a list, the awards' five, and the
@@ -739,10 +1001,35 @@ definite height on a phone. Studio keeps its own centred `dialogClass` on its
 editor surface, at 16px. Short states beside a name ("Ativa", "esta sessão")
 use `statusPillClass({ tone })` from `components/ui/status-pill.ts`.
 
+Both level dialogs are on the skin since 2026-10-20 (the owner: "ta muito
+feio ... menos poluição visual"): the XP breakdown (`ProfileLevelBadge`, or
+`LevelDialog` where the badge cannot own it) and reaching a level
+(`LevelUpDialog`), each `dialogPopupClass({ size: "sm" })` with one head,
+`LevelDialogHeader` (the ring at 56px, the level as the title, the skin's
+close), and one bar, `LevelProgress`
+(`features/profile/components/level-progress.tsx`). The level's progress is
+read one way wherever it is shown, the ring beside a name, both dialogs,
+the XP card and the wallet's next draw: `levelPosition`
+(`features/profile/profile-level.ts`) takes the exact total, the lines'
+tenths summed (`exactXp`), worked in whole tenths, so the total is the sum
+of the breakdown's lines and needs no note about flooring; the level stays
+the database's, and the thresholds are whole points. The bar is `LevelBar`,
+in the ring's own track and fill (`bg-line-strong`, `bg-brand-bright`) and
+drawn at its value, and what is left is said in one sentence,
+`levelRemainingText` ("7,9 XP para o nível 3"). Nothing in either dialog
+fills or pops in; the skin's opening is their only motion. `level-dialog`
+and `level-up-dialog` stay on the popups as the specs' hooks, and no
+stylesheet rule may name them; the one rule left,
+`.level-dialog-ring .level-ring`, sizes the ring, whose em-based size beside
+a name is an unlayered rule no utility can beat. Inside the account menu
+the level and verified badges take `onOpen`: the menu is controlled,
+closes, and opens `LevelDialog` or `VerifiedDialog` beside itself, with
+`finalFocus` on the account button and the backdrop forced, since on a
+phone the menu is inside the drawer's dialog.
+
 A dialog still off the skin stacks on the same layer as the skin, or one
 that opens from inside an editor opens behind it: the image check's dialog
-(`.verified-dialog`, the verified badge's frame, which the level dialogs
-share too) kept 110 and 111 when the editors moved to the dialog layer, and
+(`.verified-dialog`, the verified badge's frame) kept 110 and 111 when the editors moved to the dialog layer, and
 the editor, inert under a modal nobody could see, took no click. That frame
 takes `z-(--layer-dialog-backdrop)` and `z-(--layer-dialog)` as utilities on
 each dialog, and its stylesheet rule holds no z-index, which would beat them.
@@ -758,6 +1045,66 @@ taking clicks. Over the toasts, as every modal is; under the dialogs,
 because a dialog opens over some of them (the accounts sheet from the menu's
 account row, a notification's detail over the notifications) and its veil has to
 cover them (`shell-overlaps.test.mts`).
+
+**Popups (2026-10-20).** A select's list, a menu and a popover stay inside
+the window and scroll what does not fit. Base UI measures the room between
+the trigger and the window's edge for every placement and sets it on the
+positioner as `--available-height`; `components/ui/popup-bounds.ts` turns
+it into a limit: `popupPositionerClass` on the positioner
+(`max-h-(--available-height)` in a column) and `popupScrollClass` on the
+popup (`overflow-y-auto`, `overscroll-contain`, `scroll-py-1.25` and the
+site's thin scrollbar). The select, menu and popover wrappers apply both,
+so a new popup is bounded without asking: the limit is on the positioner,
+which no caller styles, and a caller's own cap (`max-h-[min(60dvh,360px)]`)
+still applies under it. A popup's classes (behind any variant or `!`, and
+in a constant of its file it names) never hide or spill its overflow, lift
+its cap or give it a minimum height, and no stylesheet rule on a class it
+carries hides or spills its overflow or sets `max-height: none`, a
+`min-height` or a `height`, since an unlayered rule beats the utilities
+(`popup-bounds.test.mts`); a feature that takes Base UI's parts directly
+bounds its list itself (the context menu, Settings' search). A select
+opens beside its trigger (`position="popper"`, the wrapper's
+default): Base UI's own default laid it over the trigger for a mouse and
+beside it for a finger. Before this, the report dialog's reasons and the
+copy dialog's stores ran past the bottom of the window.
+
+**Layers (2026-10-20,** the owner: "sempre que abrir um modal ... sempre
+tem que ficar em um nivel acima do outro"**).** Everything Base UI portals
+(a dialog and its veil, a menu, a select's list, a popover, a tooltip, the
+context menu) is on one layer: `--layer-dialog-backdrop`, `--layer-dialog`,
+`--layer-popover`, `--layer-tooltip` and `--layer-context-menu` hold one
+value, and the one opened later is drawn on top. On one layer the order on
+screen is the order in the page, and a portal is added at the end of its
+container when it mounts: the body, or the portal of the popup it is
+rendered inside, after that popup (a select in a dialog, the level dialog
+from the badge inside the account menu). A dialog opened from a menu item is
+drawn beside the menu and goes to the end of the body, after the menu either
+way, and its veil covers it. A dialog therefore draws its veil before its
+popup. The names stay, for what each thing is, but their values must not
+differ again (`popup-layers.test.mts`): a fixed order had put the popovers
+over the dialogs so that a select in a dialog would open over it, and the
+level dialog opened from the account menu then left the menu bright beside
+it. Two things are later in the page without having opened later: a select
+whose value has changed keeps its portal where it first mounted (Base UI
+force-mounts it to hold its labels and never lets go), and a layer drawn
+with React's `createPortal` is not a Base UI portal. What opens inside such
+a layer still goes to the Base UI portal around it, or to the body, and
+would open under it: the layer gives its node to those popups as their
+`container`, or draws itself inside that Base UI portal, as the Markdown
+editor's full screen does (`fullScreenHost` in `markdown-editor.tsx`),
+which also reaches the popups it cannot name, a game card's in the preview.
+Its menus and tooltips had opened under it in the review editor and the
+studio's sheet. Under the popups' layer sit the sheets drawn by their own
+stylesheets (a dialog opened from one covers it) and, under them, the
+notices (the toasts, the upload tray, the XP card), which dim under any
+modal's veil with the page: a notice nobody asked for does not cover a
+dialog somebody opened, and on a phone a dialog is a sheet whose answers
+are where the notices are. Over it, `--layer-float` holds what nothing
+opens from and that has to stay over the popups while it lasts: the
+studio's drag line and ghost, its notice over its own sheet, and the
+context menu's notice, the answer to an action just taken from it, perhaps
+in a dialog. Then the splash and the takeover. No page names a z-index of
+990 or more as a number, or computes one (`calc()` on a layer).
 
 Settings: the page frame, tab row and most tabs and dialogs are utilities;
 the Profile tab's forms still wear stylesheet classes. The Backloggd import
@@ -1070,8 +1417,14 @@ fine)`) and only for a reader who has not asked for less motion (the
 select has a row of its own. `.media-lightbox-stage`,
 `.media-lightbox-caption`, `.screenshot-gallery-*` and `.screenshot-game*`
 remain only as hooks for the specs. `screenshots/styles/journal.css` keeps
-the journal's rules, the server `.page-links` and the connection
-placeholders.
+a session's page (`.diary-entry-*`), the server `.page-links` and the
+connection placeholders. The journey page (2026-10-20) is utilities
+(`features/journal/journey-page-classes.ts` and its components); its old
+`.journal-page*`, `.journal-route-map*`, `.journal-session*`,
+`.journal-timeline*`, `.journey-fact*`, `.journal-page-log` and
+`.skeleton-journal-*` rules and `ContentDetailSkeleton`'s `journal` kind are
+gone. `.page-links` leaves the space above it to the caller's `className`,
+and each link sits at its own end of the row.
 
 Next: the rest of the layout (header, footer, page frame), then feature by
 feature: global search,
