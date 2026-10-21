@@ -5,13 +5,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Clapperboard,
-  Heart,
   ImageOff,
   ImagePlus,
   Images,
   Layers3,
   LoaderCircle,
-  MessageCircle,
   Trash2,
   VideoOff,
 } from "lucide-react";
@@ -47,14 +45,14 @@ import { ClipPreview, useClipPreviews } from "./clip-preview";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ShotsBodySkeleton } from "@/components/shared/workspace-body-skeletons";
 import {
+  CardFacts,
   CardVisibilityFact,
-  cardCountLinkClass,
   cardFactTimeClass,
-  cardFactsLineClass,
   cardNoteClass,
   cardPictureSpaceClass,
   cardTitleLinkClass,
 } from "@/components/shared/card-caption";
+import { Reactions } from "@/components/shared/reactions";
 import type {
   ScreenshotGalleryAnswer,
   ScreenshotPreview,
@@ -240,7 +238,8 @@ function ShotGone({
  *
  * The picture opens the viewer, where the grid's items are stepped through
  * in its order; the item's own page, with its words and its conversation,
- * is a press away from there and from the counts under the tile. A covered
+ * is a press away from there and from the comment button under the tile,
+ * beside its like. A covered
  * item (a spoiler, or sensitive) is veiled, and its first press reveals it
  * where it is, as in the feed; only then does it open, and only then does a
  * clip preview. A spoiler's description stays on its page in any case:
@@ -475,11 +474,29 @@ export function GalleryTile({
       {removal}
       {frame}
       {gameLink}
-      {/* The counts are quiet, and always present even at zero: a count that
-          appears only once somebody has replied reads as the feature not
-          existing rather than as nobody having replied yet. They lead to the
-          item's page, where the likes and the conversation are. */}
-      <div className={cn("screenshot-gallery-meta", cardFactsLineClass)}>
+      {/* The like and the comment at the end of the facts, the review
+          card's buttons at the card's size (`Reactions`): liked from the
+          grid, and a press from the item's conversation. Always present,
+          even at zero: a count that appears only once somebody has replied
+          reads as the feature not existing rather than as nobody having
+          replied yet. */}
+      <CardFacts
+        line
+        className="screenshot-gallery-meta"
+        reactions={
+          <Reactions
+            like={{
+              on: "screenshot",
+              id: shot.id,
+              count: Number(like?.like_count ?? 0),
+              liked: Boolean(like?.liked_by_viewer),
+            }}
+            comments={{ href, count: comments }}
+            subject={{ kind: clip ? "clip" : "shot", name }}
+            lang={lang}
+          />
+        }
+      >
         {/* Who it is shown to, first, as a list card says it: the answer
             carries it to the owner alone, so a visitor's tiles have none.
             It was a mark over the picture's corner, and only when the item
@@ -496,42 +513,7 @@ export function GalleryTile({
           lang={lang}
           className={cardFactTimeClass}
         />
-        <Link
-          prefetch={false}
-          href={href}
-          data-ui
-          data-mine={like?.liked_by_viewer || undefined}
-          className={cardCountLinkClass}
-          aria-label={tri(
-            lang,
-            `Ver ${like?.like_count ?? 0} curtidas`,
-            `View ${like?.like_count ?? 0} likes`,
-            `Ver ${like?.like_count ?? 0} me gusta`,
-          )}
-        >
-          <Heart
-            size={11}
-            aria-hidden
-            fill={like?.liked_by_viewer ? "currentColor" : "none"}
-          />
-          {Number(like?.like_count ?? 0).toLocaleString(lang)}
-        </Link>
-        <Link
-          prefetch={false}
-          href={`${href}#content-comments-title`}
-          data-ui
-          className={cardCountLinkClass}
-          aria-label={tri(
-            lang,
-            `Ver ${comments} comentários`,
-            `View ${comments} comments`,
-            `Ver ${comments} comentarios`,
-          )}
-        >
-          <MessageCircle size={11} aria-hidden />
-          {comments.toLocaleString(lang)}
-        </Link>
-      </div>
+      </CardFacts>
       {description}
     </div>
   );

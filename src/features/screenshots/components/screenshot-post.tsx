@@ -53,9 +53,10 @@ export const SCREENSHOT_ID = /^[23456789A-HJ-NP-Za-km-z]{10}$/;
 
 /**
  * The like and the share under a finger: 40px, the site's touch size, as the
- * header's menu and removal are, where the shared look is 32px. Important
- * because that look still comes from unlayered sheets (content-actions.css,
- * detail.css), which a plain utility loses to.
+ * header's menu and removal are, where the shared look is 32px. The like's
+ * look is utilities now (reaction-classes.ts), but the share's still comes
+ * from an unlayered sheet (`.content-share-action` in detail.css), which a
+ * plain utility loses to, so this stays important.
  */
 const touchActionClass = "pointer-coarse:min-h-10!";
 

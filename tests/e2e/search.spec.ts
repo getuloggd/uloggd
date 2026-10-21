@@ -542,7 +542,7 @@ test("list results name their author and never claim a like", async ({
 
   const filled = await page.evaluate(
     () =>
-      [...document.querySelectorAll(".list-preview-likes svg")].filter(
+      [...document.querySelectorAll('[data-reaction="like"] svg')].filter(
         (heart) => (heart.getAttribute("fill") ?? "none") !== "none",
       ).length,
   );

@@ -1,6 +1,8 @@
 import { Globe2, Lock, Users } from "lucide-react";
+import type { ReactNode } from "react";
 import type { Visibility } from "@/features/privacy/visibility";
 import { cn } from "@/shared/utils/utils";
+import { reactionCardSkeletonClass, reactionsClass } from "./reaction-classes";
 
 /**
  * The caption under a card's picture, one standard for everything the site
@@ -11,8 +13,9 @@ import { cn } from "@/shared/utils/utils";
  *
  * The list card's lines, close together: the title, bold, on one line; the
  * byline where the card shows somebody else's (`.list-preview-owner`); one
- * row of facts at 10.5px, each with its icon where it has one, the likes
- * and the replies last; then the words, two lines at most. 4px between the
+ * row of facts at 10.5px, each with its icon where it has one, and at its
+ * end the like and the comment buttons (`cardFactsRowClass`, `Reactions`);
+ * then the words, two lines at most. 4px between the
  * lines (`cardLineGapClass`, the list card's own `.list-preview` gap) and
  * 11px between the picture and the title (`cardPictureSpaceClass` and that
  * gap). The media tiles used to set their name, their words and a row of
@@ -70,8 +73,24 @@ export const cardTitleLinkClass = cn(
 );
 
 /**
- * The row of facts: who sees it, how many, when, the likes and the replies.
- * A list's or an award's wraps when its facts outgrow the card.
+ * The line of a card that can be liked: its facts (`cardFactsClass` or
+ * `cardFactsLineClass`, the rest of the line, `flex-1`), then the like and
+ * the comment buttons at its end (`Reactions` at the card size, 24px),
+ * centred on the facts. The facts never push the buttons out: the buttons
+ * do not shrink, and the facts give way or wrap beside them. The line is
+ * the buttons' 24px (`REACTION_CARD_REM`) where the facts take one line,
+ * 8px more than the facts alone, rather than a row of their own under the
+ * facts (decided 2026-10-20: the cards keep their rhythm, and the counts
+ * that were there became the buttons).
+ */
+export const cardFactsRowClass = "flex min-w-0 items-center gap-x-[10px]";
+
+/**
+ * The facts: who sees it, how many, when, wrapping when they outgrow the
+ * room the buttons leave them. No card wraps them now: a list's and an
+ * award's keep one line too (`line`, choosing what to show by the card's
+ * width), since a second line under some cards and not others was room
+ * their placeholders could not know about.
  */
 export const cardFactsClass = cn(
   "flex flex-wrap gap-x-[10px] gap-y-[3px] font-[550] text-muted",
@@ -79,14 +98,14 @@ export const cardFactsClass = cn(
 );
 
 /**
- * The row of facts on one line, a shot's or a clip's wherever one is a card:
- * their grids and their placeholders count one line of facts, and a narrow
- * tile (two to a row on a phone, or in the home's gallery column beside the
+ * The facts on one line, every card's (a list's and an award's since
+ * 2026-10-20), first a shot's or a clip's wherever one is a card: their
+ * grids and their placeholders count one line of facts, and a narrow tile
+ * (two to a row on a phone, or in the home's gallery column beside the
  * sidebar) put its replies on a second one, under some tiles and not
  * others. The time gives way first, cut with an ellipsis
  * (`cardFactTimeClass`), then the word of who sees it (`CardVisibilityFact`
- * with `line`); the counts and the icons are never cut
- * (`cardCountLinkClass`).
+ * with `line`); the buttons beside them are never cut.
  */
 export const cardFactsLineClass = cn(
   "flex min-w-0 gap-x-[10px] font-[550] text-muted",
@@ -157,26 +176,42 @@ export function CardVisibilityFact({
 }
 
 /**
- * A count of likes or of replies, in the colour of the facts beside it. It
- * used to turn red as soon as anybody liked the thing, which is the colour
- * this site uses for a like of your own, so everything popular looked liked;
- * `data-mine` on the likes is the reader's own like, in the colour every
- * other liked thing on the site uses (and the heart filled).
+ * A card's facts and, at their end, its like and comment buttons
+ * (`cardFactsRowClass`): `line` keeps the facts on one line (a shot's or a
+ * clip's), and `reactions` is the `Reactions` pair, left out where the
+ * thing cannot be liked (an edition still a draft). The buttons used to be
+ * counts that could not be pressed: they turned red as soon as anybody had
+ * liked the thing, the colour of a like of your own, so everything popular
+ * looked liked, and then came in the facts' colour with the reader's own in
+ * the liked one; the buttons keep that, their heart filled and the liked
+ * colour only for the reader's own.
  */
-export const cardCountClass = cn(
-  cardFactClass,
-  "text-muted data-mine:text-liked",
-);
-
-/**
- * A count that leads to the item's page (a shot's or a clip's), whole in a
- * row on one line, where the time gives way instead.
- */
-export const cardCountLinkClass = cn(
-  cardCountClass,
-  "flex-none rounded-4 transition-colors duration-(--motion-quick) hover:text-brand-bright",
-  cardLinkRingClass,
-);
+export function CardFacts({
+  line = false,
+  reactions,
+  className,
+  children,
+}: {
+  line?: boolean;
+  reactions?: ReactNode;
+  /** The specs' hook for the row. */
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn(cardFactsRowClass, className)}>
+      <span
+        className={cn(
+          line ? cardFactsLineClass : cardFactsClass,
+          "min-w-0 flex-1",
+        )}
+      >
+        {children}
+      </span>
+      {reactions}
+    </div>
+  );
+}
 
 /**
  * The words: 11.5px on 1.5, two lines at most, 2px under the facts. The
@@ -193,21 +228,30 @@ export const cardNoteClass = cn(
  * A caption, waiting: each line a bar in a box of the line's own height
  * (the title's, the byline's 18px face pulled 2px up as the byline is, the
  * facts', each line of the words), so a placeholder lands where its card
- * does. `facts` and `note` are the bars' widths, one per fact and per line.
+ * does. `facts` and `note` are the bars' widths, one per fact and per line;
+ * `reactions` draws the like and the comment at the facts' end, and the
+ * line at their 24px. The facts are one line on every card (a list's and
+ * an award's choose what to show by the card's width rather than wrap), so
+ * the line is one height at every width.
  */
 export function CardCaptionSkeleton({
   title = "w-[68%]",
   titleLines = 1,
   byline = false,
   facts,
+  reactions = false,
   note,
 }: {
   title?: string;
   titleLines?: 1 | 2;
   byline?: boolean;
   facts: string[];
+  reactions?: boolean;
   note: string[];
 }) {
+  const bars = facts.map((width, index) => (
+    <span className={cn("skeleton-block h-2.5 rounded-4", width)} key={index} />
+  ));
   return (
     <>
       <span
@@ -226,13 +270,20 @@ export function CardCaptionSkeleton({
           <span className="skeleton-block h-2.75 w-20 max-w-full rounded-4" />
         </span>
       )}
-      <span className={cn("flex h-[1.5em] items-center gap-2.5", FACTS_TYPE)}>
-        {facts.map((width, index) => (
-          <span
-            className={cn("skeleton-block h-2.5 rounded-4", width)}
-            key={index}
-          />
-        ))}
+      <span
+        className={cn(
+          "flex items-center gap-2.5",
+          reactions ? "h-6" : "h-[1.5em]",
+          FACTS_TYPE,
+        )}
+      >
+        {bars}
+        {reactions && (
+          <span className={cn(reactionsClass("card"), "ml-auto")}>
+            <span className={reactionCardSkeletonClass} />
+            <span className={reactionCardSkeletonClass} />
+          </span>
+        )}
       </span>
       {note.length > 0 && (
         <span className={cn("mt-0.5 block", NOTE_TYPE)}>

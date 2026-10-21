@@ -24,9 +24,10 @@ export const shotGridClass =
 /**
  * One tile: the picture, then the caption every card about a picture wears
  * (`components/shared/card-caption.tsx`), its lines 4px apart and 11px under
- * the picture (`cardPictureSpaceClass` on the frame): the game, the facts,
- * then the words. The game is one line, so the facts start on one line
- * across a row whatever the words under them.
+ * the picture (`cardPictureSpaceClass` on the frame): the game, the facts
+ * with the like and the comment buttons at their end, then the words. The
+ * game is one line, so the facts start on one line across a row whatever
+ * the words under them.
  */
 export const shotTileClass = cn(
   "relative flex min-w-0 flex-col",

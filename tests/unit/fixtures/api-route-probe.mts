@@ -147,6 +147,7 @@ const profileLists =
 const library = await import("@/app/api/v1/library/route");
 const libraryEntry = await import("@/app/api/v1/library/[igdb_id]/route");
 const games = await import("@/app/api/v1/games/route");
+const listSearch = await import("@/app/api/v1/search/lists/route");
 
 type Handler = (request: Request) => Promise<Response>;
 
@@ -671,6 +672,59 @@ answers.gamesAgeInherited = await run(
   "/api/v1/games?age=__proto__-1",
   { anonymous: true },
 );
+
+/**
+ * The home page's most liked lists: one public list, which the viewer has
+ * liked, as `readListPreviews` reads the page and then the cards' extras.
+ */
+const likedListsResponder: Responder = (sql) =>
+  sql.startsWith("with filtered as")
+    ? [
+        {
+          rows: [
+            {
+              id: CONTENT,
+              public_id: "Lst9Rq7Ab3",
+              name: "Liked list",
+              description: null,
+              visibility: "PUBLIC",
+              ranked: false,
+              kind: "COLLECTION",
+              draft: false,
+              updated_at: "2026-10-19T20:00:00.000Z",
+              owner: null,
+            },
+          ],
+          matching: 1,
+          total: 0,
+          public: 0,
+          shared: 0,
+          games: 0,
+        },
+      ]
+    : sql.startsWith("select coalesce((select jsonb_agg(item)")
+      ? [
+          {
+            previews: [],
+            likes: [
+              { content_id: CONTENT, like_count: 3, liked_by_viewer: true },
+            ],
+            comments: [],
+            custom_cover_scope: null,
+          },
+        ]
+      : [];
+answers.likedListsSession = await run(
+  listSearch.GET,
+  "/api/v1/search/lists?kind=ALL&sort=likes&limit=3",
+  { responder: likedListsResponder },
+);
+answers.likedListsAnonymous = await run(
+  listSearch.GET,
+  "/api/v1/search/lists?kind=ALL&sort=likes&limit=3",
+  { anonymous: true, responder: likedListsResponder },
+);
+
 // A route whose `personal` cannot read the request still answers in the
 // error shape, not with the framework's bare 500.
 const { apiRoute } = await import("@/server/api/route");

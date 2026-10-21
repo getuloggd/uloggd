@@ -6,8 +6,11 @@ import {
   VISIBILITY_MARKS,
   cardFactTimeClass,
   cardFactsLineClass,
+  cardFactsRowClass,
 } from "@/components/shared/card-caption";
+import { reactionsClass } from "@/components/shared/reaction-classes";
 import { VISIBILITY_MARKS as SELECT_MARKS } from "@/components/shared/visibility-select";
+import { StaffProvider } from "@/features/moderation/components/staff-context";
 import { GalleryTile } from "@/features/screenshots/components/shots-gallery";
 import type { ScreenshotPreview } from "@/features/screenshots/screenshot-types";
 import type { Visibility } from "@/features/privacy/visibility";
@@ -54,34 +57,60 @@ const clip = (extra: Partial<ScreenshotPreview> = {}) =>
     ...extra,
   });
 
-function render(item: ScreenshotPreview, lang: UiLang = "pt-BR") {
+function render(
+  item: ScreenshotPreview,
+  lang: UiLang = "pt-BR",
+  {
+    viewerId = null,
+    like = { like_count: 3, liked_by_viewer: false },
+  }: {
+    viewerId?: string | null;
+    like?: { like_count: number; liked_by_viewer: boolean };
+  } = {},
+) {
+  // The site's frame says who is reading, as it does on the page.
   return renderToStaticMarkup(
-    createElement(GalleryTile, {
-      shot: item,
-      name: "Hollow Knight",
-      lang,
-      removal: null,
-      like: { like_count: 3, liked_by_viewer: false },
-      comments: 2,
-      revealed: false,
-      gone: false,
-      previews: false,
-      paused: false,
-      onOpen() {},
-      onReveal() {},
-      onGone() {},
-    }),
+    createElement(
+      StaffProvider,
+      { signedIn: Boolean(viewerId), viewerId } as Parameters<
+        typeof StaffProvider
+      >[0],
+      createElement(GalleryTile, {
+        shot: item,
+        name: "Hollow Knight",
+        lang,
+        removal: null,
+        like,
+        comments: 2,
+        revealed: false,
+        gone: false,
+        previews: false,
+        paused: false,
+        onOpen() {},
+        onReveal() {},
+        onGone() {},
+      }),
+    ),
   ).replace(/<!-- -->/g, "");
 }
 
-/** The row of facts and what it holds. */
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The line of facts: its own class, the facts' class and what they hold,
+ * and the like and the comment at its end.
+ */
 function facts(html: string) {
-  const row =
-    /<div class="([^"]*\bscreenshot-gallery-meta\b[^"]*)">([\s\S]*?)<\/div>/.exec(
-      html,
-    );
+  const row = new RegExp(
+    `<div class="([^"]*\\bscreenshot-gallery-meta\\b[^"]*)"><span class="([^"]*)">([\\s\\S]*?)</span>(<span class="${escape(reactionsClass("card"))}">[\\s\\S]*?</span>)</div>`,
+  ).exec(html);
   assert.ok(row, "the facts row");
-  return { className: row[1], inner: row[2] };
+  return {
+    className: row[1],
+    factsClass: row[2],
+    inner: row[3],
+    reactions: row[4],
+  };
 }
 
 /** What the picture is called. */
@@ -96,8 +125,6 @@ const mark = (visibility: Visibility) =>
       className: "flex-none",
     }),
   );
-
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test("the visibility control and the cards draw one set of marks", () => {
   assert.equal(SELECT_MARKS, VISIBILITY_MARKS);
@@ -119,14 +146,21 @@ test("the owner's tile says who sees it first, in its words", () => {
     ["PRIVATE", "es", "Privado"],
   ];
   for (const [visibility, lang, word] of cases) {
-    const { inner } = facts(render(shot({ visibility }), lang));
-    // The mark, then the word, then the time and the two counts.
+    const { inner, reactions } = facts(
+      render(shot({ visibility }), lang, { viewerId: "owner" }),
+    );
+    // The mark, then the word, then the time; the like and the comment at
+    // the line's end.
     assert.match(
       inner,
       new RegExp(
-        `^<span class="[^"]*">${escape(mark(visibility))}<span class="truncate">${escape(word)}</span></span><time [^>]*>[^<]*</time><a [^>]*>[\\s\\S]*</a><a [^>]*>[\\s\\S]*</a>$`,
+        `^<span class="[^"]*">${escape(mark(visibility))}<span class="truncate">${escape(word)}</span></span><time [^>]*>[^<]*</time>$`,
       ),
       `${visibility} in ${lang}`,
+    );
+    assert.match(
+      reactions,
+      /^<span [^>]*><button [^>]*>[\s\S]*<\/button><a [^>]*>[\s\S]*<\/a><\/span>$/,
     );
   }
 });
@@ -135,11 +169,8 @@ test("a visitor's tile says nothing of who sees it", () => {
   for (const lang of ["pt-BR", "en", "es"] as const) {
     const html = render(shot(), lang);
     const { inner } = facts(html);
-    // The time first, then the two counts.
-    assert.match(
-      inner,
-      /^<time [^>]*>[^<]*<\/time><a [^>]*>[\s\S]*<\/a><a [^>]*>[\s\S]*<\/a>$/,
-    );
+    // The time alone, the like and the comment after it.
+    assert.match(inner, /^<time [^>]*>[^<]*<\/time>$/);
     assert.doesNotMatch(
       html,
       /Público|Public|Privado|Private|Seguidores|Followers/,
@@ -176,10 +207,76 @@ test("the picture's name says who sees it, after what it is, when it is not ever
 
 test("the facts stay on one line, the time giving way first", () => {
   const html = render(shot({ visibility: "FOLLOWERS" }));
-  const { className, inner } = facts(html);
-  assert.equal(className, cn("screenshot-gallery-meta", cardFactsLineClass));
+  const { className, factsClass, inner, reactions } = facts(html);
+  assert.equal(className, cn(cardFactsRowClass, "screenshot-gallery-meta"));
+  assert.equal(factsClass, cn(cardFactsLineClass, "min-w-0 flex-1"));
   assert.doesNotMatch(className, /\bflex-wrap\b/);
+  assert.doesNotMatch(factsClass, /\bflex-wrap\b/);
   assert.match(inner, new RegExp(`<time class="${escape(cardFactTimeClass)}"`));
-  // The counts are never cut.
-  assert.equal(inner.match(/<a [^>]*class="[^"]*\bflex-none\b/g)?.length, 2);
+  // The buttons are never cut: neither they nor their group shrink.
+  assert.match(reactions, /^<span class="[^"]*\bflex-none\b/);
+  assert.equal(
+    reactions.match(/<a [^>]*class="[^"]*\bflex-none\b/g)?.length,
+    2,
+  );
+});
+
+test("the tile's like and comment are the site's buttons, beside the picture rather than in it", () => {
+  for (const [lang, like, comments] of [
+    [
+      "pt-BR",
+      "Curtir o shot de Hollow Knight",
+      "2 comentários no shot de Hollow Knight",
+    ],
+    [
+      "en",
+      "Like the shot from Hollow Knight",
+      "2 comments on the shot from Hollow Knight",
+    ],
+    [
+      "es",
+      "Dar me gusta al shot de Hollow Knight",
+      "2 comentarios en el shot de Hollow Knight",
+    ],
+  ] as const) {
+    const { reactions } = facts(render(shot(), lang, { viewerId: "reader" }));
+    assert.match(
+      reactions,
+      new RegExp(
+        `<button (?=[^>]*aria-label="${escape(like)}")(?=[^>]*aria-pressed="false")(?=[^>]*data-reaction="like")`,
+      ),
+      lang,
+    );
+    assert.match(reactions, /<span aria-hidden="true">3<\/span>/);
+    assert.match(
+      reactions,
+      new RegExp(
+        `<a (?=[^>]*aria-label="${escape(comments)}")[^>]*href="/${lang}/shot/ShotOne123#content-comments-title"`,
+      ),
+      lang,
+    );
+  }
+  // The reader's own like: pressed, in the liked colour, its heart filled.
+  const { reactions } = facts(
+    render(shot(), "pt-BR", {
+      viewerId: "reader",
+      like: { like_count: 1, liked_by_viewer: true },
+    }),
+  );
+  assert.match(
+    reactions,
+    /<button (?=[^>]*aria-pressed="true")(?=[^>]*data-liked="true")/,
+  );
+  assert.match(reactions, /fill="currentColor"/);
+  // A clip's are named for the clip.
+  assert.match(
+    facts(render(clip(), "pt-BR", { viewerId: "reader" })).reactions,
+    /aria-label="Curtir o clip de Hollow Knight"/,
+  );
+  // The picture's button holds no other control.
+  const html = render(shot(), "pt-BR", { viewerId: "reader" });
+  const picture =
+    /<button[^>]*data-context-action="image"[\s\S]*?<\/button>/.exec(html)?.[0];
+  assert.ok(picture, "the picture's button");
+  assert.doesNotMatch(picture.slice(7), /<(?:a|button)\b/);
 });

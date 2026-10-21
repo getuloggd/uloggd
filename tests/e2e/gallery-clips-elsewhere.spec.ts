@@ -138,8 +138,8 @@ test.describe("clips outside the gallery", () => {
     await expect(shot).toHaveAttribute("href", "/pt-BR/shot/ShotHome01");
     await expect(shot.locator("svg.lucide-play")).toHaveCount(0);
     await expect(
-      grid.getByRole("link", { name: "Ver curtidas do clip" }),
-    ).toHaveAttribute("href", "/pt-BR/clip/ClipHome01");
+      grid.getByRole("link", { name: /^\d+ comentários? no clip de / }),
+    ).toHaveAttribute("href", "/pt-BR/clip/ClipHome01#content-comments-title");
     // The home never plays a video.
     await expect(grid.locator("video")).toHaveCount(0);
   });

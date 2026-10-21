@@ -396,10 +396,16 @@ export function SiteContextMenu({
         )
           continue;
         const kind = button.dataset.contextAction;
+        // A like keeps one name whether or not it is pressed ("Curtir a
+        // lista X"; `aria-pressed` says which), so the menu, which has no
+        // pressed state to show, says what choosing it will do: a liked
+        // item's entry takes the like back.
         const label =
-          button.getAttribute("aria-label") ||
-          button.textContent?.trim() ||
-          text("Mais ações", "More actions", "Más acciones");
+          kind === "like" && button.getAttribute("aria-pressed") === "true"
+            ? text("Remover curtida", "Remove like", "Quitar me gusta")
+            : button.getAttribute("aria-label") ||
+              button.textContent?.trim() ||
+              text("Mais ações", "More actions", "Más acciones");
         const actionKey = `${kind}:${label}`;
         if (seenActions.has(actionKey)) continue;
         seenActions.add(actionKey);

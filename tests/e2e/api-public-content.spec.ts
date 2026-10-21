@@ -411,15 +411,33 @@ test.describe("public reads may be reused by the browser", () => {
     expect(signedIn.status()).toBe(200);
     expect(signedIn.headers()["cache-control"]).toBeUndefined();
 
-    // Except where the answer is the same for everybody however is asking:
-    // the most liked lists and the public gallery say how long they stay
-    // true, and the copy is still private, because it carries this viewer's
-    // like marks and nobody else may reuse it.
+    // Except where the answer holds nothing of the reader's: the search
+    // tabs' counts say how long they stay true, and the copy is still
+    // private and kept per credential.
+    const counts = await context.request.get("/api/v1/search/counts");
+    expect(counts.status()).toBe(200);
+    expect(counts.headers()["cache-control"]).toMatch(/^private, max-age=60/);
+
+    // The most liked lists and the public gallery are the same for everybody
+    // but carry this reader's like marks, which their hearts toggle: a kept
+    // copy from before a like would turn the next press into an unlike.
     const popular = await context.request.get(
       "/api/v1/search/lists?kind=ALL&sort=likes&limit=3",
     );
     expect(popular.status()).toBe(200);
-    expect(popular.headers()["cache-control"]).toMatch(/^private, max-age=60/);
+    expect(popular.headers()["cache-control"]).toBeUndefined();
+    const gallery = await context.request.get(
+      "/api/v1/activity?kinds=screenshot&spoilers=hide&limit=6",
+    );
+    expect(gallery.status()).toBe(200);
+    expect(gallery.headers()["cache-control"]).toBeUndefined();
+    // Asked by nobody, they keep the half-minute copy every public read has.
+    const anonymousPopular = await request.get(
+      "/api/v1/search/lists?kind=ALL&sort=likes&limit=3",
+    );
+    expect(anonymousPopular.headers()["cache-control"]).toMatch(
+      /^private, max-age=30/,
+    );
 
     // And a feed about particular people is nobody's to keep.
     const feed = await context.request.get(

@@ -146,6 +146,7 @@ export function ListsBlock({
             likes={list.likes}
             likedByViewer={list.likedByViewer}
             comments={list.comments}
+            canLike={Boolean(bundle.viewerId)}
           />
         ))}
       </div>

@@ -1,6 +1,5 @@
-/* Content likes: reviews,
-journeys,
-and lists. */
+/* The row under a post: reviews, sessions and shots, in the feed and on
+   their pages. */
 .activity-entry-footer {
   display: flex;
   align-items: center;
@@ -110,33 +109,9 @@ and lists. */
     }
   }
 }
-.content-like {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-button.content-like:hover:not(:disabled) {
-  border-color: var(--state-liked-border);
-  background: var(--state-liked-soft-bg);
-  color: var(--state-liked-text);
-}
-.content-like[data-liked] {
-  border-color: var(--state-liked-border);
-  background: var(--state-liked-soft-bg);
-  color: var(--state-liked-text);
-}
-.content-like[data-static] {
-  opacity: 0.72;
-}
+/* The like and the comment buttons are utilities in their component
+   (components/shared/reaction-classes.ts), one look on every page, post and
+   card; `.content-like` stays on the like only as the specs' hook. */
 .list-detail-social {
   display: flex;
   align-items: center;
@@ -166,9 +141,9 @@ button.content-like:hover:not(:disabled) {
   font-size: 0.8125rem;
   line-height: 1.65;
 }
-/* Comment sits with the other actions and looks like them. */
-.activity-read-more,
-.activity-entry-footer .activity-comment-link {
+/* "Ver avaliação" sits with the like and the comment, at their height and
+   edge (the like and the comment are reaction-classes.ts). */
+.activity-read-more {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
@@ -179,8 +154,7 @@ button.content-like:hover:not(:disabled) {
   font-size: 0.6875rem;
   font-weight: 600;
 }
-.activity-read-more:hover,
-.activity-entry-footer .activity-comment-link:hover {
+.activity-read-more:hover {
   border-color: var(--screen-dim);
   background: var(--console-hover);
   color: var(--screen-white);

@@ -1158,6 +1158,18 @@ test.describe("gallery upload", () => {
       const menu = page.locator(".mobile-drawer");
       await expect(menu).toBeVisible();
       await expect(menu.locator("button[data-account]")).toBeVisible();
+      // The menu slides in: read the points where it comes to rest, not
+      // part of the way across (the row was still left of the screen).
+      await menu.evaluate((drawer) =>
+        Promise.all(
+          drawer.getAnimations({ subtree: true }).map((run) => run.finished),
+        ),
+      );
+      await expect
+        .poll(() =>
+          menu.evaluate((drawer) => getComputedStyle(drawer).transform),
+        )
+        .toBe("none");
       const hits = await page.evaluate(() => {
         const at = (x: number, y: number) => document.elementFromPoint(x, y);
         const drawer = document.querySelector(".mobile-drawer")!;

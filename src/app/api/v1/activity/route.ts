@@ -8,21 +8,11 @@ export const GET = apiRoute({
   public: true,
   scope: "profile.read",
   bucket: "read",
-  // The public gallery is the same for everybody and only changes when
-  // somebody uploads, so half a minute of reuse costs a visitor nothing and
-  // saves the home page a round trip and a catalogue read on every visit.
-  // Anything asked about particular people is a feed, and a feed is not kept:
-  // posting something and not finding it where you just posted it is worse
-  // than a slower page.
-  browserCache: (request) => {
-    const query = new URL(request.url).searchParams;
-    const gallery =
-      query.get("kinds") === "screenshot" &&
-      !query.get("profile") &&
-      !query.get("profiles") &&
-      !query.get("game");
-    return gallery ? 30 : null;
-  },
+  // Never kept in a signed-in reader's browser, the public gallery included:
+  // every item carries the reader's like mark, which the card's heart
+  // toggles, and a copy from before the reader's last press would draw it as
+  // it was and turn the next press into the opposite. A reader with no
+  // identity still gets the half-minute copy every public read has.
   handle: async ({ request, identity, db }) => {
     const options = activityInput(request);
     return {

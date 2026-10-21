@@ -105,8 +105,8 @@ export function ShotsBodySkeleton() {
         {Array.from({ length: 12 }, (_, index) => (
           <div className={shotTileClass} key={index}>
             {/* The picture's frame, then the caption's lines at their
-                heights: the game's name, the date and the counts, a line
-                of the words. */}
+                heights: the game's name, the date with the like and the
+                comment beside it, a line of the words. */}
             <span
               className={cn(
                 "skeleton-block aspect-video w-full rounded-10",
@@ -115,7 +115,8 @@ export function ShotsBodySkeleton() {
             />
             <CardCaptionSkeleton
               title="w-3/4"
-              facts={["w-14", "w-6", "w-6"]}
+              facts={["w-14"]}
+              reactions
               note={["w-[86%]"]}
             />
           </div>

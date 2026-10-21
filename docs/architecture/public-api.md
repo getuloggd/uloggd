@@ -253,6 +253,18 @@ lose streaming while it waited. Discord's client is a browser; its server is
 not calling itself over the network either. Pages read through the same
 server-side API layer and PostgreSQL transactions; the browser goes through v1.
 
+The browser keeps a copy of an answer only where nothing in it is the
+reader's to change. A public read asked for by nobody is kept for half a
+minute (`private`, `Vary: Cookie, Authorization`). A signed-in reader's answer
+is not kept, because it carries that reader's like marks and
+`POST /api/v1/likes` flips the like: a copy from before the last press would
+draw the heart as it was, and the next press would undo the one just made.
+`apiRoute`'s `browserCache` is the exception, for the few reads that hold
+nothing of the reader's (the search tabs' counts, for a minute). The most
+liked lists and the public gallery used it until their cards could be liked;
+`tests/unit/server/api/browser-cache-routes.test.mts` names the routes allowed
+it.
+
 ## Order it was built in
 
 1. **Done.** The table, its policies, the definer lookup, and key management in

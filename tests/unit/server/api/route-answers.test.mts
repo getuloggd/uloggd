@@ -624,6 +624,25 @@ test("the catalogue search stays public, and an anonymous answer may be kept bri
   );
 });
 
+test("the most liked lists carry the reader's like marks, so a signed-in reader's copy is never kept", async () => {
+  // The card's heart toggles, and `POST /api/v1/likes` flips: a copy from
+  // before a like would draw the heart empty and turn the next press into an
+  // unlike.
+  const session = await answer("likedListsSession");
+  assert.equal(session.status, 200, JSON.stringify(session.body));
+  const [list] = session.body.data as {
+    likes: number;
+    likedByViewer: boolean;
+  }[];
+  assert.equal(list.likedByViewer, true);
+  assert.equal(list.likes, 3);
+  assert.equal(session.cacheControl, null);
+  // Nobody signed in has no marks to go stale, and keeps the usual copy.
+  const anonymous = await answer("likedListsAnonymous");
+  assert.equal(anonymous.status, 200, JSON.stringify(anonymous.body));
+  assert.match(anonymous.cacheControl ?? "", /^private, max-age=30\b/);
+});
+
 test("the filters on the caller's own games are refused without a session or library.read, before any read", async () => {
   // Nobody at all: refused rather than answered as an empty shelf, which
   // would look like a result.

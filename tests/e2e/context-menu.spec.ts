@@ -428,6 +428,82 @@ test("game context actions reuse the library write and expose its full actions",
   }
 });
 
+test("a card's like entry says what choosing it does, liked or not", async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.skip(!canSignIn, "needs a database fixture connection");
+  test.setTimeout(120_000);
+  const owner = await createAccount("contextlikes");
+  const reader = await createAccount("contextliker");
+  try {
+    const theirs = await browser.newContext();
+    try {
+      await signIn(theirs, owner);
+      const list = await theirs.request.post("/api/v1/lists", {
+        data: { name: "Menu de curtidas", visibility: "PUBLIC" },
+      });
+      expect(list.status(), await list.text()).toBe(201);
+    } finally {
+      await theirs.close();
+    }
+    await signIn(context, reader);
+    await page.goto(`/pt-BR/lists/${owner.username}`);
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
+    const card = page
+      .locator(".list-preview:visible")
+      .filter({ hasText: "Menu de curtidas" });
+    // The button keeps its name either way; `aria-pressed` says which.
+    const like = card.getByRole("button", {
+      name: "Curtir a lista Menu de curtidas",
+      exact: true,
+    });
+    await expect(like).toHaveAttribute("aria-pressed", "false", {
+      timeout: 30_000,
+    });
+    const answered = () =>
+      page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/v1/likes") &&
+          response.request().method() === "POST",
+      );
+
+    await card.locator(".list-preview-link").click({ button: "right" });
+    let written = answered();
+    await menu(page)
+      .getByRole("menuitem", {
+        name: "Curtir a lista Menu de curtidas",
+        exact: true,
+      })
+      .click();
+    expect((await written).ok()).toBe(true);
+    await expect(like).toHaveAttribute("aria-pressed", "true");
+
+    // Liked, the menu has no pressed state to show, so its entry is the
+    // undoing: it once read "Curtir" here and took the like back.
+    await card.locator(".list-preview-link").click({ button: "right" });
+    await expect(
+      menu(page).getByRole("menuitem", {
+        name: "Curtir a lista Menu de curtidas",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    written = answered();
+    await menu(page)
+      .getByRole("menuitem", { name: "Remover curtida", exact: true })
+      .click();
+    expect((await written).ok()).toBe(true);
+    await expect(like).toHaveAttribute("aria-pressed", "false");
+  } finally {
+    await destroyAccount(owner);
+    await destroyAccount(reader);
+  }
+});
+
 test("catalogue links stay underlined and game titles stay plain with accent hover in both themes", async ({
   page,
 }) => {

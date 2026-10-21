@@ -34,7 +34,7 @@ test("review action controls and display names stay plain while handles stay und
       .first();
     await expect(card).toBeVisible();
     for (const link of [
-      card.locator(".activity-comment-link"),
+      card.locator('[data-reaction="comment"]'),
       card.locator(".activity-read-more"),
       card.locator(".activity-user strong a"),
     ]) {

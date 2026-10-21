@@ -118,11 +118,15 @@ type RouteOptions = {
    * How long a browser may keep this answer, in seconds, for a reader who is
    * signed in.
    *
-   * For the reads that are the same for everybody: the most liked lists, the
-   * newest public screenshots. Returning nothing means the usual rule, which
-   * is that only a request carrying no identity is cacheable at all. The copy
-   * is always `private`, because it may still hold one viewer's like marks,
-   * and a shared cache would hand those to somebody else.
+   * Only for reads that hold nothing of the reader's: the search tabs'
+   * counts. Never for an answer carrying a mark the page lets the reader
+   * change, such as a like: `POST /api/v1/likes` flips the like, so a copy
+   * kept from before the reader's last press draws the heart as it was, and
+   * the next press undoes the one just made. The most liked lists and the
+   * public gallery were kept this way until their cards could be liked.
+   * Returning nothing means the usual rule, which is that only a request
+   * carrying no identity is cacheable at all. The copy is always `private`
+   * and kept per credential.
    */
   browserCache?: (request: Request) => number | null;
   /**
@@ -283,11 +287,11 @@ export function apiRoute(
     // nobody: once the code is given its cookies are the same, and the
     // browser would read the anonymous copy back for the account.
     const cacheable = options.public && !identity && !owing && read;
-    // Some reads are the same for everybody even when somebody is signed in:
-    // the most liked lists on the site, the newest public screenshots. Those
-    // routes say so themselves, and how long their answer stays true. Still
-    // private: the copy holds one viewer's like marks, and that is their copy
-    // to reuse, nobody else's.
+    // Some reads hold nothing of the reader's even when somebody is signed
+    // in: the search tabs' counts. Those routes say so themselves, and how
+    // long their answer stays true (`browserCache`, which says why an answer
+    // with like marks is never one of them). Still private, and per
+    // credential.
     const ownCache =
       read && !cacheable && !owing ? (options.browserCache?.(request) ?? 0) : 0;
 

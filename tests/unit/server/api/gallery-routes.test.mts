@@ -26,6 +26,7 @@ const PROBE = path.join(
 type Answer = {
   status: number;
   retryAfter: string | null;
+  cacheControl: string | null;
   body: {
     data?: Record<string, unknown> & { [key: string]: unknown };
     error?:
@@ -457,6 +458,18 @@ test("every read says shot or clip, and a clip carries its video", async () => {
   assert.match(String(first.video_url), /^https?:\/\/.+\.mp4$/);
   assert.equal(second.kind, "shot");
   assert.ok(!("video_url" in second));
+  // The 24 are a preview: the total is counted over every picture the run
+  // claims, each once however often it was claimed, and the count is not a
+  // field of any picture.
+  assert.equal(moments.body!.moment_count, 30);
+  assert.ok(!("claimed" in first) && !("claimed" in second));
+  const momentSql = moments.calls.find((call) =>
+    call.sql.startsWith("select claim.public_id"),
+  )!;
+  assert.match(momentSql.sql, /select distinct on \(shot\.id\)/);
+  assert.match(momentSql.sql, /count\(\*\) over \(\) as claimed/);
+  assert.match(momentSql.sql, /limit \$2$/);
+  assert.equal(momentSql.values[1], 24);
 
   const events = await answer("entryEvents");
   assert.equal(events.status, 200, JSON.stringify(events.body));
@@ -482,6 +495,20 @@ test("every read says shot or clip, and a clip carries its video", async () => {
   const reviews = (index.body!.data as unknown as Record<string, unknown[]>)
     .reviews;
   assert.deepEqual(reviews, []);
+});
+
+test("the public gallery is kept briefly for nobody, and never for a signed-in reader, whose hearts it carries", async () => {
+  // Every item carries the reader's like mark, which its heart toggles: a
+  // copy from before a like would draw it empty and turn the next press
+  // into an unlike, because `POST /api/v1/likes` flips.
+  const anonymous = await answer("feed");
+  assert.match(anonymous.cacheControl ?? "", /^private, max-age=30\b/);
+  const signedIn = await answer("feedSignedIn");
+  assert.equal(signedIn.status, 200, JSON.stringify(signedIn.body));
+  const items = signedIn.body!.data as unknown as Record<string, unknown>[];
+  assert.equal(items.length, 2);
+  assert.ok(items.every((item) => "likedByViewer" in item));
+  assert.equal(signedIn.cacheControl, null);
 });
 
 test("a notification about a clip opens the clip's page, and one about a shot the shot's", async () => {

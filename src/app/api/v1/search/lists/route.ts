@@ -7,11 +7,11 @@ export const GET = apiRoute({
   public: true,
   scope: "lists.read",
   bucket: "read",
-  // The same answer for everybody, and one that changes by the hour at most:
-  // the home page asks for the three most liked lists on every visit, and
-  // going back to it should not mean waiting for the database and the
-  // catalogue to say what they said a moment ago.
-  browserCache: () => 60,
+  // No `browserCache`, unlike the counts beside it: every list carries the
+  // reader's like mark, which the card's heart toggles, and a copy from
+  // before the reader's last press would draw it as it was and turn the next
+  // press into the opposite. A reader with no identity still gets the
+  // half-minute copy every public read has.
   handle: async ({ request, identity, db }) => {
     const input = entitySearch(request, ["recent", "oldest", "name", "likes"]);
     const params = new URL(request.url).searchParams;

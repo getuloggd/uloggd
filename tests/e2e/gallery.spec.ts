@@ -121,8 +121,8 @@ test.describe("the gallery", () => {
     const tile = page.locator('.screenshot-gallery-slot[data-kind="clip"]');
     await expect(tile).toHaveCount(1, { timeout: 30_000 });
     await expect(page.locator(".screenshot-gallery-slot")).toHaveCount(1);
-    // Its poster with the play mark and its length, and its page in the
-    // counts under it.
+    // Its poster with the play mark and its length, and its conversation
+    // through the comment button under it.
     await expect(tile.locator("[data-clip-mark]")).toHaveCount(1);
     await expect(tile.locator("[data-clip-duration]")).toHaveText(
       "Duração 0:03",
@@ -132,8 +132,11 @@ test.describe("the gallery", () => {
       /\/clips\/[0-9a-f-]+\/[0-9a-f-]+\.webp$/,
     );
     await expect(
-      tile.locator(".screenshot-gallery-meta a").first(),
-    ).toHaveAttribute("href", `/pt-BR/clip/${clip.public_id}`);
+      tile.locator('.screenshot-gallery-meta [data-reaction="comment"]'),
+    ).toHaveAttribute(
+      "href",
+      `/pt-BR/clip/${clip.public_id}#content-comments-title`,
+    );
     await expect(page.locator("[data-pagination-start] h2")).toHaveText(
       "1 clip encontrado",
     );
@@ -507,21 +510,27 @@ test.describe("the gallery", () => {
       "href",
       "/pt-BR/game/e2e-game-1",
     );
-    await expect(
-      tile.locator(".screenshot-gallery-meta a").first(),
-    ).toHaveAttribute("data-mine", "true");
-    await expect(
-      tile.locator(".screenshot-gallery-meta svg").first(),
-    ).toHaveAttribute("fill", "currentColor");
+    // The tile's like is the site's button: pressed, in the liked colour,
+    // its heart filled.
+    const tileLike = tile.locator(
+      '.screenshot-gallery-meta [data-reaction="like"]',
+    );
+    await expect(tileLike).toHaveAttribute("aria-pressed", "true");
+    await expect(tileLike).toHaveAttribute("data-liked", "true");
+    await expect(tileLike.locator("svg")).toHaveAttribute(
+      "fill",
+      "currentColor",
+    );
 
     await page.goto(`/pt-BR/gallery/${owner.username}`);
     const publicTile = page.locator(".screenshot-gallery-slot").first();
-    await expect(
-      publicTile.locator(".screenshot-gallery-meta a").first(),
-    ).not.toHaveAttribute("data-mine", "true");
-    await expect(
-      publicTile.locator(".screenshot-gallery-meta svg").first(),
-    ).toHaveAttribute("fill", "none");
+    // Signed out, nobody's like: the way in to sign in, its heart empty.
+    const publicLike = publicTile.locator(
+      '.screenshot-gallery-meta [data-reaction="like"]',
+    );
+    await expect(publicLike).not.toHaveAttribute("data-liked", "true");
+    await expect(publicLike).toHaveAttribute("href", /^\/pt-BR\/login\?next=/);
+    await expect(publicLike.locator("svg")).toHaveAttribute("fill", "none");
     await context.close();
   });
 

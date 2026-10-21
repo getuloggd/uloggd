@@ -431,6 +431,7 @@ async function run(
   return {
     status: response.status,
     retryAfter: response.headers.get("retry-after"),
+    cacheControl: response.headers.get("cache-control"),
     body: text ? (JSON.parse(text) as Record<string, unknown>) : null,
     calls,
     quotaReads,
@@ -864,23 +865,30 @@ const feedRow = (kind: "clip" | "shot") => ({
     verified: false,
   },
 });
+const feedResponder: Responder = (sql) =>
+  sql.startsWith("select item.id")
+    ? [feedRow("clip"), feedRow("shot")]
+    : sql.startsWith("with preference as")
+      ? [
+          {
+            custom_cover_scope: null,
+            covers: [],
+            images: [],
+            likes: [],
+            comments: [],
+          },
+        ]
+      : [];
 answers.feed = await run(activity.GET, "/api/v1/activity?kinds=screenshot", {
   identity: "none",
-  responder: (sql) =>
-    sql.startsWith("select item.id")
-      ? [feedRow("clip"), feedRow("shot")]
-      : sql.startsWith("with preference as")
-        ? [
-            {
-              custom_cover_scope: null,
-              covers: [],
-              images: [],
-              likes: [],
-              comments: [],
-            },
-          ]
-        : [],
+  responder: feedResponder,
 });
+// The home page's gallery, asked by somebody signed in: its hearts are theirs.
+answers.feedSignedIn = await run(
+  activity.GET,
+  "/api/v1/activity?kinds=screenshot&spoilers=hide&limit=6",
+  { identity: "session", responder: feedResponder },
+);
 answers.journeyMoments = await run(
   journey.GET,
   "/api/v1/journal/journeys/Jrn9Rq7Ab3",
@@ -889,8 +897,10 @@ answers.journeyMoments = await run(
     responder: (sql) =>
       sql.startsWith("select item.id")
         ? [{ id: CONTENT, public_id: "Jrn9Rq7Ab3", profile_id: OWNER }]
-        : sql.startsWith("select distinct shot.public_id")
-          ? [
+        : sql.startsWith("select claim.public_id")
+          ? // The first two of the thirty the run claims, as PostgreSQL
+            // answers a count: text.
+            [
               {
                 public_id: "Vid9Rq7Ab3",
                 image_url: "clips/x.avif",
@@ -898,6 +908,7 @@ answers.journeyMoments = await run(
                 sensitive: false,
                 at: "2026-10-19T20:00:00.000Z",
                 ...clipRow,
+                claimed: "30",
               },
               {
                 public_id: "Pic9Rq7Ab3",
@@ -906,6 +917,7 @@ answers.journeyMoments = await run(
                 sensitive: false,
                 at: "2026-10-19T21:00:00.000Z",
                 ...shotRow,
+                claimed: "30",
               },
             ]
           : [{}],

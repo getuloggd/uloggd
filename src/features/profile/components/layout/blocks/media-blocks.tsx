@@ -1,16 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, MessageCircle } from "lucide-react";
 import {
+  CardFacts,
   CardVisibilityFact,
-  cardCountLinkClass,
   cardFactTimeClass,
-  cardFactsLineClass,
   cardLineGapClass,
   cardNoteClass,
   cardPictureSpaceClass,
   cardTitleLinkClass,
 } from "@/components/shared/card-caption";
+import { Reactions } from "@/components/shared/reactions";
 import { ClipDuration, ClipPlayMark } from "@/components/shared/clip-marks";
 import { RelativeTime } from "@/components/shared/relative-time";
 import {
@@ -54,8 +53,8 @@ export function galleryBlockTileClass(strip: boolean) {
  *
  * Under each picture, the caption the Galeria's tiles wear
  * (`card-caption.tsx`): the game, who sees it (when the reader is the
- * owner, the one reader the answer tells), when and how it was received,
- * then its words. No byline: every item is the profile's own.
+ * owner, the one reader the answer tells), when, the like and the comment
+ * buttons, then its words. No byline: every item is the profile's own.
  */
 export function ScreenshotsBlock({
   block,
@@ -149,7 +148,26 @@ export function ScreenshotsBlock({
               >
                 {game}
               </Link>
-              <span className={cardFactsLineClass}>
+              {/* The like and the comment at the end of the facts, as under
+                  the Galeria's tiles: liked from the profile, and a press
+                  from the conversation. */}
+              <CardFacts
+                line
+                reactions={
+                  <Reactions
+                    like={{
+                      on: "screenshot",
+                      id: shot.id,
+                      count: shot.like_count,
+                      liked: shot.liked_by_viewer,
+                      canLike: Boolean(bundle.viewerId),
+                    }}
+                    comments={{ href, count: shot.comment_count }}
+                    subject={{ kind: clip ? "clip" : "shot", name: game }}
+                    lang={lang}
+                  />
+                }
+              >
                 {shot.visibility && (
                   <CardVisibilityFact
                     visibility={shot.visibility}
@@ -162,44 +180,7 @@ export function ScreenshotsBlock({
                   lang={lang}
                   className={cardFactTimeClass}
                 />
-                {/* Counts, always shown, that lead to the item's page and its
-                    conversation, as under the Galeria's tiles. */}
-                <Link
-                  prefetch={false}
-                  href={href}
-                  data-ui
-                  data-mine={shot.liked_by_viewer || undefined}
-                  className={cardCountLinkClass}
-                  aria-label={tri(
-                    lang,
-                    `Ver ${shot.like_count} curtidas`,
-                    `View ${shot.like_count} likes`,
-                    `Ver ${shot.like_count} me gusta`,
-                  )}
-                >
-                  <Heart
-                    size={11}
-                    aria-hidden
-                    fill={shot.liked_by_viewer ? "currentColor" : "none"}
-                  />
-                  {shot.like_count.toLocaleString(lang)}
-                </Link>
-                <Link
-                  prefetch={false}
-                  href={`${href}#content-comments-title`}
-                  data-ui
-                  className={cardCountLinkClass}
-                  aria-label={tri(
-                    lang,
-                    `Ver ${shot.comment_count} comentários`,
-                    `View ${shot.comment_count} comments`,
-                    `Ver ${shot.comment_count} comentarios`,
-                  )}
-                >
-                  <MessageCircle size={11} aria-hidden />
-                  {shot.comment_count.toLocaleString(lang)}
-                </Link>
-              </span>
+              </CardFacts>
               {/* A spoiler's words are the spoiler: they stay on its page. */}
               {!shot.contains_spoilers && shot.description && (
                 <p className={cardNoteClass}>{shot.description}</p>

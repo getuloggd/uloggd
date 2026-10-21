@@ -369,10 +369,12 @@ own cookies.
   another account in the browser never opens on it. The earlier game-only
   key is taken over once by the first account to open that game's composer.
 - **Browser caches.** The `private` answers `apiRoute` lets a browser keep
-  (anonymous public reads, and the routes with `browserCache`) say
-  `Vary: Cookie, Authorization`, so a copy is reused only for the
-  credentials it was asked with and a switch never reads the previous
-  account's like marks back.
+  (anonymous public reads, and the routes with `browserCache`, which hold
+  nothing of the reader's) say `Vary: Cookie, Authorization`, so a copy is
+  reused only for the credentials it was asked with and a switch never reads
+  another identity's answer back. An answer carrying the reader's like marks
+  is never kept for a signed-in reader at all
+  (`docs/architecture/public-api.md`).
 - **Push.** A browser's push endpoint stays registered to the account that
   turned notifications on there (`UNIQUE (endpoint)`), whichever account is
   active, so every push names its recipient on a line under its sentence

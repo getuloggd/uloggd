@@ -15,6 +15,10 @@ import {
   galleryBlockTileClass,
 } from "./blocks/media-blocks";
 import { ListCardSkeleton } from "@/features/lists/components/list-cards-skeleton";
+import { StreamSkeleton } from "@/features/activity/components/stream-skeleton";
+
+/** The most posts a feed block's placeholder draws, whatever its count. */
+const FEED_PLACEHOLDER_POSTS = 6;
 
 /**
  * What a block that reads data shows while it does, in the shape it will
@@ -31,23 +35,6 @@ import { ListCardSkeleton } from "@/features/lists/components/list-cards-skeleto
  * Without `lang` (the route's own loading state, which is not given the
  * locale) a title is a bar at the title's height instead of its words.
  */
-
-function StreamSkeleton() {
-  return (
-    <div className="skeleton-stream" aria-busy="true" aria-hidden>
-      {Array.from({ length: 3 }, (_, index) => (
-        <div className="skeleton-entry" key={index}>
-          <span className="skeleton-block" />
-          <div>
-            <span className="skeleton-block" />
-            <span className="skeleton-block" />
-            <span className="skeleton-block" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function Title({
   title,
@@ -117,18 +104,30 @@ export function BlockSkeleton({
           </div>
         </Busy>
       );
+    // The feed's own placeholder, in its columns, a card for each post the
+    // block asks for up to six: every kind in the activity, the words of
+    // reviews and sessions in the reviews block. Six fill a screen; a block
+    // of twenty would wait in some 3000px of cards a quiet profile then
+    // gives back. It was three rows of a list the stream stopped being, one
+    // column at every width.
     case "activity":
       return (
         <section>
           <Title lang={lang} title={(l) => activityTitle(block.config, l)} />
-          <StreamSkeleton />
+          <StreamSkeleton
+            posts="mixed"
+            count={Math.min(block.config.count, FEED_PLACEHOLDER_POSTS)}
+          />
         </section>
       );
     case "reviews":
       return (
         <section>
           <Title lang={lang} title={(l) => reviewsTitle(block.config, l)} />
-          <StreamSkeleton />
+          <StreamSkeleton
+            posts={block.config.kinds === "both" ? "mixed" : "reviews"}
+            count={Math.min(block.config.count, FEED_PLACEHOLDER_POSTS)}
+          />
         </section>
       );
     case "lists":
@@ -183,7 +182,8 @@ export function BlockSkeleton({
                   />
                   <CardCaptionSkeleton
                     title="w-3/4"
-                    facts={["w-14", "w-6", "w-6"]}
+                    facts={["w-14"]}
+                    reactions
                     note={["w-[86%]"]}
                   />
                 </div>

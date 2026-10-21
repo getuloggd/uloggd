@@ -61,13 +61,23 @@ const clip = (extra: Partial<GalleryBlockItem> = {}) =>
     ...extra,
   });
 
-function render(data: GalleryBlockItem[], lang: UiLang = "pt-BR") {
+/** The same profile, read by somebody signed in. */
+const signedIn = {
+  ...bundle,
+  viewerId: "3c1d9e2f-7a6b-4c5d-8e9f-0a1b2c3d4e5f",
+} as ProfileBundle;
+
+function render(
+  data: GalleryBlockItem[],
+  lang: UiLang = "pt-BR",
+  reader: ProfileBundle = bundle,
+) {
   const block = createBlock("screenshots", "gallery1");
   return renderToStaticMarkup(
     createElement(ScreenshotsBlock, {
       block,
       data,
-      bundle,
+      bundle: reader,
       lang,
       placement: { fullWidth: false, pageBanner: false },
     }),
@@ -136,41 +146,55 @@ test("an item that says no kind is a shot", () => {
   assert.doesNotMatch(item, /lucide-play/);
 });
 
-test("under each picture, the game, then the facts, then the words", () => {
+test("under each picture, the game, then the facts with the like and the comment, then the words", () => {
   const [plain, liked] = captions(
-    render([
-      shot({
-        game_name: "Hollow Knight: Silksong",
-        description: "Um chefe",
-        like_count: 3,
-        comment_count: 2,
-      }),
-      clip({ like_count: 1, liked_by_viewer: true }),
-    ]),
+    render(
+      [
+        shot({
+          game_name: "Hollow Knight: Silksong",
+          description: "Um chefe",
+          like_count: 3,
+          comment_count: 2,
+        }),
+        clip({ like_count: 1, liked_by_viewer: true }),
+      ],
+      "pt-BR",
+      signedIn,
+    ),
   );
   // The game first, a link to its page, by the catalogue's name.
   assert.match(
     plain,
     /^<a [^>]*href="\/pt-BR\/game\/hollow-knight"[^>]*>Hollow Knight: Silksong<\/a>/,
   );
-  // Then when it was posted, and its counts, which lead to its page and to
-  // its conversation; the reader's own like is marked and its heart filled.
+  // Then when it was posted, and at the end of that line the site's like
+  // and comment buttons (`Reactions`): the like pressed here, named for the
+  // shot, its count beside the heart; the comment a link to the thread. The
+  // reader's own like is pressed and its heart filled.
   assert.match(plain, /<time[^>]*dateTime="2026-10-19T00:00:00.000Z"/);
   assert.match(
     plain,
-    /<a (?=[^>]*aria-label="Ver 3 curtidas")[^>]*href="\/pt-BR\/shot\/ShotOne123"/,
+    /<button (?=[^>]*aria-label="Curtir o shot de Hollow Knight: Silksong")(?=[^>]*aria-pressed="false")[^>]*><svg[^>]*fill="none"[^>]*lucide-heart/,
   );
+  assert.match(plain, /<span aria-hidden="true">3<\/span>/);
   assert.match(
     plain,
-    /<a (?=[^>]*aria-label="Ver 2 comentários")[^>]*href="\/pt-BR\/shot\/ShotOne123#content-comments-title"/,
+    /<a (?=[^>]*aria-label="2 comentários no shot de Hollow Knight: Silksong")[^>]*href="\/pt-BR\/shot\/ShotOne123#content-comments-title"/,
   );
-  assert.doesNotMatch(plain, /data-mine="/);
-  assert.match(liked, /data-mine="true"/);
+  assert.doesNotMatch(plain, /data-liked=/);
+  assert.match(
+    liked,
+    /<button (?=[^>]*data-liked="true")(?=[^>]*aria-pressed="true")/,
+  );
+  assert.match(liked, /aria-label="Curtir o clip de Hollow Knight"/);
   assert.match(liked, /fill="currentColor"/);
+  // Nothing interactive inside the picture's link.
+  for (const tile of tiles(render([shot(), clip()], "pt-BR", signedIn)))
+    assert.doesNotMatch(tile.slice(2), /<(?:a|button)\b/);
   // Then its words, last, two lines at most.
   assert.match(
     plain,
-    /<\/span><p class="[^"]*\bline-clamp-2\b[^"]*">Um chefe<\/p>$/,
+    /<\/div><p class="[^"]*\bline-clamp-2\b[^"]*">Um chefe<\/p>$/,
   );
   // Named from its slug when the catalogue has no name for it, and the
   // picture is named by the same name.
@@ -183,12 +207,17 @@ test("under each picture, the game, then the facts, then the words", () => {
     /aria-label="Abrir shot de Silksong"/,
   );
   assert.match(
-    render([shot({ like_count: 2 })], "en"),
-    /aria-label="View 2 likes"/,
+    render([shot({ like_count: 2 })], "en", signedIn),
+    /aria-label="Like the shot from Hollow Knight"/,
   );
   assert.match(
     render([shot({ comment_count: 2 })], "es"),
-    /aria-label="Ver 2 comentarios"/,
+    /aria-label="2 comentarios en el shot de Hollow Knight"/,
+  );
+  // Signed out, the like is the way in to sign in, saying what it would like.
+  assert.match(
+    render([shot()]),
+    /<a (?=[^>]*aria-label="Entre para curtir o shot de Hollow Knight")[^>]*href="\/pt-BR\/login\?next=/,
   );
 });
 
@@ -204,7 +233,7 @@ test("who sees it is said to the owner alone, and a spoiler keeps its words", ()
   );
   assert.match(
     mine,
-    /^<a [^>]*>[^<]*<\/a><span[^>]*><span[^>]*><svg[^>]*lucide-lock[\s\S]*?<span class="truncate">Privado<\/span><\/span><time/,
+    /^<a [^>]*>[^<]*<\/a><div[^>]*><span[^>]*><span[^>]*><svg[^>]*lucide-lock[\s\S]*?<span class="truncate">Privado<\/span><\/span><time/,
   );
   assert.doesNotMatch(hidden, /o chefe cai/);
 });
