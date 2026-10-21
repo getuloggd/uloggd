@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
-import { readableInk, TIER_COLORS } from "@/features/tierlists/tier-color.ts";
+import {
+  readableInk,
+  TIER_COLORS,
+  TIER_LABEL_MAX,
+} from "@/features/tierlists/tier-color.ts";
 import {
   tierColorStyle,
   tierLabelStep,
@@ -118,4 +123,26 @@ test("a long name takes the lines the board's row holds, and the row never grows
     tierNameClass("Larguei no meio do caminho", "card"),
     /\bline-clamp-2\b/,
   );
+});
+
+test("the editor takes as long a name as the database keeps", async () => {
+  // The editor stopped at 24 while save_tierlist keeps 30, so a name the
+  // board reads whole could not be typed. The last migration that defines
+  // the save is the one in force.
+  const folder = new URL("../../../../db/migrations/", import.meta.url);
+  const files = (await readdir(folder))
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
+  let kept: number | undefined;
+  for (const name of files) {
+    const sql = await readFile(new URL(name, folder), "utf8");
+    for (const [body] of sql.matchAll(
+      /FUNCTION public\.save_tierlist\([\s\S]*?\$function\$;/g,
+    )) {
+      const cut = body.match(/trim\(tier->>'label'\)[^;]*?,\s*(\d+)\)/)?.[1];
+      if (cut) kept = Number(cut);
+    }
+  }
+  assert.equal(kept, 30);
+  assert.equal(TIER_LABEL_MAX, kept);
 });

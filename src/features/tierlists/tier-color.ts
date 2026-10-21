@@ -14,8 +14,12 @@ export const TIER_COLORS = [
   "#a2d2fb",
 ] as const;
 
-/** Longest a tier label may be. Beyond a short word it stops being a tier. */
-export const TIER_LABEL_MAX = 24;
+/**
+ * Longest a tier label may be: what the database keeps (`save_tierlist`
+ * cuts at 30), so the editor never stops short of it. At 24 it cut
+ * "Larguei no meio do caminho" while it was typed.
+ */
+export const TIER_LABEL_MAX = 30;
 
 /** WCAG relative luminance of a 0-255 sRGB colour. */
 function luminance(r: number, g: number, b: number) {

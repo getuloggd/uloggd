@@ -218,7 +218,10 @@ test.describe("a list's statistics", () => {
       .getByRole("button", { name: "Editar tier", exact: true })
       .click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Rótulo").fill(label);
+    const field = dialog.getByLabel("Rótulo");
+    await field.fill(label);
+    // Taken whole: the field stopped at 24 of the 30 the save keeps.
+    await expect(field).toHaveValue(label);
     await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(dialog).toBeHidden();
     // The veil leaves with the dialog. It used to stay over the whole page
@@ -306,8 +309,10 @@ test.describe("a list's statistics", () => {
         if (request.method() === "PUT" && request.url().includes("/tiers"))
           saves.push(request.url());
       });
-      // Inside the autosave's 700ms: leaving the editor sends it.
-      await renameFirstTier(page, "Guardada");
+      // Inside the autosave's 700ms: leaving the editor sends it. The name
+      // is as long as a tier's may be, 30 characters.
+      const name = "Zerei e ainda quero jogar mais";
+      await renameFirstTier(page, name);
       await viewLink(page).click();
       const board = page.locator(
         "[data-tierlist-board]:not([aria-busy]):visible",
@@ -315,22 +320,20 @@ test.describe("a list's statistics", () => {
       // The board's first read and the save go together, and the save often
       // lands first: the read after it is a request of its own
       // (`boardTiersPath`), or the board kept the name from before.
-      await expect(board.locator("[data-tier-name]").first()).toHaveText(
-        "Guardada",
-        { timeout: 15_000 },
-      );
+      await expect(board.locator("[data-tier-name]").first()).toHaveText(name, {
+        timeout: 15_000,
+      });
       expect(saves).toHaveLength(1);
       await page.reload();
-      await expect(board.locator("[data-tier-name]").first()).toHaveText(
-        "Guardada",
-        { timeout: 25_000 },
-      );
+      await expect(board.locator("[data-tier-name]").first()).toHaveText(name, {
+        timeout: 25_000,
+      });
       const stored = (
         await (
           await context.request.get(`/api/v1/lists/${list.id}/tiers`)
         ).json()
       ).data;
-      expect(stored.tiers[0].label).toBe("Guardada");
+      expect(stored.tiers[0].label).toBe(name);
     } finally {
       await context.close();
     }
