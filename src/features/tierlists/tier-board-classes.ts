@@ -15,8 +15,8 @@ import { readableInk } from "@/features/tierlists/tier-color";
  * its colour, opening on a block painted in it, where the name is set large
  * and bold over a pill with how many games the tier holds. The name used to
  * shrink with its length down to 7.5px; now it steps down to the body size
- * (13px) and wraps to two lines, cut with an ellipsis past them, its whole
- * text in the tooltip.
+ * (13px) and wraps to as many lines as the row holds (`labelLines`), its
+ * whole text in the tooltip.
  */
 
 /**
@@ -94,12 +94,13 @@ const labelSizes: Record<TierLabelScale, readonly string[]> = {
     "text-14 leading-[1.15] sm:text-17",
     "text-13 leading-[1.15] sm:text-14 lg:text-15",
   ],
+  // Two lines of the longest fit the plot's 28px row (`plotPlateClass`).
   plot: [
     "text-20 leading-none",
     "text-16 leading-none",
     "text-13 leading-[1.1]",
     "text-12 leading-[1.1]",
-    "text-11 leading-[1.15]",
+    "text-11 leading-[1.1]",
   ],
   // In a card the rows are 21 to 80px tall with the frame, so the name is
   // sized by its row (a size container, `cqh`): half the row for a letter,
@@ -113,6 +114,22 @@ const labelSizes: Record<TierLabelScale, readonly string[]> = {
   ],
 };
 
+/**
+ * How many lines the name may take before an ellipsis cuts it. On the board,
+ * as many as the row's 124px holds over the count (40px of padding, gap and
+ * pill) at the longest names' size: five at 13 and 14px, four at 15px from
+ * 1024px. A name of the 30 characters a tier may have takes four lines at
+ * most in the phone's block, five in the narrower one under 375px and three
+ * from 621px, so every one reads whole without the row growing, where two
+ * lines cut "Larguei no meio do caminho" after "meio do". The plot's plates
+ * and the card's rows are as tall as their rows, and keep two.
+ */
+const labelLines: Record<TierLabelScale, string> = {
+  board: "line-clamp-5 lg:line-clamp-4",
+  plot: "line-clamp-2",
+  card: "line-clamp-2",
+};
+
 /** 0 for a letter or two, then up to 4 for long names with long words. */
 export function tierLabelStep(label: string) {
   const text = label.trim();
@@ -124,10 +141,11 @@ export function tierLabelStep(label: string) {
   return 4;
 }
 
-/** The tier's name: bold, its size by its length, two lines at most. */
+/** The tier's name: bold, its size by its length, its lines by its scale. */
 export function tierNameClass(label: string, scale: TierLabelScale = "board") {
   return cn(
-    "line-clamp-2 max-w-full font-bold tracking-[-0.02em] wrap-break-word hyphens-auto",
+    "max-w-full font-bold tracking-[-0.02em] wrap-break-word hyphens-auto",
+    labelLines[scale],
     labelSizes[scale][tierLabelStep(label)],
   );
 }

@@ -32,6 +32,7 @@ import {
 import { emptyStateClass } from "@/components/shared/empty-state";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { ShareButton } from "@/components/shared/share-button";
+import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import * as Dialog from "@/components/ui/dialog";
 import {
@@ -250,7 +251,11 @@ export function AwardDetail({
               {initial.author.display_name || `@${initial.author.username}`}
             </small>
           </Link>
-          {/* A sibling of the link, as on a list's page: the badge is a button. */}
+          {/* Siblings of the link, as on a list's page: the badges are
+              buttons. */}
+          {initial.standing && (
+            <ProfileLevelBadge lang={lang} standing={initial.standing} />
+          )}
           {initial.author.verified && (
             <VerifiedBadge lang={lang} profileId={initial.author.id} />
           )}

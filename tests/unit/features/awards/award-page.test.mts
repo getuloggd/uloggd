@@ -118,6 +118,7 @@ function edition(
       verified: false,
       content_comment_scope: "EVERYONE",
     },
+    standing: null,
     social: {
       like_count: 0,
       liked_by_viewer: false,
@@ -237,6 +238,38 @@ test("a reader sees each category's winner first; the editor keeps the alphabet"
     "Game 11",
     "Game 21",
   ]);
+});
+
+test("the byline carries the author's level badge, as a list's does", () => {
+  const standing = {
+    level: 2,
+    xp: 6,
+    level_floor: 4,
+    next_level_at: 9,
+    sources: [],
+  };
+  const answer = edition();
+  const html = page({
+    ...answer,
+    author: { ...answer.author, verified: true },
+    standing,
+  });
+  // The badge is a button beside the link, then the verified mark, as
+  // `ListAuthor` draws them on a list's page.
+  const byline = html.slice(
+    html.indexOf('<span class="list-detail-author">'),
+    html.indexOf('<div class="list-detail-meta'),
+  );
+  assert.match(
+    byline,
+    /^<span class="list-detail-author"><a [^>]*>[\s\S]*?por erereck<\/small><\/a><button [^>]*aria-label="Nível 2\. Ver detalhes de XP"/,
+  );
+  assert.ok(
+    byline.indexOf("level-badge") < byline.indexOf("verified-badge"),
+    "the level before the verified mark",
+  );
+  // Without a standing (an answer that has none), the byline is the name.
+  assert.doesNotMatch(page(edition()), /level-badge/);
 });
 
 test("the placeholder draws the page's header rows, without the eyebrow", () => {

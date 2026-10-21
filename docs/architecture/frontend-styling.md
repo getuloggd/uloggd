@@ -232,7 +232,9 @@ an edition opens on its title too, as a list's page does (2026-10-20: the
 eyebrow over it, "2026 · Meus vencedores" in small accent capitals, was too
 small to be worth having); the year is a fact on its facts' line, and a
 prediction or a draft says so in a status pill (`statusPillClass`) at the
-start of that line.
+start of that line. Its byline is a list's: the author's level badge
+(`ProfileLevelBadge`, from the `standing` the edition's answer carries, as
+a list's carries its own) and then the verified mark beside the name.
 The workspaces' hero (`WorkspaceHero` on the
 library, lists, reviews, gallery, wallet and awards) takes the same title,
 `heroTitleClass` being `pageHeadingClass` (the owner's decision of
@@ -636,7 +638,10 @@ and said, never drawn at zero. In order:
   dot in the tier's colour with a 2px ring in the panel's colour, equal
   scores stacked on lines above and below the middle, the tier's median a
   2px mark in the text colour and its value at the row's end; one axis in
-  tens, at least forty points wide, solid hairlines; a legend, a line on
+  tens, at least forty points wide, solid hairlines, its first and last
+  ticks 10px inside the track (`plotPlace`), so a dot on either end is drawn
+  whole rather than half on the plate or past the row (2026-10-21); a
+  legend, a line on
   what was left out, and the same numbers as a table behind "Ver como
   tabela" (a native details). The tier's colour is the author's, so the
   tier's name is beside every row and colour is never the only cue. A dot
@@ -644,8 +649,8 @@ and said, never drawn at zero. In order:
   a title) the cover, the score, how many rated it and the tier; the plot
   is one tab stop, the arrows walking a row and moving between rows to the
   nearest score. On a phone the plate and the median move to a line over
-  each row, so the track has the panel's width, and every other tick keeps
-  its label;
+  each row, so the track has the panel's width, the name wrapping there
+  rather than cut, and every other tick keeps its label;
 - what the games are made of, in the bars "Os números" draws: genres,
   decades (oldest first), platforms, studios, series and themes, the
   count at the bar's end, one accent bar from one baseline (10px, a
@@ -697,8 +702,11 @@ translucent, so it lifts the number rather than darkening its ground. The
 name's size steps by its length and its longest word (`tierLabelStep`,
 `tierNameClass`): a letter or two is a 28px display letter (30px from
 621px), and longer names come down to the body's 13px on a phone and 14 to
-15px wider, on two lines at most, cut with an ellipsis past them; it used
-to shrink to 7.5px. The block is 76px on a phone (60px under 375px), which
+15px wider, on as many lines as the row's 124px holds over the count (five,
+four at 15px), so a name of the 30 characters a tier may have reads whole
+without the row growing (2026-10-21: two lines cut "Larguei no meio do
+caminho" after "meio do"), the tooltip still holding the whole name; it
+used to shrink to 7.5px. The block is 76px on a phone (60px under 375px), which
 keeps three covers to a line from 360px, 100px from 621px (six at 768px
 beside the rail) and 120px from 1024px, one custom property
 (`--tier-label`) that the board's two columns and the editor's three
@@ -707,7 +715,9 @@ column from 621px (stacked to 1023px, so five covers still fit at 768px),
 and a strip under the covers on a phone. `[data-tierlist-board]`,
 `[data-tier-name]`, `[data-tier-row]` and `[data-zone]` are the specs'
 hooks; no stylesheet names them. The dot plot's plates are the label block
-at the plot's scale, joined to a track tinted at the same 8%. A list
+at the plot's scale, joined to a track tinted at the same 8%, 112px wide, so
+a name of 30 characters reads whole on two lines at 11px inside the row's
+28px. A list
 card's board draws at most three rows, each the row in miniature with its
 name sized by the row's own height (`cqh`). The reader sends up to twelve
 covers a tier (`getTierlistPreviews`), more than the widest card's row
@@ -1419,7 +1429,11 @@ select has a row of its own. `.media-lightbox-stage`,
 remain only as hooks for the specs. `screenshots/styles/journal.css` keeps
 a session's page (`.diary-entry-*`), the server `.page-links` and the
 connection placeholders. The journey page (2026-10-20) is utilities
-(`features/journal/journey-page-classes.ts` and its components); its old
+(`features/journal/journey-page-classes.ts` and its components); its
+counters keep one line and one height: under 768px the time takes a third
+or its value's width, whichever is wider, the other two sharing the rest,
+and four across start at 768px (2026-10-21: "17h 20min" wrapped at 390px,
+and in four across from 621px it wrapped too); its old
 `.journal-page*`, `.journal-route-map*`, `.journal-session*`,
 `.journal-timeline*`, `.journey-fact*`, `.journal-page-log` and
 `.skeleton-journal-*` rules and `ContentDetailSkeleton`'s `journal` kind are

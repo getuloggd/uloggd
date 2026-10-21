@@ -29,22 +29,31 @@ export const journeyHeroRowClass =
   "col-span-full mt-4 flex min-w-0 flex-wrap items-center gap-2 sm:col-start-2";
 
 /**
- * The counters, in the workspaces' frosted block. Three across on a phone
- * with the period under them, the whole row; four across from 621px, the
+ * The counters, in the workspaces' frosted block. Three across with the
+ * period under them, the whole row, to 767px; four across from 768px, the
  * period the widest; and from 1024px, beside the words, three over the
  * period again, each as wide as its number, so the span is read on one
- * line and a long time is never cut.
+ * line and a long time is never cut. Under 768px the time is a third or as
+ * wide as its value, whichever is wider, and the other two share the rest:
+ * in thirds, "17h 20min" wrapped at 390px and made its tile taller than
+ * the other two, and "99h 59min" needs 121px of the 98px a third is at
+ * 320px; sessions and days still have room for their labels there. Four
+ * across began at 621px, where the time wrapped as well and a single day's
+ * date was cut until about 740px.
  */
 export const journeyStatsClass =
-  "m-0 grid min-w-0 grid-cols-3 overflow-hidden rounded-12 border border-control bg-panel/82 backdrop-blur-md sm:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.7fr)] lg:min-w-[20rem] lg:grid-cols-[repeat(3,minmax(5.5rem,auto))]";
+  "m-0 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(calc(100%/3),max-content)] overflow-hidden rounded-12 border border-control bg-panel/82 backdrop-blur-md md:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.7fr)] lg:min-w-[20rem] lg:grid-cols-[repeat(3,minmax(5.5rem,auto))]";
 
-/** One counter; each after the first has the line before it. */
+/**
+ * One counter; each after the first has the line before it. 10px in on a
+ * phone, as the workspaces' counters are (`heroStatClass`).
+ */
 export const journeyStatClass =
-  "min-w-0 p-3 sm:p-3.25 not-first:border-l border-line";
+  "min-w-0 p-2.5 sm:p-3.25 not-first:border-l border-line";
 
-/** The period's counter: a row of its own on a phone and from 1024px. */
+/** The period's counter: a row of its own under 768px and from 1024px. */
 export const journeyPeriodStatClass =
-  "col-span-3 min-w-0 border-t border-line p-3 sm:col-span-1 sm:border-t-0 sm:border-l sm:p-3.25 lg:col-span-3 lg:border-t lg:border-l-0";
+  "col-span-3 min-w-0 border-t border-line p-2.5 sm:p-3.25 md:col-span-1 md:border-t-0 md:border-l lg:col-span-3 lg:border-t lg:border-l-0";
 
 /**
  * The page under the hero: the timeline, and the rail beside it from 1024px

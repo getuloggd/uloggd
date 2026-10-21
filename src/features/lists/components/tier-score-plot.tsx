@@ -20,6 +20,7 @@ import {
   listStatsPanelClass,
   PLOT_LANE_STEP,
   plotDotRingClass,
+  plotPlace,
   plotPlateClass,
   plotRowColumnsClass,
   plotRowHeight,
@@ -47,7 +48,9 @@ const ratingsWord = (count: number, lang: UiLang) =>
  *   track tinted with the colour. Every other word is in the text tokens.
  * - 8px dots with a 2px ring in the track's colour, so dots that touch stay
  *   apart; equal scores stack on lines above and below the middle
- *   (`assignLanes`). Each dot's target is 24px.
+ *   (`assignLanes`). Each dot's target is 24px. The axis's ends sit inside
+ *   the track by a dot's reach (`plotPlace`), so a score on the first or
+ *   last tick is drawn whole.
  * - One tab stop for the whole plot: the arrows walk a row (left and right)
  *   and move between rows to the nearest score (up and down), Home and End
  *   go to a row's ends, Enter opens the game. Focus shows what hover shows.
@@ -75,9 +78,7 @@ export function TierScorePlot({
   const id = useId();
   const plotRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string | null>(null);
-  const [low, high] = domain;
-  const place = (score: number) =>
-    `${(((score - low) / (high - low || 1)) * 100).toFixed(3)}%`;
+  const place = (score: number) => plotPlace(score, domain);
   const firstRow = rows.findIndex((row) => row.dots.length > 0);
   const current = active ?? (firstRow === -1 ? null : `${firstRow}:0`);
   const unscored = rows.reduce((sum, row) => sum + row.unscored.length, 0);
@@ -172,8 +173,10 @@ export function TierScorePlot({
               style={tierColorStyle(row.color)}
               data-plot-row
             >
+              {/* The name wraps rather than being cut: on a 320px phone a
+                  name of 30 characters takes a second line. */}
               <div className="mb-1 flex min-w-0 items-center justify-between gap-2 sm:hidden">
-                <span className="max-w-[70%] min-w-0 truncate rounded-6 bg-(--tier) px-1.5 text-12 leading-5 font-bold tracking-[-0.02em] text-(--tier-ink)">
+                <span className="min-w-0 rounded-6 bg-(--tier) px-1.5 text-12 leading-5 font-bold tracking-[-0.02em] wrap-break-word text-(--tier-ink)">
                   {row.label}
                 </span>
                 <span className="flex-none text-11 text-muted tabular-nums">
@@ -189,7 +192,7 @@ export function TierScorePlot({
                 className={plotTrackClass}
                 style={{ minHeight: plotRowHeight(row.lanes) }}
               >
-                <div className="absolute inset-x-1 inset-y-0">
+                <div className="absolute inset-0">
                   {ticks.map((tick) => (
                     <span
                       key={tick}
@@ -292,7 +295,7 @@ export function TierScorePlot({
         <div className={cn(plotRowColumnsClass, "mt-1")} aria-hidden>
           <span className="max-sm:hidden" />
           <div className="relative h-5 border-t border-line-strong">
-            <div className="absolute inset-x-1 inset-y-0">
+            <div className="absolute inset-0">
               {ticks.map((tick, index) => (
                 <span
                   key={tick}

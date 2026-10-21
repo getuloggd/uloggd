@@ -21,6 +21,7 @@ import {
   type ListStatsGame,
   type ListStatsTier,
 } from "@/features/lists/list-stats.ts";
+import { plotPlace } from "@/features/lists/list-stats-classes.ts";
 import { TierScorePlot } from "@/features/lists/components/tier-score-plot.tsx";
 import { ListStatsSection } from "@/features/lists/components/list-stats-section.tsx";
 import { ListStatsSkeleton } from "@/features/lists/components/list-stats-skeleton.tsx";
@@ -77,6 +78,77 @@ test("the axis widens the scores to tens, forty points at least, inside 0 to 100
   assert.deepEqual(scoreDomain([5]).domain, [0, 40]);
   assert.deepEqual(scoreDomain([12, 97]).domain, [10, 100]);
   assert.deepEqual(scoreDomain([]).domain, [0, 100]);
+});
+
+test("a score on the axis's ends is drawn whole inside its track, and the ticks stay on their numbers", () => {
+  nextId = 3000;
+  // 40 and 90 are this axis's first and last ticks: they used to sit on the
+  // track's very ends, the dot half on the plate and half past the row.
+  const stats = computeListStats({
+    tiers,
+    games: [
+      scored(90, { tierId: "s" }),
+      scored(90, { tierId: "s" }),
+      scored(62, { tierId: "a" }),
+      scored(40, { tierId: "b" }),
+    ],
+  });
+  assert.deepEqual(stats.domain, [40, 90]);
+  const markup = renderToStaticMarkup(
+    createElement(TierScorePlot, {
+      rows: stats.plot!,
+      domain: stats.domain,
+      ticks: stats.ticks,
+      title: "Você vs. a comunidade",
+      lead: "Cada ponto é um jogo.",
+      lang: "pt-BR",
+    }),
+  );
+  // A dot is 8px with a 2px ring, half as large again on hover and focus:
+  // it reaches 9px from its centre.
+  const dot = markup.match(/<a [^>]*data-plot-dot[^>]*>/)![0];
+  assert.match(dot, /\bsize-2\b/);
+  assert.match(dot, /\bring-2\b/);
+  assert.match(dot, /\bhover:scale-150\b/);
+  const reach = (8 / 2 + 2) * 1.5;
+  // `left` as the browser reads it, on a phone's track and a wide one.
+  const left = (style: string, width: number) => {
+    const [, inset, both, share] = style.match(
+      /left:calc\((\d+)px \+ \(100% - (\d+)px\) \* ([\d.]+)\)/,
+    )!;
+    return Number(inset) + (width - Number(both)) * Number(share);
+  };
+  const dots = [...markup.matchAll(/<a [^>]*data-plot-dot[^>]*>/g)].map(
+    ([tag]) => tag.match(/style="([^"]*)"/)![1],
+  );
+  const medians = [
+    ...markup.matchAll(/<span [^>]*data-plot-median[^>]*>/g),
+  ].map(([tag]) => tag.match(/style="([^"]*)"/)![1]);
+  assert.equal(dots.length, 4);
+  assert.equal(medians.length, 3);
+  for (const width of [266, 967]) {
+    const placed = dots.map((style) => left(style, width));
+    assert.ok(Math.min(...placed) - reach >= 0, `${width}: the 40 is cut`);
+    assert.ok(Math.max(...placed) + reach <= width, `${width}: the 90 is cut`);
+    for (const style of medians) {
+      const at = left(style, width);
+      assert.ok(at - 1 >= 0 && at + 1 <= width, `${width}: a median is cut`);
+    }
+  }
+  // Each tick's label sits where its hairline does, at both ends too: the
+  // hairline in each of the three rows, the label once on the axis.
+  const escape = (text: string) => text.replace(/[()*+.]/g, "\\$&");
+  for (const tick of stats.ticks) {
+    const style = `style="left:${escape(plotPlace(tick, stats.domain))}"`;
+    assert.equal(
+      markup.match(
+        new RegExp(`class="absolute inset-y-0 w-px bg-line" ${style}`, "g"),
+      )?.length,
+      3,
+      `the hairline at ${tick}`,
+    );
+    assert.match(markup, new RegExp(`${style}>${tick}</span>`));
+  }
 });
 
 test("equal scores stack on lines around the middle; distinct ones share the middle", () => {
@@ -405,8 +477,9 @@ test("the placeholder draws a row per tier and the figures it expects", () => {
     createElement(ListStatsSkeleton, { tiles: 4, tiers: 4 }),
   );
   assert.match(markup, /aria-hidden="true"/);
-  // The plot's own columns, the plate at 4.5rem beside the track.
-  assert.equal(markup.match(/sm:grid-cols-\[4\.5rem_minmax/g)?.length, 4);
+  // The plot's own columns, the plate at 7rem beside the track (4.5rem cut
+  // a name of 26 characters after its second line).
+  assert.equal(markup.match(/sm:grid-cols-\[7rem_minmax/g)?.length, 4);
   assert.equal(markup.match(/px-4\.25 py-3\.75/g)?.length, 4);
   // Each figure is its three lines: the label, the number, the line under.
   const figures = markup.split("px-4.25 py-3.75").slice(1);

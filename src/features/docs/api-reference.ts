@@ -204,9 +204,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.read",
         bucket: "read",
         summary: [
-          "Edição visível com jogos e categorias filtrados pela elegibilidade atual. invalid_ids é exclusivo do dono. Aceita UUID ou public_id.",
-          "Visible edition with games and categories filtered by current eligibility. invalid_ids is owner-only. Accepts UUID or public_id.",
-          "Edición visible con juegos y categorías filtrados por la elegibilidad actual. invalid_ids solo para el dueño. Acepta UUID o public_id.",
+          "Edição visível com jogos e categorias filtrados pela elegibilidade atual. invalid_ids é exclusivo do dono. standing é o nível do autor (level, xp e de onde ele veio), o mesmo que aparece ao lado do nome dele. Aceita UUID ou public_id.",
+          "Visible edition with games and categories filtered by current eligibility. invalid_ids is owner-only. standing is the author's level (level, xp and where it came from), the one shown beside their name. Accepts UUID or public_id.",
+          "Edición visible con juegos y categorías filtrados por la elegibilidad actual. invalid_ids solo para el dueño. standing es el nivel del autor (level, xp y de dónde vino), el mismo que aparece junto a su nombre. Acepta UUID o public_id.",
         ],
       },
       {

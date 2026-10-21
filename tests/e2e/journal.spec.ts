@@ -186,12 +186,24 @@ test.describe("journal", () => {
       ),
     ).toBeVisible();
 
-    // A like from the path lands on the session, and comes off again.
+    // A like from the path lands on the session, and comes off again. The
+    // button turns before the request lands and ignores a press meanwhile,
+    // so each press waits for its answer.
     const like = sessions.first().locator("button.content-like");
-    await like.click();
+    const press = () =>
+      Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url().includes("/api/v1/likes") &&
+            response.request().method() === "POST" &&
+            response.ok(),
+        ),
+        like.click(),
+      ]);
+    await press();
     await expect(like).toHaveAttribute("aria-pressed", "true");
     await expect(like).toContainText("1");
-    await like.click();
+    await press();
     await expect(like).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -327,6 +339,53 @@ test.describe("journal", () => {
         .map((el) => el.textContent);
     });
     expect(cut).toEqual([]);
+  });
+
+  test("the counters keep one line and one height on a phone", async ({
+    page,
+    context,
+  }) => {
+    await signIn(context, accounts[0]);
+    // In thirds of the row, the run's 7h 15min took two lines at 320px (and
+    // 17h 20min at 390px), so the time's tile stood taller than the other
+    // two; from 621px it wrapped again in the four across.
+    for (const width of [320, 390, 640]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`/pt-BR/journal/${publicId}`);
+      // Signed in, the page streams in hidden and, for a moment, is there
+      // twice; a hidden tile measures 0. Measure once it is shown and the
+      // hidden one is gone.
+      await expect(page.locator("[data-journey-stats]:visible")).toBeVisible();
+      const stats = page.locator("[data-journey-stats]");
+      await expect(stats).toHaveCount(1);
+      await expect(stats.locator("dd").nth(2)).toHaveText("7h 15min");
+      const tiles = await stats.evaluate((list) =>
+        Array.from(list.children)
+          .slice(0, 3)
+          .map((tile) => {
+            const value = tile.querySelector("dd")!;
+            const box = value.getBoundingClientRect();
+            return {
+              height: Math.round(tile.getBoundingClientRect().height),
+              lines: Math.round(
+                box.height / parseFloat(getComputedStyle(value).lineHeight),
+              ),
+              cut: value.scrollWidth > Math.ceil(box.width) + 1,
+            };
+          }),
+      );
+      expect(
+        tiles.map((tile) => tile.lines),
+        `${width}px`,
+      ).toEqual([1, 1, 1]);
+      expect(new Set(tiles.map((tile) => tile.height)).size, `${width}px`).toBe(
+        1,
+      );
+      expect(
+        tiles.some((tile) => tile.cut),
+        `${width}px`,
+      ).toBe(false);
+    }
   });
 
   test("a run says what kind of run it was", async ({ page, context }) => {

@@ -74,11 +74,48 @@ test("the name steps down by its length and its longest word", () => {
   assert.equal(tierLabelStep("Obrigatório"), 4);
   assert.equal(tierLabelStep("Obra-prima absoluta"), 4);
   assert.equal(tierLabelStep("  S  "), 0);
+  assert.equal(tierLabelStep("Larguei no meio do caminho"), 4);
   // A letter is the display letter; the longest names stop at the body's
-  // 13px on a phone, never under it, on two lines at most.
+  // 13px on a phone, never under it.
   assert.match(tierNameClass("S"), /\btext-28\b.*\bsm:text-30\b/);
   const long = tierNameClass("Joguei e não gostei nada");
   assert.match(long, /\btext-13\b/);
-  assert.match(long, /\bline-clamp-2\b/);
   assert.doesNotMatch(long, /\btext-(9|10|11|12)\b/);
+});
+
+test("a long name takes the lines the board's row holds, and the row never grows for it", () => {
+  // Two lines cut "Larguei no meio do caminho" (26 of the 30 characters a
+  // tier may have) after "meio do" at every width.
+  const name = tierNameClass("Larguei no meio do caminho");
+  assert.doesNotMatch(name, /(^|\s)line-clamp-2(\s|$)/);
+  // At each width, the longest names' size and how many lines they may
+  // take, from the classes themselves.
+  const at = (prefix: string, kind: "text" | "line-clamp") =>
+    name.match(new RegExp(`(?:^|\\s)${prefix}${kind}-(\\d+)(?:\\s|$)`))?.[1];
+  let size = Number(at("", "text"));
+  let lines = Number(at("", "line-clamp"));
+  const leading = Number(name.match(/leading-\[([\d.]+)\]/)![1]);
+  for (const prefix of ["", "sm:", "lg:"]) {
+    size = Number(at(prefix, "text") ?? size);
+    lines = Number(at(prefix, "line-clamp") ?? lines);
+    assert.ok(size >= 13, `${prefix} under the body's 13px`);
+    // A name of 30 characters takes four lines in the phone's 72px block
+    // (five in the 56px one under 375px) and three from 621px.
+    assert.ok(lines >= (prefix ? 3 : 5), `${prefix} cuts a long name`);
+    // The row is at least one cover tall, 124px; the label's padding (16),
+    // the gap (6) and the count's pill (18) leave the name 84px.
+    assert.ok(
+      lines * size * leading <= 124 - 16 - 6 - 18,
+      `${prefix} grows the row`,
+    );
+  }
+  // The plot's plates and the card's rows are as tall as their rows.
+  assert.match(
+    tierNameClass("Larguei no meio do caminho", "plot"),
+    /\bline-clamp-2\b/,
+  );
+  assert.match(
+    tierNameClass("Larguei no meio do caminho", "card"),
+    /\bline-clamp-2\b/,
+  );
 });

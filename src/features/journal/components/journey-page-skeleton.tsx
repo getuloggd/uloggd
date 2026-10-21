@@ -21,13 +21,20 @@ import {
 } from "@/features/journal/journey-page-classes";
 import { cn } from "@/shared/utils/utils";
 
-/** A counter waiting: its label's line (10px on 1.5) and its number's (19px). */
+/**
+ * A counter waiting: its label's line (10px on 1.5) and its number's (19px).
+ * The time's bar is as wide as a time such as "7h 15min": its column grows
+ * to the value on a phone and from 1024px, and a shorter bar moved the lines
+ * between the counters when the page came.
+ */
 function StatSkeleton({
   className,
   wide,
+  time,
 }: {
   className: string;
   wide?: boolean;
+  time?: boolean;
 }) {
   return (
     <div className={className}>
@@ -38,7 +45,7 @@ function StatSkeleton({
         <span
           className={cn(
             "skeleton-block h-5.5 rounded-6",
-            wide ? "w-[min(15rem,90%)]" : "w-10",
+            wide ? "w-[min(15rem,90%)]" : time ? "w-[4.5em]" : "w-10",
           )}
         />
       </dd>
@@ -147,7 +154,7 @@ export function JourneyPageSkeleton({
           <dl className={journeyStatsClass}>
             <StatSkeleton className={journeyStatClass} />
             <StatSkeleton className={journeyStatClass} />
-            <StatSkeleton className={journeyStatClass} />
+            <StatSkeleton className={journeyStatClass} time />
             <StatSkeleton className={journeyPeriodStatClass} wide />
           </dl>
         </div>

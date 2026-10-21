@@ -25,12 +25,35 @@ export function plotRowHeight(lanes: number) {
 }
 
 /**
+ * Pixels between each end of a plot's track and its axis's first and last
+ * ticks. The axis stops at the tens around the scores, so a score of 40 or
+ * 90 sits on an end, and its dot sat half on the plate or half past the
+ * row. This is the dot's reach grown by half on hover and focus (its 4px
+ * radius and 2px ring, so 9px) and a pixel clear: every dot and median mark
+ * stays inside its track.
+ */
+export const PLOT_INSET = 10;
+
+/**
+ * Where a score sits along a track, as the CSS `left` of a dot, a median, a
+ * tick or its label, so the labels stay on the hairlines they name.
+ */
+export function plotPlace(score: number, [low, high]: [number, number]) {
+  const share = (score - low) / (high - low || 1);
+  return `calc(${PLOT_INSET}px + (100% - ${PLOT_INSET * 2}px) * ${share.toFixed(5)})`;
+}
+
+/**
  * The plot's rows and its axis share their columns: the tier's plate, the
  * track, the median's value. On a phone the plate and the value move to a
- * line over the track, so the track has the panel's whole width.
+ * line over the track, so the track has the panel's whole width. The plate
+ * is 112px, where a name of the 30 characters a tier may have reads whole
+ * on two lines at 11px (at 72px, "Larguei no meio do caminho" was cut after
+ * "meio do"); the track keeps 290px at 621px (a 320px phone's has 266px)
+ * and 440px at 768px.
  */
 export const plotRowColumnsClass =
-  "grid min-w-0 grid-cols-[minmax(0,1fr)] sm:grid-cols-[4.5rem_minmax(0,1fr)_3rem]";
+  "grid min-w-0 grid-cols-[minmax(0,1fr)] sm:grid-cols-[7rem_minmax(0,1fr)_3rem]";
 
 /**
  * A row reads as the board's row at the plot's scale
@@ -38,9 +61,11 @@ export const plotRowColumnsClass =
  * colour with its name bold, joined to a track tinted with the colour at the
  * board's 8%, the two at 8px corners. The row's `style` carries the colour
  * (`tierColorStyle`); without one (the placeholder) the track is the panel.
+ * A pixel above and below, so a name on two lines (24px) keeps the row at
+ * the track's 28px, as the placeholder draws it.
  */
 export const plotPlateClass =
-  "grid min-w-0 place-items-center rounded-l-8 bg-(--tier) px-1 py-1 text-center text-(--tier-ink) max-sm:hidden";
+  "grid min-w-0 place-items-center rounded-l-8 bg-(--tier) px-1 py-px text-center text-(--tier-ink) max-sm:hidden";
 export const plotTrackClass =
   "relative min-w-0 self-stretch rounded-8 bg-[color-mix(in_srgb,var(--tier,var(--color-panel))_8%,var(--color-panel))] sm:rounded-l-none";
 /**
