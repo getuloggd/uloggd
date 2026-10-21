@@ -154,7 +154,9 @@ export function SettingsSearch({ lang }: { lang: UiLang }) {
                 )}
               </p>
             </Autocomplete.Empty>
-            <Autocomplete.List className="flex max-h-[min(22rem,var(--available-height))] flex-col overflow-y-auto overscroll-contain outline-none">
+            {/* The room Base UI measured, less the panel's padding and
+                border around the list (12px), which had run past it. */}
+            <Autocomplete.List className="flex max-h-[min(22rem,calc(var(--available-height)-12px))] flex-col overflow-y-auto overscroll-contain outline-none">
               {(item: SettingsSearchItem) => (
                 <Autocomplete.Item
                   key={item.id}

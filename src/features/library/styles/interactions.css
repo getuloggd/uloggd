@@ -29,7 +29,6 @@
 
 .library-sort-menu {
   min-width: var(--anchor-width);
-  overflow: hidden;
   padding: 5px;
   border: 1px solid var(--control-border);
   border-radius: 8px;

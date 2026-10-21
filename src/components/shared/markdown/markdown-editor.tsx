@@ -458,6 +458,8 @@ export function MarkdownEditor({
   const t = uiText(lang);
   const [tab, setTab] = useState<Tab>("write");
   const [fullscreen, setFullscreen] = useState(false);
+  // Where the full-screen frame is drawn (`fullScreenHost`).
+  const [frameHost, setFrameHost] = useState<HTMLElement | null>(null);
   const [largeScreen, setLargeScreen] = useState(false);
   const [split, setSplit] = useState(50);
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -865,7 +867,10 @@ export function MarkdownEditor({
                 )
               : tri(lang, "Tela cheia", "Fullscreen", "Pantalla completa")
           }
-          onClick={() => setFullscreen((current) => !current)}
+          onClick={(event) => {
+            if (!fullscreen) setFrameHost(fullScreenHost(event.currentTarget));
+            setFullscreen((current) => !current);
+          }}
           className="relative inline-flex min-w-8.5 items-center justify-center gap-1.5 px-2.25 text-[0.71875rem] font-[560] text-muted hover:text-dim max-sm:px-2"
         >
           {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
@@ -1046,7 +1051,24 @@ export function MarkdownEditor({
           />
           {content}
         </div>,
-        document.body,
+        frameHost ?? document.body,
       )
     : content;
+}
+
+/**
+ * Where the full-screen frame goes: beside the popup of the Base UI dialog
+ * or sheet the editor is in (its portal's node), or the body.
+ *
+ * Every popup shares one layer, and the one added to the page later is drawn
+ * on top. A popup opened inside the frame (the toolbar's menus and tooltips,
+ * a game card's in the preview) goes to the portal of the dialog the editor
+ * is in, because React's context crosses `createPortal` and Base UI's
+ * portals nest in the nearest one. With the frame at the end of the body,
+ * that portal came before it, and the review editor's "Título" opened under
+ * the frame it was opened from. Drawn inside that same portal, the frame
+ * comes after the dialog's popup and before anything opened from it.
+ */
+function fullScreenHost(from: Element) {
+  return from.closest<HTMLElement>("[data-base-ui-portal]");
 }

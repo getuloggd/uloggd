@@ -213,7 +213,7 @@ export function GameActionPanel({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
-            className="min-w-44 overflow-hidden"
+            className="min-w-44"
             sideOffset={6}
             align="start"
             collisionPadding={12}

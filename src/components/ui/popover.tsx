@@ -2,6 +2,10 @@
 
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
+import {
+  popupPositionerClass,
+  withPopupScroll,
+} from "@/components/ui/popup-bounds";
 
 /**
  * A small surface opened from a control, for things a menu cannot hold.
@@ -44,6 +48,7 @@ export function Content({
   align,
   sideOffset = 8,
   collisionPadding = 12,
+  className,
   ...props
 }: ComponentProps<typeof BasePopover.Popup> & {
   side?: ComponentProps<typeof BasePopover.Positioner>["side"];
@@ -51,15 +56,17 @@ export function Content({
   sideOffset?: number;
   collisionPadding?: number;
 }) {
+  // Inside the window, scrolling what does not fit, as a menu does
+  // (`popup-bounds.ts`).
   return (
     <BasePopover.Positioner
-      className="ui-popover-positioner"
+      className={popupPositionerClass("ui-popover-positioner")}
       side={side}
       align={align}
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
     >
-      <BasePopover.Popup {...props} />
+      <BasePopover.Popup {...props} className={withPopupScroll(className)} />
     </BasePopover.Positioner>
   );
 }

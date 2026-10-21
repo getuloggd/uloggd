@@ -283,10 +283,16 @@ function PanelHandle({
  * asked for must not cover a dialog somebody opened (it hid the shortcuts'
  * footnote). A phone's sheets are dialogs too, but there they are the
  * editor's panels and the place an add is refused from, so while a sheet is
- * open and no other dialog is, the notice rises above it, as it always has.
+ * open and no other dialog is, the notice rises above it, as it always has:
+ * to the float layer, since the popups and dialogs now share one. That also
+ * puts it over a picker's list opened from the sheet, where the list reaches
+ * the bottom edge, for the 4.2s it shows; it takes no pointer, so the list
+ * still answers under it. The popups' layer would not do: the notice is in
+ * the page, and the sheet's portal comes after it, so it would sit under the
+ * sheet it has to be read over.
  */
 export const NOTICE_LAYER_CLASS =
-  "z-(--layer-toast) [body:has([data-studio-sheet]):not(:has([role=dialog]:not([data-studio-sheet])))_&]:z-(--layer-popover)";
+  "z-(--layer-toast) [body:has([data-studio-sheet]):not(:has([role=dialog]:not([data-studio-sheet])))_&]:z-(--layer-float)";
 
 export function NoticeToast({ notice }: { notice: Notice | null }) {
   const [shown, setShown] = useState<number | null>(null);

@@ -14,18 +14,36 @@
   /* Forms read worse the wider they get, so settings keep the old measure. */
   --form-max: 1180px;
   /* Stacking, in the order things sit on each other.
-     A popover is always opened from something, so it has to sit above what
-     opened it, and that includes a dialog. The other way round is what these
-     used to say: a select inside a dialog that took these tokens would have
-     opened behind it, and the reason nobody hit it is that the one dialog
-     using them has no select in it. The tooltip is last because it is opened
-     from a popover as often as from the page.
+     Everything Base UI opens in a portal shares one layer, and the one
+     opened later is drawn on top: a dialog and its veil, a menu, a select's
+     list, a popover, a tooltip and the context menu. On one layer the order
+     on screen is the order in the page, and a portal is added at the end of
+     its container when it mounts: the body, or the portal of the popup it is
+     rendered inside, after that popup (a select in a dialog, the level
+     dialog from the badge inside the account menu). A dialog opened from a
+     menu item is drawn beside the menu and goes to the end of the body:
+     after the menu either way. A fixed order between them cannot say both
+     "a select over the dialog it is in" and "a dialog over the menu it came
+     from": the popovers had been put over the dialogs for the first, and
+     the level dialog opened from the account menu then left the menu bright
+     over its veil (2026-10-20). The names stay, for what each thing is, but
+     their values must not differ again (`popup-layers.test.mts`), and a
+     dialog draws its veil before its popup.
 
-     The toast sits under all three on purpose: it announces something that
-     already happened, and burying a dialog someone opened on purpose under a
-     notice they did not ask for is the wrong way round. It was written as
-     "one below the popover", which put it under the dialogs only because the
-     popover used to be under them too. */
+     Two things are later in the page without having opened later. A select
+     whose value has changed keeps its portal where it first mounted (Base
+     UI force-mounts it to hold its labels and never lets go). And a layer
+     drawn with React's `createPortal` is not a Base UI portal: what opens
+     inside it still goes to the Base UI portal around it, or the body, so
+     it would open under it. Such a layer gives its node to those popups as
+     their `container`, or draws itself inside that Base UI portal, as the
+     Markdown editor's full screen does (`fullScreenHost`).
+
+     The toast sits under all of them on purpose: it announces something
+     that already happened, and burying a dialog someone opened on purpose
+     under a notice they did not ask for is the wrong way round. On a phone
+     a dialog is a sheet whose answers are at the bottom, where the notices
+     are. So a notice dims under a dialog's veil with the page. */
   --layer-toast: 990;
   /* The modals drawn by their own stylesheets: the phone's menu, the
      notifications, the phone's search, the cover picker and the cookie
@@ -39,10 +57,17 @@
   --layer-sheet-backdrop: 994;
   --layer-sheet: 995;
   --layer-dialog-backdrop: 1000;
-  --layer-dialog: 1001;
-  --layer-popover: 1100;
-  --layer-tooltip: 1150;
-  --layer-context-menu: 1200;
+  --layer-dialog: 1000;
+  --layer-popover: 1000;
+  --layer-tooltip: 1000;
+  --layer-context-menu: 1000;
+  /* Over every popup while it lasts, and nothing opens from it: the
+     studio's drag line and ghost, which follow the pointer over everything,
+     its notice, raised over the sheet an add was refused from, and the
+     context menu's notice, the answer to an action just taken from it,
+     perhaps in a dialog. They were on the popover and context menu layers
+     when those were over the dialogs. */
+  --layer-float: 1100;
   /* The splash covers everything, the context menu included, until it goes. */
   --layer-splash: 2000;
   /* The suspension screen is a takeover, not a page: a suspended account must

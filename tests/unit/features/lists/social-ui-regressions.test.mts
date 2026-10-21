@@ -173,14 +173,16 @@ test("showcase overlays and card list actions share the intended surfaces", asyn
     ]);
 
   // Every menu, the editor's included, is positioned in the popover layer,
-  // above a dialog it may open from.
+  // the dialogs' own, where one opened later is drawn over one opened
+  // before: a menu opened in a dialog is over it (`popup-layers.test.mts`).
   const menuPrimitive = await readFile(
     new URL("../../../../src/components/ui/dropdown-menu.tsx", import.meta.url),
     "utf8",
   );
+  // Formatting taken out, so a rewrap does not fail it.
   assert.match(
-    menuPrimitive,
-    /<BaseMenu\.Positioner\s+className="z-\(--layer-popover\)"/,
+    menuPrimitive.replace(/\s+/g, ""),
+    /<BaseMenu\.PositionerclassName=\{popupPositionerClass\("z-\(--layer-popover\)",?\)\}/,
   );
   assert.match(styles, /\.md-center \.md-dark-only/);
   assert.doesNotMatch(stars, /onFocus=\{\(\) => setPreview/);
@@ -190,7 +192,7 @@ test("showcase overlays and card list actions share the intended surfaces", asyn
   assert.match(listDialog, /\/api\/lists\/options\?gameId=\$\{game\.id\}/);
   assert.doesNotMatch(listDialog, /supabase\.auth\.getUser/);
   // The dialog it opens is on the skin, whose backdrop and popup sit in the
-  // dialog layer, under the menus above.
+  // dialog layer, the menus' own.
   assert.match(
     listDialog,
     /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} \/>/,
@@ -221,19 +223,27 @@ test("showcase overlays and card list actions share the intended surfaces", asyn
   assert.match(listReader, /l\.kind <> 'TIERLIST'/);
   // The order, not the numbers. What this dialog needs is a backdrop above
   // the page and a panel above the backdrop; pinning 1100 made the test fail
-  // when the ladder was renumbered to put popovers above dialogs, which is a
-  // change it has no opinion about.
+  // when the ladder was renumbered, which is a change it has no opinion
+  // about.
   const layer = (name: string) => {
     const found = new RegExp(`--layer-${name}:\\s*(\\d+)`).exec(styles);
     assert.ok(found, `--layer-${name} is declared`);
     return Number(found[1]);
   };
   assert.ok(layer("dialog-backdrop") > layer("toast"));
-  assert.ok(layer("dialog") > layer("dialog-backdrop"));
-  // A select or a menu opened inside a dialog has to sit above it, or it
-  // opens behind the thing that opened it.
-  assert.ok(layer("popover") > layer("dialog"));
-  assert.ok(layer("tooltip") > layer("popover"));
+  // The backdrop, the panel and every popup share one layer, where the one
+  // added to the page later is drawn on top (2026-10-20): the panel is over
+  // the backdrop because the dialog draws its backdrop first, and a select
+  // or a menu opened inside it is over it because its portal goes inside
+  // the dialog's, after the panel. A fixed order had put the popovers over
+  // the dialogs, and a dialog opened from a menu then sat under that menu
+  // (`popup-layers.test.mts`).
+  for (const name of ["dialog", "popover", "tooltip", "context-menu"])
+    assert.equal(layer(name), layer("dialog-backdrop"), name);
+  assert.ok(
+    listDialog.indexOf("<Dialog.Overlay") <
+      listDialog.indexOf("<Dialog.Content"),
+  );
 });
 
 test("missing minerals use one neutral silhouette in light and dark themes", async () => {

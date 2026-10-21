@@ -3,6 +3,7 @@ import {
   canSignIn,
   createAccount,
   destroyAccount,
+  giveLibrary,
   signIn,
   type TestAccount,
 } from "./fixtures/account";
@@ -255,5 +256,71 @@ test.describe("signed in", () => {
       .click();
     await expect(page.getByRole("menu")).toBeVisible();
     expect(await topmostOf('[role="menu"]')).toBe("on top");
+  });
+
+  /**
+   * The same inside a dialog (2026-10-20). The full screen is a React
+   * portal, and what opens in it goes to the Base UI portal of the dialog
+   * around the editor, since React's context crosses the portal. With every
+   * popup on one layer and the frame at the end of the body, that portal
+   * came first: in the review editor "Título" opened under the frame and
+   * took the focus unseen, and no hint showed. The frame is drawn inside
+   * the dialog's portal now, after its popup and before what opens from it.
+   */
+  test("what opens over the fullscreen editor in a dialog is on top", async ({
+    page,
+    context,
+  }) => {
+    const account = await createAccount("layerdlg");
+    accounts.push(account);
+    await giveLibrary(account, [{ game: 1, status: "PLAYING" }]);
+    await signIn(context, account);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    await page.goto("/pt-BR/game/e2e-game-1");
+    await page
+      .getByRole("button", { name: "Nova avaliação" })
+      .first()
+      .click({ timeout: 30_000 });
+    const studio = page
+      .getByRole("dialog")
+      .filter({ has: page.locator(".md-editor") });
+    await expect(studio).toBeVisible({ timeout: 20_000 });
+    await studio
+      .getByRole("button", { name: /tela cheia/i })
+      .first()
+      .click();
+    const frame = page.locator(".md-editor-fullscreen");
+    await expect(frame).toBeVisible();
+    expect(
+      await frame.evaluate(
+        (el) => el.parentElement?.hasAttribute("data-base-ui-portal") ?? false,
+      ),
+    ).toBe(true);
+
+    const topmostOf = (selector: string) =>
+      page.evaluate((sel) => {
+        const el = [...document.querySelectorAll(sel)]
+          .filter((one) => one.getClientRects().length > 0)
+          .at(-1);
+        if (!el) return "missing";
+        const box = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        return hit && el.contains(hit) ? "on top" : "covered";
+      }, selector);
+
+    await frame.locator(".md-editor-toolbar button").nth(1).hover();
+    await expect(page.locator(".app-tooltip")).toBeVisible();
+    expect(await topmostOf(".app-tooltip")).toBe("on top");
+
+    await frame.getByRole("button", { name: /título/i }).click();
+    await expect(page.locator('[role="menu"]')).toBeVisible();
+    expect(await topmostOf('[role="menu"]')).toBe("on top");
+    // And it answers: H2 goes into the text.
+    await page.getByRole("menuitem", { name: /H2/ }).click();
+    await expect(frame.locator(".cm-content")).toContainText("##");
   });
 });

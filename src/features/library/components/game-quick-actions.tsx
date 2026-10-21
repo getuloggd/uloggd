@@ -115,7 +115,7 @@ export function GameQuickActions({
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
-            className="min-w-44 overflow-hidden"
+            className="min-w-44"
             side={side}
             sideOffset={6}
             align={align}
@@ -131,7 +131,7 @@ export function GameQuickActions({
               </DropdownMenu.SubTrigger>
               <DropdownMenu.Portal>
                 <DropdownMenu.SubContent
-                  className="min-w-44 overflow-hidden"
+                  className="min-w-44"
                   sideOffset={4}
                   collisionPadding={12}
                 >

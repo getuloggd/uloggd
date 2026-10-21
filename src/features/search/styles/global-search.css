@@ -879,10 +879,13 @@ a.year-genre-name:focus-visible {
   background: var(--danger-text);
   color: var(--overlay-panel);
 }
+/* The answer to an action just taken from the context menu, perhaps in an
+   open dialog: over it, on the float layer, rather than dimmed under its
+   veil with the notices nobody asked for. */
 .site-context-notice {
   position: fixed;
   inset: auto 16px max(24px, env(safe-area-inset-bottom)) auto;
-  z-index: calc(var(--layer-context-menu) + 10);
+  z-index: var(--layer-float);
   max-width: min(360px, calc(100vw - 32px));
   padding: 12px 16px;
   border: 1px solid var(--control-border);

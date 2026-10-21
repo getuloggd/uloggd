@@ -8,6 +8,10 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import {
+  popupPositionerClass,
+  withPopupScroll,
+} from "@/components/ui/popup-bounds";
 
 type RootProps = Record<string, unknown> & {
   children?: ReactNode;
@@ -121,8 +125,9 @@ export function Content({
   align,
   sideOffset,
   alignOffset,
-  collisionPadding,
-  position,
+  collisionPadding = 12,
+  position = "popper",
+  className,
   ...props
 }: ComponentProps<typeof BaseSelect.Popup> & {
   side?: ComponentProps<typeof BaseSelect.Positioner>["side"];
@@ -130,22 +135,28 @@ export function Content({
   sideOffset?: ComponentProps<typeof BaseSelect.Positioner>["sideOffset"];
   alignOffset?: ComponentProps<typeof BaseSelect.Positioner>["alignOffset"];
   collisionPadding?: number;
-  position?: string;
+  position?: "popper" | "item-aligned";
 }) {
-  // The legacy `popper` mode places the menu beside the trigger. Base UI's
-  // default aligns the selected item over the trigger, so translate that mode
-  // explicitly instead of silently discarding it.
+  // Beside the trigger (`popper`), as every select on the site asks for.
+  // Base UI's own default lays the list over the trigger with the chosen
+  // option on it, but only for a mouse and only where it fits (a finger
+  // always gets the list beside it), so one select would open in either
+  // place depending on how it was opened. It stays as `item-aligned`.
+  //
+  // The list stays inside the window and scrolls (`popup-bounds.ts`); Base
+  // UI scrolls the chosen option into view on opening, and the highlight
+  // with the arrows, Home, End and typing.
   return (
     <BaseSelect.Positioner
-      className="ui-select-positioner"
+      className={popupPositionerClass("ui-select-positioner")}
       side={side}
       align={align}
       sideOffset={sideOffset}
       alignOffset={alignOffset}
       collisionPadding={collisionPadding}
-      alignItemWithTrigger={position !== "popper"}
+      alignItemWithTrigger={position === "item-aligned"}
     >
-      <BaseSelect.Popup {...props} />
+      <BaseSelect.Popup {...props} className={withPopupScroll(className)} />
     </BaseSelect.Positioner>
   );
 }

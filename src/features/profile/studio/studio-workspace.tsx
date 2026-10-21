@@ -1783,12 +1783,12 @@ export function StudioWorkspace({
                 <div
                   ref={lineRef}
                   aria-hidden
-                  className="pointer-events-none fixed top-0 left-0 z-(--layer-popover) hidden h-0.75 rounded-full bg-brand-bright shadow-[0_0_0_3px_var(--brand-blurple-wash)]"
+                  className="pointer-events-none fixed top-0 left-0 z-(--layer-float) hidden h-0.75 rounded-full bg-brand-bright shadow-[0_0_0_3px_var(--brand-blurple-wash)]"
                 />
                 <div
                   ref={ghostRef}
                   aria-hidden
-                  className="pointer-events-none fixed top-0 left-0 z-(--layer-popover) hidden max-w-60 items-center gap-2 rounded-9 border border-brand/50 bg-overlay px-3 py-2 text-12 font-semibold text-fg shadow-[0_12px_32px_var(--overlay-shadow)] data-[over=false]:opacity-60"
+                  className="pointer-events-none fixed top-0 left-0 z-(--layer-float) hidden max-w-60 items-center gap-2 rounded-9 border border-brand/50 bg-overlay px-3 py-2 text-12 font-semibold text-fg shadow-[0_12px_32px_var(--overlay-shadow)] data-[over=false]:opacity-60"
                 >
                   <span data-ghost-label className="truncate" />
                 </div>

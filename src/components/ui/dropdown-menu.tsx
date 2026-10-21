@@ -4,6 +4,10 @@ import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { cn } from "@/shared/utils/utils";
+import {
+  popupPositionerClass,
+  popupScrollClass,
+} from "@/components/ui/popup-bounds";
 
 /*
  * Every menu on the site is one panel and one kind of row. They were nine
@@ -210,16 +214,22 @@ export function Content({
 }) {
   return (
     <BaseMenu.Positioner
-      className="z-(--layer-popover)"
+      className={popupPositionerClass("z-(--layer-popover)")}
       side={side}
       align={align}
       sideOffset={sideOffset}
       alignOffset={alignOffset}
       collisionPadding={collisionPadding}
     >
+      {/* Inside the window, scrolling what does not fit (`popup-bounds.ts`). */}
       <BaseMenu.Popup
         {...props}
-        className={merge(menuPanelClass, props.className as ClassName) as never}
+        className={
+          merge(
+            (extra) => menuPanelClass(popupScrollClass(extra)),
+            props.className as ClassName,
+          ) as never
+        }
       />
     </BaseMenu.Positioner>
   );

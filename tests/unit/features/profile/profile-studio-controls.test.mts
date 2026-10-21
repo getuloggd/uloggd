@@ -146,11 +146,12 @@ test("a background is a picture: its tone once there is one, and no colour", () 
 
 test("the notice sits under the dialogs, and above a phone's sheet alone", () => {
   assert.ok(NOTICE_LAYER_CLASS.split(" ").includes("z-(--layer-toast)"));
-  assert.ok(!NOTICE_LAYER_CLASS.split(" ").includes("z-(--layer-popover)"));
-  // Raised only while a sheet is open and no other dialog is.
+  assert.ok(!NOTICE_LAYER_CLASS.split(" ").includes("z-(--layer-float)"));
+  // Raised only while a sheet is open and no other dialog is, to the layer
+  // over the popups: the sheet is a dialog, on the popups' one.
   assert.match(
     NOTICE_LAYER_CLASS,
-    /\[body:has\(\[data-studio-sheet\]\):not\(:has\(\[role=dialog\]:not\(\[data-studio-sheet\]\)\)\)_&\]:z-\(--layer-popover\)/,
+    /\[body:has\(\[data-studio-sheet\]\):not\(:has\(\[role=dialog\]:not\(\[data-studio-sheet\]\)\)\)_&\]:z-\(--layer-float\)/,
   );
   const html = renderToStaticMarkup(
     h(NoticeToast, {
