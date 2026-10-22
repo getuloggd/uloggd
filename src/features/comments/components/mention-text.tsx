@@ -10,8 +10,11 @@ function mentions(text: string, lang: UiLang, keyPrefix = "") {
   let cursor = 0;
   for (const match of text.matchAll(mentionPattern())) {
     const index = match.index ?? 0;
-    // The character before the `@` goes with the link, as it always has.
-    const start = index > cursor ? index - 1 : index;
+    // The character before the `@` goes with the link, as it always has: a
+    // whole code point, so an emoji there is not cut in half.
+    const pair =
+      index - 2 >= cursor && (text.codePointAt(index - 2) ?? 0) > 0xffff;
+    const start = index > cursor ? index - (pair ? 2 : 1) : index;
     if (start > cursor) parts.push(text.slice(cursor, start));
     parts.push({ prefix: text.slice(start, index), username: match[1] });
     cursor = index + match[0].length;

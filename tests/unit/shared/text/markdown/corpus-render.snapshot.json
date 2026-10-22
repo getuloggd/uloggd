@@ -1528,5 +1528,65 @@
     "surface": "comment",
     "text": "`@ana` em código fica código",
     "html": "<span>`<a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>` em código fica código"
+  },
+  {
+    "surface": "review",
+    "text": "_obrigado @ana_",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p><em>obrigado @ana</em></p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "_obrigado @ana_",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p><em>obrigado @ana</em></p></div>"
+  },
+  {
+    "surface": "comment",
+    "text": "_obrigado @ana_",
+    "html": "_obrigado @ana_"
+  },
+  {
+    "surface": "review",
+    "text": "__@ana__",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p><strong>@ana</strong></p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "__@ana__",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p><strong>@ana</strong></p></div>"
+  },
+  {
+    "surface": "comment",
+    "text": "__@ana__",
+    "html": "__@ana__"
+  },
+  {
+    "surface": "review",
+    "text": "josé@example.com",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p>josé@example.com</p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "josé@example.com",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p>josé@example.com</p></div>"
+  },
+  {
+    "surface": "comment",
+    "text": "josé@example.com",
+    "html": "josé@example.com"
+  },
+  {
+    "surface": "review",
+    "text": "😀@ana",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><div><img class=\"twemoji\" src=\"https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/1f600.svg\" alt=\"😀\" draggable=\"false\" loading=\"lazy\" decoding=\"async\"/><a class=\"md-mention\" href=\"/pt-BR/u/ana\">@ana</a></div></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "😀@ana",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><div><img class=\"twemoji\" src=\"https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/1f600.svg\" alt=\"😀\" draggable=\"false\" loading=\"lazy\" decoding=\"async\"/><a class=\"md-mention\" href=\"/pt-BR/u/ana\">@ana</a></div></div>"
+  },
+  {
+    "surface": "comment",
+    "text": "😀@ana",
+    "html": "<span>😀<a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>"
   }
 ]

@@ -241,13 +241,31 @@ export function localDatabase(url: string | undefined) {
   } catch {
     throw new Error("The database URL cannot be read.");
   }
-  if (!LOOPBACK.has(parsed.hostname.toLowerCase()))
+  // pg connects to a `host` query parameter rather than the URL's own host
+  // (`postgres://127.0.0.1/x_test?host=remote.example.net` reaches the
+  // remote one), and libpq also reads `hostaddr` and lists of hosts: every
+  // host named anywhere in the URL must be this machine.
+  const parameter = (name: string) =>
+    [...parsed.searchParams]
+      .filter(([key]) => key.toLowerCase() === name)
+      .map(([, value]) => value);
+  const hosts = [
+    parsed.hostname,
+    ...[...parameter("host"), ...parameter("hostaddr")].flatMap((value) =>
+      value.split(","),
+    ),
+  ].map((host) => host.trim());
+  const remote = hosts.find((host) => !LOOPBACK.has(host.toLowerCase()));
+  if (remote !== undefined)
     throw new Error(
-      `Refusing ${parsed.hostname}: the audit reads a local database only.`,
+      `Refusing ${remote || "a database with no host"}: the audit reads a local database only.`,
     );
+  // What pg uses: the last `host` or `port` parameter over the URL's own.
+  const host = parameter("host").at(-1)?.trim() || parsed.hostname;
+  const port = parameter("port").at(-1) || parsed.port || "5432";
   return {
     connectionString: url,
-    label: `${parsed.hostname}:${parsed.port || "5432"}${parsed.pathname}`,
+    label: `${host}:${port}${parsed.pathname}`,
   };
 }
 

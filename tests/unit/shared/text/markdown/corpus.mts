@@ -363,9 +363,11 @@ const LONG_SHOWCASE = entries(
 
 /**
  * Where a mention starts and ends, read by one grammar since phase 0: an
- * address is not a mention, a name of 25 to 32 characters is linked whole, a
- * name the database could not hold (too short, too long, a double or a
- * trailing underscore) is not linked, and a link is lower-cased.
+ * address is not a mention (in any script: `josé@`), a name of 25 to 32
+ * characters is linked whole, a name the database could not hold (too short,
+ * too long, a double or a trailing underscore) is not linked, a link is
+ * lower-cased, an underscore touching the name (emphasis written with `_`)
+ * keeps it from being one, and an emoji right before the `@` stays whole.
  */
 const MENTION_BOUNDARIES = entries(
   "tests/unit/shared/text/markdown/mentions.test.mts",
@@ -381,6 +383,10 @@ const MENTION_BOUNDARIES = entries(
     "@ana__bob e @ana_ não são nomes",
     "x.@ana, (@ana) e @ana's",
     "`@ana` em código fica código",
+    "_obrigado @ana_",
+    "__@ana__",
+    "josé@example.com",
+    "😀@ana",
   ],
 );
 

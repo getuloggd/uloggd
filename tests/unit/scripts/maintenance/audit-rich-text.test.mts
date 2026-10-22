@@ -96,3 +96,22 @@ test("the audit refuses any database that is not on this machine", () => {
   // The password never reaches what the script prints.
   assert.doesNotMatch(local.label, /secret/);
 });
+
+test("the audit refuses a remote host named in the URL's parameters", () => {
+  // pg connects to `host` over the URL's own host; libpq also reads
+  // `hostaddr` and lists of hosts.
+  for (const url of [
+    "postgres://u:p@127.0.0.1:5549/x_test?host=remote.example.net",
+    "postgres://u:p@127.0.0.1:5549/x_test?HOST=remote.example.net",
+    "postgres://u:p@127.0.0.1:5549/x_test?hostaddr=10.0.0.5",
+    "postgres://u:p@127.0.0.1:5549/x_test?host=localhost,remote.example.net",
+    "postgres://u:p@127.0.0.1:5549/x_test?host=localhost&host=remote.example.net",
+    "postgres://u:p@127.0.0.1:5549/x_test?host=",
+  ])
+    assert.throws(() => localDatabase(url), /Refusing/, url);
+  // A loopback host or port given as a parameter is the one pg uses.
+  const local = localDatabase(
+    "postgres://u:p@127.0.0.1:5549/x_test?host=localhost&hostaddr=127.0.0.1&port=5550",
+  );
+  assert.equal(local.label, "localhost:5550/x_test");
+});

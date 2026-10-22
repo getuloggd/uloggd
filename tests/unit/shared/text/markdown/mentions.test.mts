@@ -59,6 +59,37 @@ test("an address is not a mention, on the page or in a comment", () => {
   }
 });
 
+test("letters of any script bound a mention, not only ASCII ones", () => {
+  // An address whose name has an accent is still an address, and a name
+  // followed by a letter is a longer word.
+  for (const text of [
+    "josé@example.com",
+    "çà@ana",
+    "é@ana",
+    "١@ana",
+    "@anaé",
+    "@aná",
+  ]) {
+    assert.deepEqual(names(text), [], text);
+    assert.deepEqual(links(page(text)), [], text);
+    assert.deepEqual(links(comment(text)), [], text);
+  }
+  // Names are ASCII: the Kelvin sign and the long s are not k and s.
+  assert.deepEqual(names("@Kana @ſana"), []);
+  // Punctuation and emoji are not letters.
+  assert.deepEqual(names("«@ana» 😀@bia ¿@cid?"), ["ana", "bia", "cid"]);
+});
+
+test("an emoji right before the @ stays whole in a comment", () => {
+  for (const emoji of ["😀", "🎮"]) {
+    const html = comment(`${emoji}@ana`);
+    assert.deepEqual(links(html), ["/pt-BR/u/ana @ana"]);
+    assert.ok(html.includes(`<span>${emoji}<a`), html);
+    // No half of a surrogate pair anywhere.
+    assert.doesNotMatch(html, /[\uD800-\uDFFF]/u);
+  }
+});
+
 test("a name of 25 to 32 characters is linked whole", () => {
   for (const name of [
     "abcdefghij_klmnopqrstu_vw", // 25

@@ -9,17 +9,25 @@ import { shieldCode } from "./spoiler-syntax";
  * and single underscores, starting and ending with a letter or a digit), so
  * a mention is linked whole or not at all: each reader had a pattern of its
  * own, and a name of 25 to 32 characters was linked only in part, or one
- * with a dot or a hyphen was linked to nobody. An `@` right after a word
- * character, another `@`, a slash or a dot is part of something else (an
- * address, a URL), not a mention: `ana@example.com` linked "example.com".
- * Read without regard to case; the link is lower-cased, as usernames are.
+ * with a dot or a hyphen was linked to nobody. An `@` right after a letter,
+ * a digit, a combining mark, an underscore, another `@`, a slash or a dot is
+ * part of something else (an address, a URL), not a mention:
+ * `ana@example.com` linked "example.com". Letters are any script's, so
+ * `josé@example.com` is an address too, and a name followed by one (`@anaé`)
+ * is a longer word, not a mention.
+ *
+ * Read without regard to case, written out as `A-Z` rather than with the `i`
+ * flag: under `iu` an ASCII class also matches the Kelvin sign and the long
+ * s, which no username holds. The link is lower-cased, as usernames are.
  */
-const NOT_AFTER = String.raw`(?<![\w@/.])`;
-const NAME = String.raw`[a-z0-9](?:[a-z0-9]|_(?!_)){1,30}[a-z0-9]`;
+const WORD = String.raw`\p{L}\p{N}\p{M}_`;
+const NOT_AFTER = String.raw`(?<![${WORD}@/.])`;
+const NOT_BEFORE = String.raw`(?![${WORD}])`;
+const NAME = String.raw`[a-zA-Z0-9](?:[a-zA-Z0-9]|_(?!_)){1,30}[a-zA-Z0-9]`;
 
 /** A fresh global pattern (a global one keeps state between uses). */
 export function mentionPattern() {
-  return new RegExp(String.raw`${NOT_AFTER}@(${NAME})(?!\w)`, "gi");
+  return new RegExp(String.raw`${NOT_AFTER}@(${NAME})${NOT_BEFORE}`, "gu");
 }
 
 /**
@@ -27,8 +35,8 @@ export function mentionPattern() {
  * can start and the start of a name. The editor anchors it to the caret.
  */
 export const MENTION_QUERY = new RegExp(
-  String.raw`${NOT_AFTER}@(?:[a-z0-9][a-z0-9_]{0,31})?`,
-  "i",
+  String.raw`${NOT_AFTER}@(?:[a-zA-Z0-9][a-zA-Z0-9_]{0,31})?`,
+  "u",
 );
 
 /** The profile a mention links to. */
