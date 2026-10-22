@@ -51,11 +51,12 @@ const noSubscription = () => () => undefined;
  * dialog, and drawn in the body: `.profile-page` is a stacking context of
  * its own, so drawn in place the play bar covered it.
  *
- * An open play session's bar it steps around as the tray does: where the
- * bar runs edge to edge (900px and under) the notice sits 12px over the
- * closed bar and is not drawn over the opened one; from 901px, where the
- * bar is a 430px card beside the sidebar, it keeps to the room between the
- * bar and its own 24px, so the bar's stop button stays in reach.
+ * An open play session's bar it steps over: 12px above the closed bar at
+ * every width, so the bar's stop button stays in reach, and not drawn over
+ * the opened one where the bar runs edge to edge (900px and under). It does
+ * not narrow into the room beside the bar from 901px as the tray does: at
+ * 901px that room left about 55px for "Esmeralda", so it keeps its 360px
+ * and sits higher instead.
  */
 const noticeClass = cn(
   "fixed z-(--layer-toast) flex items-start gap-3 rounded-12 border border-control bg-overlay py-3 pr-2 pl-3 text-fg shadow-[0_16px_42px_var(--overlay-shadow)]",
@@ -63,7 +64,7 @@ const noticeClass = cn(
   "sm:right-6 sm:bottom-[max(calc(24px+env(safe-area-inset-bottom)),calc(var(--bottom-upload-tray,0px)+12px))] sm:w-[min(360px,calc(100vw-32px))]",
   "max-[900px]:[body:has(.play-bar)_&]:bottom-[max(calc(84px+var(--bottom-notice,env(safe-area-inset-bottom))),calc(var(--bottom-upload-tray,0px)+12px))]",
   "max-[900px]:[body:has(.play-bar[data-open])_&]:hidden",
-  "min-[901px]:[body:has(.play-bar)_&]:w-[min(360px,calc(100%-var(--sidebar-width)-484px))]",
+  "min-[901px]:[body:has(.play-bar)_&]:bottom-[max(calc(84px+var(--bottom-notice,env(safe-area-inset-bottom))),calc(var(--bottom-upload-tray,0px)+12px))]",
 );
 
 /** How long a notice stays, as long as the reward card did. */
@@ -89,15 +90,28 @@ function MineralNotice({
   const lead = kinds.at(-1)!.mineral;
   const count = notice.draws.length;
 
-  // A draw added to the notice on screen gives it its time again.
+  // A draw added to the notice on screen gives it its time again. A notice
+  // hidden while it waits (over an opened play bar on a phone, where the
+  // bar's own shot button earns draws) keeps waiting until it can be seen:
+  // it is one-off news, not something that comes back.
+  const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (paused) return;
-    const timeout = window.setTimeout(onClose, NOTICE_MS);
+    let timeout = 0;
+    const wait = () => {
+      timeout = window.setTimeout(() => {
+        if (frame.current && frame.current.getClientRects().length === 0)
+          wait();
+        else onClose();
+      }, NOTICE_MS);
+    };
+    wait();
     return () => window.clearTimeout(timeout);
   }, [count, onClose, paused]);
 
   return (
     <motion.div
+      ref={frame}
       className={noticeClass}
       data-mineral-notice
       initial={still ? { opacity: 0 } : { opacity: 0, y: 12 }}

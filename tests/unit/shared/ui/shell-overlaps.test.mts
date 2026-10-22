@@ -130,10 +130,11 @@ test("the upload tray and the mineral notice share their corner: the same edges 
   );
   assert.equal(width, px(card, /sm:w-\[min\((\d+)px,/));
   // And it sits 12px above the tray while the tray is up, at every width,
-  // over the play bar too.
+  // over the play bar too (on a phone, from 621px, and over the bar under
+  // and from 901px).
   assert.equal(
     card.match(/calc\(var\(--bottom-upload-tray,0px\)\+12px\)/g)?.length,
-    3,
+    4,
   );
   // Beside an open play session's bar from 901px, the room left between
   // the bar (the sidebar, 18px and 430px) and the tray's own edge, 12px
@@ -142,27 +143,31 @@ test("the upload tray and the mineral notice share their corner: the same edges 
     px(tray, /calc\(100%-var\(--sidebar-width\)-(\d+)px\)/),
     18 + 430 + 12 + right,
   );
-  // The notice steps around the bar as the tray does: it covered the
-  // bar's stop button for its 7.6 seconds from 621 to about 1064px. Over
-  // the closed bar where the bar runs edge to edge, not over the opened
-  // one, and in the same room beside it from 901px.
-  assert.equal(
-    px(
-      card,
-      /max-\[900px\]:\[body:has\(\.play-bar\)_&\]:bottom-\[max\(calc\((\d+)px\+var\(--bottom-notice/,
-    ),
-    px(
-      tray,
-      /max-\[900px\]:\[body:has\(\.play-bar\)_&\]:bottom-\[calc\((\d+)px\+var/,
-    ),
+  // The notice steps over the bar: it covered the bar's stop button for
+  // its 7.6 seconds from 621 to about 1064px. Over the closed bar at the
+  // tray's height where the bar runs edge to edge, and at that same height
+  // from 901px too (the room beside the bar left 55px for its words at
+  // 901px, so it does not narrow into it as the tray does); not over the
+  // opened bar.
+  const over = px(
+    tray,
+    /max-\[900px\]:\[body:has\(\.play-bar\)_&\]:bottom-\[calc\((\d+)px\+var/,
   );
-  for (const variant of [
-    "max-[900px]:[body:has(.play-bar[data-open])_&]:hidden",
-    "min-[901px]:[body:has(.play-bar)_&]:w-[min(360px,calc(100%-var(--sidebar-width)-484px))]",
-  ]) {
-    assert.ok(tray.includes(variant), `the tray: ${variant}`);
-    assert.ok(card.includes(variant), `the notice: ${variant}`);
-  }
+  for (const width of ["max-[900px]", "min-[901px]"])
+    assert.equal(
+      px(
+        card,
+        new RegExp(
+          `${width.replace(/[[\]]/g, "\\$&")}:\\[body:has\\(\\.play-bar\\)_&\\]:bottom-\\[max\\(calc\\((\\d+)px\\+var\\(--bottom-notice`,
+        ),
+      ),
+      over,
+      `the notice at ${width}`,
+    );
+  const hidden = "max-[900px]:[body:has(.play-bar[data-open])_&]:hidden";
+  assert.ok(tray.includes(hidden), `the tray: ${hidden}`);
+  assert.ok(card.includes(hidden), `the notice: ${hidden}`);
+  assert.doesNotMatch(card, /min-\[901px\]:\[body:has\(\.play-bar\)_&\]:w-/);
 });
 
 test("the modals drawn by their own stylesheets sit over the notices and under the dialogs", async () => {
