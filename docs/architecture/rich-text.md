@@ -1,0 +1,362 @@
+# Rich text: one TipTap editor for everything people write
+
+Status: planned 2026-10-22, owner decisions recorded below; phase 0 in progress. The product decision is `docs/product/backlog.md` section 9. This plan was written by a design pass (with a Codex second opinion) and is the reference for every phase.
+
+## Owner decisions (2026-10-22)
+
+- **Enter in comments**: on a fine pointer (a computer), Enter sends and Shift+Enter breaks the line; on touch, Enter breaks the line and the send button sends; Mod+Enter always sends; never while composing (IME) or while a suggestion list is open. Inside a list or a code block, Enter continues it.
+- **Old plain-text rows** (comments, bios, descriptions written before formatting existed): measure with the audit script on a local restore and accept if under about 0.5% of rows change how they look; otherwise add a format column (`plain|markdown`).
+- **Durable mentions** (surviving a username change for good): later, as phase 7 (a mention index; no change to stored text).
+- **Showcase tables**: edited as a source block (the table's Markdown), not a visual table editor.
+
+---
+
+## 0. Decisions in brief
+
+- **Storage stays Markdown with our tags.** There is no data migration, and the API, excerpts, OG text and the react-markdown renderer stay as they are. Reviews and the showcase keep their stored contract. Comments, bio and descriptions gain a Markdown subset, which is a documented API change (section 6).
+- **We do not use `@tiptap/markdown` or `tiptap-markdown`.** Converting between Markdown and the editor's document is done by our own codec, built on the renderer's own remark and rehype pipeline. Section 2 explains why.
+- **TipTap 3.32.0 does the editing:** schema, commands, input rules, paste, mention suggestions and code-block highlighting. The React side uses the Composable API (`<Tiptap>` with `useTiptap()`), because toolbar, counter, suggestion list, emoji button and preview are all siblings that need the editor from context.
+- **Display:** the full surfaces keep `MarkdownContent`. A new server-safe `RichText` renders the compact dialects, built from the same pipeline with an allowlist per dialect.
+
+**Corrections to the map:**
+
+1. **Enter does not send a comment today.** `comment-parts.tsx` and `content-comments.tsx` have no keydown handler, so Enter adds a line break. Section 3 proposes a policy for the owner to confirm.
+2. **The mention suggestions search only partly matches the v1 people search.** `searchCatalogPeople` (`catalog-personalization.ts:7`) does not filter suspended accounts; the v1 people search does (`hidden_suspended_profiles()`).
+3. **`@username` does survive a rename, but only for 30 days.** `resolve_username_alias` redirects for 30 days. After that the old name can be registered by someone else, and the mention then points to a stranger.
+
+## 1. Packages
+
+**Add these, pinned exactly.** The tiptap packages must all share one version line.
+
+| Package                                                                                                              | Version      | Why                                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@tiptap/core`, `@tiptap/pm`, `@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/extensions`, `@tiptap/extension-list` | 3.32.0       | Editor. `@tiptap/react` peer is `react ^17‖^18‖^19`. `@tiptap/extensions` provides Placeholder and TrailingNode. `@tiptap/extension-list` provides TaskList and TaskItem. |
+| `@tiptap/extension-mention`, `@tiptap/suggestion`                                                                    | 3.32.0       | Mentions. The suggestion peer `@floating-ui/dom ^1` is already installed at 1.8.0 through Base UI; confirm with `npm ls @floating-ui/dom`.                                |
+| `@tiptap/extension-image`                                                                                            | 3.32.0       | Extended for the `md` and `html` image forms.                                                                                                                             |
+| `@tiptap/extension-code-block-lowlight`                                                                              | 3.32.0       | Highlighted code blocks. Its peers are `lowlight ^2‖^3` and `highlight.js ^11`.                                                                                           |
+| `lowlight`                                                                                                           | 3.3.0        |                                                                                                                                                                           |
+| `highlight.js`                                                                                                       | 11.11.1      | lowlight 3.3.0 requires `~11.11.0`, so the latest (11.12.0) would install twice.                                                                                          |
+| `emoji-mart`                                                                                                         | 5.6.0        | Picker, mounted as the plain web component.                                                                                                                               |
+| `@emoji-mart/data`                                                                                                   | 1.2.1        | `sets/15/twitter.json` and `i18n/{pt,es}.json`, loaded by dynamic import.                                                                                                 |
+| `remark-parse` 11.0.0, `remark-rehype` 11.1.2, `unified` 11.0.5                                                      | as installed | Already present through react-markdown. Made direct dependencies because the codec imports them.                                                                          |
+
+**Do not add:**
+
+- **`@emoji-mart/react`:** its peer is `react ^16.8‖^17‖^18`, so npm's peer check fails next to React 19. It is about 30 lines anyway; we mount `new Picker()` in a ref.
+- **`@tiptap/markdown`** (section 2).
+- **`tiptap-markdown`:** it uses markdown-it and prosemirror-markdown, so it has the same parser mismatch and its own escaping.
+- **`@tiptap/extension-character-count`:** it counts editor text, not the stored text.
+- **`@tiptap/extension-table`:** deferred (phase 5 decision).
+
+**Remove in phase 6:** all seven `@codemirror/*` packages and `@lezer/highlight`. Keep react-markdown, remark-* and rehype-*: the renderer stays.
+
+**Measured sizes (minified + gzip):**
+
+- Editor core: `@tiptap/core` 39 KB, prosemirror-view 31 KB, model 14 KB, transform 10 KB, state 4 KB, `@tiptap/react` 7 KB. With the extensions, expect about 130 KB.
+- Highlighting: highlight.js core 8.5 KB plus about 1–4 KB per language.
+- Emoji picker: emoji-mart about 35 KB; twitter data 93 KB; the generated Twemoji sheet about 1–2 MB.
+- All of this loads lazily (section 8).
+
+## 2. Storage decision: keep Markdown, with our own codec
+
+### Why not `@tiptap/markdown` 3.32.0
+
+I read its source:
+
+- It parses with marked 17, while the page parses with micromark/remark. Spoilers, code and HTML edge cases would read differently in the editor than on the page.
+- `MarkdownManager.encodeTextForMarkdown` always encodes `& < >` as entities and backslash-escapes ``\ ` * _ [ ] ~`` in every text node. These are private methods, so this cannot be configured.
+  - Saving `Tom & Jerry` would store `Tom &amp; Jerry`, and `snake_case` would store `snake\_case`. API readers, `reviewPlainText`, OG images and `entry/[id]/page.tsx:61` would then show entities and backslashes, and every limit would shrink.
+- `HardBreak` serializes as `"  \n"`, and consecutive empty paragraphs serialize as `&nbsp;`.
+- Inline HTML goes through `generateJSON`, which needs `window.DOMParser`. On the server, and so in Node unit tests, it falls back to literal text.
+- Mention's default Markdown form is `[@ id="…" label="…"]`.
+
+### Why not TipTap JSON storage
+
+It would need a migration of every column, an API break, and a rewrite of excerpts, OG text, search and the renderer. It gains nothing the codec does not.
+
+### Codec (`src/shared/text/markdown/codec/`, pure TypeScript, runs in Node)
+
+**Parsing:**
+
+1. **Split into blocks.** remark-parse reads the original source with the dialect's settings, which gives top-level block ranges with offsets.
+2. **Merge ranges that belong together:**
+   - a wrapper HTML block (`<center|details|pt|en|es|dark|light|desktop|mobile>`) with its matching close, found with a stack;
+   - all blocks that one `spoilerRanges()` match crosses;
+   - container directives arrive whole.
+   - If the text has reference definitions, blocks that use or define references become source atoms.
+3. **Convert each merged range through the renderer's own steps:** `processContent`, remark plugins, remark-rehype, `rehypeSpoilerMarks` and `rehype-raw`. These steps are extracted from `markdown-content.tsx` in phase 0 so both sides share them. The result is mapped from hast to ProseMirror JSON:
+   - spoiler → mark, with a `group` attribute;
+   - mention → inline atom;
+   - `game-card` / `game-grid` → inline atom keeping the raw shortcode;
+   - `img` / `spoilerimg` → nodes keeping their written form;
+   - `alert-box` → callout;
+   - wrappers → `region`.
+4. **Anything outside the dialect becomes a `sourceBlock` or `sourceInline` atom holding the exact source.** A hast subtree also becomes a source atom if the dialect's `rehype-sanitize` schema would change it. The mapper therefore never trusts attributes that the page itself would drop.
+5. **Blank lines:** a separator of n newlines becomes n−2 empty paragraphs, which matches the renderer's `<br />` spacers.
+
+**Serializing:** our own writer from the editor document to a string.
+
+- **(a) Untouched document:** if the document never changed, the form keeps the original string.
+- **(b) Untouched blocks:** each top-level block carries `srcId`, a global attribute with `rendered:false` and `keepOnSplit:false`. If a block's JSON (without ids) still equals its parsed JSON, its original slice is written byte for byte. The original separator is reused when the neighbours are also reused and were next to each other.
+- **(c) Edited blocks are written fresh,** with text unescaped. The block is then parsed again; text nodes that now parse differently get full backslash escaping. That is always valid in CommonMark.
+- **(d) Whole-document check before saving:** `parse(out)` must equal the document, ignoring ids.
+  - If it does not, write every block fresh. Adjacent lists alternate `-` and `*` so they do not merge.
+  - If that also fails, block the save with a message and report the block types (never the content) through `client-error-reporter`.
+- **Speed while typing:** a `WeakMap` cache keyed by node keeps typing cost proportional to the changed blocks, which matters for the counter and the preview.
+
+### Round trip per tag
+
+| Stored                                                                 | Node                                               | Written back fresh                                                                                                           |
+| ---------------------------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `\|\|x\|\|` inline, also across `\n`                                   | `spoiler` mark, with `group`                       | `\|\|…\|\|` around the marked range                                                                                          |
+| `\|\|Plot:\n- Aerith dies\|\|` (across blocks)                         | marks with one shared `group` on each block        | one span when the marked text is contiguous across blocks; otherwise one pair per block (still covered, revealed separately) |
+| `@ana`                                                                 | `mention` {username, id?}                          | `@ana`; a space is added if a word character follows                                                                         |
+| `!game(s)`, `!game:mini(s)`, `!game:grid(a, b+)`, `!game:grid-auto(…)` | `gameEmbed` inline atom {kind, slugsRaw}           | the exact shortcode                                                                                                          |
+| `![a](u)` or `<img src alt width>`                                     | `image` {form:`md\|html`, src, alt, width, height} | the same form; attributes in canonical order                                                                                 |
+| `<spoilerimg … />`                                                     | `spoilerImage` inline atom                         | `<spoilerimg src="" alt=""[ width][ height] />`                                                                              |
+| `:::type…:::` / `::type`                                               | `callout` {type, form}                             | the same form                                                                                                                |
+| `<details><summary>`                                                   | `details` (summary inline, body blocks)            | `<details>\n<summary>…</summary>\n\n…\n\n</details>`                                                                         |
+| `<center>` and the other wrappers                                      | `region` {tag}                                     | `<tag>\n\n…\n\n</tag>`                                                                                                       |
+| hard break                                                             | `hardBreak`                                        | `\n` (remark-breaks)                                                                                                         |
+| tables, raw HTML, footnotes, inline `<pt>`                             | `sourceBlock` / `sourceInline`                     | the exact source                                                                                                             |
+| `- [ ]`, fences, `#`, `>`, `---`, emphasis, links                      | StarterKit nodes and TaskItem                      | CommonMark: `-`, `*x*`, `**x**`, a fence longer than any backtick run inside                                                 |
+
+**Source atom contract:**
+
+- Selectable and deletable like any atom.
+- Shown as text only, never as HTML.
+- "Editar código" opens a textarea. The edited source is parsed again: if it now fits supported nodes, the atom is replaced by them; otherwise it stays an atom.
+- On copy, plain text is the source. A duplicated atom is still a correct way to write the same content.
+
+### Tests (`tests/unit/shared/text/markdown/`)
+
+1. **Lossless:** `serialize(parse(x)) === x` for every corpus string. The corpus is every input in `review-markdown.test.mts`, `spoiler-pattern.test.mts`, `review-excerpt*.test.mts`, `comment-spoiler.test.mts`, `markdown-lists.test.mts`, the `giveShowcase` seed and the `profile-showcase.spec.ts` strings, plus one long showcase using every tag.
+2. **Edit-equivalence:** with block reuse switched off, `y = serialize(parse(x))` must satisfy:
+   - `renderToStaticMarkup(MarkdownContent y) ≡ … x`, with group numbers normalised;
+   - `parse(y) ≡ parse(x)`;
+   - `serialize(parse(y)) === y`.
+3. **Spoiler safety:** the text covered in render(y) includes everything covered in render(x).
+4. Every parsed document passes `Node.fromJSON(getSchema(extensionsFor(dialect)), json).check()`.
+5. **Dialect guard:** for each dialect, constructs outside it become source atoms and come back byte for byte.
+6. **Fuzz:** 10k random documents built from schema operations pass the whole-document check.
+7. **Data check:** `scripts/maintenance/check-rich-text-roundtrip.mts` runs (1) and (2) over every stored text in a local restore made with `db:portable:export`/`restore`. It never touches production.
+
+## 3. The two editors
+
+### Layout
+
+- **`src/shared/text/markdown/`** (pure code):
+  - `dialects.ts` (below);
+  - `pipeline.ts`, extracted from `markdown-content.tsx`: `processContent`, `remarkBlockDirectives`, `remarkAlert` and the sanitize schemas;
+  - `spoiler-syntax.ts`, moved from `components/shared/markdown`;
+  - `mentions.ts`: one pattern and `extractMentions`;
+  - `highlight.ts`: lowlight with about 15 chosen languages, shared by the editor and the display;
+  - `plain-text.ts`: `markdownPlainText(text, dialect)` for OG, metadata and `alt`;
+  - `codec/`.
+- **`src/components/shared/rich-text/`:**
+  - `extensions/`: spoiler mark plus a `||x||` input rule, mention, game embed node view, image, spoiler image, callout, details, region, source atoms, Twemoji decorations, code block, compact keymap;
+  - `extensions-for.ts`;
+  - `full-editor.tsx` and `lazy-full-editor.tsx` (the skeleton moves here from `lazy-markdown-editor.tsx`);
+  - `compact-field.tsx` (shell) and `compact-editor.tsx` (the lazy chunk);
+  - `mention-suggestions.tsx`, `emoji-button.tsx`, `emoji-picker.tsx` (lazy);
+  - `styles/`.
+- **`src/components/shared/markdown/rich-text.tsx`:** the compact renderer.
+
+### Dialects
+
+`dialects.ts` is one config read by the editor, codec, renderer and server limits. For each dialect it sets marks, blocks, inline nodes, disabled micromark constructs, `multiline`, the Enter policy, the limit and how it is counted.
+
+| Dialect          | Allowed                                                                                                                                              | Limit and counting                           |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `review`         | heading, bold, italic, strike, link, quote, inline code and code block, bullet and numbered lists, mention, spoiler, image, spoiler image (no width) | 5000, `.length`                              |
+| `showcase`       | everything above plus checklist, width/height, YouTube links, games, callout, details, regions, hr, tables (as source blocks)                        | settings 10000 / studio 4000                 |
+| `comment`        | bold, italic, inline code, code block (highlighted), bullet and numbered lists, spoiler, mention, emoji                                              | 500 code points after `normalizeCommentBody` |
+| `caption`        | the comment set without spoiler                                                                                                                      | the field's current limit                    |
+| `note` (journal) | the comment set; older constructs are kept as source atoms; display stays on the review renderer                                                     | 1000 / 5000                                  |
+| `bio`            | bold, italic, mention, emoji; multi-line                                                                                                             | 500                                          |
+| `thought`        | bold, italic, mention, emoji; single line (Enter submits the form, pasted line breaks become spaces)                                                 | 100                                          |
+
+**Where each field goes:**
+
+- **`caption`:** shot and clip descriptions, list descriptions, list item notes, award rules and category descriptions, review aspect notes.
+- **Single-line plain inputs with only the emoji button:** review title, studio caption, heading and title, list name. Mentions stay out of titles; flag this for the owner.
+- **Untouched (out of scope):** copy note, minerals, journey difficulty and progress, developer and arcade texts, staff and contact text.
+
+### Full editor (`FullEditor`)
+
+**Props:** `value`, `onChange`, `name`, `dialect`, `maxLength`, `lang`, `labelledBy`, `placeholder`. A hidden `<input name>` is kept, as in `markdown-editor.tsx:804`.
+
+**Behaviour:**
+
+- **Toolbar** per dialect, with the same groups, labels and the "+" menu as today. Every tool is a TipTap command (toggle bold, wrap in spoiler, insert game embed with a game search popover, …), not inserted text.
+- **Shortcuts:** Ctrl+B/I/K/E, Ctrl+Shift+X/L/O/C. Underline is switched off in StarterKit because Markdown has no underline.
+- **Tabs:** Write, Preview, Side by side.
+  - The preview is `MarkdownContent` on the serialized string, through `useDeferredValue`.
+  - Side by side works in full screen at 1024px or wider, and also whenever the editor's own width is at least 960px (ResizeObserver). The draggable 20–80% split stays.
+- **Full screen** keeps the `fullScreenHost` + `createPortal` approach in `full-editor.tsx`. The popup-layers test is updated to this path.
+- **Counter and limit:** the counter and bar show the serialized length. A transaction filter refuses edits and pastes that would pass the limit, with a short notice.
+- **Placeholder:** `@tiptap/extensions` Placeholder.
+- **Paste:**
+  - HTML is parsed through the schema, so unknown markup is dropped; images are kept only if they are `https` and the dialect allows them.
+  - `text/plain` and anything that looks like Markdown goes through the codec.
+- **Showcase line numbers:** dropped, since they make no sense in WYSIWYG.
+- **Loading:** `immediatelyRender:false` and `next/dynamic` with `ssr:false`.
+
+### Compact field (`CompactField`)
+
+**The shell:**
+
+- The server renders a real `<textarea>`, styled like today's, with `name`, the placeholder and the counter. It works without JS, and the autosize manager keeps working.
+- After idle time or when it scrolls into view, the TipTap chunk loads. The shell is then swapped for the editor, with the value and caret carried over. If the textarea has focus at that moment, the swap waits until it loses focus.
+- A hidden input keeps `name` for `FormData`: settings reads `bio` and `thought` at `profile-settings-panel.tsx:325-326`.
+- The editable region has `role=textbox`, `aria-multiline` and a label. The emoji button sits beside it.
+
+**Formatting while typing:**
+
+- Discord-like live formatting comes from StarterKit input rules, limited to the dialect's schema. In `comment`, `# ` stays text.
+- Fenced code is highlighted with CodeBlockLowlight (`exitOnTripleEnter`).
+
+**Enter (policy in the dialect config):**
+
+- Shift+Enter adds a line break, written as `\n`.
+- Inside lists and code blocks, Enter continues the list or code.
+- **Comments, proposed default:** on a fine pointer, Enter sends; on touch devices, Enter adds a line break and the send button sends. Mod+Enter always sends.
+- Enter never sends while composing (`isComposing` or `keyCode 229`, the pattern in `settings-parts.tsx`) or while the suggestion list is open.
+- **The owner must confirm the comment policy,** because today Enter adds a line break.
+
+## 4. Emoji
+
+- **Button and popover:** `EmojiButton` opens the shared `Popover` (`components/ui/popover.tsx`, Base UI, layer 1000). Inside, a lazy `EmojiPicker` mounts `new Picker({...})` into a ref.
+- **Data:**
+  - `data: () => import("@emoji-mart/data/sets/15/twitter.json")`: Next emits it as our own `/_next/static` chunk (93 KB gzip, cached for good). There is no CDN and no `connect-src` change.
+  - `i18n: import(\`@emoji-mart/data/i18n/${pt|es}.json\`)`; English is built in. Locale mapping: pt-BR → `pt`, en → `en`, es → `es`.
+- **Twemoji:**
+  - `set: "twitter"`; `getSpritesheetURL` points to `/emoji/twemoji-17-{32|64}.webp` (chosen by `devicePixelRatio`); `getImageURL` returns our Twemoji SVG, using `iconId(native)` from `emoji-match.ts`.
+  - The sheet is built once by `scripts/maintenance/build-emoji-sheet.mjs` with sharp. It places jdecked Twemoji 17.0.3 images on emoji-mart's 61×61 grid using each skin's `x,y`, in cells of s+2 px. This matches emoji-mart's percentage background math (`module.js:1256-1257`). The script fails if any data-15 emoji has no Twemoji asset. The output is committed.
+  - **Cost:** about 1–2 MB, loaded only when the picker opens. It replaces emoji-datasource-twitter 15.0.1 art, which does not match the site's v17 art.
+  - The Twemoji SVGs themselves already come from jsDelivr site-wide. Self-hosting all of Twemoji is a separate decision.
+- **Theme:**
+  - `theme` is `dark` for `gray|dark|onyx` and `light` otherwise, read from `documentElement.dataset.theme`. It updates on `uloggd:theme-change`.
+  - The `em-emoji-picker` CSS variables (`--rgb-background`, `--rgb-accent`, `--rgb-color`, `--font-family`, `--border-radius`) are computed from our tokens.
+- **Inserting:**
+  - A native emoji is inserted as Unicode. Display draws it as Twemoji through `rehypeEmoji` / `withEmoji`.
+  - In the editor, an inline decoration plugin runs `findEmoji` on changed text. The glyph is made transparent and the Twemoji image drawn behind it, so caret and IME behaviour stay intact. `twemoji-manager` already skips `[contenteditable]`.
+- **Shortcodes (optional):** `:smi` suggestions through emoji-mart's `SearchIndex`, as a second Suggestion with the `:` trigger.
+- **Custom emoji later:**
+  - Reserve the stored form `<:name:id>`. Today's renderer shows it as text, because `<:` is neither HTML nor an autolink.
+  - The picker's `custom` categories and the `onEmojiSelect` branch (`src` means custom) feed a future `customEmoji` inline node.
+
+## 5. Mentions
+
+- **Suggestion source:**
+  - Today: `/api/igdb/search` (`route.ts:61-105`). It also searches games on every keystroke, returns 4 people and does not filter suspended accounts.
+  - New: an internal `GET /api/people/suggest?q=`. It matches the username prefix, then the display name; people the viewer follows come first; it excludes `hidden_suspended_profiles()` and blocks; returns 8; sends `Cache-Control: private`. It is not part of the public API.
+  - Client: `debounce: 150`, `minQueryLength: 1`; the response keeps `id, username, displayName, avatarUrl, verified`.
+- **One grammar** in `shared/text/markdown/mentions.ts`:
+  - `(?<![\w@/.])@([a-z0-9](?:[a-z0-9]|_(?!_)){1,30}[a-z0-9])(?!\w)`, case-insensitive, lower-cased for the link.
+  - It is used by the renderer, `MentionText`/`RichText`, editor decorations and the server.
+  - This fixes `ana@example.com` being turned into a mention, and usernames of 25–32 characters being linked only in part. Add tests.
+- **Stored form:** `@username`, which is what the renderer reads.
+  - It survives a rename only through the 30-day alias.
+  - **What durability would take (phase 7):** a mention index table `content_mentions(source_kind, source_id, field, written_username, profile_id)`, written on every save path. For each name in the text, keep the earlier `profile_id` for that source; otherwise resolve it now. On display, a server-resolved map from written name to current username is passed to `MarkdownContent`/`RichText`.
+  - This needs no change to stored text or limits, and it also enables mention notifications. Its risk is that every save path must fill the index, including API saves, edits and deletes; DB tests should pin that.
+- **Interface:**
+  - The `@tiptap/suggestion` `render()` callbacks update a small store. A Base UI `Popover.Positioner` uses `anchor={{getBoundingClientRect: props.clientRect}}` (virtual anchors are accepted per `useAnchorPositioning.d.ts:75`), with `modal={false}` and `initialFocus={false}`.
+  - There is no `props.mount`, `ReactRenderer` or `createPortal`, so the list nests inside the dialog's Base UI portal.
+- **Keyboard and screen readers:**
+  - ↑/↓, Home/End, Enter or Tab to choose, Escape to dismiss (it stays dismissed for that `@` unless reset).
+  - The editable gets `aria-expanded`, `aria-controls`, `aria-autocomplete="list"` and `aria-activedescendant`; options are `role=option` with `aria-selected`; a polite live region announces the count.
+  - The mention node is an atom drawn as `.md-mention`. Backspace turns it back into editable text (`deleteTriggerWithBackspace`).
+
+## 6. Rendering the compact surfaces
+
+**`RichText({text, dialect, lang})`** has no `"use client"`, so it works in server components:
+
+- **Before parsing:** `shieldCode`; author `<` outside code becomes `&lt;` (so author HTML shows as text); `coverSpoilers` only if the dialect allows spoilers.
+- **remark:** remark-parse with the dialect's constructs disabled through `micromarkExtensions.push({disable:{null:[…]}})`, the technique `remarkBlockDirectives` already uses. Disabled: `headingAtx`, `setextUnderline`, `blockQuote`, `thematicBreak`, `htmlFlow`, `htmlText`, `labelStartImage`, `labelStartLink`, `autolink`, `definition`, `codeIndented`; no GFM. Then remark-breaks, a spacer transform (3+ newlines, done on the syntax tree, not raw HTML), and a mention plugin on text nodes.
+- **rehype:** remark-rehype, `rehypeSpoilerMarks`, raw nodes dropped, `rehype-sanitize` with a compact schema (`p br strong em code pre ul ol li spoiler mention`), `rehypeEmoji`.
+- **Components:** `.user-mention` links, `SpoilerMark`, and a `CodeBlock` client component. It renders plain monospace on the server and loads `highlight.ts` on the client only when a code block is present. `MarkdownContent` reuses it, an optional bonus.
+- **The "never more" test matrix:** for each dialect, inputs such as `# h`, `> q`, `![i](https://x)`, `[l](https://x)`, a table, `<b>x</b>`, `---`, a setext heading and four-space indents must come back as literal text, and `||x||` must stay covered.
+
+**Plain-text consumers move to `markdownPlainText`:** OG images (bio at `u/[username]/opengraph-image.tsx:84`, lists, awards, notes), metadata, image `alt` from shot descriptions, and `title` tooltips.
+
+**Old plain-text rows (gate before phases 2 and 3):**
+
+- Old comments, bios and descriptions were plain text. Read as Markdown, `*x*`, backticks, `_x_` and `- ` or `1. ` lines change how they look.
+- `scripts/maintenance/audit-rich-text.mts` renders each row both ways on a local restore and counts rows whose structure changes, per table.
+- If the change is under about 0.5% of rows (the owner sets the threshold), accept it. Otherwise add a `*_format` column (`plain|markdown`, existing rows set to `plain`) through the db-migration skill. A `plain` row renders through `MentionText`; when edited, it is escaped once and becomes `markdown`.
+- Update the API docs: `api-reference.ts`, `content/docs/resources/*` in three languages, using the api-endpoint skill.
+
+## 7. Rollout (sizes in engineer-days; each phase can ship alone)
+
+| Phase                                    | Contents                                                                                                                                                                                                                                                           | Acceptance and tests                                                                                                                                                                                                                                | Size  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| **0. Groundwork** (nothing visible)      | Extract `pipeline.ts`, move `spoiler-syntax.ts`, one mention grammar, `/api/people/suggest`, collect the corpus, the audit script                                                                                                                                  | Renderer output identical on all current tests except the new mention-boundary cases; route tests                                                                                                                                                   | 3     |
+| **1. Foundation** (no surface)           | Packages; codec for all dialects; TipTap extensions; `FullEditor`, `CompactField`, emoji popover and sheet script, mention list, Twemoji decorations; a page gated by `E2E_ENABLED`                                                                                | Codec tests 1–6 from section 2; schema checks; whole-document check; e2e on the gated page (shortcuts, mention keyboard, emoji insert, paste, counter, full screen layering, axe); budget: no First Load JS growth on routes without fields         | 10–12 |
+| **2. Comments**                          | `RichText` replaces `MentionText` at `comment-parts.tsx:246`; `CompactField` in `CommunityTextArea` and `CommentInlineForm`; Enter policy; API docs                                                                                                                | Audit gate passed; `comment-spoiler.test.mts` ported to `RichText`; code-point limits match the database; XSS cases; e2e (`signed-in-flows:52`, `context-menu:594`, `awards:308`) move to a `fillRichText` helper                                   | 5–6   |
+| **3. Bio, thought, descriptions, notes** | bio and thought (hidden inputs, OG plain text); shot and clip descriptions (`alt`); aspect notes; lists, items, awards; journal notes and session notes (`note` dialect, display unchanged); emoji button on single-line fields                                    | `control-feedback.spec:108`, `gallery-upload.spec:350`, `playlog.spec:77` updated; `profile-limits.test` unchanged and passing; theme and three-language checks                                                                                     | 6–8   |
+| **4. Reviews full editor**               | `FullEditor` (review dialect) in `review-studio-form.tsx:473`; local draft; preview; full screen                                                                                                                                                                   | e2e `signed-in-flows:217-325` checks for `h2` in `.ProseMirror` instead of `.cm-content` with `##`; `popup-layers.test` path; `markdown-editor-loading.test` → `lazy-full-editor`; excerpt and spoiler tests unchanged; reviews pass the data check | 5–7   |
+| **5. Showcase full editor**              | Showcase node views: game embeds with search, callout, details, regions with language/theme/device badges, sized and spoiler images, YouTube badge, checklist, tables as source blocks (or extension-table, owner's call); the "+" menu; studio text block (4,000) | `profile-showcase.spec` (carousel, a multi-line spoiler with no `li`); the `giveShowcase` corpus byte-identical; the data check over every stored showcase                                                                                          | 8–10  |
+| **6. Remove CodeMirror**                 | Delete `markdown-editor.tsx` and `lazy-markdown-editor.tsx`, the packages, `.cm-editor` in `twemoji-manager`; `control-border-contrast.test:935` moves to `.ProseMirror-focused`; docs `frontend-styling.md:1264`; the `ui-stability` fixture                      | Full unit, e2e and build pass; build output shows the CodeMirror chunks are gone                                                                                                                                                                    | 1–2   |
+| **7. Durable mentions** (optional)       | `content_mentions` migration, every save path, display resolver, API docs                                                                                                                                                                                          | DB policy tests; a rename followed by someone else registering the old name keeps the link on the original person                                                                                                                                   | 4–6   |
+
+**Total:** about 42–54 days (phase 7 included).
+
+## 8. Risks and mitigations
+
+- **Bundle and load time:**
+  - All editor code is in lazy chunks; the compact shell is a server-rendered textarea, preloaded on idle or when visible.
+  - Emoji-mart, its data and the sheet load only when the picker opens.
+  - lowlight loads only when a code block is present.
+  - Set a budget per route and compare the build's `.next/static/chunks` against the base.
+  - Risk: the first focus can come before the chunk arrives. The textarea simply keeps working until then.
+- **IME, Android and mobile keyboards:**
+  - ProseMirror composition can be broken by input rules, the suggestion list, Enter (`keyCode 229`) and autocorrect running across atoms.
+  - Never act on Enter while composing; keep Twemoji as decorations, not node views; put spaces around mention atoms.
+  - Manual device checklist for each surface phase: Android Chrome with Gboard and Samsung Keyboard, Samsung Internet, iOS Safari including dictation. If decorations break composition, turn them off on Android.
+- **Accessibility:**
+  - The toolbar uses `role=toolbar` with roving tabindex, `aria-pressed` and labels in three languages.
+  - The editable is labelled by `labelledBy` and described by the counter and errors.
+  - The mention list follows section 5. Focus returns correctly after full screen and after the picker.
+  - The emoji-mart shadow DOM needs keyboard and NVDA checks; it is replaceable behind `emoji-picker.tsx`.
+- **Paste from Word or HTML:** only schema nodes survive; `mso` styles, `<font>` and data/`http` images are dropped; Markdown text goes through the codec; oversized pastes are refused with a notice.
+- **XSS:**
+  - Node views never use `innerHTML`; source atoms are text.
+  - Link `isAllowedUri` allows only http, https and mailto; images must be https.
+  - The mapper checks against the dialect's sanitize schema.
+  - The display sanitizer remains the security boundary. The codec is not one.
+  - The compact renderer has no `rehype-raw`.
+- **SSR and hydration:** `immediatelyRender:false` plus `ssr:false`; `RichText` uses no hooks and runs deterministically on the server.
+- **Silent text changes:** rules (a) to (d) in section 2, the CI corpus, fuzzing, and the data check on a local restore before phases 4 and 5. Limits are counted on the serialized text, so any added escaping shows in the counter.
+- **Spoilers:** the coverage-includes test and the existing excerpt-parity tests stay green in every phase.
+- **Dependency health:**
+  - emoji-mart's last release was 5.6.0 (2024-04-25) and its data stops at Emoji 15. That is acceptable, and the picker can be replaced in one file.
+  - TipTap's own Markdown extension warns it is an early release; that does not affect us, since we do not use it.
+- **Product changes the owner should confirm:**
+  - The comment Enter policy.
+  - The audit threshold, or the format column.
+  - Single Enter in the full editor now starts a new paragraph (more space than CodeMirror's `\n`); Shift+Enter gives a line break.
+  - Showcase line numbers go away.
+
+## 9. Second opinion (Codex, gpt-6-luna, read-only, draft on stdin)
+
+**Kept:**
+
+- It agreed with keeping Markdown and with not using `@tiptap/markdown`.
+- **Slicing caveat:** a block processed alone can read differently from the whole document. Hence the merge rules (wrappers, cross-block spoilers, references) and the whole-document check.
+- **Source atoms:** they need an explicit editing contract, now defined in section 2.
+- **Matching unedited blocks by content alone is ambiguous** when blocks repeat or are reordered. It became a stable `srcId` with adjacency checks, a document-level check and a defined fallback.
+- **Cross-block spoilers** are now group marks instead of literal text with a highlight.
+- **The plain-text gate** for old comments and other fields (the audit, or a format column).
+- **The mapper must not get around the sanitizer;** the codec is not a security boundary.
+- **The acceptance list:** undo across atoms, the textarea-to-editor handover keeping focus and form submission, and filling the mention index on every save path.
+
+**Dropped:** nothing substantive. Its "keep the full original as a fallback" point became "write all blocks fresh, else block the save", because an edited document cannot fall back to the old text.
+
+### Critical files for implementation
+
+- C:/Users/UeKei/Desktop/uloggd/src/components/shared/markdown/markdown-content.tsx
+- C:/Users/UeKei/Desktop/uloggd/src/components/shared/markdown/spoiler-syntax.ts
+- C:/Users/UeKei/Desktop/uloggd/src/components/shared/markdown/markdown-editor.tsx
+- C:/Users/UeKei/Desktop/uloggd/src/features/comments/components/comment-parts.tsx
+- C:/Users/UeKei/Desktop/uloggd/tests/unit/shared/ui/popup-layers.test.mts
