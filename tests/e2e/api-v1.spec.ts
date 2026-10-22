@@ -17,6 +17,7 @@ import {
   signIn,
   type TestAccount,
 } from "./fixtures/account";
+import { forgetContactMessage } from "./fixtures/contact";
 
 /**
  * The public API answering real requests.
@@ -948,6 +949,107 @@ test.describe("api v1", () => {
       (one) => one.played_on,
     );
     expect(days).toEqual(["2026-09-03"]);
+  });
+
+  test("a session is never dated before its game came out", async ({
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await account("apirelease");
+    const stranger = await account("apireleaseb");
+    const key = await issueApiKey(owner, ["journal.read", "journal.write"]);
+    const theirs = await issueApiKey(stranger, ["journal.write"]);
+    // E2E Game 61 came out on 2025-06-15 (src/integrations/igdb/igdb-e2e.ts),
+    // so the first day a session of it may have is the 14th, a day of grace
+    // for the time zones east of UTC.
+    const game = { igdb_id: 900_061, game_slug: "e2e-game-61" };
+    const refusal = {
+      code: "invalid_request",
+      message:
+        "A session cannot be dated before the game came out (2025-06-15).",
+      reason: "before_release",
+      release_date: "2025-06-15",
+    };
+
+    const early = await request.post("/api/v1/journal/entries", {
+      headers: bearer(key.token),
+      data: { ...game, played_on: "2025-06-13" },
+    });
+    expect(early.status(), await early.text()).toBe(400);
+    expect((await early.json()).error).toEqual({
+      ...refusal,
+      field: "played_on",
+    });
+
+    const grace = await request.post("/api/v1/journal/entries", {
+      headers: bearer(key.token),
+      data: { ...game, played_on: "2025-06-14", minutes: 30 },
+    });
+    expect(grace.status(), await grace.text()).toBe(201);
+    const entry = (await grace.json()).data;
+
+    const moved = await request.patch(`/api/v1/journal/entries/${entry.id}`, {
+      headers: bearer(key.token),
+      data: { played_on: "2025-06-01" },
+    });
+    expect(moved.status(), await moved.text()).toBe(400);
+    expect((await moved.json()).error).toEqual({
+      ...refusal,
+      field: "played_on",
+    });
+
+    // The refused move was rolled back, and a change that leaves the dates
+    // alone goes through.
+    const timed = await request.patch(`/api/v1/journal/entries/${entry.id}`, {
+      headers: bearer(key.token),
+      data: { minutes: 60 },
+    });
+    expect(timed.status(), await timed.text()).toBe(200);
+    const kept = (await timed.json()).data;
+    expect(kept.played_on).toBe("2025-06-14");
+    expect(kept.minutes).toBe(60);
+
+    // Somebody else's public session is not theirs to move, and the answer is
+    // the one it always was: not found, without the game's release.
+    const foreign = await request.patch(`/api/v1/journal/entries/${entry.id}`, {
+      headers: bearer(theirs.token),
+      data: { played_on: "2025-06-01" },
+    });
+    expect(foreign.status(), await foreign.text()).toBe(404);
+    expect((await foreign.json()).error.reason).toBeUndefined();
+
+    // A session dated before the rule existed stays, and keeps taking every
+    // edit that leaves its dates as they are, the way the website sends one.
+    await fixtureQuery(
+      owner,
+      `update public.diary_entries set played_on = '2025-06-01'
+        where profile_id = $1 and id = $2`,
+      [owner.id, entry.id],
+    );
+    const noted = await request.patch(`/api/v1/journal/entries/${entry.id}`, {
+      headers: bearer(key.token),
+      data: { played_on: "2025-06-01", ended_on: null, note: "an old one" },
+    });
+    expect(noted.status(), await noted.text()).toBe(200);
+    expect((await noted.json()).data.played_on).toBe("2025-06-01");
+
+    const stroke = await request.put("/api/v1/journal/days", {
+      headers: bearer(key.token),
+      data: { ...game, days: ["2025-06-10"] },
+    });
+    expect(stroke.status(), await stroke.text()).toBe(400);
+    expect((await stroke.json()).error).toEqual({ ...refusal, field: "days" });
+
+    // E2E Game 60 comes out a year from the day the harness started, so the
+    // timer has nothing to time yet.
+    const timer = await request.post("/api/v1/journal/sessions", {
+      headers: bearer(key.token),
+      data: { igdb_id: 900_060, game_slug: "e2e-game-60" },
+    });
+    expect(timer.status(), await timer.text()).toBe(400);
+    const refused = (await timer.json()).error;
+    expect(refused.reason).toBe("before_release");
+    expect(refused.field).toBe("igdb_id");
   });
 
   test("a journey is started, renamed and removed", async ({
@@ -2726,5 +2828,121 @@ test.describe("a feed read by a signed-in viewer", () => {
     expect(anonymous.likes).toBe(1);
     expect(anonymous.likedByViewer).toBe(false);
     expect(anonymous.game?.coverUrl).not.toBe(COVER);
+  });
+});
+
+/**
+ * A message to the team from the contact page: the one write in v1 that
+ * needs no account. Stored as nobody or as the account, refused to a key and
+ * for a field the database will not take, and stopped at the sender's limit,
+ * which the database counts. The test server sends no email.
+ */
+test.describe("a message to the team", () => {
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+
+  test("arrives signed out or in, refuses a key and a bad field, and stops at the sender's limit", async ({
+    browser,
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await createAccount("apicontact");
+    const stored: string[] = [];
+    const context = await browser.newContext();
+    try {
+      // A client address of its own, so earlier runs' messages do not count
+      // against this one.
+      const [a, b, c] = randomBytes(3);
+      const visitor = { "x-forwarded-for": `10.${a}.${b}.${c}` };
+      const message = {
+        subject: "bug",
+        name: " E2E ",
+        email: "e2e@uloggd-e2e.test",
+        message: "The contact form reaches the team.",
+      };
+
+      const sent = await request.post("/api/v1/contact", {
+        headers: visitor,
+        data: message,
+      });
+      expect(sent.status(), await sent.text()).toBe(201);
+      const { id } = (await sent.json()).data as { id: string };
+      stored.push(id);
+      const [row] = await fixtureQuery<Record<string, unknown>>(
+        owner,
+        `select subject, sender_name, sender_email, body, profile_id
+           from public.contact_messages where id = $2 and $1::uuid is not null`,
+        [owner.id, id],
+      );
+      expect(row).toEqual({
+        subject: "bug",
+        sender_name: "E2E",
+        sender_email: "e2e@uloggd-e2e.test",
+        body: "The contact form reaches the team.",
+        profile_id: null,
+      });
+
+      // The database refuses the address, and the answer names it.
+      const badAddress = await request.post("/api/v1/contact", {
+        headers: visitor,
+        data: { ...message, email: "not an address" },
+      });
+      expect(badAddress.status()).toBe(400);
+      expect((await badAddress.json()).error).toMatchObject({
+        code: "invalid_request",
+        reason: "fields_invalid",
+        field: "email",
+      });
+
+      // A key is refused, whatever it holds.
+      const key = await issueApiKey(owner, ["profile.write", "social.write"]);
+      const keyed = await request.post("/api/v1/contact", {
+        headers: { Authorization: `Bearer ${key.token}` },
+        data: message,
+      });
+      expect(keyed.status()).toBe(403);
+      expect((await keyed.json()).error.code).toBe("forbidden");
+
+      // Signed in, the account is the sender, and it may send 3 in 10
+      // minutes.
+      await signIn(context, owner);
+      for (let round = 0; round < 3; round += 1) {
+        const mine = await context.request.post("/api/v1/contact", {
+          data: { ...message, subject: "account" },
+        });
+        expect(mine.status(), await mine.text()).toBe(201);
+        stored.push((await mine.json()).data.id);
+      }
+      const [own] = await fixtureQuery<{ profile_id: string }>(
+        owner,
+        "select profile_id from public.contact_messages where id = $2 and $1::uuid is not null",
+        [owner.id, stored[1]],
+      );
+      expect(own.profile_id).toBe(owner.id);
+      const fourth = await context.request.post("/api/v1/contact", {
+        data: message,
+      });
+      expect(fourth.status()).toBe(429);
+      const limited = (await fourth.json()).error;
+      expect(limited.code).toBe("rate_limited");
+      expect(limited.retry_after).toBeGreaterThan(0);
+      expect(limited.retry_after).toBeLessThanOrEqual(600);
+      // The sender's own limit, not the ceiling shared by everybody signed
+      // out, which would say busy.
+      expect(limited.reason).toBeUndefined();
+    } finally {
+      await context.close();
+      // Each message with its ledger row, matched by the transaction that
+      // wrote both: the signed-out send's row would otherwise count toward
+      // the ceiling for everybody signed out for an hour, and repeated runs
+      // would push contact.spec.ts toward a refusal.
+      for (const id of stored) await forgetContactMessage(id);
+      // Should a send's id never have been read, its row still goes.
+      await fixtureQuery(
+        owner,
+        "delete from private.contact_rate_events where sender_key = 'profile:' || $1::text",
+        [owner.id],
+      );
+      await destroyAccount(owner);
+    }
   });
 });

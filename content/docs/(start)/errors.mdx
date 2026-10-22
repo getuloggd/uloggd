@@ -24,9 +24,10 @@ description: Um formato só, sempre, inclusive no 500.
 Ao lado de `code` e `message`, uma recusa pode trazer:
 
 - `reason`: uma palavra para agir, mais precisa que o `code`, nas recusas do
-  Arcade e em algumas da conta, como `reauthentication_required` e
-  `mfa_required`. Um cliente que encontra uma que não conhece age pelo
-  `code`.
+  Arcade, em algumas da conta, como `reauthentication_required` e
+  `mfa_required`, no diário, como `before_release`, e no contato, como
+  `fields_invalid` e `busy`. Um cliente que encontra uma que não conhece age
+  pelo `code`.
 - `field`: o campo recusado, com `invalid_request`.
 - `detail`: uma causa mais fina, como `too_large` num `media_invalid`.
 - `retry_after`: quantos segundos esperar, com `rate_limited`.
@@ -36,6 +37,8 @@ Ao lado de `code` e `message`, uma recusa pode trazer:
 - `second_factor`: com `reauthentication_required`, nas rotas que aceitam
   um código no lugar de entrar de novo, se um código da verificação em duas
   etapas serve.
+- `release_date`: com `before_release`, o dia em que o jogo saiu
+  (`AAAA-MM-DD`, UTC): uma sessão não pode ter data de antes dele.
 
 As recusas do Arcade, com cada `reason`, estão na
 [tabela de recusas do Arcade](/developers/docs/resources/arcade#refusals).

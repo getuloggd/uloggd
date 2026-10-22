@@ -265,6 +265,34 @@ liked lists and the public gallery used it until their cards could be liked;
 `tests/unit/server/api/browser-cache-routes.test.mts` names the routes allowed
 it.
 
+### The one write from nobody: contact
+
+`POST /api/v1/contact` (October 2026) is the only write in v1 a visitor with
+no account can make: the contact page's message to the team. Because nobody
+may write there, it is the website's form and nothing else. A key is refused
+(`403 forbidden`; an integration has no reason to write to the team in its
+owner's name, and there is no scope for it, as there is none for comments),
+and so is a request a browser says came from another site, which would
+otherwise let any page make its visitors send messages from their own
+addresses (`sameOrigin`, the check the cookie path already makes).
+
+The limits stay in the database, like every other one:
+`public.submit_contact_message` (0137) counts per account, or, signed out,
+per the `client_key` the route hands it, an HMAC (keyed with
+`BETTER_AUTH_SECRET`) of `cf-connecting-ip`, else the first
+`x-forwarded-for`, with an IPv6 address taken by its /64. The database never
+sees the address. Those headers are forgeable by whoever reaches a replica
+around Cloudflare, so the database also keeps a ceiling shared by every
+signed-out sender (`database.md`, Contact messages); when that ceiling is
+what refuses, the 429 carries `reason: "busy"`, so the form says the team
+is receiving many messages rather than blaming the sender, and always offers
+the address to write to. A body declared over 64 KiB is refused before it
+is read (`reason: "too_large"`); a chunked body without a length is still
+read up to the proxy's limit, a known gap for the one write that needs no
+account. The email to the team
+(the contact address, with the visitor as the reply-to) goes after the
+commit and never fails the request; an end-to-end server makes no mailer.
+
 ## Order it was built in
 
 1. **Done.** The table, its policies, the definer lookup, and key management in

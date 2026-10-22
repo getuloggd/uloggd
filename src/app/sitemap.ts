@@ -263,6 +263,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...entry("/search", { changeFrequency: "daily", priority: 0.8 }),
     ...entry("/arcade", { changeFrequency: "daily", priority: 0.6 }),
     ...entry("/about", { changeFrequency: "monthly", priority: 0.5 }),
+    ...entry("/contact", { changeFrequency: "yearly", priority: 0.4 }),
     ...entry("/qirvox", { changeFrequency: "monthly", priority: 0.4 }),
     ...entry("/developers", { changeFrequency: "monthly", priority: 0.5 }),
     ...entry("/developers/docs", { changeFrequency: "monthly", priority: 0.4 }),

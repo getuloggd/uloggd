@@ -5,7 +5,6 @@ import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
 import { CookieSettingsButton } from "@/features/cookies/components/cookie-settings-button";
 import { tri } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-import { getSiteConfig } from "@/shared/constants/site-config";
 import { STATUS_PAGE_URL } from "@/integrations/better-stack/status-page";
 import { Brand } from "./brand";
 import { LocaleSwitcher } from "./locale-switcher";
@@ -81,7 +80,6 @@ export function PlatformFooter({
   lang: Locale;
   dictionary: Dictionary;
 }) {
-  const { contactEmail } = getSiteConfig();
   const year = new Date().getUTCFullYear();
   // Which Square Cloud cluster served this page (written per application by
   // the deploy). Read per request: every route renders dynamically, and one
@@ -121,8 +119,7 @@ export function PlatformFooter({
         },
         {
           label: tri(lang, "Contato", "Contact", "Contacto"),
-          href: `mailto:${contactEmail}`,
-          external: true,
+          href: `/${lang}/contact`,
         },
         {
           label: tri(lang, "Código-fonte", "Source code", "Código fuente"),

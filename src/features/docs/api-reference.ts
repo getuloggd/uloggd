@@ -7,6 +7,13 @@ import {
   CATALOG_SORTS,
 } from "@/features/catalog/catalog-policy";
 import { catalogFilterParameters } from "@/features/catalog/catalog-filter-definitions";
+import {
+  CONTACT_BODY_MAX_BYTES,
+  CONTACT_EMAIL_MAX,
+  CONTACT_MESSAGE_MAX,
+  CONTACT_MESSAGE_MIN,
+  CONTACT_NAME_MAX,
+} from "@/features/contact/contact-message";
 
 /** Order is [pt-BR, en, es], the same as everywhere else here. */
 export type Text = readonly [string, string, string];
@@ -91,6 +98,21 @@ const join = (...parts: Text[]): Text => [
   parts.map((part) => part[0]).join(" "),
   parts.map((part) => part[1]).join(" "),
   parts.map((part) => part[2]).join(" "),
+];
+
+// A session is not dated before its game came out (docs/architecture/
+// playthroughs.md). Said on every route that dates one, naming the field the
+// refusal names there, because a reader lands on one.
+const beforeRelease = (field: Text): Text => [
+  `Uma sessão não pode ser datada antes de o jogo sair: o primeiro dia aceito é a véspera do dia do lançamento em UTC, um dia de folga para os fusos a leste de UTC. Um dia anterior responde 400 invalid_request com reason before_release, field ${field[0]} e release_date, o dia do lançamento em UTC como AAAA-MM-DD. Quando o catálogo não sabe quando o jogo saiu, nada é recusado.`,
+  `A session cannot be dated before its game came out: the first day accepted is the day before the release's UTC day, one day of grace for the time zones east of UTC. An earlier day answers 400 invalid_request with reason before_release, field ${field[1]} and release_date, the release's UTC day as YYYY-MM-DD. When the catalog does not know when the game came out, nothing is refused.`,
+  `Una sesión no puede tener fecha anterior a la salida del juego: el primer día aceptado es la víspera del día del lanzamiento en UTC, un día de margen para los husos al este de UTC. Un día anterior responde 400 invalid_request con reason before_release, field ${field[2]} y release_date, el día del lanzamiento en UTC como AAAA-MM-DD. Cuando el catálogo no sabe cuándo salió el juego, no se rechaza nada.`,
+];
+
+const SESSION_DATE_FIELDS: Text = [
+  "played_on ou ended_on",
+  "played_on or ended_on",
+  "played_on o ended_on",
 ];
 
 // Every Arcade route that reads or changes somebody's games refuses keys in
@@ -1484,11 +1506,14 @@ export const RESOURCES: Resource[] = [
         path: "/api/v1/journal/entries",
         scope: "journal.write",
         bucket: "write",
-        summary: [
-          "Registra uma sessão. Responde 201.",
-          "Log a session. Answers 201.",
-          "Registra una sesión. Responde 201.",
-        ],
+        summary: join(
+          [
+            "Registra uma sessão. Responde 201.",
+            "Log a session. Answers 201.",
+            "Registra una sesión. Responde 201.",
+          ],
+          beforeRelease(SESSION_DATE_FIELDS),
+        ),
         body: [
           { name: "igdb_id", type: "integer", required: true, note: GAME_ID },
           {
@@ -1582,11 +1607,19 @@ export const RESOURCES: Resource[] = [
         path: "/api/v1/journal/entries/{id}",
         scope: "journal.write",
         bucket: "write",
-        summary: [
-          "Altera uma sessão. Aceita os mesmos campos do POST, sem igdb_id nem game_slug, e mais dois que só fazem sentido depois que a sessão existe.",
-          "Change a session. It takes the same fields as the POST, without igdb_id or game_slug, plus two that only make sense once the session exists.",
-          "Cambia una sesión. Acepta los mismos campos que el POST, sin igdb_id ni game_slug, y dos más que solo tienen sentido una vez que la sesión existe.",
-        ],
+        summary: join(
+          [
+            "Altera uma sessão. Aceita os mesmos campos do POST, sem igdb_id nem game_slug, e mais dois que só fazem sentido depois que a sessão existe.",
+            "Change a session. It takes the same fields as the POST, without igdb_id or game_slug, plus two that only make sense once the session exists.",
+            "Cambia una sesión. Acepta los mismos campos que el POST, sin igdb_id ni game_slug, y dos más que solo tienen sentido una vez que la sesión existe.",
+          ],
+          beforeRelease(SESSION_DATE_FIELDS),
+          [
+            "Só as datas que mudam são conferidas: uma sessão que já tinha data anterior ao lançamento continua aceitando mudanças em todo o resto.",
+            "Only the dates that change are checked: a session already dated before the release still takes changes to everything else.",
+            "Solo se comprueban las fechas que cambian: una sesión que ya tenía fecha anterior al lanzamiento sigue aceptando cambios en todo lo demás.",
+          ],
+        ),
         body: [
           {
             name: "sensitive",
@@ -1624,11 +1657,19 @@ export const RESOURCES: Resource[] = [
         path: "/api/v1/journal/days",
         scope: "journal.write",
         bucket: "write",
-        summary: [
-          "Marca vários dias de uma vez como jogados, sem descrever nenhum deles. É o traço no calendário: um dia já coberto por uma sessão é deixado como está, e added conta o que mudou, não o que foi pedido.",
-          "Mark several days at once as played, without describing any of them. It is the stroke across the calendar: a day already covered by a session is left alone, and added counts what changed rather than what was asked for.",
-          "Marca varios días de una vez como jugados, sin describir ninguno. Es el trazo en el calendario: un día ya cubierto por una sesión se deja como está, y added cuenta lo que cambió, no lo que se pidió.",
-        ],
+        summary: join(
+          [
+            "Marca vários dias de uma vez como jogados, sem descrever nenhum deles. É o traço no calendário: um dia já coberto por uma sessão é deixado como está, e added conta o que mudou, não o que foi pedido.",
+            "Mark several days at once as played, without describing any of them. It is the stroke across the calendar: a day already covered by a session is left alone, and added counts what changed rather than what was asked for.",
+            "Marca varios días de una vez como jugados, sin describir ninguno. Es el trazo en el calendario: un día ya cubierto por una sesión se deja como está, y added cuenta lo que cambió, no lo que se pidió.",
+          ],
+          beforeRelease(["days", "days", "days"]),
+          [
+            "Um só dia assim recusa o pedido inteiro.",
+            "A single such day refuses the whole request.",
+            "Un solo día así rechaza toda la petición.",
+          ],
+        ),
         body: [
           { name: "igdb_id", type: "integer", required: true, note: GAME_ID },
           {
@@ -1874,11 +1915,14 @@ export const RESOURCES: Resource[] = [
         path: "/api/v1/journal/sessions",
         scope: "journal.write",
         bucket: "write",
-        summary: [
-          "Abre uma sessão. Uma por conta: responde 409 quando já existe outra aberta. Responde 201.",
-          "Opens a session. One per account: answers 409 when another is already open. Answers 201.",
-          "Abre una sesión. Una por cuenta: responde 409 cuando ya hay otra abierta. Responde 201.",
-        ],
+        summary: join(
+          [
+            "Abre uma sessão. Uma por conta: responde 409 quando já existe outra aberta. Responde 201. A sessão tem a data de hoje em UTC.",
+            "Opens a session. One per account: answers 409 when another is already open. Answers 201. The session is dated today, in UTC.",
+            "Abre una sesión. Una por cuenta: responde 409 cuando ya hay otra abierta. Responde 201. La sesión tiene la fecha de hoy en UTC.",
+          ],
+          beforeRelease(["igdb_id", "igdb_id", "igdb_id"]),
+        ),
         body: [
           { name: "igdb_id", type: "integer", required: true, note: GAME_ID },
           {
@@ -4061,6 +4105,70 @@ curl {{siteUrl}}/api/v1/screenshots \\
         example: `{
   "data": { "on": "review", "id": "...", "liked": true, "like_count": 12 }
 }`,
+      },
+    ],
+  },
+  {
+    slug: "contact",
+    title: ["Contato", "Contact", "Contacto"],
+    blurb: [
+      "Uma mensagem para a equipe, da página de contato. É a única escrita da API que não pede conta: quem não entrou também envia. Por isso é o formulário do site e nada mais: uma chave recebe 403 forbidden, e um navegador que diz vir de outro site também.",
+      "A message to the team, from the contact page. It is the only write in the API that needs no account: somebody who is not signed in can send one too. That is why it is the site's form and nothing else: a key gets 403 forbidden, and so does a browser that says it came from another site.",
+      "Un mensaje para el equipo, desde la página de contacto. Es la única escritura de la API que no pide cuenta: quien no inició sesión también puede enviarlo. Por eso es el formulario del sitio y nada más: una llave recibe 403 forbidden, y un navegador que dice venir de otro sitio también.",
+    ],
+    endpoints: [
+      {
+        method: "POST",
+        path: "/api/v1/contact",
+        scope: null,
+        bucket: "write",
+        summary: [
+          `Guarda a mensagem e a envia por e-mail à equipe, com o endereço de quem escreveu como resposta, e responde 201 com o id. Com sessão, o remetente é a conta; sem sessão, o endereço de onde a mensagem chega. Cada remetente envia até 3 mensagens em 10 minutos e 10 em 24 horas, e quem não entrou, somado, até 30 por hora; além disso, 429 rate_limited com retry_after em segundos. Quando o limite alcançado é o de todos que não entraram, e não o do remetente, a recusa traz também reason busy. Um campo recusado responde 400 invalid_request com reason fields_invalid e field, o nome do campo. Um corpo que se declara maior que ${CONTACT_BODY_MAX_BYTES / 1024} KiB responde 400 invalid_request com reason too_large, sem ser lido. Uma chave recebe 403 forbidden.`,
+          `Stores the message and emails it to the team, with the writer's address as the reply-to, and answers 201 with its id. Signed in, the sender is the account; signed out, the address the message comes from. Each sender may send 3 messages in 10 minutes and 10 in 24 hours, and everybody signed out, together, 30 an hour; past that, 429 rate_limited with retry_after in seconds. When the limit reached is the one for everybody signed out, not the sender's own, the refusal also carries reason busy. A refused field answers 400 invalid_request with reason fields_invalid and field, the field's name. A body that declares more than ${CONTACT_BODY_MAX_BYTES / 1024} KiB answers 400 invalid_request with reason too_large, unread. A key gets 403 forbidden.`,
+          `Guarda el mensaje y lo envía por correo al equipo, con la dirección de quien escribió como respuesta, y responde 201 con el id. Con sesión, el remitente es la cuenta; sin sesión, la dirección desde la que llega el mensaje. Cada remitente envía hasta 3 mensajes en 10 minutos y 10 en 24 horas, y todos los que no iniciaron sesión, sumados, hasta 30 por hora; más allá, 429 rate_limited con retry_after en segundos. Cuando el límite alcanzado es el de todos los que no iniciaron sesión, y no el del remitente, el rechazo trae también reason busy. Un campo rechazado responde 400 invalid_request con reason fields_invalid y field, el nombre del campo. Un cuerpo que declara más de ${CONTACT_BODY_MAX_BYTES / 1024} KiB responde 400 invalid_request con reason too_large, sin leerse. Una llave recibe 403 forbidden.`,
+        ],
+        body: [
+          {
+            name: "subject",
+            type: "string",
+            required: true,
+            note: [
+              "support, bug, suggestion, account, press ou other.",
+              "support, bug, suggestion, account, press or other.",
+              "support, bug, suggestion, account, press u other.",
+            ],
+          },
+          {
+            name: "name",
+            type: "string",
+            note: [
+              `Como chamar quem escreveu. Até ${CONTACT_NAME_MAX} caracteres, em uma linha.`,
+              `What to call the writer. Up to ${CONTACT_NAME_MAX} characters, on one line.`,
+              `Cómo llamar a quien escribió. Hasta ${CONTACT_NAME_MAX} caracteres, en una línea.`,
+            ],
+          },
+          {
+            name: "email",
+            type: "string",
+            required: true,
+            note: [
+              `Para onde a resposta vai. Um endereço de e-mail de até ${CONTACT_EMAIL_MAX} caracteres, com um ponto no domínio.`,
+              `Where the answer goes. An email address of up to ${CONTACT_EMAIL_MAX} characters, with a dot in the domain.`,
+              `Adónde va la respuesta. Una dirección de correo de hasta ${CONTACT_EMAIL_MAX} caracteres, con un punto en el dominio.`,
+            ],
+          },
+          {
+            name: "message",
+            type: "string",
+            required: true,
+            note: [
+              `De ${CONTACT_MESSAGE_MIN} a ${CONTACT_MESSAGE_MAX} caracteres, sem contar os espaços e quebras de linha nas pontas. As quebras de linha no meio ficam.`,
+              `${CONTACT_MESSAGE_MIN} to ${CONTACT_MESSAGE_MAX} characters, not counting the spaces and line breaks at either end. Line breaks in between are kept.`,
+              `De ${CONTACT_MESSAGE_MIN} a ${CONTACT_MESSAGE_MAX} caracteres, sin contar los espacios y saltos de línea en los extremos. Los saltos de línea en medio se mantienen.`,
+            ],
+          },
+        ],
+        example: `{ "data": { "id": "..." } }`,
       },
     ],
   },

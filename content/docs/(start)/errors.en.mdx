@@ -23,10 +23,11 @@ log and is **not** a contract: it can be reworded at any time.
 
 Beside `code` and `message`, a refusal can carry:
 
-- `reason`: a word to act on, finer than the `code`, on Arcade refusals and
-  on some account ones, such as `reauthentication_required` and
-  `mfa_required`. A client that meets one it does not know acts on the
-  `code`.
+- `reason`: a word to act on, finer than the `code`, on Arcade refusals, on
+  some account ones, such as `reauthentication_required` and
+  `mfa_required`, in the journal, such as `before_release`, and on the
+  contact form, such as `fields_invalid` and `busy`. A client that meets one
+  it does not know acts on the `code`.
 - `field`: the field refused, with `invalid_request`.
 - `detail`: a finer cause, such as `too_large` on a `media_invalid`.
 - `retry_after`: how many seconds to wait, with `rate_limited`.
@@ -35,6 +36,8 @@ Beside `code` and `message`, a refusal can carry:
   it live is refused.
 - `second_factor`: with `reauthentication_required`, on the routes that
   take a code instead of a new sign-in, whether a two-factor code would do.
+- `release_date`: with `before_release`, the day the game came out
+  (`YYYY-MM-DD`, UTC): a session cannot be dated before it.
 
 Arcade's refusals, with each `reason`, are in the
 [Arcade refusal table](/developers/docs/resources/arcade#refusals).

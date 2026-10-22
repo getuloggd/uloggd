@@ -286,6 +286,7 @@ test("every entry point that can write runs the guard first", async () => {
     ["playwright.config.ts", "loadTestEnvironment()"],
     ["tests/e2e/fixtures/account.ts", "loadTestEnvironment()"],
     ["tests/e2e/fixtures/arcade.ts", "loadTestEnvironment()"],
+    ["tests/e2e/fixtures/contact.ts", "loadTestEnvironment()"],
     ["tests/db/harness.mts", "loadTestEnvironment({ requireFlag: true })"],
     [
       "tests/helpers/real-redis.mts",

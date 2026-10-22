@@ -1295,6 +1295,36 @@ Every check completed in one database test transaction shares one `now()`,
 so tests that need one check to be the newest move the others back
 (`ageChecks` in `tests/db/arcade-staff-fixtures.mts`).
 
+## Contact messages
+
+`public.contact_messages` (0137) is the first table a visitor with no
+account writes to. Its only writer is
+`public.submit_contact_message(subject, sender_name, sender_email, body,
+client_key)`, granted to `uloggd_anon` and `uloggd_authenticated`; no client
+role and not the backend holds a privilege on the table or on its ledger
+`private.contact_rate_events`, and RLS is on with no policy, so the team
+reads it as the database owner until an inbox gets a moderator-checked
+definer. The sender's account is `current_profile_id()`, never an argument;
+a suspended account may still write, since this is how it reaches the team.
+Deleting an account keeps its messages with `profile_id` null.
+
+Input is trimmed and refused with 22023 `fields_invalid`, DETAIL the API's
+field (`subject`, `name`, `email`, `message`): a subject of `support`, `bug`,
+`suggestion`, `account`, `press` or `other`; a name of at most 80 characters
+with no control character; an address in the browser's own email shape with
+a dot in the domain, at most 254 characters (64 before the @), which keeps
+anything that could add a recipient out of the reply-to; a message of 10 to
+4000 characters (code points), tabs and line breaks allowed. The limits are
+per sender, 3 in 10 minutes and 10 in 24 hours, and 30 an hour for all
+signed-out senders together, refused with 53400 `rate_limited`, the wait in
+HINT and the limit in DETAIL; a refused message does not count. Signed out,
+the sender is the `client_key` the route derives from the client address (a
+keyed hash; the database never sees the address). A route that passes none
+puts the visitor in one bucket shared by every keyless visitor, so a
+forgotten key narrows the limit rather than lifting it; a key of the wrong
+shape (not 16 to 128 of `A-Za-z0-9_=+/.:-`) raises P0001, answered
+`internal`. `tests/db/contact-messages.test.mts` covers each of these.
+
 ## Commands
 
 ```sh

@@ -103,6 +103,7 @@ test("every indexable public page owns a complete social metadata bundle", async
     "u/[username]/year/[year]/page.tsx",
     "search/page.tsx",
     "verification/page.tsx",
+    "contact/page.tsx",
     "legal/[document]/page.tsx",
     "developers/page.tsx",
     "arcade/page.tsx",
@@ -129,21 +130,23 @@ test("every indexable public page owns a complete social metadata bundle", async
 });
 
 test("private shortcuts and account flows cannot inherit index=true", async () => {
+  // The sign-in pages are in `(access)`, outside the site's shell, since
+  // 2026-10-21; the rest of the site is in `(platform)`.
   const pages = [
-    "login/page.tsx",
-    "lists/page.tsx",
-    "library/page.tsx",
-    "reviews/page.tsx",
-    "gallery/page.tsx",
-    "wallet/page.tsx",
-    "onboarding/username/page.tsx",
-    "moderation/page.tsx",
-    "settings/layout.tsx",
-    "auth/layout.tsx",
+    "(access)/login/page.tsx",
+    "(platform)/lists/page.tsx",
+    "(platform)/library/page.tsx",
+    "(platform)/reviews/page.tsx",
+    "(platform)/gallery/page.tsx",
+    "(platform)/wallet/page.tsx",
+    "(access)/onboarding/username/page.tsx",
+    "(platform)/moderation/page.tsx",
+    "(platform)/settings/layout.tsx",
+    "(access)/auth/layout.tsx",
   ];
   for (const page of pages) {
     const source = await readFile(
-      path.join(ROOT, "src/app/[lang]/(platform)", page),
+      path.join(ROOT, "src/app/[lang]", page),
       "utf8",
     );
     assert.match(

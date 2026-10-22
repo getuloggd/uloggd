@@ -98,6 +98,10 @@ A key gets `403 forbidden` on them. The Arcade ones are in
 also want a session verified with two-factor, even to read it (see
 [The development URL](/developers/docs/resources/arcade#development-url)).
 
+Contact (`POST /api/v1/contact`) refuses a key too, but takes somebody who
+is not signed in: it is the site's form, and an integration has no reason to
+write to the team in its owner's name.
+
 ## Keeping a key
 
 - Treat it like a password, because it is one that skips the password.

@@ -24,9 +24,10 @@ description: Una sola forma, siempre, incluso en el 500.
 Junto a `code` y `message`, un rechazo puede traer:
 
 - `reason`: una palabra para actuar, más precisa que el `code`, en los
-  rechazos de Arcade y en algunos de la cuenta, como
-  `reauthentication_required` y `mfa_required`. Un cliente que encuentra uno
-  que no conoce actúa según el `code`.
+  rechazos de Arcade, en algunos de la cuenta, como
+  `reauthentication_required` y `mfa_required`, en el diario, como
+  `before_release`, y en el contacto, como `fields_invalid` y `busy`. Un
+  cliente que encuentra uno que no conoce actúa según el `code`.
 - `field`: el campo rechazado, con `invalid_request`.
 - `detail`: una causa más fina, como `too_large` en un `media_invalid`.
 - `retry_after`: cuántos segundos esperar, con `rate_limited`.
@@ -36,6 +37,8 @@ Junto a `code` y `message`, un rechazo puede traer:
 - `second_factor`: con `reauthentication_required`, en las rutas que
   aceptan un código en lugar de iniciar sesión de nuevo, si sirve un código de
   la verificación en dos pasos.
+- `release_date`: con `before_release`, el día en que salió el juego
+  (`AAAA-MM-DD`, UTC): una sesión no puede tener fecha de antes de él.
 
 Los rechazos de Arcade, con cada `reason`, están en la
 [tabla de rechazos de Arcade](/developers/docs/resources/arcade#refusals).

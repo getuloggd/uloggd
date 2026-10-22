@@ -49,13 +49,7 @@ const LEGACY_URL = "https://github.com/uesleibros/uloggd-legacy";
 
 type Item = { icon: LucideIcon; title: string; body: string; href?: string };
 
-export function AboutPage({
-  lang,
-  contactEmail,
-}: {
-  lang: UiLang;
-  contactEmail: string;
-}) {
+export function AboutPage({ lang }: { lang: UiLang }) {
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
 
   const heroTiles: LucideIcon[] = [
@@ -658,10 +652,10 @@ export function AboutPage({
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <a className={primaryAction} href={`mailto:${contactEmail}`} data-ui>
+          <Link className={primaryAction} href={`/${lang}/contact`} data-ui>
             <MessageCircle size={16} aria-hidden />
             {t("Falar com a gente", "Get in touch", "Escríbenos")}
-          </a>
+          </Link>
           <Link className={secondaryAction} href={`/${lang}/search`} data-ui>
             {t("Começar a registrar", "Start logging", "Empezar a registrar")}
           </Link>

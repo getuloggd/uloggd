@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AboutPage } from "@/features/about/components/about-page";
 import { socialMetadata } from "@/server/seo/seo";
-import { getSiteConfig } from "@/shared/constants/site-config";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { tri } from "@/shared/i18n/ui-text";
 
@@ -28,5 +27,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function AboutRoute({ params }: Props) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  return <AboutPage lang={lang} contactEmail={getSiteConfig().contactEmail} />;
+  return <AboutPage lang={lang} />;
 }

@@ -1,0 +1,15 @@
+---
+title: Contacto
+icon: Mail
+description: Un mensaje para el equipo, con sesión iniciada o no.
+full: true
+---
+
+Es el formulario de la página de contacto, y solo eso: una llave recibe `403
+forbidden`, y un navegador que dice venir de otro sitio también. Quien no
+inició sesión puede escribir. La base de datos cuenta los límites: 3 mensajes
+en 10 minutos y 10 en 24 horas por remitente, que es la cuenta o, sin cuenta,
+la dirección desde la que llega el mensaje; y 30 por hora de todos los que no
+iniciaron sesión, sumados.
+
+<Resource slug="contact" />

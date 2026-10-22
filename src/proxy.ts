@@ -53,6 +53,8 @@ const publicSegments = new Set([
   // The brand kit and the safety centre.
   "branding",
   "safety",
+  // The contact form, which anybody may send.
+  "contact",
   "u",
   "lists",
   "awards",

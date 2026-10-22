@@ -100,6 +100,10 @@ desarrollo también piden una sesión verificada con la verificación en dos
 pasos, incluso para leer (consulta
 [La URL de desarrollo](/developers/docs/resources/arcade#development-url)).
 
+El contacto (`POST /api/v1/contact`) también rechaza una llave, pero acepta a
+quien no inició sesión: es el formulario del sitio, y una integración no tiene
+por qué escribir al equipo en nombre de su dueño.
+
 ## Cuidar una llave
 
 - Trátala como una contraseña, porque es una que se salta la contraseña.

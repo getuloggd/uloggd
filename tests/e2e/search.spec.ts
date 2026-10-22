@@ -126,15 +126,21 @@ test("uses current dates and deployment addresses across public pages", async ({
     "",
   );
   const contact = process.env.CONTACT_EMAIL?.trim() || `contact@${domain}`;
+  // The footer's Contato is the contact page, which writes the deployment's
+  // address for business.
   await expect(
     page
       .locator(".platform-footer")
       .getByRole("link", { name: "Contato", exact: true }),
-  ).toHaveAttribute("href", `mailto:${contact}`);
+  ).toHaveAttribute("href", "/pt-BR/contact");
   await page.getByRole("button", { name: FILTERS }).click();
   await expect(
     page.getByPlaceholder(String(new Date().getUTCFullYear()), { exact: true }),
   ).toBeVisible();
+  await page.goto("/pt-BR/contact");
+  await expect(
+    page.getByRole("main").getByRole("link", { name: contact, exact: true }),
+  ).toHaveAttribute("href", `mailto:${contact}`);
   await page.goto("/en/legal/privacy");
   const legal = page.locator(".legal-content:visible");
   await expect(legal).toHaveCount(1);

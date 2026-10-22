@@ -1,0 +1,15 @@
+---
+title: Contato
+icon: Mail
+description: Uma mensagem para a equipe, de quem entrou ou não.
+full: true
+---
+
+É o formulário da página de contato, e só ele: uma chave recebe `403
+forbidden`, e um navegador que diz vir de outro site também. Quem não entrou
+pode escrever. Os limites são contados pelo banco de dados: 3 mensagens em 10
+minutos e 10 em 24 horas por remetente, que é a conta, ou, sem conta, o
+endereço de onde a mensagem chega; e 30 por hora de todos que não entraram,
+somados.
+
+<Resource slug="contact" />
