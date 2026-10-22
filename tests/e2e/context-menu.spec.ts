@@ -60,10 +60,12 @@ test("regression: profile background excludes content moderation and opens offsc
     await expect(
       profile.locator(".profile-more-trigger:visible"),
     ).toBeVisible();
-    const consent = page.getByRole("button", {
-      name: "Continuar com necessários",
-    });
-    if (await consent.isVisible()) await consent.click();
+    // The cookie notice comes up a moment after the page: looking once could
+    // miss it, and it then covered the point the right click below aims at.
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
     // Reproduce unscoped moderation controls belonging to content below the header.
     await profile.evaluate((node) => {
       const content = document.createElement("section");
@@ -187,10 +189,10 @@ test("context menu remains above the open account dropdown", async ({
     await expect(
       page.locator('.catalog-search-page[data-hydrated="true"]'),
     ).toBeVisible();
-    const consent = page.getByRole("button", {
-      name: "Continuar com necessários",
-    });
-    if (await consent.isVisible()) await consent.click();
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
     if (isMobile) {
       await page.locator(".mobile-menu-button:visible").click();
       await expect(page.locator(".mobile-drawer")).toBeVisible();
@@ -584,10 +586,10 @@ test("comment context menu copies the comment and keeps author actions private",
     await signIn(context, account);
     const href = `/pt-BR/u/${account.username}`;
     await page.goto(href);
-    const consent = page.getByRole("button", {
-      name: "Continuar com necessários",
-    });
-    if (await consent.isVisible()) await consent.click();
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
     const body = `context comment ${Date.now()}`;
     await page.getByPlaceholder("Adicione algo à conversa…").fill(body);
     const published = page.waitForResponse(

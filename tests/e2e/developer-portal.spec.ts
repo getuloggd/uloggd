@@ -77,7 +77,11 @@ test.describe("developer portal", () => {
     await page.getByRole("link", { name: "Permissões" }).click();
     await page.getByRole("checkbox", { name: "Biblioteca: ler" }).click();
     await page.getByRole("button", { name: "Salvar permissões" }).click();
-    await expect(page.getByRole("status")).toHaveText("Salvo");
+    // The form's own status: the shell keeps other, empty live regions (the
+    // gallery's upload tray) on every signed-in page.
+    await expect(
+      page.getByRole("status").filter({ hasText: "Salvo" }),
+    ).toHaveText("Salvo");
 
     // A key, its expiry chosen in the site's own select, its token shown
     // once.

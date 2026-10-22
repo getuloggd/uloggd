@@ -33,7 +33,7 @@ export function AccessExitLink({ lang }: { lang: UiLang }) {
   return (
     <Link
       href={`/${lang}`}
-      className="inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-8 bg-black/40 px-3 text-12 font-semibold text-white no-underline backdrop-blur-sm transition-colors duration-(--motion-quick) hover:bg-black/55 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-11"
+      className="inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-8 bg-black/65 px-3 text-12 font-semibold text-white no-underline backdrop-blur-sm transition-colors duration-(--motion-quick) hover:bg-black/75 hover:text-white focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-11"
       data-ui
       data-access-exit
     >

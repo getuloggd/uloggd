@@ -354,7 +354,13 @@ test.describe("a profile drawn from its layout", () => {
       await giveShowcase(owner, "Minha vitrine");
       await giveScreenshot(owner, { game: 1, description: "Uma captura" });
       await page.goto(`/pt-BR/u/${owner.username}`);
+      // The page streams in hidden and is, for a moment, there twice: wait
+      // for the one shown and for the hidden copy to be gone.
+      await expect(
+        page.locator("main.profile-page:not(.social-skeleton):visible"),
+      ).toBeVisible();
       const main = page.locator("main.profile-page:not(.social-skeleton)");
+      await expect(main).toHaveCount(1);
       await expect(main.locator(".profile-banner")).toHaveCount(1);
       // The header opens the page, so the page still sits up under the site
       // header with the banner behind it, as it always has.

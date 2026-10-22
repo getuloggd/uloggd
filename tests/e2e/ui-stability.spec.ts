@@ -101,9 +101,12 @@ test("opens shared menus without composition errors and preserves motion", async
   const menu = page.getByRole("listbox");
   await expect(menu).toBeVisible();
   await expect(languageTrigger).toHaveAttribute("data-popup-open", "");
-  await expect(menu).toHaveAttribute("data-open", "");
+  // The list sits inside the select's panel, which carries the open state
+  // and the menus' animation.
+  const panel = menu.locator("xpath=ancestor::*[@data-open][1]");
+  await expect(panel).toHaveAttribute("data-open", "");
   expect(
-    await menu.evaluate(
+    await panel.evaluate(
       (element) => getComputedStyle(element).animationDuration,
     ),
   ).toBe("0.15s");
