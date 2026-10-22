@@ -6,9 +6,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   announceMinerals,
+  createMineralTracker,
   drawSummary,
   MINERAL_CHECK_EVENT,
+  oneReadAtATime,
   requestMineralCheck,
+  takeAnnouncedMinerals,
   unseenDraws,
   type MineralCheckDetail,
   type PaidMineral,
@@ -84,6 +87,116 @@ test("a check and a claim's answer travel on one event", () => {
   }
   assert.deepEqual(heard, [{}, { paid: [draw(7, "DIAMOND")] }]);
   assert.equal(MINERAL_CHECK_EVENT, "uloggd:mineral-check");
+  // The batch also waits for the notice to take it, once.
+  assert.deepEqual(takeAnnouncedMinerals(), [draw(7, "DIAMOND")]);
+  assert.deepEqual(takeAnnouncedMinerals(), []);
+});
+
+/** The wallet as `/minerals` reads it, newest first. */
+const ledger = (...levels: number[]) =>
+  levels
+    .sort((a, b) => b - a)
+    .map((level) => draw(level, level % 2 ? "IRON" : "COPPER"));
+
+test("nothing is told on load: what is in the wallet is not news", () => {
+  const tracker = createMineralTracker();
+  assert.deepEqual(tracker.baseline(ledger(2, 3, 4)), []);
+  // A check that finds nothing more says nothing either.
+  assert.deepEqual(tracker.found(ledger(2, 3, 4)), []);
+  // Nor does a read that failed.
+  assert.deepEqual(tracker.found(null), []);
+});
+
+test("what one read finds is one batch, oldest first, told once", () => {
+  const tracker = createMineralTracker();
+  tracker.baseline(ledger(2));
+  // A review crossed two thresholds at once: one notice for both.
+  assert.deepEqual(tracker.found(ledger(2, 3, 4)), ledger(3, 4).reverse());
+  assert.deepEqual(tracker.found(ledger(2, 3, 4)), []);
+  // The next write's draw is the next batch, alone.
+  assert.deepEqual(tracker.found(ledger(2, 3, 4, 5)), ledger(5));
+});
+
+test("a claim's hand-over and a read tell a draw once, whichever lands first", () => {
+  // The hand-over first, then a read that has the draw too.
+  const handed = createMineralTracker();
+  handed.baseline(ledger(2));
+  assert.deepEqual(handed.paid(ledger(3)), ledger(3));
+  assert.deepEqual(handed.found(ledger(2, 3)), []);
+  assert.deepEqual(handed.paid(ledger(3)), [], "handed over twice");
+
+  // The read first: it landed after the claim paid, and before its answer.
+  const read = createMineralTracker();
+  read.baseline(ledger(2));
+  assert.deepEqual(read.found(ledger(2, 3)), ledger(3));
+  assert.deepEqual(read.paid(ledger(3, 4)), ledger(4));
+
+  // A draw the first read already had is still told when a claim hands it
+  // over: the read may have landed after the claim paid.
+  const late = createMineralTracker();
+  late.baseline(ledger(2, 3));
+  assert.deepEqual(late.paid(ledger(3)), ledger(3));
+  assert.deepEqual(late.found(ledger(2, 3)), []);
+});
+
+test("a failed first read stays silent, and the next read takes its place", () => {
+  const tracker = createMineralTracker();
+  assert.deepEqual(tracker.baseline(null), []);
+  // Nothing to compare with: everything here would look new, and is not.
+  assert.deepEqual(tracker.found(ledger(2, 3, 4)), []);
+  // From there on, what is new is told.
+  assert.deepEqual(tracker.found(ledger(2, 3, 4, 5)), ledger(5));
+});
+
+test("a claim that answered before the notice listened is told when it listens", () => {
+  // A hard load of your own profile: the claim's answer arrives first, with
+  // no notice listening (and no window here at all), and the notice's first
+  // read already has the draw.
+  takeAnnouncedMinerals();
+  announceMinerals(ledger(9));
+  const tracker = createMineralTracker();
+  assert.deepEqual(tracker.baseline(ledger(2, 9)), []);
+  assert.deepEqual(tracker.paid(takeAnnouncedMinerals()), ledger(9));
+  // Taken once: a notice mounted again does not tell it again.
+  assert.deepEqual(takeAnnouncedMinerals(), []);
+  assert.deepEqual(tracker.found(ledger(2, 9)), []);
+});
+
+test("checks that arrive together are one more read, and their draws one batch", async () => {
+  const tracker = createMineralTracker();
+  tracker.baseline(ledger(2));
+  let wallet = ledger(2);
+  let reads = 0;
+  const told: PaidMineral[][] = [];
+  const waiting: (() => void)[] = [];
+  const check = oneReadAtATime(async () => {
+    reads += 1;
+    const read = wallet;
+    await new Promise<void>((resolve) => waiting.push(resolve));
+    const fresh = tracker.found(read);
+    if (fresh.length) told.push(fresh);
+  });
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+  const first = check();
+  // An import pays two draws while the first read is out, and asks twice.
+  wallet = ledger(2, 3, 4);
+  await check();
+  await check();
+  assert.equal(reads, 1, "the checks wait for the read that is out");
+  waiting.shift()!();
+  await settled();
+  // The first read left before the draws: one more read finds them both.
+  assert.equal(reads, 2);
+  waiting.shift()!();
+  await first;
+  assert.equal(reads, 2, "two checks, one more read");
+  assert.deepEqual(told, [ledger(3, 4).reverse()]);
+  // And the next check reads again.
+  const next = check();
+  assert.equal(reads, 3);
+  waiting.shift()!();
+  await next;
 });
 
 test("every surface that writes something that scores asks for a check", async () => {
@@ -163,8 +276,20 @@ test("the notice reads the reader's own draws through the API and tells the new 
     source,
     /api\.get<\{ data: \{ grants: PaidMineral\[\] \} \}>\("\/minerals"\)/,
   );
-  assert.match(source, /unseenDraws\(known, draws\)/);
   assert.match(source, /addEventListener\(MINERAL_CHECK_EVENT, onCheck\)/);
+  // What is new and what was told is the tracker's, tested above: the
+  // component keeps no record of its own.
+  assert.match(source, /const tracker = createMineralTracker\(\);/);
+  assert.match(source, /tracker\.baseline\(draws\);/);
+  assert.match(source, /tell\(tracker\.found\(draws\)\)/);
+  assert.match(source, /const check = oneReadAtATime\(/);
+  // A claim's batch is taken where it waits, on the first read and on
+  // every hand-over, so one that came before the notice is not lost.
+  assert.equal(
+    source.split("tell(tracker.paid(takeAnnouncedMinerals()));").length - 1,
+    2,
+  );
+  assert.doesNotMatch(source, /new Set\b|unseenDraws/);
   // A live region that is in the page before anything is said in it, and
   // not one more status on every page.
   assert.match(source, /<div aria-live="polite" aria-atomic="true">/);
@@ -180,21 +305,32 @@ test("the notice reads the reader's own draws through the API and tells the new 
 
 test("silencing the notice does not stop the reading", async () => {
   // The preference is about being told. Somebody who turns it off and on
-  // again must not be told old news, so every draw read or handed over is
-  // marked as told before the gate.
+  // again must not be told old news, so what the tracker returns counts as
+  // told whether or not anybody was shown it.
+  const tracker = createMineralTracker();
+  tracker.baseline(ledger(2));
+  tracker.found(ledger(2, 3));
+  tracker.paid(ledger(4));
+  // Turned on again: the same draws, read again, are not news.
+  assert.deepEqual(tracker.found(ledger(2, 3, 4)), []);
+
+  // The gate is where the notice is raised, after the tracker has counted
+  // them, and at the render, so turning it off takes the notice on screen
+  // with it. And turning it off clears the notice itself: kept, it came
+  // back when they were turned on again in the same visit.
   const source = await read(NOTICES);
   const tell = source.slice(source.indexOf("function tell("));
-  const marked = tell.indexOf("told.add(draw.level)");
   const gate = tell.indexOf("!noticesWantedRef.current");
   const raise = tell.indexOf("setNotice(");
-  assert.ok(marked > 0 && gate > 0 && raise > 0, "the notice lost a piece");
-  assert.ok(marked < gate && gate < raise);
-  // And the gate is at the render too, so turning it off takes the notice
-  // on screen with it.
+  assert.ok(gate > 0 && raise > gate, "the notice lost its gate");
   assert.match(source, /\{notice && noticesWanted && \(/);
   assert.match(
     source,
     /const noticesWanted = useInterfacePreferences\(\)\.mineralNotices;/,
+  );
+  assert.match(
+    source,
+    /if \(noticesWere !== noticesWanted\) \{\s*setNoticesWere\(noticesWanted\);\s*if \(!noticesWanted\) setNotice\(null\);/,
   );
 });
 

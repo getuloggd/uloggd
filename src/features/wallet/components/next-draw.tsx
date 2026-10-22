@@ -32,7 +32,9 @@ import { cn } from "@/shared/utils/utils";
  * still keeps behind the scenes (`levelPosition`, the exact total, in whole
  * tenths), with one sentence on what counts. No points and no level: the
  * site stopped showing them (2026-10-21) and a draw is all they buy. It
- * said "7,9 XP para o nível 3" until then.
+ * said "7,9 XP para o nível 3" until then. The sentence speaks to the
+ * wallet's owner and about them to a visitor, for whom "deixam o próximo
+ * mais perto" read as advice about a wallet that is not theirs.
  *
  * What is the chance of each mineral, from the weights the database draws
  * with (`mineralOdds`), as the list statistics draw a breakdown: one accent
@@ -44,11 +46,14 @@ export function NextDraw({
   lang,
   standing,
   holdings,
+  own = false,
   className,
 }: {
   lang: UiLang;
   /** Only for how near the next draw is; nothing of it is shown. */
   standing: ProfileLevel | null;
+  /** The reader's own wallet, which the sentence on what counts speaks to. */
+  own?: boolean;
   /** The wallet's six slots, for the chances; left out, only the progress. */
   holdings?: MineralHolding[];
   className?: string;
@@ -84,12 +89,19 @@ export function NextDraw({
           </div>
           <DrawBar lang={lang} percent={percent} />
           <p className="m-0 mt-2.5 text-12 leading-normal text-pretty text-muted">
-            {tri(
-              lang,
-              "Jogos na biblioteca, sessões, avaliações, listas, jornadas, publicações na galeria e comentários deixam o próximo mais perto.",
-              "Games in the library, sessions, reviews, lists, journeys, gallery posts and comments bring the next one closer.",
-              "Los juegos de la biblioteca, las sesiones, reseñas, listas, recorridos, publicaciones en la galería y comentarios acercan el próximo.",
-            )}
+            {own
+              ? tri(
+                  lang,
+                  "Jogos na biblioteca, sessões, avaliações, listas, jornadas, publicações na galeria e comentários deixam o próximo mais perto.",
+                  "Games in the library, sessions, reviews, lists, journeys, gallery posts and comments bring the next one closer.",
+                  "Los juegos de la biblioteca, las sesiones, reseñas, listas, recorridos, publicaciones en la galería y comentarios acercan el próximo.",
+                )
+              : tri(
+                  lang,
+                  "Os jogos, sessões, avaliações, listas, jornadas, publicações na galeria e comentários desta pessoa deixam o próximo mais perto.",
+                  "Their games, sessions, reviews, lists, journeys, gallery posts and comments bring the next one closer.",
+                  "Los juegos, sesiones, reseñas, listas, recorridos, publicaciones en la galería y comentarios de esta persona acercan el próximo.",
+                )}
           </p>
         </>
       )}

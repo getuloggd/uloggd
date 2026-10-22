@@ -4,7 +4,6 @@ import {
   exactXp,
   levelProgress,
   profileXpTenths,
-  xpToNextLevel,
   type ProfileLevel,
 } from "@/features/profile/profile-level.ts";
 
@@ -39,12 +38,6 @@ test("a level with no width does not divide by zero", () => {
   const flat = { xp: 0, level_floor: 0, next_level_at: 0 };
   assert.equal(levelProgress(flat), 0);
   assert.ok(Number.isFinite(levelProgress(flat)));
-});
-
-test("the remaining XP never goes negative", () => {
-  assert.equal(xpToNextLevel({ xp: 118, next_level_at: 150 }), 32);
-  assert.equal(xpToNextLevel({ xp: 150, next_level_at: 150 }), 0);
-  assert.equal(xpToNextLevel({ xp: 200, next_level_at: 150 }), 0);
 });
 
 function standing(

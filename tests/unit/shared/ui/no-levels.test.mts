@@ -28,14 +28,22 @@ const isLevelText = (text: string) =>
 
 /**
  * Where the words may stay. The API answers and documents its deprecated
- * fields; the server and the database still score and pay; the position
- * maths is what the database's thresholds mean.
+ * fields; the position maths is what the database's thresholds mean.
  */
 const OUT_OF_SCOPE = [
   "src/app/api/",
   "src/features/docs/",
   "src/features/profile/profile-level.ts",
 ];
+
+/**
+ * Server code is scanned too: it draws pages, share cards and emails. What
+ * it may say is a field's own name, as a string: the API's deprecated
+ * `level` and the draws' ledger column of that name (`mineral_grants`, one
+ * draw per threshold), names in code that nobody reads on a page. Only the
+ * exact name, so a sentence with the word in it is still caught.
+ */
+const FIELD_NAMES = new Set(["level"]);
 const isServer = (file: string) => file.split("/").includes("server");
 
 /**
@@ -122,14 +130,18 @@ function texts(file: string, source: string) {
 test("nothing on the site says level or XP, in any of the three languages", async () => {
   const files = await sourceFiles();
   assert.ok(files.length > 500, `only ${files.length} files scanned`);
+  assert.ok(
+    files.filter(isServer).length > 50,
+    "the server's files are in the scan",
+  );
   const found: string[] = [];
   for (const file of files) {
     if (OUT_OF_SCOPE.some((prefix) => file.startsWith(prefix))) continue;
-    if (isServer(file)) continue;
     const source = await readFile(path.join(ROOT, file), "utf8");
     for (const { line, text } of texts(file, source)) {
       if (!isLevelText(text)) continue;
       if (OTHER_LEVELS[file]?.includes(text)) continue;
+      if (isServer(file) && FIELD_NAMES.has(text)) continue;
       found.push(`${file}:${line} ${JSON.stringify(text).slice(0, 100)}`);
     }
   }
@@ -170,7 +182,7 @@ test("the level's badge, ring, dialogs and XP card are gone, with their rules", 
 
 test("the share card draws no level beside a name", async () => {
   // The wallet's card was the last to pass one; the disc and its prop went
-  // with it (`og-card.tsx` is a server file, outside the text scan above).
+  // with it. The scan above reads the card's text; this reads its code.
   const card = await readFile(
     path.join(ROOT, "src/server/seo/og-card.tsx"),
     "utf8",

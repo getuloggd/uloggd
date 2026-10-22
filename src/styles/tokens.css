@@ -48,10 +48,10 @@
   /* The modals drawn by their own stylesheets: the phone's menu, the
      notifications, the phone's search, the cover picker and the cookie
      settings. Over the notices as every modal is, so the upload tray, the
-     XP card and the cookie notice dim under their veil with the page. They
-     were at 60 to 91, under the notices, and the tray covered the open
-     menu's account row. Under the dialogs, because a dialog opens over
-     some of them (the accounts sheet from the menu's account row, a
+     mineral notice and the cookie notice dim under their veil with the
+     page. They were at 60 to 91, under the notices, and the tray covered
+     the open menu's account row. Under the dialogs, because a dialog opens
+     over some of them (the accounts sheet from the menu's account row, a
      notification's detail over the notifications) and its veil has to
      cover them too. */
   --layer-sheet-backdrop: 994;

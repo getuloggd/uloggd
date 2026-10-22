@@ -129,10 +129,11 @@ test("the upload tray and the mineral notice share their corner: the same edges 
     px(card, /sm:bottom-\[max\(calc\((\d+)px\+env\(safe-area-inset-bottom\)\)/),
   );
   assert.equal(width, px(card, /sm:w-\[min\((\d+)px,/));
-  // And it sits 12px above the tray while the tray is up, at every width.
+  // And it sits 12px above the tray while the tray is up, at every width,
+  // over the play bar too.
   assert.equal(
     card.match(/calc\(var\(--bottom-upload-tray,0px\)\+12px\)/g)?.length,
-    2,
+    3,
   );
   // Beside an open play session's bar from 901px, the room left between
   // the bar (the sidebar, 18px and 430px) and the tray's own edge, 12px
@@ -141,6 +142,27 @@ test("the upload tray and the mineral notice share their corner: the same edges 
     px(tray, /calc\(100%-var\(--sidebar-width\)-(\d+)px\)/),
     18 + 430 + 12 + right,
   );
+  // The notice steps around the bar as the tray does: it covered the
+  // bar's stop button for its 7.6 seconds from 621 to about 1064px. Over
+  // the closed bar where the bar runs edge to edge, not over the opened
+  // one, and in the same room beside it from 901px.
+  assert.equal(
+    px(
+      card,
+      /max-\[900px\]:\[body:has\(\.play-bar\)_&\]:bottom-\[max\(calc\((\d+)px\+var\(--bottom-notice/,
+    ),
+    px(
+      tray,
+      /max-\[900px\]:\[body:has\(\.play-bar\)_&\]:bottom-\[calc\((\d+)px\+var/,
+    ),
+  );
+  for (const variant of [
+    "max-[900px]:[body:has(.play-bar[data-open])_&]:hidden",
+    "min-[901px]:[body:has(.play-bar)_&]:w-[min(360px,calc(100%-var(--sidebar-width)-484px))]",
+  ]) {
+    assert.ok(tray.includes(variant), `the tray: ${variant}`);
+    assert.ok(card.includes(variant), `the notice: ${variant}`);
+  }
 });
 
 test("the modals drawn by their own stylesheets sit over the notices and under the dialogs", async () => {

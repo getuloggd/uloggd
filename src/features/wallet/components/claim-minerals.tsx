@@ -20,8 +20,10 @@ import {
  *
  * What it paid is told by the shell's mineral notice (`mineral-notices.tsx`,
  * `announceMinerals`), in its corner on the toast layer, never a dialog, so
- * nothing has to be dismissed to keep reading. It had a notice of its own
- * until the levels left (2026-10-21), the same news drawn twice.
+ * nothing has to be dismissed to keep reading. On a hard load the answer
+ * can arrive before that notice listens, so the batch waits for it as well
+ * as travelling on the event. It had a notice of its own until the levels
+ * left (2026-10-21), the same news drawn twice.
  *
  * Safe to call whenever it mounts. The ledger has one row per draw with a
  * unique key, so a second call pays nothing and returns nothing. Renders

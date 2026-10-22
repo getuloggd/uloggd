@@ -234,7 +234,12 @@ export function WalletWorkspace({
       </section>
 
       <div className={walletRailSlotClass}>
-        <NextDraw lang={lang} standing={standing} holdings={holdings} />
+        <NextDraw
+          lang={lang}
+          standing={standing}
+          holdings={holdings}
+          own={canClaim}
+        />
       </div>
 
       {canClaim && (

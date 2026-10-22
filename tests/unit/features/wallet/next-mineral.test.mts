@@ -71,11 +71,10 @@ const said = (html: string) =>
   ].join(" ");
 
 test("the position reads the exact total, between the published thresholds", () => {
-  const position = levelPosition(standing);
-  assert.equal(position.xp, 4.1);
-  // Whole tenths, not 7.8999... from 12 - 4.1.
-  assert.equal(position.remaining, 7.9);
-  assert.ok(Math.abs(position.progress - 0.1 / 8) < 1e-9);
+  // 4.1 of the lines, not the published 4: 0.1 of the 8 between 4 and 12,
+  // in whole tenths (1 of 80), and nothing else about the standing.
+  assert.deepEqual(levelPosition(standing), { progress: 1 / 80 });
+  assert.deepEqual(levelPosition(halfway), { progress: 0.5 });
 });
 
 test("the percentage is floored and never says done before the draw", () => {
@@ -114,6 +113,39 @@ test("the wallet says how near the next mineral is, with no points and no level"
   }
 });
 
+test("the sentence on what counts speaks to the owner, and about them to a visitor", () => {
+  // A visitor read "deixam o próximo mais perto" as advice about a wallet
+  // that is not theirs. Kept near the owner's in length: the skeleton
+  // draws one height for both.
+  for (const [lang, owner, visitor] of [
+    [
+      "pt-BR",
+      "Jogos na biblioteca, sessões",
+      "Os jogos, sessões, avaliações, listas, jornadas, publicações na galeria e comentários desta pessoa",
+    ],
+    ["en", "Games in the library, sessions", "Their games, sessions, reviews"],
+    ["es", "Los juegos de la biblioteca", "comentarios de esta persona"],
+  ] as const) {
+    const own = renderToStaticMarkup(
+      createElement(NextDraw, { lang, standing: halfway, own: true }),
+    );
+    const theirs = renderToStaticMarkup(
+      createElement(NextDraw, { lang, standing: halfway }),
+    );
+    assert.ok(own.includes(owner), `${lang}: the owner's sentence`);
+    assert.ok(!own.includes(visitor), `${lang}: the owner is not a visitor`);
+    assert.ok(theirs.includes(visitor), `${lang}: the visitor's sentence`);
+    assert.ok(!theirs.includes(owner), `${lang}: no advice to a visitor`);
+  }
+});
+
+test("the wallet passes whose it is to the card", async () => {
+  const wallet = await read(
+    "src/features/wallet/components/wallet-workspace.tsx",
+  );
+  assert.match(wallet, /<NextDraw[^>]*\bown=\{canClaim\}/);
+});
+
 test("nothing outside the reading works the progress out on its own", async () => {
   // The wallet reads the position, and its figure through `drawPercent`.
   const card = await read("src/features/wallet/components/next-draw.tsx");
@@ -132,7 +164,6 @@ test("nothing outside the reading works the progress out on its own", async () =
       for (const pattern of [
         /\b(?:standing|next|previous)\.xp\b/,
         /\blevelProgress\(/,
-        /\bxpToNextLevel\(/,
         /\bprofileXpTenths\(/,
       ])
         if (pattern.test(source)) found.push(`${file}: ${pattern}`);

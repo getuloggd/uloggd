@@ -22,9 +22,11 @@ import {
 } from "@/features/wallet/components/mineral-art";
 import { isWalletPath } from "@/features/wallet/components/wallet-header-anchor";
 import {
+  createMineralTracker,
   drawSummary,
   MINERAL_CHECK_EVENT,
-  unseenDraws,
+  oneReadAtATime,
+  takeAnnouncedMinerals,
   type MineralCheckDetail,
   type PaidMineral,
 } from "@/features/wallet/mineral-check";
@@ -48,11 +50,20 @@ const noSubscription = () => () => undefined;
  * notice sits 12px above that. On the toast layer, under every sheet and
  * dialog, and drawn in the body: `.profile-page` is a stacking context of
  * its own, so drawn in place the play bar covered it.
+ *
+ * An open play session's bar it steps around as the tray does: where the
+ * bar runs edge to edge (900px and under) the notice sits 12px over the
+ * closed bar and is not drawn over the opened one; from 901px, where the
+ * bar is a 430px card beside the sidebar, it keeps to the room between the
+ * bar and its own 24px, so the bar's stop button stays in reach.
  */
 const noticeClass = cn(
   "fixed z-(--layer-toast) flex items-start gap-3 rounded-12 border border-control bg-overlay py-3 pr-2 pl-3 text-fg shadow-[0_16px_42px_var(--overlay-shadow)]",
   "right-3 bottom-[max(calc(90px+env(safe-area-inset-bottom)),calc(var(--bottom-upload-tray,0px)+12px))] w-[calc(100vw-24px)]",
   "sm:right-6 sm:bottom-[max(calc(24px+env(safe-area-inset-bottom)),calc(var(--bottom-upload-tray,0px)+12px))] sm:w-[min(360px,calc(100vw-32px))]",
+  "max-[900px]:[body:has(.play-bar)_&]:bottom-[max(calc(84px+var(--bottom-notice,env(safe-area-inset-bottom))),calc(var(--bottom-upload-tray,0px)+12px))]",
+  "max-[900px]:[body:has(.play-bar[data-open])_&]:hidden",
+  "min-[901px]:[body:has(.play-bar)_&]:w-[min(360px,calc(100%-var(--sidebar-width)-484px))]",
 );
 
 /** How long a notice stays, as long as the reward card did. */
@@ -188,7 +199,9 @@ function MineralNotice({
  * reads them again, and what was not there before is new: "Novo minério:
  * Ouro", or how many and which, with the way to the wallet. A claim that
  * paid something hands its answer over instead (`announceMinerals`), since
- * a read made after it would already count those draws as seen.
+ * a read made after it would already count those draws as seen. What is
+ * new and what was told is the tracker's (`createMineralTracker`); this
+ * only reads, listens and draws.
  *
  * It replaced the XP card and its level-up dialog (2026-10-21): no points
  * and no level, only the draw they bought.
@@ -221,6 +234,16 @@ export function MineralNotices({
     () => false,
   );
 
+  // Turned off, the notice on screen goes with its state, not only from
+  // the screen: kept, it came back when they were turned on again in the
+  // same visit. Adjusted while rendering, as React advises for state that
+  // follows a value, rather than in an effect a frame later.
+  const [noticesWere, setNoticesWere] = useState(noticesWanted);
+  if (noticesWere !== noticesWanted) {
+    setNoticesWere(noticesWanted);
+    if (!noticesWanted) setNotice(null);
+  }
+
   const closeNotice = useCallback(() => setNotice(null), []);
 
   // Mirrored into the ref rather than assigned during render, which React
@@ -233,14 +256,7 @@ export function MineralNotices({
     if (!viewerId) return;
     let active = true;
     let timer: number | null = null;
-    let checking = false;
-    let again = false;
-    /** Every draw read or handed over. */
-    const known = new Set<number>();
-    /** Whether a read has landed: until one has, nothing is new. */
-    let compared = false;
-    /** The draws already told, so a hand-over and a read never tell twice. */
-    const told = new Set<number>();
+    const tracker = createMineralTracker();
 
     async function readDraws(): Promise<PaidMineral[] | null> {
       const { data } = await settle(
@@ -250,50 +266,34 @@ export function MineralNotices({
     }
 
     function tell(draws: PaidMineral[]) {
-      const fresh = draws.filter((draw) => !told.has(draw.level));
-      for (const draw of fresh) told.add(draw.level);
-      if (!active || !fresh.length || !noticesWantedRef.current) return;
+      // The tracker has counted them as told already, so a notice turned
+      // off and on again never brings them back.
+      if (!active || !draws.length || !noticesWantedRef.current) return;
       // One notice: a draw found while one is on screen joins it.
       setNotice((current) => {
-        if (current) return { ...current, draws: [...current.draws, ...fresh] };
+        if (current) return { ...current, draws: [...current.draws, ...draws] };
         nextNoticeId.current += 1;
-        return { id: nextNoticeId.current, draws: fresh };
+        return { id: nextNoticeId.current, draws };
       });
     }
 
     const initial = readDraws().then((draws) => {
-      if (!active || !draws) return;
-      for (const draw of draws) known.add(draw.level);
-      compared = true;
+      if (!active) return;
+      tracker.baseline(draws);
+      // A claim that answered before this was listening.
+      tell(tracker.paid(takeAnnouncedMinerals()));
     });
 
-    async function check() {
-      if (checking) {
-        again = true;
-        return;
-      }
-      checking = true;
-      do {
-        again = false;
-        const draws = await readDraws();
-        if (!active || !draws) continue;
-        const found = unseenDraws(known, draws);
-        for (const draw of found) known.add(draw.level);
-        // Nothing to compare with (the first read failed): this read is
-        // where the comparing starts, and says nothing.
-        if (compared) tell(found);
-        compared = true;
-      } while (again);
-      checking = false;
-    }
+    const check = oneReadAtATime(async () => {
+      const draws = await readDraws();
+      if (active) tell(tracker.found(draws));
+    });
 
     function onCheck(event: Event) {
-      const paid = (event as CustomEvent<MineralCheckDetail>).detail?.paid;
-      if (paid) {
-        // Told as the claim answered, whether or not a read already has
-        // them: the read may have landed after the claim paid.
-        for (const draw of paid) known.add(draw.level);
-        tell(paid);
+      if ((event as CustomEvent<MineralCheckDetail>).detail?.paid) {
+        // The batch waits for the notice as well (`takeAnnouncedMinerals`):
+        // taken from there, so it is told here and not again on a mount.
+        tell(tracker.paid(takeAnnouncedMinerals()));
         return;
       }
       if (timer) window.clearTimeout(timer);
