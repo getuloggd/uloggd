@@ -236,6 +236,10 @@ test("the welcome is the shell's, for somebody signed out, and the cookie notice
   assert.match(dialog, /href=\{`\/\$\{lang\}\/login\?mode=signup`\}/);
   assert.match(dialog, /href=\{`\/\$\{lang\}\/login`\}/);
   assert.doesNotMatch(dialog, /onClick=/);
+  // Focus starts on the dialog itself: opened by itself, before any key, a
+  // button given focus was drawn ringed on the first paint.
+  assert.match(dialog, /<Dialog\.Content\s+ref=\{popup\}/);
+  assert.match(dialog, /initialFocus=\{popup\}/);
   for (const line of [
     /"Seus jogos\.", "Your games\.", "Tus juegos\."/,
     /"Suas jornadas\.", "Your journeys\.", "Tus recorridos\."/,

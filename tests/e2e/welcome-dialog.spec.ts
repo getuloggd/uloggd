@@ -61,13 +61,23 @@ test.describe("the first visit's welcome", () => {
     await expect(
       welcome.getByRole("link", { name: "Entrar", exact: true }),
     ).toHaveAttribute("href", "/pt-BR/login");
-    // The keyboard starts on the answer that commits to nothing.
+    // Focus starts on the dialog itself, without a ring: it opened by
+    // itself, before any key was pressed, and a button focused then was
+    // drawn ringed on the first paint. Tab goes on to the answers in their
+    // order, and Escape still closes it.
+    await expect(welcome).toBeFocused();
+    await expect(welcome).toHaveCSS("outline-style", "none");
+    await page.keyboard.press("Tab");
     await expect(
-      welcome.getByRole("button", { name: "Explorar o site" }),
+      welcome.getByRole("link", { name: "Criar conta" }),
     ).toBeFocused();
 
     await page.keyboard.press("Escape");
     await expect(welcome).toBeHidden();
+    // Back where the page had it before the dialog took it: nowhere.
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement === document.body))
+      .toBe(true);
     await expect(notice).toBeVisible();
     expect(
       await page.evaluate(

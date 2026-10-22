@@ -46,6 +46,15 @@ import { accessGradientClass } from "./auth-ui";
  *
  * It is marked seen as it opens (`markWelcomeSeen`), so it opens once per
  * browser however the visit ends.
+ *
+ * Focus starts on the dialog itself, not on a button. Nobody asked for it,
+ * so nobody is at the keyboard yet, and a browser draws the ring when a
+ * script moves focus before any input: on "Explorar o site" it opened
+ * ringed, heavier and wider than "Criar conta" above it. The popup takes
+ * focus without a ring (the skin's `outline-none`), a screen reader reads
+ * the dialog's name, the three lines, as it lands, Tab goes on to the
+ * buttons in their order and Escape closes it. Focus returns to wherever
+ * the page had it before, usually nowhere, as the dialog opened by itself.
  */
 export function WelcomeDialog({
   lang,
@@ -59,7 +68,7 @@ export function WelcomeDialog({
   art: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const explore = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!shouldWelcome(readWelcomeContext(e2e))) return;
@@ -99,6 +108,7 @@ export function WelcomeDialog({
       <Dialog.Portal>
         <Dialog.Overlay className={dialogBackdropClass()} />
         <Dialog.Content
+          ref={popup}
           className={dialogPopupClass({
             size: "lg",
             inset: "flush",
@@ -106,7 +116,7 @@ export function WelcomeDialog({
               "isolate text-center sm:min-h-[min(34rem,calc(100dvh-32px))]",
           })}
           data-tone="dark"
-          initialFocus={explore}
+          initialFocus={popup}
           data-welcome
         >
           <span
@@ -157,7 +167,6 @@ export function WelcomeDialog({
                 {tri(lang, "Criar conta", "Create account", "Crear cuenta")}
               </Link>
               <Dialog.Close
-                ref={explore}
                 className={buttonClass({
                   tone: "quiet",
                   size: "lg",

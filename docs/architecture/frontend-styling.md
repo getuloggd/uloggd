@@ -886,7 +886,11 @@ the icon over the name, two to a row on a phone and three from 621px, so
 none is alone on a row), then the name (optional) and the e-mail side by
 side from 621px, the message (a `fieldClass` textarea that grows from the
 base style, with its count), one primary button the frame's width, and the
-address for business under it. A hint or an error sits outside its label,
+address for business under it, centred, its icon in the text's first line
+so a phone's wrap keeps it beside its words (2026-10-22). "e-mail" never
+breaks at its hyphen (`keepEmailWhole`, a span that does not wrap: none of
+the typefaces the site loads has the non-breaking hyphen, U+2011). A hint or
+an error sits outside its label,
 so it describes the field without becoming its name. The form mirrors the
 database's rules (`contact-message.ts`, unit-tested against the migration's
 subjects and address pattern) and says what is wrong under each field from
@@ -1582,8 +1586,13 @@ dialog skin with the same picture, for somebody signed out, once per browser
 (`uloggd:welcome-seen` in localStorage, sessionStorage or the page load
 where storage is refused), never for a browser that has signed in or a
 crawler, 1.2s after hydration; the cookie notice waits while it is open
-(`holdCookieNotice`) and comes up as it closes. The browser specs keep it
-off unless a spec sets `uloggd:welcome-e2e` to "1" (`welcome-dialog.spec.ts`).
+(`holdCookieNotice`) and comes up as it closes. Focus starts on the dialog
+itself (its popup, `initialFocus`), not on a button (2026-10-22): it opens by
+itself, before any input, and a button focused then is drawn ringed, which
+made "Explorar o site" look heavier than "Criar conta"; a screen reader reads
+the dialog's name as it lands and Tab goes on to the buttons. The browser
+specs keep it off unless a spec sets `uloggd:welcome-e2e` to "1"
+(`welcome-dialog.spec.ts`).
 
 Developer portal: one calm surface. The page sits on `bg-panel`, framed by
 the header and the sidebar on `bg-canvas` (no glass), each ruled off by a

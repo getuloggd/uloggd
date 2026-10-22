@@ -61,9 +61,15 @@ export const contactFieldErrorClass = "text-12 font-medium text-danger";
 export const contactAlertClass =
   "rounded-10 border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-13 leading-relaxed text-pretty text-danger";
 
-/** "Para assuntos comerciais...", under the button. */
+/**
+ * "Para assuntos comerciais...", under the button, centred, the icon in the
+ * text's first line. Beside the text as a flex item, the icon kept to the
+ * column's left edge once the text wrapped (a phone): wrapped, the text's
+ * box takes the whole width and only its lines are centred inside it, so
+ * the icon stood apart from the words it belongs to (390px, 2026-10-22).
+ */
 export const contactBusinessClass =
-  "flex min-w-0 items-start justify-center gap-2 text-center text-12 leading-snug text-pretty text-muted [&>svg]:mt-px [&>svg]:flex-none";
+  "min-w-0 text-center text-12 leading-snug text-pretty wrap-break-word text-muted [&>svg]:mr-2 [&>svg]:inline-block";
 
 /**
  * The panel beside the form: the accent's wash inside its edge, as the

@@ -51,6 +51,7 @@ import {
   type ContactRefusal,
   type ContactSubject,
 } from "../contact-message";
+import { keepEmailWhole } from "./keep-email-whole";
 
 const SUBJECT_ICONS: Record<ContactSubject, LucideIcon> = {
   support: LifeBuoy,
@@ -344,7 +345,9 @@ export function ContactForm({
           </label>
           {problems.email ? (
             <span id={errorId("email")} className={contactFieldErrorClass}>
-              {contactProblemText(lang, "email", problems.email)}
+              {keepEmailWhole(
+                contactProblemText(lang, "email", problems.email),
+              )}
             </span>
           ) : (
             <span id={`${id}-email-hint`} className={contactHintClass}>

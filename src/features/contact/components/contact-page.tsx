@@ -38,6 +38,7 @@ import {
   contactPanelLinkClass,
 } from "../contact-classes";
 import { ContactForm } from "./contact-form";
+import { keepEmailWhole } from "./keep-email-whole";
 
 /**
  * The site's features as the about page's hero draws them, which fill the
@@ -157,20 +158,18 @@ export function ContactPage({
           />
           <p className={cn(contactBusinessClass, "m-0")}>
             <Mail size={14} aria-hidden />
-            <span className="min-w-0 wrap-break-word">
-              {t(
-                "Para assuntos comerciais, escreva para ",
-                "For business enquiries, write to ",
-                "Para asuntos comerciales, escribe a ",
-              )}
-              <a
-                className="font-semibold text-brand-bright underline decoration-(--underline-quiet) underline-offset-3 hover:decoration-current"
-                href={`mailto:${contactEmail}`}
-                data-ui
-              >
-                {contactEmail}
-              </a>
-            </span>
+            {t(
+              "Para assuntos comerciais, escreva para ",
+              "For business enquiries, write to ",
+              "Para asuntos comerciales, escribe a ",
+            )}
+            <a
+              className="font-semibold text-brand-bright underline decoration-(--underline-quiet) underline-offset-3 hover:decoration-current"
+              href={`mailto:${contactEmail}`}
+              data-ui
+            >
+              {contactEmail}
+            </a>
           </p>
         </section>
 
@@ -191,10 +190,12 @@ export function ContactPage({
               )}
             </h2>
             <p className="m-0 max-w-[460px] text-14 leading-relaxed text-pretty text-dim">
-              {t(
-                "O formulário entrega sua mensagem por e-mail a quem cuida do uloggd. Algumas dúvidas já têm resposta escrita:",
-                "The form delivers your message by email to the people who run uloggd. Some questions already have their answer written down:",
-                "El formulario entrega tu mensaje por correo a quienes cuidan de uloggd. Algunas dudas ya tienen su respuesta escrita:",
+              {keepEmailWhole(
+                t(
+                  "O formulário entrega sua mensagem por e-mail a quem cuida do uloggd. Algumas dúvidas já têm resposta escrita:",
+                  "The form delivers your message by email to the people who run uloggd. Some questions already have their answer written down:",
+                  "El formulario entrega tu mensaje por correo a quienes cuidan de uloggd. Algunas dudas ya tienen su respuesta escrita:",
+                ),
               )}
             </p>
           </div>
