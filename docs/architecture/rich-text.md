@@ -115,7 +115,7 @@ It would need a migration of every column, an API break, and a rewrite of excerp
 | `![a](u)` or `<img src alt width>`                                     | `image` {form:`md\|html`, src, alt, width, height} | the same form; attributes in canonical order                                                                                 |
 | `<spoilerimg … />`                                                     | `spoilerImage` inline atom                         | `<spoilerimg src="" alt=""[ width][ height] />`                                                                              |
 | `:::type…:::` / `::type`                                               | `callout` {type, form}                             | the same form                                                                                                                |
-| `<details><summary>`                                                   | `details` (summary inline, body blocks)            | `<details>\n<summary>…</summary>\n\n…\n\n</details>`                                                                         |
+| `<details><summary>`                                                   | `details` (`detailsSummary`, then blocks)          | `<details>\n<summary>…</summary>\n\n…\n\n</details>`                                                                         |
 | `<center>` and the other wrappers                                      | `region` {tag}                                     | `<tag>\n\n…\n\n</tag>`                                                                                                       |
 | hard break                                                             | `hardBreak`                                        | `\n` (remark-breaks)                                                                                                         |
 | tables, raw HTML, footnotes, inline `<pt>`                             | `sourceBlock` / `sourceInline`                     | the exact source                                                                                                             |
@@ -176,6 +176,20 @@ It would need a migration of every column, an API break, and a rewrite of excerp
 | `note` (journal) | the comment set; older constructs are kept as source atoms; display stays on the review renderer                                                     | 1000 / 5000                                  |
 | `bio`            | bold, italic, mention, emoji; multi-line                                                                                                             | 500                                          |
 | `thought`        | bold, italic, mention, emoji; single line (Enter submits the form, pasted line breaks become spaces)                                                 | 100                                          |
+
+**Built in phase 1** (`src/shared/text/markdown/dialects.ts`, `highlight.ts`, `src/components/shared/rich-text/extensions/` and `extensions-for.ts`). What the table left open, decided there:
+
+- **Limits, as their owners count them.** `src/shared` cannot import the features that own them, so `dialects.ts` holds the numbers and `tests/unit/shared/text/markdown/dialects.test.mts` reads each source (the API routes, the database checks, the forms, `COMMENT_MAX_CHARACTERS`, `PROFILE_TEXT_LIMITS`, `LAYOUT_LIMITS`). Review 5000 and showcase 10000 / 4000 in UTF-16 units (the API's `.length`); comment 500 code points of `normalizeCommentBody`; bio 500 and thought 100 code points after trimming (the profile route and `update_profile_settings`); note 1000 for a journal entry and 5000 for a play session, in UTF-16 units; caption has none of its own (each field brings its limit in phase 3).
+- **Enter** is a policy per dialect: `paragraph` (review, showcase), `break` (caption, note, bio: Enter writes `\n`, as the textarea did), `send` (comment, the owner's decision above), `submit` (thought).
+- **The audit reads the same constructs:** `audit-rich-text.mts` takes `disabledConstructs` from `dialects.ts`.
+- **Schema choices the codec relies on:**
+  - Inline code is exclusive only with itself, not with every mark as in StarterKit, so bold, links and spoilers can wrap it (``**`x`**``). Otherwise a spoiler laid over a selection skipped the code inside it and left it uncovered.
+  - A code block takes the `spoiler` mark in dialects that have spoilers, so a spoiler across a fence is a mark on each block, as the table above says for blocks.
+  - The image is inline, as Markdown reads it. `details` holds a `detailsSummary` node (inline content) and then one or more blocks.
+  - A single-line dialect's document holds exactly one block (`content: "block"`), so `thought` has no line break and no second paragraph.
+  - StarterKit's TrailingNode is off: it would add an empty paragraph to a text that ends in a list or a code block, and so change the stored text. Links are not made while typing (autolink off), because the page links a bare address itself.
+  - Unknown or missing fence languages are shown as plain text in the editor and on the page. Lowlight's guessing (`highlightAuto`) is not used.
+  - Backspace against a mention turns it back into its text, less one character, so the name can be corrected.
 
 **Where each field goes:**
 

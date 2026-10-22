@@ -3,6 +3,7 @@ import pg from "pg";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { loadTestEnvironment } from "../testing/load-test-environment";
+import { DIALECTS } from "../../src/shared/text/markdown/dialects";
 import { extractMentions } from "../../src/shared/text/markdown/mentions";
 
 /**
@@ -27,28 +28,6 @@ import { extractMentions } from "../../src/shared/text/markdown/mentions";
 
 /** The compact dialects of section 3, as far as reading old rows goes. */
 export type CompactDialect = "comment" | "caption" | "bio" | "thought";
-
-// What no compact dialect reads (section 6): these stay text.
-const NEVER = [
-  "headingAtx",
-  "setextUnderline",
-  "blockQuote",
-  "thematicBreak",
-  "htmlFlow",
-  "htmlText",
-  "labelStartImage",
-  "labelStartLink",
-  "autolink",
-  "definition",
-  "codeIndented",
-];
-// The bio and the thought are bold, italic, mentions and emoji only.
-const DISABLED: Record<CompactDialect, string[]> = {
-  comment: NEVER,
-  caption: NEVER,
-  bio: [...NEVER, "list", "codeFenced", "codeText"],
-  thought: [...NEVER, "list", "codeFenced", "codeText"],
-};
 
 /** What made a row look different; a row can have several. */
 export type Category =
@@ -159,13 +138,14 @@ type MdNode = {
 const parsers = new Map<CompactDialect, ReturnType<typeof parserFor>>();
 
 function parserFor(dialect: CompactDialect) {
-  // The technique `remarkBlockDirectives` uses: micromark's own switch.
+  // The technique `remarkBlockDirectives` uses: micromark's own switch, with
+  // what the dialect leaves as text (`DIALECTS`, section 6).
   return unified()
     .use(remarkParse)
     .use(function disable(this: { data(): object }) {
       const data = this.data() as { micromarkExtensions?: object[] };
       (data.micromarkExtensions ??= []).push({
-        disable: { null: DISABLED[dialect] },
+        disable: { null: [...DIALECTS[dialect].disabledConstructs] },
       });
     });
 }
