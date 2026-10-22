@@ -375,11 +375,18 @@ test("no wait state is named in English on every locale", async () => {
     "src/app/[lang]/(platform)/game/[slug]/logs/loading.tsx",
   ])
     assert.doesNotMatch(await read(file), /aria-label="Loading/, file);
+  // The editors' shell, drawn by both the rich text editor and the
+  // Markdown editor until that goes (phase 6).
   const editor = await read(
-    "src/components/shared/markdown/lazy-markdown-editor.tsx",
+    "src/components/shared/rich-text/full-editor-loading.tsx",
   );
-  assert.match(editor, /"Loading the Markdown editor…"/);
-  assert.match(editor, /"Cargando el editor de Markdown…"/);
+  assert.match(editor, /"Carregando o editor de texto…"/);
+  assert.match(editor, /"Loading the text editor…"/);
+  assert.match(editor, /"Cargando el editor de texto…"/);
+  assert.match(
+    await read("src/components/shared/markdown/lazy-markdown-editor.tsx"),
+    /loading: \(\) => <FullEditorLoading \/>/,
+  );
 });
 
 test("placeholders share one fill and one pulse", async () => {

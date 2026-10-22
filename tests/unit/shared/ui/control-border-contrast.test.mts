@@ -667,8 +667,11 @@ test("the chosen choice card carries the strongest edge in its row, in every the
  * site's 2px ring, which every field now draws on focus.
  */
 
+// A rich text editor's frame is a field whose input is its editable text:
+// it rings when that text has focus (`has-[[contenteditable]:focus]`), not
+// when a button in its bar does, which rings itself.
 const FOCUS =
-  /^(?:focus|focus-visible|focus-within|has-\[:focus(?:-visible)?\])$/;
+  /^(?:focus|focus-visible|focus-within|has-\[(?:\[contenteditable\])?:focus(?:-visible)?\])$/;
 
 test("a field that has focus draws a ring, not only a different edge", async () => {
   const failures: string[] = [];

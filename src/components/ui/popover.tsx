@@ -48,6 +48,7 @@ export function Content({
   align,
   sideOffset = 8,
   collisionPadding = 12,
+  anchor,
   className,
   ...props
 }: ComponentProps<typeof BasePopover.Popup> & {
@@ -55,6 +56,12 @@ export function Content({
   align?: ComponentProps<typeof BasePopover.Positioner>["align"];
   sideOffset?: number;
   collisionPadding?: number;
+  /**
+   * What it is drawn against when that is not its trigger: the `@` being
+   * typed in an editor (a virtual element), or a toolbar button for a form
+   * opened from a menu.
+   */
+  anchor?: ComponentProps<typeof BasePopover.Positioner>["anchor"];
 }) {
   // Inside the window, scrolling what does not fit, as a menu does
   // (`popup-bounds.ts`).
@@ -65,6 +72,7 @@ export function Content({
       align={align}
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
+      anchor={anchor}
     >
       <BasePopover.Popup {...props} className={withPopupScroll(className)} />
     </BasePopover.Positioner>
