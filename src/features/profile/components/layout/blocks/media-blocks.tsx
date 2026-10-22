@@ -10,14 +10,16 @@ import {
   cardTitleLinkClass,
 } from "@/components/shared/card-caption";
 import { Reactions } from "@/components/shared/reactions";
-import { ClipDuration, ClipPlayMark } from "@/components/shared/clip-marks";
+import { ClipDuration } from "@/components/shared/clip-marks";
 import { RelativeTime } from "@/components/shared/relative-time";
 import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
 import { SafeImage } from "@/features/media/components/safe-image";
+import { getMediaUrl } from "@/features/media/media-url";
 import { visibilityLabel } from "@/features/privacy/visibility";
+import { ClipHoverPreview } from "@/features/screenshots/components/clip-preview";
 import { shotThumbnail } from "@/features/screenshots/screenshot-classes";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
@@ -47,9 +49,11 @@ export function galleryBlockTileClass(strip: boolean) {
 /**
  * The latest of the gallery, shots and clips together, as a grid or a strip
  * that slides sideways. A clip is its poster with the play mark and its
- * length, and plays on its own page: a profile never starts a video. A
- * spoiler (or an item marked sensitive) stays veiled on the profile; its own
- * page is where it is revealed.
+ * length, plays silently under the pointer as the gallery's tiles do
+ * (`ClipHoverPreview`), and with its sound on its own page: a profile never
+ * starts a video by itself. A spoiler (or an item marked sensitive) stays
+ * veiled on the profile, and never previews; its own page is where it is
+ * revealed.
  *
  * Under each picture, the caption the Galeria's tiles wear
  * (`card-caption.tsx`): the game, who sees it (when the reader is the
@@ -135,7 +139,9 @@ export function ScreenshotsBlock({
                 )}
                 {clip && (
                   <>
-                    {!veiled && <ClipPlayMark />}
+                    {!veiled && (
+                      <ClipHoverPreview src={getMediaUrl(shot.video_url)} />
+                    )}
                     <ClipDuration ms={shot.duration_ms} lang={lang} />
                   </>
                 )}

@@ -619,12 +619,19 @@ test.describe("api v1", () => {
     const found = await search.json();
     expect(found.page.size).toBe(24);
     expect(Array.isArray(found.data)).toBe(true);
+    // The credit a card prints under the name, with the page it links to:
+    // the fixture games' developer, never their publisher.
+    const credit = { name: "uloggd E2E", slug: "uloggd-e2e" };
+    for (const game of found.data)
+      expect(game.primary_company, game.slug).toEqual(credit);
 
     const one = await request.get("/api/v1/games/e2e-game-1", {
       headers: bearer(key.token),
     });
     expect(one.status()).toBe(200);
-    expect((await one.json()).data.slug).toBe("e2e-game-1");
+    const game = (await one.json()).data;
+    expect(game.slug).toBe("e2e-game-1");
+    expect(game.primary_company).toEqual(credit);
 
     // The same account, which has nothing, answering its own collections. An
     // empty page is an answer and not a missing one: a client that read 200

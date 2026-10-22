@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { ActivityEntryActions } from "@/features/activity/components/activity-entry-actions";
 import type { DiaryRecord } from "@/features/activity/content-types";
 import type { SocialEntry } from "@/features/activity/types";
-import { ClipPlayMark } from "@/components/shared/clip-marks";
 import { LikeButton } from "@/components/shared/like-button";
 import { CommentButton } from "@/components/shared/reactions";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
@@ -25,9 +24,11 @@ import {
   type JourneyReaction,
 } from "@/features/journal/journey-timeline";
 import { SafeImage } from "@/features/media/components/safe-image";
+import { getMediaUrl } from "@/features/media/media-url";
 import { playtime } from "@/features/play/playtime";
 import { visibilityLabel } from "@/features/privacy/visibility";
 import { ReviewMarkdownPreview } from "@/features/reviews/components/review-markdown-preview";
+import { ClipHoverPreview } from "@/features/screenshots/components/clip-preview";
 import { isClip, screenshotPath } from "@/features/screenshots/screenshot-kind";
 import { shotThumbnail } from "@/features/screenshots/screenshot-classes";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -133,7 +134,9 @@ function SessionPictures({
 /**
  * The shots and clips the session claims, each to its own page, veiled by
  * its own marks as a run's strip always was: a strip is not a way around
- * somebody's spoiler mark. A clip is its poster with the play mark.
+ * somebody's spoiler mark. A clip is its poster with the play mark, and
+ * plays silently under the pointer as the gallery's tiles do, unless it is
+ * covered.
  */
 function SessionMoments({
   moments,
@@ -182,7 +185,12 @@ function SessionMoments({
               {veiled ? (
                 <SpoilerVeil lang={lang} sensitive={moment.sensitive} compact />
               ) : (
-                clip && <ClipPlayMark size="sm" />
+                clip && (
+                  <ClipHoverPreview
+                    src={getMediaUrl(moment.video_url)}
+                    mark="sm"
+                  />
+                )
               )}
             </Link>
           </li>

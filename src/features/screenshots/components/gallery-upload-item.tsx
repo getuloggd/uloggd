@@ -43,6 +43,7 @@ import {
 } from "@/features/screenshots/upload/upload-text";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { LocalClipPreview } from "./clip-preview";
 import { ClipTrimEditor } from "./clip-trim-editor";
 import type { ClipTrim } from "./clip-trim";
 import {
@@ -185,16 +186,9 @@ export function GalleryUploadItem({
         <div className="flex min-w-0 items-center gap-3">
           <span className="relative aspect-video w-20 flex-none overflow-hidden rounded-6 bg-black">
             {clip ? (
-              <video
-                // A media fragment opens the preview on the poster's frame.
-                src={`${item.previewUrl}#t=${(item.clip?.posterMs ?? 0) / 1000}`}
-                muted
-                playsInline
-                preload="metadata"
-                aria-hidden
-                tabIndex={-1}
-                className="absolute inset-0 size-full object-cover"
-              />
+              // The poster's frame, playing the cut silently under the
+              // pointer, as a published clip's tile does.
+              <LocalClipPreview src={item.previewUrl} cut={item.clip} />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img

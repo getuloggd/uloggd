@@ -75,6 +75,7 @@ import {
   batchValueText,
 } from "./gallery-upload-progress";
 import { galleryFailureText } from "./gallery-upload-text";
+import { LocalClipPreview } from "./clip-preview";
 
 /**
  * The gallery's uploads once their dialog is closed, in the corner of the
@@ -530,16 +531,9 @@ function TrayItem({
       <span className="relative aspect-video w-16 overflow-hidden rounded-6 bg-black">
         {clip ? (
           <>
-            <video
-              // A media fragment opens the preview on the poster's frame.
-              src={`${item.previewUrl}#t=${(item.clip?.posterMs ?? 0) / 1000}`}
-              muted
-              playsInline
-              preload="metadata"
-              aria-hidden
-              tabIndex={-1}
-              className="absolute inset-0 size-full object-cover"
-            />
+            {/* The poster's frame, playing the cut silently under the
+                pointer, as a published clip's tile does. */}
+            <LocalClipPreview src={item.previewUrl} cut={item.clip} />
             {/* A phone may draw no frame until the video is played: the
                 mark still says it is a clip. */}
             <Clapperboard

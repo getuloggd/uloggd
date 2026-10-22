@@ -163,7 +163,13 @@ export function shapeProfileBundle(
   };
 }
 
-/** The fields a game card draws, and nothing else the catalogue carries. */
+/**
+ * The fields a game card draws, and nothing else the catalogue carries. The
+ * credited company's slug too (`primaryCompany`): without it the studio
+ * under each cover was the one word of the card that led nowhere (the
+ * owner, 2026-10-21: "no jogos recentes nem o nome da compania embaixo e
+ * clicavel").
+ */
 export type BlockGame = Pick<
   Game,
   | "id"
@@ -174,6 +180,7 @@ export type BlockGame = Pick<
   | "genres"
   | "publishers"
   | "developers"
+  | "primaryCompany"
 >;
 
 export type BlockGameState = Pick<
@@ -384,6 +391,9 @@ function pickGame(game: Game | BlockGame): BlockGame {
     genres: game.genres ?? [],
     publishers: game.publishers,
     developers: game.developers,
+    // A catalogue answer from a replica on the build before it has none:
+    // the card prints the company without its link then.
+    primaryCompany: game.primaryCompany ?? null,
   };
 }
 

@@ -104,6 +104,38 @@ test("persists combined filters and sorting in the URL", async ({ page }) => {
   );
 });
 
+test("a result's year, studio and platform are links, above the card's own", async ({
+  page,
+}) => {
+  await openSearch(page, "/pt-BR/search?sort=name");
+  const card = page.locator(".catalog-results-grid .quick-game-card").filter({
+    has: page.getByRole("link", { name: "E2E Game 01", exact: true }),
+  });
+  const meta = card.locator(".quick-card-meta");
+  await expect(
+    meta.getByRole("link", { name: "Jogos lançados em 2025", exact: true }),
+  ).toHaveAttribute("href", "/pt-BR/search?yearFrom=2025&yearTo=2025");
+  await expect(meta.locator(".game-meta-company")).toHaveAttribute(
+    "href",
+    "/pt-BR/company/uloggd-e2e",
+  );
+  const platform = meta.getByRole("link", {
+    name: "Jogos para Nintendo Switch",
+    exact: true,
+  });
+  await expect(platform).toHaveText("Nintendo Switch");
+  await expect(platform).toHaveAttribute("href", "/pt-BR/search?platforms=130");
+  await expect(platform).toHaveCSS("text-decoration-line", "underline");
+  // Pressed, it searches that platform rather than opening the game.
+  await platform.click();
+  await expect(page).toHaveURL(/\/pt-BR\/search\?platforms=130$/);
+  await expect(
+    page.locator("[data-active-filters]").getByText("Nintendo Switch", {
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
 test("keeps catalog credit in the global footer only", async ({ page }) => {
   await openSearch(page);
 

@@ -9,11 +9,8 @@ import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
-import {
-  ClipDuration,
-  ClipPlayMark,
-  clipDurationText,
-} from "@/components/shared/clip-marks";
+import { ClipDuration, clipDurationText } from "@/components/shared/clip-marks";
+import { ClipHoverPreview } from "./clip-preview";
 import { ShotCover, useShotReveal } from "./shot-reveal";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -43,8 +40,10 @@ function ExpandMark() {
  *
  * The card draws the item's small WebP when it has one (`thumbnail`, with
  * the whole picture as its fallback); the viewer always opens the whole one.
- * A clip (`video`) is its poster with the play mark and its length, and the
- * viewer plays it, with its controls and its sound, from the poster.
+ * A clip (`video`) is its poster with the play mark and its length, plays
+ * silently under the pointer as the gallery's tiles do (`ClipHoverPreview`:
+ * once its veil is gone, never behind the open viewer), and the viewer plays
+ * it, with its controls and its sound, from the poster.
  */
 export function ScreenshotLightbox({
   id,
@@ -143,8 +142,15 @@ export function ScreenshotLightbox({
         />
         {veiled ? (
           <SpoilerVeil lang={lang} />
-        ) : clip ? (
-          <ClipPlayMark size="lg" />
+        ) : video ? (
+          <ClipHoverPreview
+            src={video.url}
+            mark="lg"
+            paused={active !== null}
+            // Contained and grown under the pointer as the poster is, so it
+            // covers the poster exactly, bands and all.
+            className="object-contain group-hover:scale-[1.015]"
+          />
         ) : (
           <ExpandMark />
         )}

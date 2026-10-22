@@ -44,9 +44,15 @@ async function giveClip(owner: TestAccount, description: string) {
 /**
  * The clip's row and the deletes its removal queues. No file stands behind
  * its keys, so a queued delete would wait at the head of the test
- * database's queue for ever.
+ * database's queue for ever. The SHOT events that claim it go first: the
+ * row's delete would set their screenshot to null, which a SHOT may not have.
  */
 async function removeClips(owner: TestAccount) {
+  await fixtureQuery(
+    owner,
+    "delete from public.diary_entry_events where profile_id = $1 and kind = 'SHOT'",
+    [owner.id],
+  );
   await fixtureQuery(
     owner,
     "delete from public.screenshots where profile_id = $1 and media_kind = 'video'",
@@ -157,6 +163,36 @@ test.describe("public content API", () => {
       expect(byId(index.data.screenshots, clip.public_id)).toMatchObject({
         kind: "clip",
       });
+
+      // A session that claims both, as the play bar's "Shot" does: among its
+      // moments the clip carries its video, absolute like its poster, for
+      // the card's preview, and the shot has none.
+      await giveLibrary(owner, [{ game: 1, status: "PLAYING" }]);
+      const run = await giveJourney(owner, {
+        game: 1,
+        title: "A run with a clip",
+        sessions: [{ daysAgo: 1, minutes: 20 }],
+      });
+      await fixtureQuery(
+        owner,
+        `insert into public.diary_entry_events (entry_id, profile_id, kind, screenshot_id)
+         select entry.id, $1, 'SHOT', shot.id
+           from public.diary_entries entry
+           join public.screenshots shot on shot.id = any($3::uuid[])
+          where entry.profile_id = $1 and entry.journey_id = $2::uuid`,
+        [owner.id, run.id, [shot.id, clip.id]],
+      );
+      const sessions = await read(
+        `/api/v1/journal/journeys/${run.public_id}/entries`,
+      );
+      const moments = sessions.moments[sessions.data[0].id];
+      expect(moments).toHaveLength(2);
+      const clipMoment = byId(moments, clip.public_id);
+      expect(clipMoment).toMatchObject({ kind: "clip", duration_ms: 12480 });
+      expect(String(clipMoment.video_url)).toMatch(media);
+      const shotMoment = byId(moments, shot.public_id);
+      expect(shotMoment.kind).toBe("shot");
+      expect(shotMoment).not.toHaveProperty("video_url");
 
       // The owner's own list, through a key.
       const ownKey = await issueApiKey(owner, [

@@ -167,3 +167,43 @@ test("the public game shape says what the entry is", () => {
   assert.equal(publicGame(untyped as Game).type, null);
   assert.ok("type" in publicGame(untyped as Game));
 });
+
+test("the public game shape credits the company a card prints, with its page", () => {
+  const studio = {
+    name: "Studio",
+    slug: "studio",
+    developer: true,
+    publisher: false,
+  };
+  const house = {
+    name: "House",
+    slug: "house",
+    developer: false,
+    publisher: true,
+  };
+  const credited = { ...game, developers: ["Studio"], publishers: ["House"] };
+  // The developer, never the publisher, whatever order IGDB lists them in.
+  assert.deepEqual(
+    publicGame({ ...credited, companies: [house, studio] }).primary_company,
+    { name: "Studio", slug: "studio" },
+  );
+  // The publisher when nobody is credited as developing it.
+  assert.deepEqual(
+    publicGame({ ...game, publishers: ["House"], companies: [house] })
+      .primary_company,
+    { name: "House", slug: "house" },
+  );
+  // The developer the card prints has no page: no link at all, rather than
+  // the publisher's, which the catalogue's own pick would have given.
+  assert.equal(
+    publicGame({
+      ...credited,
+      companies: [{ ...studio, slug: null }, house],
+      primaryCompany: { name: "House", slug: "house" },
+    }).primary_company,
+    null,
+  );
+  // Nobody credited, and the field is still there.
+  assert.equal(publicGame(game).primary_company, null);
+  assert.ok("primary_company" in publicGame(game));
+});

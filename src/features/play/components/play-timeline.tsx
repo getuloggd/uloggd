@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { SessionEvent } from "@/features/activity/content-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { ClipHoverPreview } from "@/features/screenshots/components/clip-preview";
 import { screenshotPath } from "@/features/screenshots/screenshot-kind";
 
 const MARKS = {
@@ -21,13 +22,21 @@ const MARKS = {
  * and this is what they wrote while it was going. Append-only, so it reads as
  * a record rather than a draft, and the time on each line is the clock from
  * the start rather than a wall time nobody remembers.
+ *
+ * A clip's moment plays silently under the pointer, as the gallery's tiles
+ * do, only when `previews` says so: an event carries no spoiler or
+ * sensitive mark of its own, so the page allows it for a session marked
+ * with neither, and a marked session's clips stay still.
  */
 export function PlayTimeline({
   events,
   lang,
+  previews = false,
 }: {
   events: SessionEvent[];
   lang: UiLang;
+  /** The session is marked neither spoiler nor sensitive. */
+  previews?: boolean;
 }) {
   const t = uiText(lang);
   if (!events.length) return null;
@@ -81,13 +90,23 @@ export function PlayTimeline({
                       })}
                     >
                       {event.image_url && (
-                        <Image
-                          src={getMediaUrl(event.image_url)}
-                          alt=""
-                          width={104}
-                          height={58}
-                          sizes="104px"
-                        />
+                        // The frame a clip's preview covers, the picture's
+                        // own size and corners.
+                        <span className="relative block flex-none overflow-hidden rounded-6">
+                          <Image
+                            src={getMediaUrl(event.image_url)}
+                            alt=""
+                            width={104}
+                            height={58}
+                            sizes="104px"
+                          />
+                          {previews && event.screenshot_kind === "clip" && (
+                            <ClipHoverPreview
+                              src={getMediaUrl(event.video_url)}
+                              mark={null}
+                            />
+                          )}
+                        </span>
                       )}
                       <span>
                         {event.screenshot_kind === "clip" ? t.clip : t.shot}
