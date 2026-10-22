@@ -20,10 +20,13 @@ export const publisherSeeAllClass = cn(sectionLinkClass, "-my-2");
  * at the row's end. The page and its placeholders draw the same one.
  */
 export function PublisherSectionHeading({
+  id,
   title,
   lead,
   children,
 }: {
+  /** The title's id, for a section or a figure it names. */
+  id?: string;
   title: ReactNode;
   lead?: ReactNode;
   /** The row's end: the link to the whole list, when there is more. */
@@ -32,7 +35,9 @@ export function PublisherSectionHeading({
   return (
     <header className={cn(sectionRowClass, "mb-3")}>
       <div className="min-w-0">
-        <h2 className={sectionTitleClass}>{title}</h2>
+        <h2 id={id} className={sectionTitleClass}>
+          {title}
+        </h2>
         {lead && (
           <p className="m-0 mt-1 text-11 text-pretty text-muted">{lead}</p>
         )}

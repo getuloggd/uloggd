@@ -164,8 +164,6 @@
   .library-copies-list > li > a,
   .series-progress-list a,
   .game-similar-title,
-  .publisher-card-link,
-  .publisher-upcoming a,
   .year-top-game,
   .year-finished a
 ):where(:not([data-ui])) {
@@ -215,8 +213,6 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
     .markdown-body a:not(.md-gc-quick a),
     .user-mention,
     .profile-connections-summary a,
-    .publisher-meta a,
-    .publisher-facts dd a,
     .quick-game-card h3 a,
     .comment-identity a,
     .game-detail-filter-link

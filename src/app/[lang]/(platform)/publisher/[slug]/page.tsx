@@ -15,8 +15,8 @@ import {
   Layers3,
   Library,
   MonitorPlay,
+  Search,
   Star,
-  TrendingUp,
 } from "lucide-react";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
 import { RelativeTime } from "@/components/shared/relative-time";
@@ -35,9 +35,6 @@ import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
-import { cssUrl } from "@/shared/utils/css-url";
-import "@/features/games/styles/publisher.css";
-import { Tooltip } from "@/components/ui/tooltip";
 import {
   PublisherCardSkeleton,
   PublisherSectionSkeleton,
@@ -46,43 +43,64 @@ import {
   PublisherSectionHeading,
   publisherSeeAllClass,
 } from "@/features/catalog/components/publisher-section-heading";
+import {
+  CompanyRhythm,
+  rhythmTitle,
+} from "@/features/catalog/components/company-rhythm";
+import { CompanyBreakdown } from "@/features/catalog/components/company-breakdown";
+import {
+  releaseChart,
+  releaseNoun,
+  releases,
+} from "@/features/catalog/company-timeline";
+import {
+  companyEventClass,
+  companyEventsClass,
+  companyIdentityClass,
+  companyLayoutClass,
+  companyLeadClass,
+  companyLogoClass,
+  companyMainClass,
+  companyMetaClass,
+  companyMetaItemClass,
+  companyRailCardClass,
+  companyRailClass,
+  companyRailTitleClass,
+  companyShelfClass,
+  companyStatClass,
+  companyStatLabelClass,
+  companyTrailerFrameClass,
+  companyTrailersClass,
+  companyUpcomingCardClass,
+  companyUpcomingClass,
+} from "@/features/catalog/company-page-classes";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  heroAsideClass,
+  heroContentClass,
+  heroFrameClass,
   heroStatClass,
   heroStatLabelClass,
   heroStatsClass,
   heroStatValueClass,
+  heroTitleClass,
+  workspaceBodyClass,
+  workspacePageClass,
 } from "@/components/shared/workspace-hero";
 import { buttonClass } from "@/components/ui/button";
+import { eyebrowClass } from "@/components/ui/eyebrow";
+import { statusPillClass } from "@/components/ui/status-pill";
 import { cn } from "@/shared/utils/utils";
 
 type Props = PageProps<"/[lang]/company/[slug]">;
 
-/**
- * The hero's counters, the workspace heroes' strip. Across the hero, so it
- * ends on the rail's line, its counters at the start of it from 621px; on a
- * phone they share the row, each as wide as its words allow. `publisher-stats`
- * stays for the phone header's grid, which gives the strip a row of its own.
- */
-const publisherStatsClass = cn(
-  "publisher-stats",
-  heroStatsClass,
-  "mt-4.5 sm:justify-start max-sm:auto-cols-auto",
-);
-/** A counter, its number on one line with the others when a label wraps. */
-const publisherStatClass = cn(heroStatClass, "flex flex-col justify-between");
-/**
- * A counter's label. Its icon never shrinks (the strip squeezed "Na sua
- * biblioteca"'s star to nothing on a phone), and the words wrap there rather
- * than run past the strip's edge, which cut them off.
- */
-const publisherStatLabelClass = cn(
-  heroStatLabelClass,
-  "max-sm:items-start max-sm:whitespace-normal",
-);
 /** A count that opens the search for those games. */
-const publisherStatLinkClass =
-  "text-inherit no-underline transition-colors duration-(--motion-quick) hover:text-brand-bright focus-visible:text-brand-bright";
+const statLinkClass =
+  "rounded-4 text-inherit no-underline transition-colors duration-(--motion-quick) hover:text-brand-bright focus-visible:text-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
+
+/** A link inside a card, its words the target. */
+const textLinkClass =
+  "rounded-4 text-fg no-underline transition-colors duration-(--motion-quick) hover:text-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
 
 function websiteLabel(url: string) {
   try {
@@ -119,48 +137,35 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-/**
- * "1 lançamentos" was on the page in three places at once.
- *
- * Every card that counted releases spelled the plural into its own template,
- * and a company with one game in its busiest year read as badly as one with a
- * thousand. Same for the years a company has been going.
- */
-function releases(count: number, lang: UiLang) {
-  return tri(
+const upcomingTitle = (lang: UiLang) =>
+  tri(lang, "Em breve", "Coming soon", "Próximamente");
+const trailersTitle = (lang: UiLang) =>
+  tri(lang, "Trailers", "Trailers", "Tráilers");
+const trailersLead = (lang: UiLang) =>
+  tri(
     lang,
-    `${count} ${count === 1 ? "lançamento" : "lançamentos"}`,
-    `${count} ${count === 1 ? "release" : "releases"}`,
-    `${count} ${count === 1 ? "lanzamiento" : "lanzamientos"}`,
+    "Lançamentos mais recentes com vídeo",
+    "Most recent releases with video",
+    "Lanzamientos más recientes con video",
   );
-}
-
-function yearSpan(count: number, lang: UiLang) {
-  return tri(
+const eventsTitle = (lang: UiLang) => tri(lang, "Eventos", "Events", "Eventos");
+// Said plainly: IGDB has no company field on events, so this is "events
+// that featured their games", not a hosting credit.
+const eventsLead = (lang: UiLang) =>
+  tri(
     lang,
-    `${count} ${count === 1 ? "ano" : "anos"}`,
-    `${count} ${count === 1 ? "year" : "years"}`,
-    `${count} ${count === 1 ? "año" : "años"}`,
+    "Onde os jogos da empresa apareceram",
+    "Where the company's games showed up",
+    "Donde aparecieron los juegos de la empresa",
   );
-}
-
-function yearLabel(year: number, count: number, lang: UiLang) {
-  return `${year}: ${releases(count, lang)}`;
-}
 
 /**
- * A large company needs several IGDB pages to count every dated release, so the
- * chart streams in after the shell instead of delaying the whole page.
- */
-/**
- * The catalogue's rhythm: how many releases a year, for how long, and what
- * they were made of.
- *
+ * A large company needs several IGDB pages to count every dated release, so
+ * the chart streams in after the shell instead of delaying the whole page.
  * It used to be a strip of bars with one sentence over it, which said the
- * company existed and nothing else. The same sweep that counts the years also
- * carries every release's genres and platforms, so the numbers a reader would
- * work out for themselves are stated: how long they have been at it, the year
- * they shipped most, the decade they were busiest, and what they mostly make.
+ * company existed and nothing else; the same sweep that counts the years
+ * carries how long they have been at it, the year they shipped most and the
+ * decade they were busiest (`releaseChart`).
  */
 async function CatalogueRhythm({
   companyId,
@@ -170,175 +175,15 @@ async function CatalogueRhythm({
   lang: UiLang;
 }) {
   const { timeline, counted } = await getCompanyCatalogue(companyId);
-  if (timeline.length < 2) return null;
-  const first = timeline[0].year;
-  const last = timeline[timeline.length - 1].year;
-  const counts = new Map(timeline.map((entry) => [entry.year, entry.count]));
-  const peak = Math.max(...counts.values());
-  const total = timeline.reduce((sum, entry) => sum + entry.count, 0);
-  // Empty years are drawn as gaps rather than skipped, otherwise a decade of
-  // silence would look like a decade of work.
-  const years = Array.from({ length: last - first + 1 }, (_, index) => ({
-    year: first + index,
-    count: counts.get(first + index) ?? 0,
-  }));
-  const busiest = timeline.reduce((best, entry) =>
-    entry.count > best.count ? entry : best,
-  );
-  const perDecade = new Map<number, number>();
-  for (const entry of timeline) {
-    const decade = Math.floor(entry.year / 10) * 10;
-    perDecade.set(decade, (perDecade.get(decade) ?? 0) + entry.count);
-  }
-  const [decade, decadeCount] = [...perDecade.entries()].reduce((best, one) =>
-    one[1] > best[1] ? one : best,
-  );
-  const span = last - first + 1;
-  const average = total / span;
-  // Every ten years, and always the ends, so the axis reads as a period
-  // rather than as two numbers with a wall of bars between them.
-  const ticks = years
-    .map((entry, index) => ({ ...entry, index }))
-    .filter(
-      (entry, index) =>
-        entry.year % 10 === 0 || index === 0 || index === years.length - 1,
-    );
-
-  const facts = [
-    {
-      label: tri(lang, "Lançamentos", "Releases", "Lanzamientos"),
-      value: String(total),
-      note: tri(
-        lang,
-        `com data entre ${first} e ${last}`,
-        `dated between ${first} and ${last}`,
-        `con fecha entre ${first} y ${last}`,
-      ),
-    },
-    {
-      label: tri(lang, "Em atividade", "Active for", "En actividad"),
-      value: yearSpan(span, lang),
-      note: tri(
-        lang,
-        `média de ${average.toFixed(1)} por ano`,
-        `${average.toFixed(1)} a year on average`,
-        `promedio de ${average.toFixed(1)} por año`,
-      ),
-    },
-    {
-      label: tri(lang, "Ano mais cheio", "Busiest year", "Año más lleno"),
-      value: String(busiest.year),
-      note: releases(busiest.count, lang),
-    },
-    {
-      label: tri(
-        lang,
-        "Década mais cheia",
-        "Busiest decade",
-        "Década más llena",
-      ),
-      value: `${decade}s`,
-      note: releases(decadeCount, lang),
-    },
-  ];
-
+  const chart = releaseChart(timeline);
+  if (!chart) return null;
   return (
-    <section className="publisher-section">
-      <PublisherSectionHeading
-        title={tri(
-          lang,
-          "Lançamentos por ano",
-          "Releases per year",
-          "Lanzamientos por año",
-        )}
-        lead={tri(
-          lang,
-          `Cada barra é um ano. Contado sobre ${releases(counted, lang)} com data no IGDB.`,
-          `One bar per year, counted over ${releases(counted, lang)} with a date on IGDB.`,
-          `Cada barra es un año. Contado sobre ${releases(counted, lang)} con fecha en IGDB.`,
-        )}
-      />
-
-      <dl className="publisher-rhythm-facts">
-        {facts.map((fact) => (
-          <div key={fact.label}>
-            <dt>{fact.label}</dt>
-            <dd>
-              {fact.value}
-              <small>{fact.note}</small>
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="publisher-chart">
-        {/* Not `role="img"` with the whole chart as its label any more: the
-            bars are links now, and a reader walks past everything inside an
-            image. What that label said is what the facts above already say,
-            and each bar carries its own year and count. */}
-        <div
-          className="publisher-timeline"
-          style={
-            { "--average": `${(average / peak) * 100}%` } as React.CSSProperties
-          }
-        >
-          {/* The average, drawn across the bars: without it a tall bar is only
-              tall next to its neighbours, and the eye has nothing to read it
-              against. */}
-          <span className="publisher-timeline-average" aria-hidden />
-          {years.map((entry) =>
-            // A year with releases is a search for that year. An empty one is
-            // a gap in the chart: no tooltip and no link, because a reader
-            // walking the bars has nothing to be told about a year that had
-            // nothing in it.
-            entry.count > 0 ? (
-              <Tooltip
-                key={entry.year}
-                label={yearLabel(entry.year, entry.count, lang)}
-              >
-                <Link
-                  href={`/${lang}/search?publishers=${companyId}&yearFrom=${entry.year}&yearTo=${entry.year}`}
-                  aria-label={yearLabel(entry.year, entry.count, lang)}
-                  data-peak={entry.count === peak || undefined}
-                  style={
-                    {
-                      "--bar": `${Math.max(6, Math.round((entry.count / peak) * 100))}%`,
-                    } as React.CSSProperties
-                  }
-                />
-              </Tooltip>
-            ) : (
-              <span
-                key={entry.year}
-                data-empty
-                aria-hidden
-                style={{ "--bar": "0%" } as React.CSSProperties}
-              />
-            ),
-          )}
-        </div>
-        <div className="publisher-timeline-axis" aria-hidden>
-          {ticks.map((tick) => (
-            <span
-              key={tick.year}
-              style={
-                {
-                  // Unitless: the stylesheet multiplies it by the chart's own
-                  // width, and a percentage times a percentage is not a length,
-                  // so every tick would pile up at the left edge.
-                  "--at": (
-                    (tick.index / Math.max(1, years.length - 1)) *
-                    100
-                  ).toFixed(2),
-                } as React.CSSProperties
-              }
-            >
-              {tick.year}
-            </span>
-          ))}
-        </div>
-      </div>
-    </section>
+    <CompanyRhythm
+      chart={chart}
+      counted={counted}
+      companyId={companyId}
+      lang={lang}
+    />
   );
 }
 
@@ -358,68 +203,52 @@ async function CatalogueMix({
 }) {
   const { genres, platforms, counted } = await getCompanyCatalogue(companyId);
   if (!genres.length && !platforms.length) return null;
-  const top = genres.slice(0, 6);
-  const most = top[0]?.count ?? 1;
   // Each row names a slice of this company's catalogue, so it opens that
   // slice. The search counts a little differently, since it asks for games
   // with a cover and drops editions, which is why the number stays here as
   // what the sweep saw rather than travelling with the link.
   const slice = (filter: "genres" | "platforms", id: number) =>
     `/${lang}/search?publishers=${companyId}&${filter}=${id}`;
+  // A release can have several genres and ship on several platforms, so the
+  // counts add up to more than the releases, and there is no "Outros" row:
+  // the rest cannot be counted without counting a game twice.
+  const noun = (count: number) => releaseNoun(count, lang);
   return (
     <>
-      {top.length > 0 && (
-        <section className="publisher-card">
-          <h2>
-            <Layers3 size={14} aria-hidden />
-            {tri(lang, "O que fazem", "What they make", "Qué hacen")}
-          </h2>
-          <ul className="publisher-bars">
-            {top.map((genre) => (
-              <li key={genre.id}>
-                <Link href={slice("genres", genre.id)}>
-                  <span>{genre.name}</span>
-                  <i
-                    style={
-                      {
-                        "--fill": `${Math.round((genre.count / most) * 100)}%`,
-                      } as React.CSSProperties
-                    }
-                    aria-hidden
-                  />
-                  <b>{genre.count}</b>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <small className="publisher-card-note">
-            {tri(
-              lang,
-              `Gêneros em ${counted} lançamentos`,
-              `Genres across ${counted} releases`,
-              `Géneros en ${counted} lanzamientos`,
-            )}
-          </small>
-        </section>
-      )}
-      {platforms.length > 0 && (
-        <section className="publisher-card">
-          <h2>
-            <MonitorPlay size={14} aria-hidden />
-            {tri(lang, "Onde saem", "Where they ship", "Dónde salen")}
-          </h2>
-          <ul className="publisher-chips">
-            {platforms.slice(0, 10).map((platform) => (
-              <li key={platform.id}>
-                <Link href={slice("platforms", platform.id)}>
-                  {platform.name}
-                  <b>{platform.count}</b>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <CompanyBreakdown
+        id="company-genres"
+        icon={Layers3}
+        title={tri(lang, "O que fazem", "What they make", "Qué hacen")}
+        note={tri(
+          lang,
+          `Gêneros em ${releases(counted, lang)}`,
+          `Genres across ${releases(counted, lang)}`,
+          `Géneros en ${releases(counted, lang)}`,
+        )}
+        rows={genres.slice(0, 6).map((genre) => ({
+          ...genre,
+          href: slice("genres", genre.id),
+        }))}
+        noun={noun}
+        lang={lang}
+      />
+      <CompanyBreakdown
+        id="company-platforms"
+        icon={MonitorPlay}
+        title={tri(lang, "Onde saem", "Where they ship", "Dónde salen")}
+        note={tri(
+          lang,
+          `Plataformas em ${releases(counted, lang)}`,
+          `Platforms across ${releases(counted, lang)}`,
+          `Plataformas en ${releases(counted, lang)}`,
+        )}
+        rows={platforms.slice(0, 10).map((platform) => ({
+          ...platform,
+          href: slice("platforms", platform.id),
+        }))}
+        noun={noun}
+        lang={lang}
+      />
     </>
   );
 }
@@ -466,13 +295,17 @@ async function CommunitySignal({
   );
 
   return (
-    <section className="publisher-card">
-      <h2>
-        <Star size={14} aria-hidden />
+    <section
+      className={companyRailCardClass}
+      aria-labelledby="company-community"
+      data-company-community
+    >
+      <h2 id="company-community" className={companyRailTitleClass}>
+        <Star size={15} aria-hidden />
         {tri(lang, "No uloggd", "On uloggd", "En uloggd")}
       </h2>
       {rated.length === 0 ? (
-        <p className="publisher-card-empty">
+        <p className="m-0 mt-2 text-12 leading-normal text-pretty text-muted">
           {tri(
             lang,
             "Ninguém aqui avaliou estes jogos ainda. Seja o primeiro.",
@@ -482,45 +315,53 @@ async function CommunitySignal({
         </p>
       ) : (
         <>
-          <p className="publisher-score">
-            <strong>{Math.round(average)}</strong>
+          <p className="m-0 mt-2.5 flex min-w-0 items-baseline gap-2.5">
+            <strong className="text-28 leading-8 font-[660] tracking-[-0.03em] text-fg tabular-nums">
+              {Math.round(average)}
+            </strong>
             {/* Out of a hundred, the scale every rating on the site is stored
                 and shown in, whatever the mode it was given in. */}
-            <small>
+            <span className="min-w-0 text-11 leading-snug text-pretty text-muted">
               {tri(
                 lang,
-                `de 100 · ${votes} ${votes === 1 ? "nota" : "notas"} em ${rated.length} ${rated.length === 1 ? "jogo" : "jogos"}`,
-                `out of 100 · ${votes} ${votes === 1 ? "rating" : "ratings"} across ${rated.length} ${rated.length === 1 ? "game" : "games"}`,
-                `de 100 · ${votes} ${votes === 1 ? "nota" : "notas"} en ${rated.length} ${rated.length === 1 ? "juego" : "juegos"}`,
+                `de 100 · ${votes.toLocaleString(lang)} ${votes === 1 ? "nota" : "notas"} em ${rated.length} ${rated.length === 1 ? "jogo" : "jogos"}`,
+                `out of 100 · ${votes.toLocaleString(lang)} ${votes === 1 ? "rating" : "ratings"} across ${rated.length} ${rated.length === 1 ? "game" : "games"}`,
+                `de 100 · ${votes.toLocaleString(lang)} ${votes === 1 ? "nota" : "notas"} en ${rated.length} ${rated.length === 1 ? "juego" : "juegos"}`,
               )}
-            </small>
+            </span>
           </p>
           {best && (
             <Link
-              className="publisher-card-link"
+              className="mt-3 grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2.5 rounded-10 border border-edge bg-raised p-2 no-underline transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
               href={`/${lang}/game/${best.game.slug}`}
+              data-ui
             >
               <Image
                 src={best.game.coverUrl}
                 alt=""
-                width={44}
-                height={59}
+                width={40}
+                height={53}
                 unoptimized
+                className="aspect-3/4 h-auto w-10 rounded-6 bg-inset object-cover"
               />
-              <span>
-                <small>
+              <span className="grid min-w-0 gap-0.5">
+                <span className="text-11 text-muted">
                   {tri(
                     lang,
                     "Mais bem avaliado",
                     "Best rated",
                     "Mejor valorado",
                   )}
-                </small>
-                <strong>{best.game.name}</strong>
-                <b>
+                </span>
+                {/* Two lines rather than cut: "The Legend of Zelda: Tears
+                    of t..." was the whole of the rail's best-rated game. */}
+                <strong className="line-clamp-2 text-13 leading-tight font-semibold wrap-break-word text-fg">
+                  {best.game.name}
+                </strong>
+                <span className="inline-flex items-center gap-1 text-12 font-[650] text-gold tabular-nums">
                   {Math.round(best.rating.rating)}
-                  <Star size={11} aria-hidden />
-                </b>
+                  <Star size={11} aria-hidden fill="currentColor" />
+                </span>
               </span>
             </Link>
           )}
@@ -531,6 +372,7 @@ async function CommunitySignal({
 }
 
 function GameShelf({
+  id,
   title,
   description,
   games,
@@ -540,6 +382,7 @@ function GameShelf({
   saved,
   signedIn,
 }: {
+  id: string;
   title: string;
   /** Only when there is something to say the heading does not already say. */
   description?: string;
@@ -552,23 +395,25 @@ function GameShelf({
 }) {
   if (!games.length) return null;
   return (
-    <section className="publisher-section">
-      <PublisherSectionHeading title={title} lead={description}>
-        {total > games.length && (
+    <section aria-labelledby={id} data-company-shelf={id}>
+      <PublisherSectionHeading id={id} title={title} lead={description}>
+        {/* Wherever there is more than the row shows: the catalogue holds
+            more than the shelf, or the row is narrower than the shelf (one
+            row of covers from 480px, three of them at the narrowest). */}
+        {(total > games.length || games.length > 3) && (
           <Link className={publisherSeeAllClass} href={href} data-ui>
             {tri(
               lang,
-              `Ver todos (${total})`,
-              `See all (${total})`,
-              `Ver todos (${total})`,
+              `Ver todos (${total.toLocaleString(lang)})`,
+              `See all (${total.toLocaleString(lang)})`,
+              `Ver todos (${total.toLocaleString(lang)})`,
             )}
           </Link>
         )}
       </PublisherSectionHeading>
-      {/* Same shelf the profile uses for "jogos recentes": five per row on
-          desktop, a snapping strip of 126px covers on a phone. The carousel
-          this replaced sized its columns for a viewport this page never has. */}
-      <div className="cover-shelf">
+      {/* The profile's shelf: a sliding strip of 104px covers on a phone,
+          one row of the profile's 132px covers wider (`companyShelfClass`). */}
+      <div className={companyShelfClass}>
         {games.map((game) => (
           <QuickGameCard
             key={game.id}
@@ -599,29 +444,44 @@ async function UpcomingGames({
   const games = await getCompanyUpcoming(companyId);
   if (!games.length) return null;
   return (
-    <section className="publisher-section">
+    <section aria-labelledby="company-upcoming" data-company-upcoming>
       <PublisherSectionHeading
-        title={tri(lang, "Em breve", "Coming soon", "Próximamente")}
+        id="company-upcoming"
+        title={upcomingTitle(lang)}
       />
-      <ol className="publisher-upcoming">
+      <ol className={companyUpcomingClass}>
         {games.map((game) => (
-          <li key={game.id}>
-            <Link href={`/${lang}/game/${game.slug}`}>
+          <li key={game.id} className="min-w-0">
+            <Link
+              href={`/${lang}/game/${game.slug}`}
+              className={cn(
+                companyUpcomingCardClass,
+                "no-underline transition-colors duration-(--motion-quick) hover:bg-raised focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
+              )}
+              data-ui
+            >
               <Image
                 src={game.coverUrl}
                 alt=""
-                width={64}
-                height={85}
+                width={56}
+                height={75}
                 unoptimized
+                className="aspect-3/4 h-auto w-full rounded-7 bg-raised object-cover"
               />
-              <span>
-                <strong>{game.name}</strong>
-                <small>{dateLabel(game.releaseTimestamp, lang)}</small>
+              <span className="grid min-w-0 gap-0.5">
+                <strong className="line-clamp-2 text-13 leading-tight font-semibold wrap-break-word text-fg">
+                  {game.name}
+                </strong>
+                <span className="text-11 text-muted">
+                  {dateLabel(game.releaseTimestamp, lang)}
+                </span>
+                {/* The wait is the point of this card, so it gets the
+                    accent, not the date. */}
                 {game.releaseTimestamp && (
                   <RelativeTime
                     value={new Date(game.releaseTimestamp * 1000).toISOString()}
                     lang={lang}
-                    className="publisher-countdown"
+                    className="text-11 font-semibold text-brand-bright"
                   />
                 )}
               </span>
@@ -643,32 +503,37 @@ async function RecentTrailers({
   const trailers = await getCompanyTrailers(companyId);
   if (!trailers.length) return null;
   return (
-    <section className="publisher-section">
+    <section aria-labelledby="company-trailers" data-company-trailers>
       <PublisherSectionHeading
-        title={tri(lang, "Trailers", "Trailers", "Tráilers")}
-        lead={tri(
-          lang,
-          "Lançamentos mais recentes com vídeo",
-          "Most recent releases with video",
-          "Lanzamientos más recientes con video",
-        )}
+        id="company-trailers"
+        title={trailersTitle(lang)}
+        lead={trailersLead(lang)}
       />
-      <div className="publisher-trailers">
+      <div className={companyTrailersClass(trailers.length)}>
         {trailers.map((trailer) => (
-          <article key={trailer.id}>
-            <div>
+          <article key={trailer.id} className="min-w-0">
+            <div className={companyTrailerFrameClass}>
               <iframe
                 src={`https://www.youtube-nocookie.com/embed/${trailer.video.id}`}
                 title={trailer.video.name}
                 loading="lazy"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
+                className="absolute inset-0 size-full border-0"
               />
             </div>
-            <h3>
-              <Link href={`/${lang}/game/${trailer.slug}`}>{trailer.name}</Link>
+            <h3 className="m-0 mt-2 text-13 leading-snug font-semibold">
+              <Link
+                href={`/${lang}/game/${trailer.slug}`}
+                className={cn(textLinkClass, "line-clamp-2 wrap-break-word")}
+                data-ui
+              >
+                {trailer.name}
+              </Link>
             </h3>
-            <small>{dateLabel(trailer.releaseTimestamp, lang)}</small>
+            <p className="m-0 mt-0.5 text-11 text-muted">
+              {dateLabel(trailer.releaseTimestamp, lang)}
+            </p>
           </article>
         ))}
       </div>
@@ -686,47 +551,52 @@ async function CompanyEvents({
   const events = await getCompanyEvents(companyId);
   if (!events.length) return null;
   return (
-    <section className="publisher-section">
-      {/* Said plainly: IGDB has no company field on events, so this is
-          "events that featured their games", not a hosting credit. */}
+    <section aria-labelledby="company-events" data-company-events>
       <PublisherSectionHeading
-        title={tri(lang, "Eventos", "Events", "Eventos")}
-        lead={tri(
-          lang,
-          "Onde os jogos da empresa apareceram",
-          "Where the company's games showed up",
-          "Donde aparecieron los juegos de la empresa",
-        )}
+        id="company-events"
+        title={eventsTitle(lang)}
+        lead={eventsLead(lang)}
       />
-      <ol className="publisher-events">
+      <ol className={companyEventsClass}>
         {events.map((event) => (
-          <li key={event.id}>
-            <span className="publisher-event-logo">
+          <li key={event.id} className={companyEventClass}>
+            <span className="grid size-10 place-items-center overflow-hidden rounded-10 bg-inset text-muted">
               {event.logoUrl ? (
                 <Image
                   src={event.logoUrl}
                   alt=""
-                  width={44}
-                  height={44}
+                  width={40}
+                  height={40}
                   unoptimized
+                  className="size-full object-cover"
                 />
               ) : (
                 <CalendarDays size={16} aria-hidden />
               )}
             </span>
-            <span>
-              <strong>{event.name}</strong>
-              <small>{dateLabel(event.startTimestamp, lang)}</small>
+            {/* Two lines rather than cut: a showcase's name is often long. */}
+            <span className="grid min-w-0 gap-0.5">
+              <strong className="line-clamp-2 text-13 leading-tight font-semibold wrap-break-word text-fg">
+                {event.name}
+              </strong>
+              <span className="text-11 text-muted">
+                {dateLabel(event.startTimestamp, lang)}
+              </span>
             </span>
-            {event.liveStreamUrl && (
+            {event.liveStreamUrl ? (
               <a
                 href={event.liveStreamUrl}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
+                className={buttonClass({ tone: "neutral", size: "sm" })}
+                data-ui
               >
-                {tri(lang, "Assistir", "Watch", "Ver")}{" "}
+                {tri(lang, "Assistir", "Watch", "Ver")}
+                <span className="sr-only"> {event.name}</span>
                 <ExternalLink size={12} aria-hidden />
               </a>
+            ) : (
+              <span />
             )}
           </li>
         ))}
@@ -760,18 +630,19 @@ export default async function CompanyPage({ params }: Props) {
     ? new Date(company.foundedTimestamp * 1000).getUTCFullYear()
     : null;
   const summary = company.description.split(/\n{2,}/)[0].trim();
-  const initial = company.name.toUpperCase().match(/[\p{L}\p{N}]/u)?.[0] ?? "";
   // A company's visual identity must reflect work it actually developed.
   // Publishing credit still belongs in the catalogue, but never supplies the
   // hero artwork because that would visually attribute another studio's work.
-  const backdrop = cssUrl(
-    company.developed.find((game) => game.heroUrl)?.heroUrl,
-  );
+  const backdrop = company.developed.find((game) => game.heroUrl)?.heroUrl;
   const searchHref = `/${lang}/search?publishers=${company.id}`;
   const credited = company.publishedCount + company.developedCount > 0;
   // No shelf to show: the column holds the empty state instead, whose one
   // action is the way to the catalogue.
   const shelvesEmpty = !company.published.length && !company.developed.length;
+  const hasWeb = company.websites.length > 0 || Boolean(company.igdbUrl);
+  // Nothing certain to put beside the catalogue: it takes the row, and the
+  // breakdowns, if the sweep finds any, go under it.
+  const rail = !shelvesEmpty || hasWeb;
   // IGDB's own vocabulary, translated where it has an obvious equivalent and
   // passed through capitalised where it does not.
   const status =
@@ -784,25 +655,7 @@ export default async function CompanyPage({ params }: Props) {
           : null;
 
   return (
-    <main
-      className="publisher-page"
-      data-has-backdrop={Boolean(backdrop) || undefined}
-      style={
-        {
-          // Letters and digits only: the value lands inside a quoted CSS
-          // string, and a name starting with a quote would break out of it.
-          "--publisher-initial": `"${initial}"`,
-          ...(backdrop
-            ? {
-                // Same trick the profile banner uses: the art goes through a CSS
-                // variable so the bleeding ::before layer can carry it past the
-                // page gutters without a second <img> in the markup.
-                "--publisher-backdrop-image": backdrop,
-              }
-            : {}),
-        } as React.CSSProperties
-      }
-    >
+    <main className={workspacePageClass} data-company-page>
       {/* Organization markup: it is what lets a search engine tie the page to
           the real company entity instead of treating it as a list of links. */}
       <script
@@ -835,378 +688,422 @@ export default async function CompanyPage({ params }: Props) {
           ...(company.websites.length ? { sameAs: company.websites } : {}),
         })}
       />
-      <div className="publisher-banner" data-empty={!backdrop || undefined} />
-      <header className="publisher-header">
-        <div className="publisher-logo-anchor">
-          <span className="publisher-logo">
-            {company.logoUrl ? (
-              <Image
-                src={company.logoUrl}
-                alt=""
-                width={112}
-                height={112}
-                unoptimized
-                priority
-              />
-            ) : (
-              <Building2 size={34} aria-hidden />
-            )}
-          </span>
-        </div>
-        <div className="publisher-identity">
-          <div>
-            <span className="publisher-eyebrow">
-              {company.publishedCount >= company.developedCount
-                ? tri(lang, "PUBLICADORA", "PUBLISHER", "DISTRIBUIDORA")
-                : tri(lang, "DESENVOLVEDORA", "DEVELOPER", "DESARROLLADORA")}
-              {status && (
-                <b className="publisher-status" data-status={company.status}>
-                  {status}
-                </b>
+      {/* The workspaces' hero (`workspace-hero.tsx`), as a journey's is: the
+          art of a game the company developed, dimmed under the same scrims,
+          the logo beside the name, the facts and the description under it,
+          the counters beside it from 1024px. It opens 20px under the header
+          like every other page; the banner of 300 to 400px it replaced put
+          the name 554px down at 1440px. */}
+      <header className={heroFrameClass} data-company-hero>
+        {backdrop && (
+          <Image
+            src={backdrop}
+            alt=""
+            fill
+            preload
+            sizes="100vw"
+            className="object-cover object-[center_32%] opacity-34 saturate-62"
+          />
+        )}
+        <span
+          aria-hidden
+          className="absolute inset-0 bg-linear-to-t from-canvas to-transparent to-72%"
+        />
+        <span
+          aria-hidden
+          className="absolute inset-0 bg-linear-to-r from-canvas/96 via-canvas/62 via-55% to-canvas/24"
+        />
+        <div className={heroContentClass}>
+          <div className={companyIdentityClass}>
+            <span className={companyLogoClass(Boolean(company.logoUrl))}>
+              {company.logoUrl ? (
+                // Whole, whatever shape it is: a wordmark under a mark
+                // keeps its word, inside the plate's padding.
+                <span className="relative size-full">
+                  <Image
+                    src={company.logoUrl}
+                    alt=""
+                    fill
+                    preload
+                    unoptimized
+                    sizes="88px"
+                    className="object-contain"
+                  />
+                </span>
+              ) : (
+                <Building2 size={28} aria-hidden />
               )}
             </span>
-            <h1>{company.name}</h1>
-            <p className="publisher-meta">
-              {country && (
-                <span>
-                  <b aria-hidden>{withEmoji(flagEmoji(country.code))}</b>{" "}
-                  {country.name}
+            <div className="min-w-0">
+              <p className="m-0 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
+                <span className={eyebrowClass}>
+                  {company.publishedCount >= company.developedCount
+                    ? tri(lang, "Publicadora", "Publisher", "Distribuidora")
+                    : tri(
+                        lang,
+                        "Desenvolvedora",
+                        "Developer",
+                        "Desarrolladora",
+                      )}
                 </span>
-              )}
-              {founded && (
-                <span>
-                  <CalendarDays size={13} aria-hidden />{" "}
-                  {tri(lang, "desde", "since", "desde")} {founded}
-                </span>
-              )}
-              {company.parent && (
-                <span>
-                  <Building2 size={13} aria-hidden />{" "}
-                  <Link href={`/${lang}/company/${company.parent.slug}`}>
-                    {company.parent.name}
-                  </Link>
-                </span>
-              )}
-            </p>
+                {status && (
+                  <span
+                    className={statusPillClass({
+                      tone:
+                        company.status === "active"
+                          ? "brand"
+                          : company.status === "defunct"
+                            ? "danger"
+                            : "neutral",
+                    })}
+                    data-company-status={company.status}
+                  >
+                    {status}
+                  </span>
+                )}
+              </p>
+              <h1 className={cn(heroTitleClass, "mt-1.5")}>{company.name}</h1>
+            </div>
+            {/* Said once: the rail's "Ficha" repeated the country, the year
+                and the parent, and the counters a third time. */}
+            {(country || founded || company.parent) && (
+              <p className={companyMetaClass}>
+                {country && (
+                  <span className={companyMetaItemClass}>
+                    <span aria-hidden className="text-14 leading-none">
+                      {withEmoji(flagEmoji(country.code))}
+                    </span>
+                    {country.name}
+                  </span>
+                )}
+                {founded && (
+                  <span className={companyMetaItemClass}>
+                    <CalendarDays size={13} aria-hidden />
+                    {tri(
+                      lang,
+                      `Fundada em ${founded}`,
+                      `Founded in ${founded}`,
+                      `Fundada en ${founded}`,
+                    )}
+                  </span>
+                )}
+                {company.parent && (
+                  <span className={companyMetaItemClass}>
+                    <Building2 size={13} aria-hidden />
+                    <span className="flex-none">
+                      {tri(lang, "Parte de", "Part of", "Parte de")}
+                    </span>
+                    <Link
+                      className="text-link min-w-0 truncate"
+                      href={`/${lang}/company/${company.parent.slug}`}
+                    >
+                      {company.parent.name}
+                    </Link>
+                  </span>
+                )}
+              </p>
+            )}
+            {summary && <p className={companyLeadClass}>{summary}</p>}
           </div>
-          {summary && <p className="publisher-description">{summary}</p>}
-          {/* A count of a company's games is a search for those games, so
-              each one opens it rather than only stating a number. The strip
-              is the workspace heroes' (`heroStatsClass`), across the hero
-              so it ends where the rail under it does. */}
-          <dl className={publisherStatsClass}>
-            <div className={publisherStatClass}>
-              <dt className={publisherStatLabelClass}>
-                <Library size={13} aria-hidden /> {t.published}
-              </dt>
-              <dd className={heroStatValueClass}>
-                <Link
-                  className={publisherStatLinkClass}
-                  href={`${searchHref}&role=publisher`}
-                  data-ui
-                >
-                  {company.publishedCount}
-                </Link>
-              </dd>
-            </div>
-            <div className={publisherStatClass}>
-              <dt className={publisherStatLabelClass}>
-                <Gamepad2 size={13} aria-hidden /> {t.developed}
-              </dt>
-              <dd className={heroStatValueClass}>
-                <Link
-                  className={publisherStatLinkClass}
-                  href={`${searchHref}&role=developer`}
-                  data-ui
-                >
-                  {company.developedCount}
-                </Link>
-              </dd>
-            </div>
-            {user && (
-              <div className={publisherStatClass}>
-                <dt className={publisherStatLabelClass}>
-                  <Star size={13} aria-hidden />{" "}
-                  {tri(
-                    lang,
-                    "Na sua biblioteca",
-                    "In your library",
-                    "En tu biblioteca",
-                  )}
+          <div className={heroAsideClass}>
+            {/* A count of a company's games is a search for those games, so
+                each one opens it rather than only stating a number. */}
+            {/* On a phone each counter is as wide as its words: in equal
+                thirds a signed-in reader's "Desenvolvidos" ran past its
+                cell at 320px. */}
+            <dl
+              className={cn(heroStatsClass, "max-sm:auto-cols-auto")}
+              data-company-stats
+            >
+              <div className={cn(heroStatClass, companyStatClass)}>
+                <dt className={cn(heroStatLabelClass, companyStatLabelClass)}>
+                  <Library size={13} aria-hidden /> {t.published}
                 </dt>
                 <dd className={heroStatValueClass}>
-                  {saved.size}
-                  <small className="text-12 font-[550] text-muted">
-                    /{uniqueHighlights.length}
-                  </small>
+                  <Link
+                    className={statLinkClass}
+                    href={`${searchHref}&role=publisher`}
+                    data-ui
+                  >
+                    {company.publishedCount.toLocaleString(lang)}
+                  </Link>
                 </dd>
               </div>
-            )}
-          </dl>
+              <div className={cn(heroStatClass, companyStatClass)}>
+                <dt className={cn(heroStatLabelClass, companyStatLabelClass)}>
+                  <Gamepad2 size={13} aria-hidden /> {t.developed}
+                </dt>
+                <dd className={heroStatValueClass}>
+                  <Link
+                    className={statLinkClass}
+                    href={`${searchHref}&role=developer`}
+                    data-ui
+                  >
+                    {company.developedCount.toLocaleString(lang)}
+                  </Link>
+                </dd>
+              </div>
+              {user && (
+                <div className={cn(heroStatClass, companyStatClass)}>
+                  <dt className={cn(heroStatLabelClass, companyStatLabelClass)}>
+                    <Star size={13} aria-hidden />{" "}
+                    {tri(
+                      lang,
+                      "Na sua biblioteca",
+                      "In your library",
+                      "En tu biblioteca",
+                    )}
+                  </dt>
+                  <dd className={heroStatValueClass}>
+                    {saved.size}
+                    <small className="text-12 font-[550] text-muted">
+                      /{uniqueHighlights.length}
+                    </small>
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </div>
         </div>
       </header>
 
-      {/* Two columns from here: the catalogue reads down the middle, and the
-          facts about the company itself sit beside it rather than above it,
-          where they pushed the games below the fold. */}
-      <div className="publisher-body">
-        <div className="publisher-main">
-          {/* Each of these costs its own IGDB round trip, so they stream
-              instead of holding the shell. React patches them into place, so
-              the reading order is what the markup says, not what finishes
-              first. */}
-          <Suspense
-            fallback={
-              <PublisherSectionSkeleton
-                kind="upcoming"
-                title={tri(lang, "Em breve", "Coming soon", "Próximamente")}
-              />
-            }
-          >
-            <UpcomingGames companyId={company.id} lang={lang} />
-          </Suspense>
-
-          <GameShelf
-            title={t.published}
-            description={tri(
-              lang,
-              "Mais registrados primeiro",
-              "Most logged first",
-              "Más registrados primero",
-            )}
-            games={company.published}
-            total={company.publishedCount}
-            href={`${searchHref}&role=publisher`}
-            lang={lang}
-            saved={saved}
-            signedIn={Boolean(user)}
-          />
-          <GameShelf
-            title={t.developed}
-            games={company.developed}
-            total={company.developedCount}
-            href={`${searchHref}&role=developer`}
-            lang={lang}
-            saved={saved}
-            signedIn={Boolean(user)}
-          />
-          {/* Where the shelves would be, so the column does not open on a
-              void beside the rail. A shelf holds only games with a cover and
-              some weight in the catalogue, so a company can have games and
-              still no shelf: then the way to them is the search. */}
-          {shelvesEmpty && (
-            <EmptyState
-              className="mt-7.5 first:mt-0"
-              icon={Gamepad2}
-              title={
-                credited
-                  ? tri(
-                      lang,
-                      "Nenhum jogo para mostrar aqui",
-                      "No games to show here",
-                      "Ningún juego para mostrar aquí",
-                    )
-                  : tri(
-                      lang,
-                      "Nenhum jogo no catálogo",
-                      "No games in the catalogue",
-                      "Ningún juego en el catálogo",
-                    )
-              }
-              lead={
-                credited
-                  ? tri(
-                      lang,
-                      `Os jogos de ${company.name} estão na busca do catálogo.`,
-                      `${company.name}'s games are in the catalogue search.`,
-                      `Los juegos de ${company.name} están en la búsqueda del catálogo.`,
-                    )
-                  : tri(
-                      lang,
-                      `Ainda não temos jogos publicados ou desenvolvidos por ${company.name}.`,
-                      `We have no games published or developed by ${company.name} yet.`,
-                      `Todavía no tenemos juegos publicados ni desarrollados por ${company.name}.`,
-                    )
-              }
-              action={
-                credited ? (
-                  <Link className={buttonClass()} href={searchHref} data-ui>
-                    {tri(
-                      lang,
-                      "Ver no catálogo",
-                      "See in the catalogue",
-                      "Ver en el catálogo",
-                    )}
-                  </Link>
-                ) : undefined
-              }
-            />
-          )}
-
-          <Suspense
-            fallback={
-              <section className="publisher-section">
-                <div className="publisher-timeline-skeleton" aria-hidden />
-              </section>
-            }
-          >
-            <CatalogueRhythm companyId={company.id} lang={lang} />
-          </Suspense>
-
-          <Suspense
-            fallback={
-              <PublisherSectionSkeleton
-                kind="trailers"
-                title={tri(lang, "Trailers", "Trailers", "Tráilers")}
-                description={tri(
-                  lang,
-                  "Lançamentos mais recentes com vídeo",
-                  "Most recent releases with video",
-                  "Lanzamientos más recientes con video",
-                )}
-              />
-            }
-          >
-            <RecentTrailers companyId={company.id} lang={lang} />
-          </Suspense>
-
-          <Suspense
-            fallback={
-              <PublisherSectionSkeleton
-                kind="events"
-                title={tri(lang, "Eventos", "Events", "Eventos")}
-                description={tri(
-                  lang,
-                  "Onde os jogos da empresa apareceram",
-                  "Where the company's games showed up",
-                  "Donde aparecieron los juegos de la empresa",
-                )}
-              />
-            }
-          >
-            <CompanyEvents companyId={company.id} lang={lang} />
-          </Suspense>
-        </div>
-
-        <aside className="publisher-rail">
-          <section className="publisher-card">
-            <h2>
-              <Building2 size={14} aria-hidden />
-              {tri(lang, "Ficha", "Details", "Ficha")}
-            </h2>
-            <dl className="publisher-facts">
-              {country && (
-                <div>
-                  <dt>{tri(lang, "País", "Country", "País")}</dt>
-                  <dd>
-                    <b aria-hidden>{withEmoji(flagEmoji(country.code))}</b>{" "}
-                    {country.name}
-                  </dd>
-                </div>
-              )}
-              {founded && (
-                <div>
-                  <dt>{tri(lang, "Fundada", "Founded", "Fundada")}</dt>
-                  <dd>{founded}</dd>
-                </div>
-              )}
-              {status && (
-                <div>
-                  <dt>{tri(lang, "Situação", "Status", "Situación")}</dt>
-                  <dd>{status}</dd>
-                </div>
-              )}
-              {company.parent && (
-                <div>
-                  <dt>{tri(lang, "Parte de", "Part of", "Parte de")}</dt>
-                  <dd>
-                    <Link href={`/${lang}/company/${company.parent.slug}`}>
-                      {company.parent.name}
-                    </Link>
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt>{tri(lang, "Catálogo", "Catalogue", "Catálogo")}</dt>
-                {/* Each count holds its word: the line breaks between the
-                    two, never between "47" and "desenvolvidos". */}
-                <dd>
-                  <Link
-                    className="whitespace-nowrap"
-                    href={`${searchHref}&role=publisher`}
-                  >
-                    {tri(
-                      lang,
-                      `${company.publishedCount} publicados`,
-                      `${company.publishedCount} published`,
-                      `${company.publishedCount} publicados`,
-                    )}
-                  </Link>
-                  {" · "}
-                  <Link
-                    className="whitespace-nowrap"
-                    href={`${searchHref}&role=developer`}
-                  >
-                    {tri(
-                      lang,
-                      `${company.developedCount} desenvolvidos`,
-                      `${company.developedCount} developed`,
-                      `${company.developedCount} desarrollados`,
-                    )}
-                  </Link>
-                </dd>
-              </div>
-            </dl>
-            {(company.websites.length > 0 || company.igdbUrl) && (
-              <div className="publisher-links">
-                {company.websites.map((url) => (
-                  <a
-                    key={url}
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow"
-                  >
-                    <Globe2 size={12} aria-hidden /> {websiteLabel(url)}
-                  </a>
-                ))}
-                {company.igdbUrl && (
-                  <a
-                    className="publisher-source"
-                    href={company.igdbUrl}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow"
-                  >
-                    {tri(lang, "Fonte: IGDB", "Source: IGDB", "Fuente: IGDB")}{" "}
-                    <ExternalLink size={12} aria-hidden />
-                  </a>
-                )}
-              </div>
-            )}
-          </section>
-
-          <Suspense fallback={<PublisherCardSkeleton />}>
-            <CommunitySignal games={uniqueHighlights} lang={lang} />
-          </Suspense>
-
-          <Suspense fallback={<PublisherCardSkeleton />}>
-            <CatalogueMix companyId={company.id} lang={lang} />
-          </Suspense>
-
-          {/* Beside the shelves only. Without them the empty state already
-              leads to the same search, and two buttons to one place, side
-              by side, read as two different places. */}
-          {!shelvesEmpty && (
-            <Link className="publisher-rail-action" href={searchHref}>
-              <TrendingUp size={14} aria-hidden />
-              {tri(
+      <div className={workspaceBodyClass}>
+        {/* The catalogue down the middle, and what is said about the company
+            beside it from 1024px rather than above it, where it pushed the
+            games below the fold. */}
+        <div className={companyLayoutClass(rail)}>
+          <div className={companyMainClass}>
+            {/* The shelves first: they are drawn with the page, so the
+                sections that stream in after them (each its own IGDB round
+                trip) land under them and never push them down. "Em breve"
+                above them waited as a placeholder and, for most companies,
+                left nothing behind, moving the shelves up. */}
+            <GameShelf
+              id="company-published"
+              title={t.published}
+              description={tri(
                 lang,
-                "Ver tudo no catálogo",
-                "See everything in the catalogue",
-                "Ver todo en el catálogo",
+                "Mais registrados primeiro",
+                "Most logged first",
+                "Más registrados primero",
               )}
-            </Link>
-          )}
-        </aside>
+              games={company.published}
+              total={company.publishedCount}
+              href={`${searchHref}&role=publisher`}
+              lang={lang}
+              saved={saved}
+              signedIn={Boolean(user)}
+            />
+            <GameShelf
+              id="company-developed"
+              title={t.developed}
+              games={company.developed}
+              total={company.developedCount}
+              href={`${searchHref}&role=developer`}
+              lang={lang}
+              saved={saved}
+              signedIn={Boolean(user)}
+            />
+            {/* Where the shelves would be, so the column does not open on a
+                void beside the rail. A shelf holds only games with a cover
+                and some weight in the catalogue, so a company can have games
+                and still no shelf: then the way to them is the search. */}
+            {shelvesEmpty && (
+              <EmptyState
+                icon={Gamepad2}
+                title={
+                  credited
+                    ? tri(
+                        lang,
+                        "Nenhum jogo para mostrar aqui",
+                        "No games to show here",
+                        "Ningún juego para mostrar aquí",
+                      )
+                    : tri(
+                        lang,
+                        "Nenhum jogo no catálogo",
+                        "No games in the catalogue",
+                        "Ningún juego en el catálogo",
+                      )
+                }
+                lead={
+                  credited
+                    ? tri(
+                        lang,
+                        `Os jogos de ${company.name} estão na busca do catálogo.`,
+                        `${company.name}'s games are in the catalogue search.`,
+                        `Los juegos de ${company.name} están en la búsqueda del catálogo.`,
+                      )
+                    : tri(
+                        lang,
+                        `Ainda não temos jogos publicados ou desenvolvidos por ${company.name}.`,
+                        `We have no games published or developed by ${company.name} yet.`,
+                        `Todavía no tenemos juegos publicados ni desarrollados por ${company.name}.`,
+                      )
+                }
+                action={
+                  credited ? (
+                    <Link className={buttonClass()} href={searchHref} data-ui>
+                      {tri(
+                        lang,
+                        "Ver no catálogo",
+                        "See in the catalogue",
+                        "Ver en el catálogo",
+                      )}
+                    </Link>
+                  ) : undefined
+                }
+              />
+            )}
+
+            {/* Each of these costs its own IGDB round trip, so they stream
+                instead of holding the shell. React patches them into place,
+                so the reading order is what the markup says, not what
+                finishes first. */}
+            <Suspense
+              fallback={
+                <PublisherSectionSkeleton
+                  kind="upcoming"
+                  title={upcomingTitle(lang)}
+                />
+              }
+            >
+              <UpcomingGames companyId={company.id} lang={lang} />
+            </Suspense>
+
+            <Suspense
+              fallback={
+                <PublisherSectionSkeleton
+                  kind="rhythm"
+                  title={rhythmTitle(lang)}
+                  lead="long"
+                />
+              }
+            >
+              <CatalogueRhythm companyId={company.id} lang={lang} />
+            </Suspense>
+
+            <Suspense
+              fallback={
+                <PublisherSectionSkeleton
+                  kind="trailers"
+                  title={trailersTitle(lang)}
+                  description={trailersLead(lang)}
+                />
+              }
+            >
+              <RecentTrailers companyId={company.id} lang={lang} />
+            </Suspense>
+
+            <Suspense
+              fallback={
+                <PublisherSectionSkeleton
+                  kind="events"
+                  title={eventsTitle(lang)}
+                  description={eventsLead(lang)}
+                />
+              }
+            >
+              <CompanyEvents companyId={company.id} lang={lang} />
+            </Suspense>
+          </div>
+
+          <aside className={companyRailClass}>
+            {uniqueHighlights.length > 0 && (
+              <Suspense fallback={<PublisherCardSkeleton rows={3} />}>
+                <CommunitySignal games={uniqueHighlights} lang={lang} />
+              </Suspense>
+            )}
+
+            <Suspense
+              fallback={
+                <>
+                  <PublisherCardSkeleton rows={6} />
+                  <PublisherCardSkeleton rows={8} />
+                </>
+              }
+            >
+              <CatalogueMix companyId={company.id} lang={lang} />
+            </Suspense>
+
+            {hasWeb && (
+              <section
+                className={companyRailCardClass}
+                aria-labelledby="company-web"
+                data-company-web
+              >
+                <h2 id="company-web" className={companyRailTitleClass}>
+                  <Globe2 size={15} aria-hidden />
+                  {tri(lang, "Na web", "On the web", "En la web")}
+                </h2>
+                <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0">
+                  {company.websites.map((url) => (
+                    <li key={url} className="max-w-full min-w-0">
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        className={buttonClass({
+                          tone: "neutral",
+                          size: "sm",
+                          className: "max-w-full min-w-0 flex-auto",
+                        })}
+                        data-ui
+                      >
+                        <Globe2 size={13} aria-hidden className="flex-none" />
+                        <span className="min-w-0 truncate">
+                          {websiteLabel(url)}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                  {company.igdbUrl && (
+                    <li>
+                      <a
+                        href={company.igdbUrl}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        className={buttonClass({ tone: "quiet", size: "sm" })}
+                        data-ui
+                      >
+                        {tri(
+                          lang,
+                          "Fonte: IGDB",
+                          "Source: IGDB",
+                          "Fuente: IGDB",
+                        )}
+                        <ExternalLink size={12} aria-hidden />
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </section>
+            )}
+
+            {/* Beside the shelves only. Without them the empty state already
+                leads to the same search, and two buttons to one place, side
+                by side, read as two different places. */}
+            {!shelvesEmpty && (
+              <Link
+                className={buttonClass({
+                  tone: "neutral",
+                  size: "md",
+                  className: "w-full md:col-span-2 lg:col-span-1",
+                })}
+                href={searchHref}
+                data-ui
+              >
+                <Search size={15} aria-hidden />
+                {tri(
+                  lang,
+                  "Ver tudo no catálogo",
+                  "See everything in the catalogue",
+                  "Ver todo en el catálogo",
+                )}
+              </Link>
+            )}
+          </aside>
+        </div>
       </div>
     </main>
   );

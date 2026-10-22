@@ -507,8 +507,13 @@ test("a card's like entry says what choosing it does, liked or not", async ({
 test("catalogue links stay underlined and game titles stay plain with accent hover in both themes", async ({
   page,
 }) => {
+  // A studio's name in a game's details, the catalogue link that leads to
+  // the company page. The company page's own facts list ("Ficha") is gone
+  // since 2026-10-21: its facts are one line in the hero, and its one link
+  // there, the parent company's, is `text-link`, which this rule draws too;
+  // the fixture company has no parent to show it.
   for (const [url, selector, decoration] of [
-    ["/pt-BR/company/uloggd-e2e", ".publisher-facts dd a", "underline"],
+    ["/pt-BR/game/e2e-game-1", ".game-detail-filter-link", "underline"],
     ["/pt-BR/search", ".quick-game-card h3 a", "none"],
   ]) {
     await page.goto(url);

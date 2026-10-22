@@ -47,6 +47,11 @@ test("workspaces that look nothing like Home draw their own", async () => {
     "clip/[id]",
     "wallet/[username]",
     "u/[username]",
+    // A company: a workspace's hero with its counters, shelves of covers
+    // and a rail, nothing like a feed. The address is /company; /publisher
+    // holds the page and its skeleton, and /company re-exports both.
+    "company/[slug]",
+    "publisher/[slug]",
   ];
   const missing: string[] = [];
   for (const route of owed) {

@@ -40,10 +40,14 @@ test("the catalogue sweep keeps the ids the search filters by", async () => {
   );
 });
 
+// The page draws the rail and the header; the chart is a component of its
+// own since 2026-10-21, a client one for its keyboard.
+const PAGE = "src/app/[lang]/(platform)/publisher/[slug]/page.tsx";
+const PLOT = "src/features/catalog/components/company-release-plot.tsx";
+
 test("the rail and the chart link to the search that reproduces them", async () => {
-  const page = await read(
-    "src/app/[lang]/(platform)/publisher/[slug]/page.tsx",
-  );
+  const page = await read(PAGE);
+  const plot = await read(PLOT);
   // Genres and platforms, the two the rail counts.
   assert.match(
     page,
@@ -53,7 +57,7 @@ test("the rail and the chart link to the search that reproduces them", async () 
   assert.match(page, /slice\("platforms", platform\.id\)/);
   // One year of the chart.
   assert.match(
-    page,
+    plot,
     /search\?publishers=\$\{companyId\}&yearFrom=\$\{entry\.year\}&yearTo=\$\{entry\.year\}/,
   );
   // And the two counts in the header.
@@ -62,15 +66,13 @@ test("the rail and the chart link to the search that reproduces them", async () 
 });
 
 test("the chart is no longer one image with the bars inside it", async () => {
-  const page = await read(
-    "src/app/[lang]/(platform)/publisher/[slug]/page.tsx",
-  );
-  // From the element itself, so the comment above it explaining why the role
-  // is gone is not read as the role still being there.
-  const chart = page.slice(
-    page.indexOf('className="publisher-timeline"'),
-    page.indexOf("publisher-timeline-axis"),
-  );
+  const plot = await read(PLOT);
+  // From the bars themselves to the axis under them, so a comment explaining
+  // why the role is gone is not read as the role still being there.
+  const start = plot.indexOf("data-company-bars");
+  const end = plot.indexOf("data-company-axis");
+  assert.ok(start >= 0 && end > start, "the bars come before their axis");
+  const chart = plot.slice(start, end);
   // A reader walks past everything inside a role="img", links included.
   assert.doesNotMatch(chart, /role="img"/);
   // Each bar says its own year and count instead.
@@ -79,6 +81,11 @@ test("the chart is no longer one image with the bars inside it", async () => {
     /aria-label=\{yearLabel\(entry\.year, entry\.count, lang\)\}/,
   );
   // An empty year is a gap, not a link to nothing and not a focusable
-  // element hidden from the reader.
-  assert.match(chart, /data-empty\s*\r?\n\s*aria-hidden/);
+  // element hidden from the reader: a plain span, hidden.
+  assert.match(
+    chart,
+    /<span key=\{entry\.year\}\s+data-empty\s+aria-hidden\s*\/>/,
+  );
+  // The bars are one tab stop, the year with focus the one that takes it.
+  assert.match(chart, /tabIndex=\{entry\.year === current \? 0 : -1\}/);
 });

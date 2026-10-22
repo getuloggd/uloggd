@@ -213,6 +213,7 @@ test.describe("no page scrolls sideways", () => {
       "/pt-BR/search?q=e2e",
       "/pt-BR/search?q=e2e&scope=people",
       "/pt-BR/game/e2e-game-1",
+      "/pt-BR/company/uloggd-e2e",
       `/pt-BR/u/${u}`,
       `/pt-BR/u/${u}/stats`,
       `/pt-BR/u/${u}/connections`,

@@ -89,15 +89,16 @@ test("opens shared menus without composition errors and preserves motion", async
   page.on("pageerror", (error) => errors.push(error.message));
 
   await page.goto("/pt-BR");
-  // The language is chosen in the footer, under its "Idioma" label.
+  // The language is chosen in the footer, under its "Idioma" label: a
+  // select like every other, its list drawn and animated as the menus are.
   const languageTrigger = page
     .locator(".platform-footer")
-    .getByRole("button", { name: "Idioma" });
+    .getByRole("combobox", { name: "Idioma" });
   await languageTrigger.scrollIntoViewIfNeeded();
   await expect(languageTrigger).toBeVisible();
   await languageTrigger.click();
 
-  const menu = page.getByRole("menu");
+  const menu = page.getByRole("listbox");
   await expect(menu).toBeVisible();
   await expect(languageTrigger).toHaveAttribute("data-popup-open", "");
   await expect(menu).toHaveAttribute("data-open", "");
@@ -228,6 +229,35 @@ test("links the studio credit above a game to its company page", async ({
   await expect(studio).toHaveCount(1);
   await expect(studio).toBeVisible();
   await expect(studio).toHaveAttribute("href", "/pt-BR/company/uloggd-e2e");
+});
+
+test("a company page opens on its hero and fits a phone", async ({ page }) => {
+  // The fixture company: no logo, art or catalogue under the harness, so
+  // the hero, its counters and the empty shelf's way to the search.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pt-BR/company/uloggd-e2e");
+
+  const hero = page.locator("[data-company-hero]");
+  const title = hero.getByRole("heading", { level: 1, name: "uloggd E2E" });
+  await expect(title).toBeVisible();
+  // The workspaces' top: the name 20px under the header, not under a
+  // 300px banner as it was (y = 554 at 1440px).
+  const box = await title.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeLessThan(200);
+  // Each count is the search for those games.
+  await expect(
+    hero.locator("[data-company-stats]").getByRole("link", { name: "47" }),
+  ).toHaveAttribute("href", "/pt-BR/search?publishers=900100&role=developer");
+  await expect(
+    page.getByRole("link", { name: "Ver no catálogo", exact: true }),
+  ).toBeVisible();
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test("contains intrinsic review-editor width inside the mobile sheet", async ({
