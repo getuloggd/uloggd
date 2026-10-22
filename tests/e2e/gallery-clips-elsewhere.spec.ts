@@ -25,12 +25,14 @@ import {
 
 /**
  * A clip outside the gallery: on the home's community highlights, in the
- * profile's gallery block and in a moderation case. Outside its own page a
- * clip is its poster with the play mark and its length, and leads to
- * /clip/<id>; nothing plays by itself. Under a mouse it previews silently,
- * as the gallery's tiles do (2026-10-22): its element holds no source until
- * it is pointed at, and a finger gets none at all. A moderator judges the
- * video itself, so the case plays it, from the key its target carries.
+ * community feed, in the profile's gallery block and in a moderation case.
+ * Outside its own page a clip is its poster with the play mark and its
+ * length, and leads to /clip/<id> (in the feed, to its viewer); nothing
+ * plays by itself. Under a mouse it previews silently, as the gallery's
+ * tiles do (2026-10-22): its element holds no source until it is pointed
+ * at, a finger gets none at all, and a veiled clip none until its veil is
+ * lifted. A moderator judges the video itself, so the case plays it, from
+ * the key its target carries.
  *
  * The test environment has no Blob: clips are the rows the pipeline writes
  * (`giveClip`), and their files are answered from the fixture clips
@@ -192,6 +194,124 @@ test.describe("clips outside the gallery", () => {
     await expect(preview).toHaveAttribute("data-clip-preview", "idle");
     await expect(preview).not.toHaveAttribute("src", /./);
     await expect(clip.locator("[data-clip-mark]")).toHaveCSS("opacity", "1");
+  });
+
+  /**
+   * A clip in the community feed (`ScreenshotLightbox`), marked as a
+   * spoiler. The feed reads the home's activity from the browser, so its
+   * answer is given here: that one clip. Under its veil it has no preview,
+   * pointed at or not; the first press lifts the veil where it is, and only
+   * then does the pointer start the preview. The second press opens the
+   * viewer, which plays the clip itself, and the preview behind it stops
+   * and lets its source go though the pointer has not moved.
+   */
+  test("a spoiler clip in the feed previews once revealed, and never behind its viewer", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(
+      isMobile,
+      "a finger has no hover: the home's first case covers it",
+    );
+    const owner = randomUUID();
+    const asked = await serveClipMedia(page);
+    await page.route(
+      (url) =>
+        url.pathname === "/api/v1/activity" && !url.searchParams.has("kinds"),
+      (route) =>
+        route.fulfill({
+          json: {
+            data: [
+              {
+                id: randomUUID(),
+                publicId: "ClipFeed01",
+                kind: "screenshot",
+                mediaKind: "clip",
+                profileId: owner,
+                profile: {
+                  username: "e2efeed",
+                  display_name: "E2E Feed",
+                  avatar_url: null,
+                  verified: false,
+                },
+                igdbId: 900001,
+                gameSlug: "e2e-game-1",
+                game: null,
+                imageUrl: `https://media.uloggd.com/clips/${owner}/${randomUUID()}.avif`,
+                imageWidth: 1280,
+                imageHeight: 720,
+                thumbnailUrl: null,
+                videoUrl: `https://media.uloggd.com/clips/${owner}/${randomUUID()}.webm`,
+                durationMs: 42_000,
+                spoilers: true,
+                sensitive: false,
+                visibility: "PUBLIC",
+                createdAt: new Date().toISOString(),
+                likes: 0,
+                likedByViewer: false,
+                comments: 0,
+              },
+            ],
+          },
+        }),
+    );
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/pt-BR");
+    await dismissCookies(page);
+    const frame = page
+      .locator(".home-activity-section")
+      .locator('button[data-context-action="image"]');
+    await expect(frame).toHaveAccessibleName(
+      "Revelar clip com spoiler, duração 0:42",
+      { timeout: 20_000 },
+    );
+    await expect(frame.locator('[data-veil="spoiler"]')).toHaveCount(1);
+    // Under its veil, no preview and no play mark, even under the pointer.
+    await frame.hover();
+    await expect(frame.locator("video")).toHaveCount(0);
+    await expect(frame.locator("[data-clip-mark]")).toHaveCount(0);
+    expect(asked).not.toContain("webm");
+
+    // The first press lifts the veil where the clip is, and opens nothing.
+    await frame.click();
+    await expect(frame.locator("[data-veil]")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(frame).toHaveAccessibleName(
+      "Assistir ao clip em tela cheia, duração 0:42",
+    );
+    const preview = frame.locator("video[data-clip-preview]");
+    await expect(preview).toHaveAttribute("preload", "none");
+
+    // Away from it, it holds no source; pointed at again, it plays, silent.
+    await page.mouse.move(0, 0);
+    await expect(preview).toHaveAttribute("data-clip-preview", "idle");
+    await expect(preview).not.toHaveAttribute("src", /./);
+    await frame.hover();
+    await expect(preview).toHaveAttribute("data-clip-preview", "playing", {
+      timeout: 10_000,
+    });
+    expect(
+      await preview.evaluate((video: HTMLVideoElement) => video.muted),
+    ).toBe(true);
+    await expect(frame.locator("[data-clip-mark]")).toHaveCSS("opacity", "0");
+
+    // Opened, the viewer plays the clip; the preview behind it stops.
+    await frame.click();
+    const viewer = page.getByRole("dialog", { name: "Clip" });
+    await expect(viewer).toBeVisible();
+    await expect(
+      viewer.locator(".media-lightbox-stage [data-video-player] video"),
+    ).toHaveAttribute("src", /\/clips\/.+\.webm$/);
+    await expect(preview).toHaveAttribute("data-clip-preview", "idle");
+    await expect(preview).not.toHaveAttribute("src", /./);
+    // Longer than the preview's start delay (140ms): nothing starts again
+    // behind the open viewer.
+    await page.waitForTimeout(600);
+    await expect(preview).toHaveAttribute("data-clip-preview", "idle");
+    await expect(preview).not.toHaveAttribute("src", /./);
+
+    await page.keyboard.press("Escape");
+    await expect(viewer).toBeHidden();
   });
 
   /**

@@ -959,12 +959,10 @@ a.year-genre-name:focus-visible {
 .quick-card-meta > span {
   min-width: 0;
   overflow: hidden;
-  /* Two lines rather than one with an ellipsis. Measured on the catalogue
-     grid, where the cards are 132px wide: a single line was cut after the
-     year at every width including 1440, so the platform and the score were
-     never once readable. The clamp keeps a long line from growing the card,
-     and the min-height keeps a row of cards level whether their line takes
-     one line or two. */
+  /* Two lines rather than one with an ellipsis, so a long studio's name is
+     read whole beside its year. The clamp keeps a long line from growing
+     the card, and the min-height keeps a row of cards level whether their
+     line takes one line or two. */
   /* `normal` on purpose: the nowrap is inherited from an ancestor, not set
      here, so removing the declaration was not enough to let the line wrap.
      A max-height rather than a line clamp, because the span is a flex item
@@ -974,6 +972,18 @@ a.year-genre-name:focus-visible {
   line-height: 1.1;
   min-height: 2.2em;
   max-height: 2.2em;
+}
+/* The catalogue's results say more (the year and the studio, then the
+   community's score and the platform), and wrapped as one sentence the
+   clamp cut the score off mid-line whenever the studio or the platform ran
+   long. They print two lines of their own instead (`data-meta-line`,
+   `CatalogResultMeta`), each held to one line and cut inside its own
+   words, at the same two lines of 1.1. With nothing left for the clamp to
+   cut there, the card and the line no longer clip: clipping, they cut the
+   focus ring of every link on the line at its edges. */
+.quick-card-meta:has(> span > [data-meta-line]),
+.quick-card-meta > span:has(> [data-meta-line]) {
+  overflow: visible;
 }
 
 .discoveries-section {

@@ -502,13 +502,25 @@ of a link inside a line and sit above a card's overlay link
 (`.game-meta-link` beside `.game-meta-company`, in the same legacy rules:
 `global-search.css`, `controls.css` and the Markdown card's `editor.css`).
 Whatever draws a game card hands it `primaryCompany` (the profile's games
-block dropped it, so its studios were words). The catalogue's results add
-the platform and the community's score to the line, the platform a link to
-the search for its games when the filter's list knows it by that name, and
-the API's `primary_company` gives their studio's slug. A line inside a link
-that already covers the whole thing (a series' progress row, the header
-search, a dialog's kicker) keeps its words as text: a link within a link
-is neither.
+block dropped it, so its studios were words). The catalogue's results say
+more, on two lines of their own (`CatalogResultMeta`,
+`features/catalog/components/catalog-result-meta.tsx`): the year and the
+studio (`GameMetaLine` with `oneLine`), then the community's score, its
+number and a gold star as the company page's rail writes it and read as
+"Comunidade 88/100", and the platform, a link to the search for its games
+when the filter's list knows it by that name; with no score the platform
+has the line alone. The API's `primary_company` gives their studio's slug.
+Wrapped as one sentence under the card's two-line clamp, a long studio or
+platform cut the score off mid-line (2026-10-22). Each line is now held to
+one line (`metaLineClass`, `data-meta-line`): the year and the score are
+never cut, and the studio and the platform give way with an ellipsis
+inside their own words (`metaFactCutClass`, 2px under them for a link's
+underline), so the card keeps the same two lines of 1.1. The cut is never
+the line's: a clipping line cut the focus ring of every link on it, so
+for these lines the card's meta does not clip (`global-search.css`). A
+line inside a link that already covers the whole thing (a series'
+progress row, the header search, a dialog's kicker) keeps its words as
+text: a link within a link is neither.
 
 **Review cards** (2026-10-20, the home's "Avaliações em destaque"; the
 owner found the highlights half empty: "bora enriquecer mais a home"). A

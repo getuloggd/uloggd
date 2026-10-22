@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { CatalogResultMeta } from "@/features/catalog/components/catalog-result-meta";
+import type { UiLang } from "@/shared/i18n/ui-text";
+
+/**
+ * The small print under a catalogue result's name. It was one sentence
+ * (year · studio · platform · "Comunidade 88/100") wrapped over the card's
+ * two clamped lines, and a long studio or platform cut the score off
+ * mid-line. It is two lines now, each held to one line: the year and the
+ * studio, then the score and the platform, the score first so that it is
+ * never the fact that runs out of room.
+ */
+
+type Props = Parameters<typeof CatalogResultMeta>[0];
+
+const game: Props["game"] = {
+  releaseYear: 2023,
+  platforms: ["PlayStation 5"],
+  developers: ["Bandai Namco Entertainment"],
+  publishers: [],
+  primaryCompany: {
+    name: "Bandai Namco Entertainment",
+    slug: "bandai-namco-entertainment",
+  },
+};
+
+const meta = (props: Partial<Props> = {}, lang: UiLang = "pt-BR") =>
+  renderToStaticMarkup(
+    createElement(CatalogResultMeta, {
+      game,
+      platformId: 167,
+      rating: 88,
+      lang,
+      ...props,
+    }),
+  );
+
+/** The two lines, each the markup inside its own `data-meta-line` row. */
+const lines = (html: string) =>
+  [...html.matchAll(/<span data-meta-line="true" class="([^"]*)">/g)].map(
+    (match, index, all) => ({
+      className: match[1],
+      html: html.slice(
+        match.index! + match[0].length,
+        all[index + 1]?.index ?? html.length,
+      ),
+    }),
+  );
+
+test("two lines: the year and the studio, then the score and the platform", () => {
+  const [first, second, more] = lines(meta());
+  assert.equal(more, undefined);
+  for (const { className } of [first, second])
+    assert.match(className, /\bflex\b.*\bmin-w-0\b.*\bwhitespace-nowrap\b/);
+  assert.match(
+    first.html,
+    /href="\/pt-BR\/search\?yearFrom=2023&amp;yearTo=2023">2023<\/a>.* · .*href="\/pt-BR\/company\/bandai-namco-entertainment">Bandai Namco Entertainment<\/a>/,
+  );
+  // The score first, whole, and the platform after it, cut in its own words.
+  const score = second.html.indexOf("Comunidade 88/100");
+  const platform = second.html.indexOf("PlayStation 5</a>");
+  assert.ok(score >= 0 && platform > score, second.html);
+  assert.match(
+    second.html,
+    /^<span class="flex flex-none [^"]*text-gold[^"]*"><span aria-hidden="true">88<\/span><svg[^>]*lucide-star[^>]*aria-hidden="true"/,
+  );
+  assert.match(
+    second.html,
+    /<a class="game-meta-link min-w-0 truncate [^"]*" aria-label="Jogos para PlayStation 5" href="\/pt-BR\/search\?platforms=167">PlayStation 5<\/a>/,
+  );
+});
+
+test("the score is read as the community's, in each language", () => {
+  for (const [lang, said] of [
+    ["pt-BR", "Comunidade 88/100"],
+    ["en", "Community 88/100"],
+    ["es", "Comunidad 88/100"],
+  ] as const)
+    assert.match(
+      meta({}, lang),
+      new RegExp(`<span class="sr-only">${said}</span>`),
+      lang,
+    );
+});
+
+test("with no score the platform has its line alone", () => {
+  const [, second] = lines(meta({ rating: null }));
+  assert.doesNotMatch(second.html, /88|Comunidade|·/);
+  assert.match(second.html, /^<a class="game-meta-link min-w-0 truncate /);
+});
+
+test("a platform the filter does not know is a word, cut the same way", () => {
+  const [, second] = lines(meta({ platformId: undefined }));
+  assert.match(
+    second.html,
+    /<span class="min-w-0 truncate [^"]*">PlayStation 5<\/span>/,
+  );
+  assert.doesNotMatch(second.html, /platforms=/);
+  // IGDB's parenthetical is left out.
+  const [, pc] = lines(
+    meta({ game: { ...game, platforms: ["PC (Microsoft Windows)"] } }),
+  );
+  assert.match(pc.html, />PC<\/a>/);
+});
+
+test("a line with nothing to say is not drawn", () => {
+  const nobody = lines(
+    meta({
+      game: {
+        releaseYear: null,
+        platforms: ["PlayStation 5"],
+        developers: [],
+        publishers: [],
+        primaryCompany: null,
+      },
+    }),
+  );
+  assert.equal(nobody.length, 1);
+  assert.match(nobody[0].html, /Comunidade 88\/100/);
+  const nowhere = lines(
+    meta({ rating: null, game: { ...game, platforms: [] } }),
+  );
+  assert.equal(nowhere.length, 1);
+  assert.match(nowhere[0].html, /Bandai Namco Entertainment/);
+});
+
+test("the card does not clip these lines, so no link's focus ring is cut", async () => {
+  const css = (
+    await readFile("src/features/search/styles/global-search.css", "utf8")
+  ).replaceAll("\r\n", "\n");
+  // The card's clamp stays for every other card's line.
+  assert.match(
+    css,
+    /\n\.quick-card-meta > span \{[^}]*overflow: hidden;[^}]*max-height: 2\.2em;/,
+  );
+  assert.match(
+    css,
+    /\n\.quick-card-meta:has\(> span > \[data-meta-line\]\),\n\.quick-card-meta > span:has\(> \[data-meta-line\]\) \{\n {2}overflow: visible;\n\}/,
+  );
+  const workspace = await readFile(
+    "src/features/catalog/components/catalog-search-workspace.tsx",
+    "utf8",
+  );
+  assert.match(workspace, /meta=\{\s*<CatalogResultMeta\b/);
+});

@@ -1,28 +1,20 @@
 "use client";
 
 import * as Dialog from "@/components/ui/dialog";
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Search, SearchX, X } from "lucide-react";
 import {
-  Fragment,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
 } from "react";
 import type { CatalogOption } from "@/integrations/igdb/igdb";
 import { Pagination } from "@/components/shared/pagination";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
 import { SearchSubmit } from "@/features/search/components/search-submit";
-import {
-  primaryGameCompany,
-  shortPlatform,
-} from "@/features/games/game-company";
-import { GameMetaLine } from "@/features/games/components/game-meta-line";
 import { gameTypeLabel } from "@/features/games/components/game-lineage";
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";
 import { statusPillClass } from "@/components/ui/status-pill";
@@ -67,6 +59,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ShallowLink, shallowNavigate } from "@/components/shared/shallow-link";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/shared/utils/utils";
+import { CatalogResultMeta } from "./catalog-result-meta";
 import { CatalogResultsGridSkeleton } from "./catalog-results-skeleton";
 import { SearchHero } from "./search-hero";
 import {
@@ -117,62 +110,6 @@ function catalogGame(game: ApiCatalogGame) {
     primaryCompany: game.primary_company ?? null,
     spawndAvailable: game.spawnd_available,
   };
-}
-
-/**
- * The line under a result's name: the year and the studio, each a link
- * (`GameMetaLine`), the platform it is on, and the community's score.
- *
- * The platform leads to the search for its games when the filter knows it
- * by that name (`platformId`, from the filter's own list); otherwise it is
- * only a word. IGDB's platform names carry a parenthetical nobody says out
- * loud, "PC (Microsoft Windows)", which on its own overran the card, so the
- * line says the short one (`shortPlatform`). The sentence about there being
- * no score was the longest fact of the line and the least worth saying.
- */
-function ResultMeta({
-  game,
-  platformId,
-  rating,
-  lang,
-}: {
-  game: ReturnType<typeof catalogGame>;
-  platformId: number | undefined;
-  rating: number | null;
-  lang: UiLang;
-}) {
-  const t = uiText(lang);
-  const platform = shortPlatform(game.platforms[0]);
-  const parts: ReactNode[] = [];
-  if (game.releaseYear || primaryGameCompany(game))
-    parts.push(<GameMetaLine game={game} lang={lang} />);
-  if (platform)
-    parts.push(
-      platformId ? (
-        <Link
-          className="game-meta-link"
-          href={`/${lang}/search?platforms=${platformId}`}
-          prefetch={false}
-          aria-label={tri(
-            lang,
-            `Jogos para ${platform}`,
-            `Games on ${platform}`,
-            `Juegos para ${platform}`,
-          )}
-        >
-          {platform}
-        </Link>
-      ) : (
-        platform
-      ),
-    );
-  if (rating !== null) parts.push(`${t.community} ${rating}/100`);
-  return parts.map((part, index) => (
-    <Fragment key={index}>
-      {index > 0 && " · "}
-      {part}
-    </Fragment>
-  ));
 }
 
 /**
@@ -1014,7 +951,7 @@ export function CatalogSearchWorkspace({
                             : ""
                       }
                       meta={
-                        <ResultMeta
+                        <CatalogResultMeta
                           game={game}
                           platformId={platformIds.get(game.platforms[0] ?? "")}
                           rating={communityRatings[game.id]?.rating ?? null}

@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import {
-  gameMetaLine,
-  primaryGameCompany,
-} from "@/features/games/game-company";
+import { primaryGameCompany } from "@/features/games/game-company";
 
 /**
  * The small print under a game's name, and the promise that it is the same
@@ -14,38 +11,9 @@ import {
  * It had drifted: some shelves read "1997 · Square" and others
  * "1997 · Role-playing", depending on whether whoever wrote that IGDB query
  * happened to ask for the companies. Two cards side by side answering
- * different questions is worse than either answer on its own.
+ * different questions is worse than either answer on its own. The line
+ * itself, as a card draws it, is `game-meta-line.test.mts`.
  */
-
-test("the line is the year and who made it", () => {
-  assert.equal(
-    gameMetaLine({
-      releaseYear: 1997,
-      developers: ["Square"],
-      publishers: ["Sony Computer Entertainment"],
-    }),
-    "1997 · Square",
-  );
-  // The publisher is the fallback, not a second line: IGDB has plenty of rows
-  // that credit only one of the two.
-  assert.equal(
-    gameMetaLine({ releaseYear: 2011, publishers: ["Mojang"] }),
-    "2011 · Mojang",
-  );
-});
-
-test("nobody credited leaves the year alone", () => {
-  // A genre used to stand in here, which is how the same card said different
-  // things on different shelves. An author is not a category.
-  assert.equal(gameMetaLine({ releaseYear: 2024 }), "2024");
-  assert.equal(
-    gameMetaLine({ releaseYear: 2024, developers: [], publishers: [] }),
-    "2024",
-  );
-  assert.equal(gameMetaLine({ developers: ["Valve"] }), "Valve");
-  assert.equal(gameMetaLine({}), "");
-  assert.equal(gameMetaLine({ releaseYear: null, developers: null }), "");
-});
 
 test("the studio wins over the publisher", () => {
   assert.equal(

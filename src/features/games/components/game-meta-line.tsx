@@ -5,6 +5,7 @@ import {
 } from "@/features/catalog/catalog-policy";
 import { primaryGameCompany } from "@/features/games/game-company";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 type MetaGame = {
   releaseYear?: number | null;
@@ -12,6 +13,33 @@ type MetaGame = {
   publishers?: readonly string[] | null;
   primaryCompany?: { name: string; slug: string } | null;
 };
+
+/**
+ * A line of a card's small print held to one line (`data-meta-line`), its
+ * facts side by side. The fact that gives way when the card is narrow is cut
+ * with an ellipsis inside its own words (`metaFactCutClass`), never the line
+ * around it: a line that clipped would cut the focus ring of every link in
+ * it at its edges, and the ellipsis would land on whichever fact came last.
+ * The catalogue's results print two of these (`CatalogResultMeta`).
+ */
+export const metaLineClass = "flex min-w-0 items-center whitespace-nowrap";
+
+/**
+ * A fact that is cut when its line runs out of room. It clips its own words
+ * only, so its own focus ring, drawn outside it, is whole. The 2px under it,
+ * given back by its margin, are for the underline of a link: at the card's
+ * line height of 1.1 the underline sits about 1px below the line, and the
+ * clip would take it.
+ */
+export const metaFactCutClass = "min-w-0 truncate pb-0.5 -mb-0.5";
+
+/**
+ * The dot between two facts of a line held to one line. Its spaces are kept
+ * by hand: alone in a flex row, " · " lost both and touched its neighbours.
+ */
+export function MetaSeparator() {
+  return <span className="flex-none whitespace-pre"> · </span>;
+}
 
 /**
  * The search for the games of one year, the catalogue's own filter
@@ -46,50 +74,83 @@ export function yearSearchPath(lang: UiLang, year: number | null | undefined) {
  * underline of a link inside a line (`.game-meta-company`,
  * `.game-meta-link`), above a card's overlay link.
  *
+ * Words in the text by default, which the card's small print wraps over two
+ * lines. `oneLine` holds it to one line of its own (`metaLineClass`): the
+ * year whole, the company cut with an ellipsis when the card is too narrow
+ * for it, as the catalogue's results print it above their platform and
+ * score.
+ *
  * Not for a line inside a link that already covers the whole thing (a
  * series' progress row, the header search's results, a dialog's kicker):
  * those keep their words as text, since a link within a link is neither.
  */
-export function GameMetaLine({ game, lang }: { game: MetaGame; lang: UiLang }) {
+export function GameMetaLine({
+  game,
+  lang,
+  oneLine = false,
+}: {
+  game: MetaGame;
+  lang: UiLang;
+  oneLine?: boolean;
+}) {
   const year = game.releaseYear || null;
   const yearPath = yearSearchPath(lang, year);
   const name = primaryGameCompany(game);
   const company = game.primaryCompany;
+  const yearClass = oneLine ? "flex-none" : undefined;
+  const nameClass = oneLine ? metaFactCutClass : undefined;
+  const yearPart =
+    year &&
+    (yearPath ? (
+      <Link
+        className={cn("game-meta-link", yearClass)}
+        href={yearPath}
+        prefetch={false}
+        aria-label={tri(
+          lang,
+          `Jogos lançados em ${year}`,
+          `Games released in ${year}`,
+          `Juegos lanzados en ${year}`,
+        )}
+      >
+        {year}
+      </Link>
+    ) : oneLine ? (
+      <span className={yearClass}>{year}</span>
+    ) : (
+      year
+    ));
+  const namePart =
+    name &&
+    // Only when the slug belongs to the name the line prints anyway, so
+    // a card never credits one studio and links to another.
+    (company && company.name === name ? (
+      <Link
+        className={cn("game-meta-company", nameClass)}
+        href={`/${lang}/company/${company.slug}`}
+        prefetch={false}
+      >
+        {company.name}
+      </Link>
+    ) : oneLine ? (
+      <span className={nameClass}>{name}</span>
+    ) : (
+      name
+    ));
+  if (!oneLine)
+    return (
+      <>
+        {yearPart}
+        {year && name ? " · " : ""}
+        {namePart}
+      </>
+    );
+  if (!year && !name) return null;
   return (
-    <>
-      {year &&
-        (yearPath ? (
-          <Link
-            className="game-meta-link"
-            href={yearPath}
-            prefetch={false}
-            aria-label={tri(
-              lang,
-              `Jogos lançados em ${year}`,
-              `Games released in ${year}`,
-              `Juegos lanzados en ${year}`,
-            )}
-          >
-            {year}
-          </Link>
-        ) : (
-          year
-        ))}
-      {year && name ? " · " : ""}
-      {name &&
-        // Only when the slug belongs to the name the line prints anyway, so
-        // a card never credits one studio and links to another.
-        (company && company.name === name ? (
-          <Link
-            className="game-meta-company"
-            href={`/${lang}/company/${company.slug}`}
-            prefetch={false}
-          >
-            {company.name}
-          </Link>
-        ) : (
-          name
-        ))}
-    </>
+    <span data-meta-line className={metaLineClass}>
+      {yearPart}
+      {year && name && <MetaSeparator />}
+      {namePart}
+    </span>
   );
 }
