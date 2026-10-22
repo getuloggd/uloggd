@@ -27,7 +27,11 @@ import {
   type SettingsTab,
 } from "@/features/settings/settings-tabs";
 import { parseSecondFactorCode } from "@/features/settings/second-factor-code";
-import { settingsButtonClass, settingsErrorClass } from "./settings-card";
+import {
+  settingsButtonClass,
+  settingsErrorClass,
+  settingsLinkClass,
+} from "./settings-card";
 import {
   settingsCodeInputClass,
   settingsInputClass,
@@ -360,9 +364,14 @@ export function SecondFactorCodeField({
           aria-invalid={invalid || undefined}
         />
       )}
+      {/* A link in all but name (it only swaps the field), so it wears the
+          inline link's look rather than a button's edge. */}
       <button
         type="button"
-        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-8 text-11 font-semibold text-brand-bright underline-offset-2 transition-colors duration-(--motion-quick) hover:not-disabled:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-45"
+        className={cn(
+          settingsLinkClass,
+          "inline-flex min-h-10 items-center gap-1.5 self-start text-11 disabled:cursor-not-allowed disabled:opacity-45",
+        )}
         disabled={disabled}
         onClick={() => {
           switched.current = true;

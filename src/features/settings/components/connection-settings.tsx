@@ -35,7 +35,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
   SettingsCard,
-  settingsButtonClass,
+  settingsRemoveButtonClass,
   settingsRowClass,
 } from "./settings-card";
 import { settingsNoticeClass } from "./settings-parts";
@@ -283,7 +283,7 @@ export function ConnectionSettings({
                 </strong>
                 {link ? (
                   <a
-                    className="inline-flex w-fit max-w-full min-w-0 items-center gap-1.5 text-11 text-dim no-underline hover:text-fg"
+                    className="inline-flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-4 text-11 text-dim no-underline transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
                     href={service.profileUrl(link.address)}
                     target="_blank"
                     rel="noreferrer"
@@ -313,10 +313,7 @@ export function ConnectionSettings({
               {link ? (
                 <button
                   type="button"
-                  className={cn(
-                    settingsButtonClass,
-                    "hover:not-disabled:border-danger/40 hover:not-disabled:text-danger",
-                  )}
+                  className={settingsRemoveButtonClass}
                   data-ui
                   onClick={() => setLeaving(service)}
                   disabled={Boolean(pending)}
@@ -331,10 +328,14 @@ export function ConnectionSettings({
               ) : (
                 // A link, not a fetch. The flow is a full page trip to the
                 // other site and back, and a button that quietly navigates
-                // would be a button that lies about what it does.
+                // would be a button that lies about what it does. Hovered it
+                // lights a white ring inside its edge, on every service. Not
+                // a brightness filter: a filter changes the white label with
+                // the fill, so lighter took Twitch's violet to 3.6:1 and
+                // darker greyed the label to 4.3:1; the ring leaves both.
                 <a
                   className={cn(
-                    "inline-flex min-h-10 flex-none items-center justify-center gap-1.5 rounded-8 px-3.5 text-11 font-semibold text-white no-underline transition-[filter] duration-(--motion-quick) hover:text-white hover:brightness-110 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+                    "inline-flex min-h-10 flex-none items-center justify-center gap-1.5 rounded-8 px-3.5 text-11 font-semibold text-white no-underline transition-[box-shadow] duration-(--motion-quick) hover:text-white hover:inset-ring-2 hover:inset-ring-white/55 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
                     service.brand,
                   )}
                   href={`/api/${service.id}/connect?lang=${lang}`}

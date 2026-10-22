@@ -57,6 +57,7 @@ import { ContentPreferences } from "./content-preferences";
 import { PrivacySettings, type FollowRequest } from "./privacy-settings";
 import { UsernameSettings } from "./username-settings";
 import { BackloggdImportSettings } from "./backloggd-import-settings";
+import { settingsLinkClass } from "./settings-card";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { DataSettings } from "./data-settings";
 import { SessionSettings } from "./session-settings";
@@ -597,8 +598,6 @@ export function Infractions({
   lang: UiLang;
 }) {
   const clean = count === 0;
-  const linkClass =
-    "font-semibold text-brand-bright underline decoration-(--underline-quiet) underline-offset-3 hover:decoration-current";
   return (
     <SettingsFactCard
       id="general-infractions-title"
@@ -690,7 +689,7 @@ export function Infractions({
               "Las reglas están en las ",
             )}
             <Link
-              className={linkClass}
+              className={settingsLinkClass}
               href={guidelinesHref(lang)}
               target="_blank"
               data-ui
@@ -703,7 +702,7 @@ export function Infractions({
               ". Think a decision was a mistake? ",
               ". ¿Crees que alguna decisión fue un error? ",
             )}
-            <a className={linkClass} href={appealHref} data-ui>
+            <a className={settingsLinkClass} href={appealHref} data-ui>
               {tri(
                 lang,
                 "Escreva para o suporte",

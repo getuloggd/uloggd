@@ -1067,7 +1067,7 @@ export function TwoFactorSettings({
                         `Copiar la clave ${enrollment.secret}`,
                       )}
                       className={cn(
-                        "flex min-h-11 min-w-0 items-center justify-between gap-2.5 rounded-8 border border-line-strong bg-inset px-3 py-2 text-dim transition-colors duration-(--motion-quick) hover:border-brand hover:text-fg",
+                        "flex min-h-11 min-w-0 items-center justify-between gap-2.5 rounded-8 border border-line-strong bg-inset px-3 py-2 text-dim transition-colors duration-(--motion-quick) hover:border-brand hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
                         copiedSecret && "border-success/40 text-success",
                       )}
                       data-ui

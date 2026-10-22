@@ -23,7 +23,6 @@ import {
   settingsDangerButtonClass,
   settingsEmptyClass,
   settingsErrorClass,
-  settingsQuietButtonClass,
   settingsRowClass,
 } from "./settings-card";
 import {
@@ -427,7 +426,7 @@ export function PasskeySettings({
                     </button>
                     <button
                       type="button"
-                      className={settingsQuietButtonClass}
+                      className={settingsButtonClass}
                       onClick={stopRenaming}
                       disabled={busy}
                       data-ui

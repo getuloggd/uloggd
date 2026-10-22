@@ -41,7 +41,7 @@ import {
   settingsButtonClass,
   settingsDangerButtonClass,
   settingsPrimaryButtonClass,
-  settingsQuietButtonClass,
+  settingsRemoveButtonClass,
 } from "@/features/settings/components/settings-card.tsx";
 import {
   SettingsFactCard,
@@ -104,7 +104,7 @@ test("one neutral hover and one danger, a tinted fill", () => {
       "border-control",
       "bg-raised",
       "text-fg",
-      "hover:not-disabled:border-line-strong",
+      "hover:not-disabled:border-dim",
       "hover:not-disabled:bg-hover",
     );
     assert.doesNotMatch(neutral, /hover:(not-disabled:)?border-brand\b/);
@@ -140,7 +140,16 @@ test("an icon button is square at the same heights, a finger's size under a fing
 test("each area's buttons are calls into the shared one", () => {
   // Settings' card buttons, at the middle size.
   assert.equal(settingsButtonClass, buttonClass({ tone: "neutral" }));
-  assert.equal(settingsQuietButtonClass, buttonClass({ tone: "quiet" }));
+  // What takes something away short of destroying it: the neutral button,
+  // red under the pointer (settings-buttons.test.mts holds where).
+  assert.equal(
+    settingsRemoveButtonClass,
+    buttonClass({
+      tone: "neutral",
+      className:
+        "hover:not-disabled:border-danger hover:not-disabled:text-danger",
+    }),
+  );
   assert.equal(settingsDangerButtonClass, buttonClass({ tone: "danger" }));
   assert.equal(settingsPrimaryButtonClass, buttonClass({ tone: "primary" }));
   assert.equal(settingsIconButtonClass(), iconButtonClass({ size: "md" }));
@@ -573,7 +582,7 @@ test("a control drawn by the shared button carries data-ui, so controls.css leav
     "primaryActionClass",
     "secondaryActionClass",
     "settingsButtonClass",
-    "settingsQuietButtonClass",
+    "settingsRemoveButtonClass",
     "settingsDangerButtonClass",
     "settingsPrimaryButtonClass",
     "settingsIconButtonClass",

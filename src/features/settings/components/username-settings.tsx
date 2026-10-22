@@ -28,7 +28,7 @@ import { usernameSchema } from "@/features/auth/auth-validation";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { localDate } from "@/shared/utils/dates";
 import { cn } from "@/shared/utils/utils";
-import { settingsButtonClass } from "./settings-card";
+import { settingsButtonClass, settingsLinkClass } from "./settings-card";
 import {
   SettingsFactCard,
   factNoteClass,
@@ -355,13 +355,18 @@ export function UsernameSettings({
                 >
                   {hint}
                   {availability === "failed" && valid && (
+                    // A link in the hint's sentence in all but name, so the
+                    // inline link's look rather than a button's edge.
                     <button
                       type="button"
                       onClick={() => {
                         setAvailability("checking");
                         setAttempt((count) => count + 1);
                       }}
-                      className="inline-flex min-h-10 items-center gap-1 rounded-6 px-2 font-semibold text-brand-bright hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-11"
+                      className={cn(
+                        settingsLinkClass,
+                        "inline-flex min-h-10 items-center gap-1 pointer-coarse:min-h-11",
+                      )}
                       data-ui
                     >
                       <RotateCcw size={12} aria-hidden />

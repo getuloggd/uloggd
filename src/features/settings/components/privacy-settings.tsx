@@ -54,7 +54,6 @@ import {
   settingsEmptyClass,
   settingsErrorClass,
   settingsPrimaryButtonClass,
-  settingsQuietButtonClass,
   settingsRowClass,
 } from "./settings-card";
 
@@ -801,7 +800,7 @@ export function PrivacySettings({
                 </button>
                 <button
                   type="button"
-                  className={settingsQuietButtonClass}
+                  className={settingsButtonClass}
                   data-ui
                   disabled={Boolean(pending)}
                   onClick={() => setDecliningAll(true)}
@@ -872,7 +871,7 @@ export function PrivacySettings({
                       </button>
                       <button
                         type="button"
-                        className={settingsQuietButtonClass}
+                        className={settingsButtonClass}
                         data-ui
                         disabled={Boolean(pending)}
                         onClick={() => void reviewRequest(person, false)}
@@ -1511,7 +1510,13 @@ function NotConnected({
   );
 }
 
-/** A person in either list: their picture, name and handle, to their page. */
+/**
+ * A person in either list: their picture, name and handle, to their page.
+ * It is part of a row that also holds buttons, so it answers the pointer on
+ * its own patch of the row, the hover fill reaching into the row's padding
+ * and the name turning to the accent, with the ring inside that patch. It
+ * had no hover and no ring of its own.
+ */
 function PersonLink({
   person,
   lang,
@@ -1525,7 +1530,7 @@ function PersonLink({
   return (
     <Link
       href={`/${lang}/u/${person.username}`}
-      className="flex min-w-0 flex-1 items-center gap-3 no-underline"
+      className="group/person -my-1 -ml-1.5 flex min-w-0 flex-1 items-center gap-3 rounded-8 py-1 pr-2 pl-1.5 no-underline transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright"
       data-ui
     >
       <span
@@ -1544,7 +1549,7 @@ function PersonLink({
         )}
       </span>
       <span className="grid min-w-0">
-        <strong className="truncate text-12 font-semibold text-fg">
+        <strong className="truncate text-12 font-semibold text-fg transition-colors duration-(--motion-quick) group-hover/person:text-brand-bright">
           {name}
         </strong>
         <small className="truncate text-11 text-muted">
@@ -1620,7 +1625,7 @@ function PrivacyLoadMore({
   return (
     <button
       type="button"
-      className={cn(settingsQuietButtonClass, "w-full")}
+      className={cn(settingsButtonClass, "w-full")}
       data-ui
       disabled={busy}
       onClick={onClick}

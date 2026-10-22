@@ -41,7 +41,7 @@ import {
   settingsButtonClass,
   settingsDangerButtonClass,
   settingsErrorClass,
-  settingsQuietButtonClass,
+  settingsRemoveButtonClass,
   settingsResultClass,
   settingsRowClass,
 } from "./settings-card";
@@ -489,7 +489,7 @@ export function DataSettings({
                   </button>
                   <button
                     type="button"
-                    className={settingsQuietButtonClass}
+                    className={settingsButtonClass}
                     data-ui
                     ref={(node) => {
                       cancelButtons.current[id] = node;
@@ -504,8 +504,8 @@ export function DataSettings({
                 <button
                   type="button"
                   className={cn(
-                    settingsButtonClass,
-                    "hover:not-disabled:border-danger hover:not-disabled:text-danger max-[480px]:w-full",
+                    settingsRemoveButtonClass,
+                    "max-[480px]:w-full",
                   )}
                   data-ui
                   ref={(node) => {
@@ -564,10 +564,7 @@ export function DataSettings({
           </span>
           <button
             type="button"
-            className={cn(
-              settingsButtonClass,
-              "hover:not-disabled:border-danger hover:not-disabled:text-danger max-[480px]:w-full",
-            )}
+            className={cn(settingsRemoveButtonClass, "max-[480px]:w-full")}
             data-ui
             onClick={() => {
               setArmed(null);

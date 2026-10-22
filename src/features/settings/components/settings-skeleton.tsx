@@ -88,7 +88,7 @@ function Body({ tab }: { tab: SettingsTab }) {
                   <span className="skeleton-block h-29 w-full rounded-8" />
                 </span>
                 <span className="skeleton-block h-128 w-full rounded-9 sm:h-62" />
-                <span className="skeleton-block h-9.5 w-32 justify-self-end rounded-8" />
+                <span className="skeleton-block h-10 w-32 justify-self-end rounded-8" />
               </span>
             </CardSkeleton>
             <div className="grid content-start gap-5">
@@ -119,7 +119,7 @@ function Body({ tab }: { tab: SettingsTab }) {
           {/* The showcase: the editor's 336px frame and Salvar vitrine. */}
           <CardSkeleton>
             <span className="skeleton-block h-84 w-full rounded-8" />
-            <span className="skeleton-block h-9.5 w-36 justify-self-end rounded-8" />
+            <span className="skeleton-block h-10 w-36 justify-self-end rounded-8" />
           </CardSkeleton>
         </div>
       );

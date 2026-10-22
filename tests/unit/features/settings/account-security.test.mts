@@ -725,7 +725,7 @@ test("Escape cancels an armed row or a rename like its cancel button", async () 
   );
   assert.match(
     source,
-    /className=\{settingsQuietButtonClass\}\s*onClick=\{stopRenaming\}/,
+    /className=\{settingsButtonClass\}\s*onClick=\{stopRenaming\}/,
   );
   assert.match(
     source,

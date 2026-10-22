@@ -37,6 +37,10 @@ const tabVariants = cva(
     "text-12 font-semibold whitespace-nowrap text-muted no-underline",
     "transition-colors duration-(--motion-quick) ease-out",
     "hover:text-brand-bright [&>svg]:flex-none",
+    // The ring inside the tab: the bar scrolls sideways and clips what
+    // leaves it above and below, which took the site's ring, 3px outside,
+    // with it (Settings' tabs showed no focus at all).
+    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
     CURRENT,
   ],
   {

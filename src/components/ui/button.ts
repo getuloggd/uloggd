@@ -19,9 +19,19 @@ import { cn } from "@/shared/utils/utils";
  * Tones say how loud the action may be: `primary` for the one action a view
  * exists for, `neutral` for everything ordinary, `quiet` for the partner of a
  * pair (Cancelar beside Confirmar) and what only adjusts the view, `danger`
- * for what takes something away, a tinted fill. The moderation console keeps
- * its danger as an outline (`consoleButtonClass`), since there the removal is
- * one of several decisions and must never be the loudest.
+ * for what takes something away, a tinted fill.
+ *
+ * The neutral hover takes the edge to the dim text colour, as the comment
+ * button's does (`reaction-classes.ts`), with the hover fill. It went to
+ * `border-line-strong`, which is the very colour of `--control-border` in
+ * every theme, so only the fill moved, one step that all but vanished in the
+ * dark themes (#1c1a20 to #222027): "nem todos os botões têm hover"
+ * (2026-10-21). The field outline is not used for it, since that edge means
+ * a field (`control-border-contrast.test.mts`).
+ *
+ * The moderation console keeps its danger as an outline
+ * (`consoleButtonClass`), since there the removal is one of several
+ * decisions and must never be the loudest.
  *
  * Each area's own name (`settingsButtonClass`, `consoleButtonClass`,
  * `dialogActionClass`, `portalPrimary`, `primaryActionClass` and the rest) is
@@ -46,7 +56,7 @@ const buttonVariants = cva(
         primary:
           "border-brand bg-brand text-white hover:not-disabled:border-brand-bright hover:not-disabled:bg-brand-bright hover:text-white focus-visible:text-white focus-visible:outline-brand-bright",
         neutral:
-          "border-control bg-raised text-fg hover:not-disabled:border-line-strong hover:not-disabled:bg-hover hover:text-fg focus-visible:outline-brand-bright",
+          "border-control bg-raised text-fg hover:not-disabled:border-dim hover:not-disabled:bg-hover hover:text-fg focus-visible:outline-brand-bright",
         quiet:
           "border-transparent bg-transparent text-dim hover:not-disabled:bg-hover hover:not-disabled:text-fg focus-visible:outline-brand-bright",
         danger:

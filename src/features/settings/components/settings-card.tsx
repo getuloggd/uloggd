@@ -141,8 +141,40 @@ export const settingsRowClass =
  */
 export const settingsButtonClass = buttonClass({ tone: "neutral" });
 
-/** The quieter partner of a pair: Cancelar beside Confirmar. */
-export const settingsQuietButtonClass = buttonClass({ tone: "quiet" });
+/*
+ * No quiet (borderless) tone here. Cancelar beside Salvar, Recusar beside
+ * Aceitar, "Carregar mais", the pictures' Trocar and Remover wore it, and
+ * read as loose words among the bordered buttons around them ("os botões
+ * das configs estão sem borda", 2026-10-21). Every button in Settings has
+ * its edge; only a link inside a sentence goes without one
+ * (`settingsLinkClass`), and so does a button that is a link in all but
+ * name, which wears that same class: "Usar um código de recuperação" under
+ * the code field, "Tentar de novo" in the name's hint. A button that is only
+ * an icon (close, rename, remove a device) keeps the site's quiet icon
+ * button, as it does everywhere: it is a mark, not a word among buttons.
+ * There is no other exception. `settings-buttons.test.mts` holds it, for hand-drawn buttons
+ * too: a class written in place needs a border of its own.
+ */
+
+/**
+ * An action that takes something away, short of destroying it in one click:
+ * Remover a picture (it stays under Usadas antes), Reverter what was not
+ * saved, Desconectar and Limpar (both ask first), Esquecer a picture (it can
+ * be brought back for a moment). The neutral button, red only under the
+ * pointer: a row of red buttons stops meaning anything.
+ */
+export const settingsRemoveButtonClass = cn(
+  settingsButtonClass,
+  "hover:not-disabled:border-danger hover:not-disabled:text-danger",
+);
+
+/**
+ * A link inside a sentence ("Gerenciar em Conexões", the rules, an appeal):
+ * the accent, underlined faintly and fully under the pointer, with the
+ * site's ring around its words.
+ */
+export const settingsLinkClass =
+  "rounded-4 font-semibold text-brand-bright underline decoration-(--underline-quiet) underline-offset-3 transition-[text-decoration-color] duration-(--motion-quick) hover:decoration-current focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
 
 /** The one action in a row that takes something away for good. */
 export const settingsDangerButtonClass = buttonClass({ tone: "danger" });
@@ -194,9 +226,14 @@ export function SettingsResult({ children }: { children?: ReactNode }) {
  * else to show it. The chosen box's edge (`--choice-border-checked`) is the
  * strongest in the row in every theme: in light the accent at 45% was
  * fainter than that outline, so it is the bright step there.
+ *
+ * Hovered, a box takes the hover fill as well as the stronger edge, and the
+ * chosen one deepens its wash and takes the bright edge: the edge alone
+ * moved from 7% to 11% white in the dark themes, and the chosen box did not
+ * answer at all (2026-10-21).
  */
 export const settingsChoiceClass =
-  "flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-9 border border-(--choice-border) bg-(--field-fill) px-3.5 py-2.5 text-left text-12 font-[580] text-dim transition-[background-color,border-color,color] duration-(--motion-quick) group-hover:border-(--choice-border-hover) group-hover:text-fg group-data-checked:border-(--choice-border-checked) group-data-checked:bg-brand-wash group-data-checked:text-fg";
+  "flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-9 border border-(--choice-border) bg-(--field-fill) px-3.5 py-2.5 text-left text-12 font-[580] text-dim transition-[background-color,border-color,color] duration-(--motion-quick) group-hover:border-(--choice-border-hover) group-hover:bg-hover group-hover:text-fg group-data-checked:border-(--choice-border-checked) group-data-checked:bg-brand-wash group-data-checked:text-fg group-data-checked:group-hover:border-brand-bright group-data-checked:group-hover:bg-brand/20";
 
 /** Classes for the radio item itself, which only lays out its box. */
 export const settingsChoiceItemClass = "group block min-w-0 rounded-9";

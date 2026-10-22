@@ -45,7 +45,8 @@ import {
   SettingsResult,
   settingsButtonClass,
   settingsErrorClass,
-  settingsQuietButtonClass,
+  settingsLinkClass,
+  settingsRemoveButtonClass,
 } from "./settings-card";
 import { useSettingsTabDirty } from "./settings-tab-state";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -268,6 +269,9 @@ export function ProfileSettingsPanel({
   );
   const avatarInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
+  // Where focus lands when "Usadas antes" leaves from under it.
+  const avatarButton = useRef<HTMLButtonElement>(null);
+  const bannerButton = useRef<HTMLButtonElement>(null);
   const drawerDirty = drawer.trim() !== savedDrawer.trim();
   // The dot on the Perfil tab, so a draft left here is visible from the others.
   useSettingsTabDirty(detailsDirty || drawerDirty);
@@ -571,10 +575,6 @@ export function ProfileSettingsPanel({
     }
   }
 
-  const imageButtonClass = cn(
-    settingsQuietButtonClass,
-    "hover:not-disabled:border-brand",
-  );
   const previewName = draft.displayName.trim() || `@${profile.username}`;
   const previewPronouns = draft.pronouns.trim();
   const previewThought = thought.trim();
@@ -830,8 +830,13 @@ export function ProfileSettingsPanel({
                 )}
               />
             </label>
-            <p className="profile-social-elsewhere col-span-full m-0 text-11">
-              <ShallowLink href={`/${lang}/settings?tab=connections`}>
+            {/* Last in the fieldset, under the fields it is talking about. */}
+            <p className="col-span-full order-1 m-0 text-11 text-muted">
+              <ShallowLink
+                href={`/${lang}/settings?tab=connections`}
+                className={settingsLinkClass}
+                data-ui
+              >
                 {tri(
                   lang,
                   "Gerenciar em Conexões",
@@ -931,7 +936,8 @@ export function ProfileSettingsPanel({
               {detailsDirty && (
                 <button
                   type="button"
-                  className="settings-revert"
+                  className={settingsRemoveButtonClass}
+                  data-ui
                   onClick={() => {
                     // Native reset restores every field to the value the server
                     // rendered, which is exactly "how it was".
@@ -947,15 +953,20 @@ export function ProfileSettingsPanel({
                     setError(null);
                   }}
                 >
-                  <RotateCcw size={14} />
+                  <RotateCcw size={14} aria-hidden />
                   {t.revert}
                 </button>
               )}
-              <button type="submit" disabled={Boolean(pending)}>
+              <button
+                type="submit"
+                className={settingsButtonClass}
+                data-ui
+                disabled={Boolean(pending)}
+              >
                 {pending === "details" && (
-                  <LoaderCircle className="spin" size={15} />
+                  <LoaderCircle className="spin" size={15} aria-hidden />
                 )}
-                {pending !== "details" && <Save size={14} />}
+                {pending !== "details" && <Save size={14} aria-hidden />}
                 {tri(lang, "Salvar perfil", "Save profile", "Guardar perfil")}
               </button>
             </div>
@@ -1016,7 +1027,8 @@ export function ProfileSettingsPanel({
               <div className="mt-2.75 flex flex-wrap gap-1.5">
                 <button
                   type="button"
-                  className={imageButtonClass}
+                  ref={avatarButton}
+                  className={settingsButtonClass}
                   data-ui
                   onClick={() => avatarInput.current?.click()}
                   disabled={Boolean(pending)}
@@ -1043,7 +1055,7 @@ export function ProfileSettingsPanel({
                 {profile.avatar_url && (
                   <button
                     type="button"
-                    className={imageButtonClass}
+                    className={settingsRemoveButtonClass}
                     data-ui
                     onClick={() => void removeImage("avatar")}
                     disabled={Boolean(pending)}
@@ -1064,6 +1076,7 @@ export function ProfileSettingsPanel({
             read={avatarHistory}
             current={getMediaUrl(profile.avatar_url)}
             onSelect={(url) => reuseImage("avatar", url)}
+            focusFallback={avatarButton}
             lang={lang}
           />
           <small className="block text-11 leading-normal text-muted">
@@ -1112,12 +1125,14 @@ export function ProfileSettingsPanel({
             read={bannerHistory}
             current={getMediaUrl(profile.banner_url)}
             onSelect={(url) => reuseImage("banner", url)}
+            focusFallback={bannerButton}
             lang={lang}
           />
           <div className="flex flex-wrap items-center gap-1.75 max-sm:items-stretch">
             <button
               type="button"
-              className={cn(imageButtonClass, "max-sm:flex-1")}
+              ref={bannerButton}
+              className={cn(settingsButtonClass, "max-sm:flex-1")}
               data-ui
               onClick={() => bannerInput.current?.click()}
               disabled={Boolean(pending)}
@@ -1134,7 +1149,7 @@ export function ProfileSettingsPanel({
             {profile.banner_url && (
               <button
                 type="button"
-                className={cn(imageButtonClass, "max-sm:flex-1")}
+                className={cn(settingsRemoveButtonClass, "max-sm:flex-1")}
                 data-ui
                 onClick={() => void removeImage("banner")}
                 disabled={Boolean(pending)}
@@ -1247,26 +1262,29 @@ export function ProfileSettingsPanel({
             {drawerDirty && (
               <button
                 type="button"
-                className="settings-revert"
+                className={settingsRemoveButtonClass}
+                data-ui
                 onClick={() => {
                   setDrawer(savedDrawer);
                   setDrawerMessage(null);
                   setDrawerError(null);
                 }}
               >
-                <RotateCcw size={14} />
+                <RotateCcw size={14} aria-hidden />
                 {t.revert}
               </button>
             )}
             <button
               type="button"
+              className={settingsButtonClass}
+              data-ui
               onClick={() => void saveDrawer()}
               disabled={pending === "drawer"}
             >
               {pending === "drawer" ? (
-                <LoaderCircle className="spin" size={15} />
+                <LoaderCircle className="spin" size={15} aria-hidden />
               ) : (
-                <Save size={15} />
+                <Save size={15} aria-hidden />
               )}
               {pending === "drawer"
                 ? t.saving

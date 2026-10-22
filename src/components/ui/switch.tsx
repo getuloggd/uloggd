@@ -18,9 +18,13 @@ type SwitchProps = Omit<
  * holds 3:1 on it. On, it is the accent edged in the bright step: the accent
  * alone is under 3:1 on gray's lighter surfaces, and the edge holds it on
  * every surface in every theme (`choice-controls.test.mts`).
+ *
+ * Hovered, it answers in both states: off, the outline takes the field's
+ * hover step; on, the accent takes its bright step, as the primary button
+ * does. A switch that was on had no hover at all (2026-10-21).
  */
 export const switchClass =
-  "relative inline-flex h-5.5 w-10 flex-none cursor-pointer appearance-none items-center justify-start rounded-full border border-field bg-inset p-0.5 transition-[background-color,border-color] duration-(--motion-quick) ease-(--ease-out) hover:not-data-checked:not-disabled:border-field-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 data-checked:border-brand-bright data-checked:bg-brand";
+  "relative inline-flex h-5.5 w-10 flex-none cursor-pointer appearance-none items-center justify-start rounded-full border border-field bg-inset p-0.5 transition-[background-color,border-color] duration-(--motion-quick) ease-(--ease-out) hover:not-data-checked:not-disabled:border-field-hover hover:data-checked:not-disabled:bg-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 data-checked:border-brand-bright data-checked:bg-brand";
 
 /**
  * The thumb: the muted text colour while off, which reads on the well in

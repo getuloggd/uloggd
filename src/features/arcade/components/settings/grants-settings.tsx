@@ -33,7 +33,7 @@ import {
   settingsDangerButtonClass,
   settingsEmptyClass,
   settingsErrorClass,
-  settingsQuietButtonClass,
+  settingsLinkClass,
 } from "@/features/settings/components/settings-card";
 import {
   cancelsRow,
@@ -300,7 +300,7 @@ export function ArcadeGrantsSettings({ lang }: { lang: UiLang }) {
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <Link
                         href={arcadeStoreHref(lang, grant.slug)}
-                        className="min-w-0 truncate text-13 font-[650] text-fg no-underline hover:underline"
+                        className="min-w-0 truncate rounded-4 text-13 font-[650] text-fg no-underline hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
                         data-ui
                       >
                         {grant.name}
@@ -376,7 +376,7 @@ export function ArcadeGrantsSettings({ lang }: { lang: UiLang }) {
                     </button>
                     <button
                       type="button"
-                      className={settingsQuietButtonClass}
+                      className={settingsButtonClass}
                       onClick={keep}
                       disabled={busy}
                       data-ui
@@ -470,7 +470,7 @@ export function ArcadeGrantsSettings({ lang }: { lang: UiLang }) {
                       <button
                         type="button"
                         ref={control("keep", grant.app_id)}
-                        className={settingsQuietButtonClass}
+                        className={settingsButtonClass}
                         onClick={keep}
                         disabled={busy}
                         data-ui
@@ -541,7 +541,7 @@ export function ArcadeGrantsSettings({ lang }: { lang: UiLang }) {
             )}
             <Link
               href={arcadeDirectoryHref(lang)}
-              className="font-semibold whitespace-nowrap text-brand-bright underline decoration-(--underline-quiet) underline-offset-3 hover:decoration-current"
+              className={cn(settingsLinkClass, "whitespace-nowrap")}
               data-ui
             >
               {tri(lang, "Ver os jogos", "See the games", "Ver los juegos")}

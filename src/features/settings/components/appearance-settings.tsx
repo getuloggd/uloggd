@@ -128,10 +128,11 @@ function Miniature() {
  * in light, at the same 9px corner, a hover that strengthens the edge. The
  * tiles had been raised over the card in the dark themes, beside the
  * sunken choices of Privacidade and Preferências. The chosen tile's edge
- * is the strongest in its row in every theme.
+ * is the strongest in its row in every theme. Hovered, a tile answers as
+ * the rows do, chosen or not (`settingsChoiceClass`).
  */
 const optionBoxClass =
-  "relative rounded-9 border border-(--choice-border) bg-(--field-fill) text-left transition-[background-color,border-color,scale] duration-(--motion-quick) group-hover:border-(--choice-border-hover) group-active:scale-[0.985] group-data-checked:border-(--choice-border-checked) group-data-checked:bg-brand-wash";
+  "relative rounded-9 border border-(--choice-border) bg-(--field-fill) text-left transition-[background-color,border-color,scale] duration-(--motion-quick) group-hover:border-(--choice-border-hover) group-hover:bg-hover group-active:scale-[0.985] group-data-checked:border-(--choice-border-checked) group-data-checked:bg-brand-wash group-data-checked:group-hover:border-brand-bright group-data-checked:group-hover:bg-brand/20";
 
 export function AppearanceSettings({ lang }: { lang: UiLang }) {
   const selected = useSyncExternalStore(
