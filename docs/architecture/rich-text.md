@@ -275,7 +275,9 @@ It would need a migration of every column, an API break, and a rewrite of excerp
   - The emoji button sits in the frame's last corner, over room the frame leaves, outside the frame's own element, so the frame's ring (`has-[:focus-visible]`) follows the text alone. The server draws it disabled; it comes alive with the page.
   - The textarea follows the same Enter decision where it can (Mod+Enter, and Enter on a fine pointer in a comment).
   - Enter is `enterAction` (pure, tested) through `CompactKeymap`, a plugin ahead of the kit's keymaps that reads the key event itself (`isComposing`, 229). With the people list open, Enter is the list's. Shift+Enter in a code block adds a line to it, where the kit would leave the block.
+- **A trap in the unit tests:** `tsx` loads the `.ts` modules as CommonJS and the `.mts` tests as ES modules, so a test holds two copies of `prosemirror-model`, and a node or a slice built with one copy's classes from the other's schema throws ("multiple versions of prosemirror-model were loaded"). Code the tests reach builds through the schema and the document instead (`schema.nodeFromJSON`, `doc.slice`), never `Node.fromJSON` or `new Slice`. The browser has one copy.
 - **Not built here:** the wiring into surfaces (phases 2 to 5), the gated test page with its e2e and axe checks, and a popover on a link itself (a link is changed by putting the caret in it and pressing Ctrl+K or the button).
+- **For phase 2:** the comment forms' unlayered rules (`.profile-comment-composer textarea`, `label`, `footer`, `small` and `.profile-comment-inline-form textarea` in `profile.css`, and the invalid ring in `base.css`'s gray rule) would draw over `CompactField`'s utilities inside those forms; they go when the forms move to it (`css-audit.mjs --for src/features/comments`).
 
 ## 4. Emoji
 
