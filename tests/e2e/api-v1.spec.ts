@@ -581,6 +581,20 @@ test.describe("api v1", () => {
     });
     expect((await mine.json()).page.total_items).toBe(1);
 
+    // The search beside the list reads a _ as an underscore: in place of one
+    // of the handle's letters it finds nobody, where it once matched any
+    // character and found this block.
+    const search = async (q: string) => {
+      const response = await request.get(
+        "/api/v1/social/blocks?q=" + encodeURIComponent(q),
+        { headers: bearer(key.token) },
+      );
+      expect(response.status(), q).toBe(200);
+      return (await response.json()).page.total_items;
+    };
+    expect(await search(other.username)).toBe(1);
+    expect(await search("_" + other.username.slice(1))).toBe(0);
+
     // The other side cannot see it. Being blocked is not a thing an account is
     // told, and no key changes that.
     const theirs = await request.get("/api/v1/social/blocks", {
@@ -620,8 +634,10 @@ test.describe("api v1", () => {
     expect(found.page.size).toBe(24);
     expect(Array.isArray(found.data)).toBe(true);
     // The credit a card prints under the name, with the page it links to:
-    // the fixture games' developer, never their publisher.
+    // the fixture games' developer, never their publisher. Checked on a list
+    // that has games in it, or the loop below would pass on an empty answer.
     const credit = { name: "uloggd E2E", slug: "uloggd-e2e" };
+    expect(found.data.length).toBeGreaterThan(0);
     for (const game of found.data)
       expect(game.primary_company, game.slug).toEqual(credit);
 
@@ -647,6 +663,33 @@ test.describe("api v1", () => {
       expect(body.page.total_items, path).toBe(0);
       expect(body.page.has_more, path).toBe(false);
     }
+  });
+
+  test("a people search looks for what was typed, an underscore included", async ({
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const person = await account("apifind");
+    const key = await issueApiKey(person, ["profile.read"]);
+    const find = async (q: string) => {
+      const response = await request.get(
+        "/api/v1/search/people?q=" + encodeURIComponent(q),
+        { headers: bearer(key.token) },
+      );
+      expect(response.status(), q).toBe(200);
+      return (await response.json()) as {
+        data: { username: string }[];
+        total: number;
+      };
+    };
+    const exact = await find(person.username);
+    expect(exact.data.map((row) => row.username)).toContain(person.username);
+    // The handle with an underscore put inside it. Deleted, as the guard for
+    // a filter string this query no longer is once did, it was the handle
+    // again and found this account; escaped, it asks for an underscore that
+    // no handle here has.
+    const split = person.username.slice(0, 6) + "_" + person.username.slice(6);
+    expect((await find(split)).total).toBe(0);
   });
 
   test("the catalog filters by the asker's own games, only with library.read, and nobody keeps the answer", async ({

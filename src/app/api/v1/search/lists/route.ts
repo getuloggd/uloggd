@@ -27,7 +27,10 @@ export const GET = apiRoute({
         "invalid_request",
         "limit must be between 1 and 24.",
       );
-    const query = input.query.replace(/[%_,()]/g, "");
+    // readListPreviews escapes the LIKE wildcards itself, so a "_" or "%" in
+    // the term means itself. Deleting them, as this did for an old filter
+    // string, made "a_b" look for "ab".
+    const query = input.query;
     const result = await db((client) =>
       readListPreviews(client, null, identity?.profileId ?? null, {
         visibility: "PUBLIC",

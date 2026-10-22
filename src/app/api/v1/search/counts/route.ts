@@ -3,6 +3,7 @@ import { readListPreviews } from "@/features/lists/server/api/list-preview-read"
 import { countActivityRows } from "@/features/activity/server/api/activity-query";
 import { countCompanies, countGames } from "@/integrations/igdb/igdb";
 import { series } from "@/features/series/server/api/series";
+import { containsPattern } from "@/features/search/server/api/contains-pattern";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +29,9 @@ export const GET = apiRoute({
       .replace(/\s+/g, " ")
       .slice(0, 80);
     const query = raw.length >= 2 ? raw : "";
-    const listQuery = query.replace(/[%_,()]/g, "");
+    // The lists are counted with the term as the Lists tab searches it:
+    // readListPreviews escapes the LIKE wildcards itself.
+    const listQuery = query;
     const viewer = identity?.profileId ?? null;
     // The site's own counts, one query after another on one connection,
     // started first so they run while the catalogue counts below do.
@@ -67,7 +70,9 @@ export const GET = apiRoute({
                    where username is not null
                      and ($1::text is null or username ilike $1 or display_name ilike $1)
                    limit $2) c`,
-              [listQuery.length >= 2 ? `%${listQuery}%` : null, CAP],
+              // Built as the people tab builds it, so a term with a % or a _
+              // counts what that tab finds.
+              [query ? containsPattern(query) : null, CAP],
             )
           ).rows[0].total,
         async () =>

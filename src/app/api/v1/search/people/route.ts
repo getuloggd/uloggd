@@ -1,5 +1,6 @@
 import { apiRoute } from "@/server/api/route";
 import { entitySearch } from "@/features/search/server/api/search-input";
+import { containsPattern } from "@/features/search/server/api/contains-pattern";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const GET = apiRoute({
@@ -9,7 +10,11 @@ export const GET = apiRoute({
   handle: async ({ request, identity, db }) => {
     const input = entitySearch(request, ["relevance", "name", "newest"]),
       verified = new URL(request.url).searchParams.get("verified") === "1";
-    const query = input.query.replace(/[%_,()]/g, "");
+    // The term is a bound parameter, so nothing in it is syntax: its
+    // wildcards are escaped rather than deleted, and "ana_b" looks for
+    // "ana_b", not "anab". (The deletion, commas and parentheses included,
+    // guarded the PostgREST filter string this query used to be.)
+    const query = input.query;
     const order =
       input.sort === "name"
         ? "username asc,id"
@@ -36,7 +41,7 @@ export const GET = apiRoute({
  coalesce((select jsonb_agg(l) from public.profile_levels(targets => array(select id from selected)) l),'[]'::jsonb) as levels,
  ${identity ? "coalesce((select jsonb_agg(s) from public.shared_library_counts(targets => array(select id from selected where id<>$4)) s),'[]'::jsonb)" : "'[]'::jsonb"} as shared`,
             [
-              query.length >= 2 ? "%" + query + "%" : null,
+              query.length >= 2 ? containsPattern(query) : null,
               verified,
               (input.page - 1) * 24,
               identity?.profileId ?? null,
