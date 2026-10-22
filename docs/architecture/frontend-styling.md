@@ -1189,16 +1189,24 @@ minérios" with each kind and how many (`drawSummary`), the rarest on the
 history's tinted tile, and "Abrir carteira" (left out on the wallet
 itself). A claim that paid something (`ClaimMinerals` on the owner's
 profile, the wallet's own) hands its answer over (`announceMinerals`)
-instead, since a read made after it would count those draws as seen.
+instead, since a read made after it would count those draws as seen; a
+claim answered before the notice is listening waits in `mineral-check.ts`
+and is told once its first read lands. What was read and told is kept by
+`createMineralTracker()` in that module (nothing told on load, one notice
+per batch, never twice), which the unit tests drive as behaviour.
 Removals ask nothing: the database pays after an insert only and never
 takes a draw back. It is utilities in the corner the XP card had (24px
 from the edges and 360px wide from 621px, as the upload tray; 12px over the
 tray while it is up; 90px up on a phone), on the toast layer, portalled to
-the body, inside a live region that stays in the page so it is heard. It
-stays 7.6s, held while pointed at or focused, and a draw found while it is
-up joins it. "Avisos de minério" in the appearance settings silences it
-(`mineralNotices`; a stored `xpNotices: false` carries over), never the
-earning. The `.xp-feedback` rules left `navigation.css`.
+the body, inside a live region that stays in the page so it is heard. With
+a play session open it sits 12px over the closed bar at every width, at
+its full width (the room beside the bar from 901px is too narrow for its
+words), and is not drawn over the opened bar on a phone; a notice hidden
+there keeps waiting until it can be seen. It stays 7.6s, held while
+pointed at or focused, and a draw found while it is up joins it. "Avisos
+de minério" in the appearance settings silences it (`mineralNotices`; a
+stored `xpNotices: false` carries over) and clears a notice on screen,
+never the earning. The `.xp-feedback` rules left `navigation.css`.
 
 A dialog still off the skin stacks on the same layer as the skin, or one
 that opens from inside an editor opens behind it: the image check's dialog
