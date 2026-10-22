@@ -34,12 +34,8 @@ import { SafeImage } from "@/features/media/components/safe-image";
 import { getMediaUrl } from "@/features/media/media-url";
 import { visibilityLabel } from "@/features/privacy/visibility";
 import { ShotsWorkspaceControls } from "./shots-workspace-controls";
-import {
-  ClipDuration,
-  ClipPlayMark,
-  clipDurationText,
-} from "@/components/shared/clip-marks";
-import { ClipPreview, useClipPreviews } from "./clip-preview";
+import { ClipDuration, clipDurationText } from "@/components/shared/clip-marks";
+import { ClipHoverPreview } from "./clip-preview";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ShotsBodySkeleton } from "@/components/shared/workspace-body-skeletons";
 import {
@@ -242,7 +238,8 @@ function ShotGone({
  *
  * A clip shows its poster with the play mark and its length, and plays
  * silently while the pointer (or the keyboard) is on it, on a computer and
- * for a reader who has not asked for less motion (`ClipPreview`).
+ * for a reader who has not asked for less motion (`ClipHoverPreview`, as
+ * every poster of a clip on the site).
  *
  * Exported for its unit test, which draws a tile without the gallery's reads.
  */
@@ -255,7 +252,6 @@ export function GalleryTile({
   comments,
   revealed,
   gone,
-  previews,
   paused,
   onOpen,
   onReveal,
@@ -270,16 +266,12 @@ export function GalleryTile({
   comments: number;
   revealed: boolean;
   gone: boolean;
-  /** Whether this reader gets previews at all (`useClipPreviews`). */
-  previews: boolean;
   /** The viewer is open: no preview runs behind it. */
   paused: boolean;
   onOpen: () => void;
   onReveal: () => void;
   onGone: () => void;
 }) {
-  const [pointed, setPointed] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const clip = isClip(shot);
   const href = screenshotPath(lang, shot);
   const picture = shotThumbnail(shot.image_url, shot.thumbnail_url);
@@ -398,16 +390,6 @@ export function GalleryTile({
                 )
         }${length}${visibility}`}
         onClick={() => (veiled ? onReveal() : onOpen())}
-        // A preview follows a mouse or a pen, and the keyboard's focus; a
-        // finger's touch is a press, never a hover.
-        onPointerEnter={(event) => {
-          if (event.pointerType !== "touch") setPointed(true);
-        }}
-        onPointerLeave={() => setPointed(false)}
-        onFocus={(event) => {
-          if (event.currentTarget.matches(":focus-visible")) setPointed(true);
-        }}
-        onBlur={() => setPointed(false)}
       >
         <SafeImage
           src={picture.src}
@@ -427,25 +409,12 @@ export function GalleryTile({
             veiled ? veiledPictureClass : "group-hover/shot:scale-[1.025]",
           )}
         />
-        {clip && videoUrl && previews && !veiled && (
-          <ClipPreview
-            src={videoUrl}
-            active={pointed && !paused}
-            onPlayingChange={setPlaying}
-          />
-        )}
+        {/* A clip previews under a mouse or a pen, and the keyboard's
+            focus, never under its veil and never behind the open viewer. */}
         {veiled ? (
           <SpoilerVeil lang={lang} sensitive={shot.sensitive} compact />
         ) : (
-          clip && (
-            <ClipPlayMark
-              // Out of the way while the clip is playing under it.
-              className={cn(
-                "transition-opacity duration-(--motion-quick)",
-                playing && "opacity-0",
-              )}
-            />
-          )
+          clip && <ClipHoverPreview src={videoUrl} paused={paused} />
         )}
         {clip && <ClipDuration ms={shot.duration_ms} lang={lang} />}
       </button>
@@ -549,7 +518,6 @@ export function ShotsGallery({
 }) {
   const t = uiText(lang);
   const params = useSearchParams();
-  const previews = useClipPreviews();
   // The item open in the viewer, by id, so a reload of the page under it
   // (a removal elsewhere) does not move the viewer to another item.
   const [open, setOpen] = useState<string | null>(null);
@@ -982,7 +950,6 @@ export function ShotsGallery({
               comments={commentsById.get(shot.id) ?? 0}
               revealed={revealed.has(shot.id)}
               gone={gone.has(shot.id)}
-              previews={previews}
               paused={open !== null}
               onOpen={() => setOpen(shot.id)}
               onReveal={() => setRevealed((now) => new Set(now).add(shot.id))}

@@ -404,4 +404,56 @@ test.describe("a profile drawn from its layout", () => {
       await destroyAccount(owner);
     }
   });
+
+  /**
+   * The owner (2026-10-21): "no jogos recentes nem o nome da compania
+   * embaixo e clicavel". The block dropped the company's slug, so the studio
+   * under each cover was a word; the year never led anywhere. Both are
+   * links now, above the card's own link to the game, as on every shelf.
+   */
+  test("the recent games' year and studio lead to the search and the studio", async ({
+    page,
+  }) => {
+    test.slow();
+    const owner = await createAccount("shelflinks");
+    try {
+      await giveLibrary(owner, [{ game: 1, status: "COMPLETED" }]);
+      await page.goto(`/pt-BR/u/${owner.username}`);
+      const shelf = page.locator(
+        'main.profile-page:not(.social-skeleton) [data-layout-block="games"]',
+      );
+      await expect(
+        shelf.getByRole("heading", { name: "Jogos recentes", exact: true }),
+      ).toBeVisible();
+      const card = shelf.locator(".quick-game-card").first();
+      const company = card.locator(".game-meta-company");
+      await expect(company).toHaveText("uloggd E2E");
+      await expect(company).toHaveAttribute(
+        "href",
+        "/pt-BR/company/uloggd-e2e",
+      );
+      await expect(company).toHaveCSS("text-decoration-line", "underline");
+      const year = card.getByRole("link", {
+        name: "Jogos lançados em 2025",
+        exact: true,
+      });
+      await expect(year).toHaveText("2025");
+      await expect(year).toHaveAttribute(
+        "href",
+        "/pt-BR/search?yearFrom=2025&yearTo=2025",
+      );
+      await expect(year).toHaveCSS("text-decoration-line", "underline");
+      // Pressed, each goes where it says, not to the game under the card's
+      // own link.
+      await company.click();
+      await expect(page).toHaveURL(/\/pt-BR\/company\/uloggd-e2e$/);
+      await page.goBack();
+      await year.click();
+      await expect(page).toHaveURL(
+        /\/pt-BR\/search\?yearFrom=2025&yearTo=2025$/,
+      );
+    } finally {
+      await destroyAccount(owner);
+    }
+  });
 });

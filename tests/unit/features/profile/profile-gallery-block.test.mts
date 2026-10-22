@@ -127,7 +127,9 @@ test("a clip is its poster, the play mark and its length, and opens its page", (
   assert.match(video, /poster\.avif/);
   assert.match(video, /lucide-play/);
   assert.match(video, />0:42</);
-  // Never a player on the profile.
+  // No video in the page as the server sends it: a preview's element is
+  // added in the browser, for a pointer that hovers, and holds no source
+  // until it is pointed at (`ClipHoverPreview`).
   assert.doesNotMatch(html, /<video/);
 });
 

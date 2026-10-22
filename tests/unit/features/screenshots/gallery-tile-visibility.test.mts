@@ -84,7 +84,6 @@ function render(
         comments: 2,
         revealed: false,
         gone: false,
-        previews: false,
         paused: false,
         onOpen() {},
         onReveal() {},

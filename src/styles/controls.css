@@ -203,6 +203,7 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
 :is(
     .text-link,
     .game-meta-company,
+    .game-meta-link,
     .game-title-company-link,
     .game-details dd a,
     .home-spotlight-name,

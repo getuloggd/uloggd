@@ -62,12 +62,15 @@ export function QuickGameCard({
     genres: string[];
     publishers?: string[];
     developers?: string[];
+    /** The credited company's page, for its link under the name. */
+    primaryCompany?: { name: string; slug: string } | null;
   };
   initial: State;
   lang: UiLang;
   rank?: number;
   enabled?: boolean;
-  meta?: string;
+  /** The line under the name, in place of the year and the company. */
+  meta?: React.ReactNode;
   removable?: boolean;
   onRemove?: () => void;
   onStateChange?: (state: NonNullable<State>) => void;

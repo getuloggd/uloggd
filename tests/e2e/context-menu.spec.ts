@@ -29,6 +29,15 @@ test("regression: similar game and company links hydrate independently", async (
     "text-decoration-line",
     "underline",
   );
+  // The year beside it leads to that year's games, the same quiet link.
+  await expect(row.locator(".game-meta-link")).toHaveAttribute(
+    "href",
+    "/pt-BR/search?yearFrom=2024&yearTo=2024",
+  );
+  await expect(row.locator(".game-meta-link")).toHaveCSS(
+    "text-decoration-line",
+    "underline",
+  );
   await expect(row.locator(".game-similar-title")).toHaveCSS(
     "text-decoration-line",
     "none",

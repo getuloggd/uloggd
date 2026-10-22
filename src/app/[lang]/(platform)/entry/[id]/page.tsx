@@ -260,7 +260,13 @@ export default async function DiaryEntryPage({ params }: Props) {
           ))}
         {/* The playlog before the pictures: it is the spine of the session,
             and the gallery is what was taken during it. */}
-        <PlayTimeline events={events} lang={lang} />
+        <PlayTimeline
+          events={events}
+          lang={lang}
+          // A clip previews under the pointer only in a session marked
+          // neither way: its events carry no marks of their own.
+          previews={!entry.contains_spoilers && !entry.sensitive}
+        />
         <JournalGallery
           images={images}
           lang={lang}

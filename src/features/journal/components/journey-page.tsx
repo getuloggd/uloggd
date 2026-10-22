@@ -20,7 +20,6 @@ import type {
 } from "@/features/activity/content-types";
 import type { SocialEntry } from "@/features/activity/types";
 import { Avatar } from "@/components/shared/avatar";
-import { ClipPlayMark } from "@/components/shared/clip-marks";
 import {
   SpoilerVeil,
   veiledPictureClass,
@@ -42,6 +41,7 @@ import { getMediaUrl } from "@/features/media/media-url";
 import { playtime, playtimeHours } from "@/features/play/playtime";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { formatVerdict } from "@/features/reviews/review-rating";
+import { ClipHoverPreview } from "@/features/screenshots/components/clip-preview";
 import { isClip, screenshotPath } from "@/features/screenshots/screenshot-kind";
 import type { Game } from "@/integrations/igdb/igdb";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -338,7 +338,9 @@ export function JourneyHero({
 /**
  * The run's first moments, in one row that slides sideways, beside how many
  * it has in all: the answer carries 24 and counts the rest, and a replica on
- * the build before the count says only what it carries.
+ * the build before the count says only what it carries. A clip plays
+ * silently under the pointer, as the gallery's tiles do, unless it is
+ * covered.
  */
 function JourneyMoments({
   shots,
@@ -395,7 +397,12 @@ function JourneyMoments({
                 {veiled ? (
                   <SpoilerVeil lang={lang} sensitive={shot.sensitive} compact />
                 ) : (
-                  clip && <ClipPlayMark size="sm" />
+                  clip && (
+                    <ClipHoverPreview
+                      src={getMediaUrl(shot.video_url)}
+                      mark="sm"
+                    />
+                  )
                 )}
               </Link>
             </li>

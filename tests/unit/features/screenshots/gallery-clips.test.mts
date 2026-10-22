@@ -72,14 +72,28 @@ test("the marks over a poster say it is a clip, and for how long", () => {
 });
 
 test("a clip previews only under a pointer that hovers, and loads nothing before", async () => {
-  const preview = await read(
+  const source = await read(
     "src/features/screenshots/components/clip-preview.tsx",
   );
   // A mouse or a trackpad, and no ask for less motion, either way.
-  assert.match(preview, /"\(hover: hover\) and \(pointer: fine\)"/);
-  assert.match(preview, /useStill\(\)/);
-  assert.match(preview, /return hovers && !still;/);
-  // No source until it starts, and it is emptied again when it stops.
+  assert.match(source, /"\(hover: hover\) and \(pointer: fine\)"/);
+  assert.match(source, /useStill\(\)/);
+  assert.match(source, /return hovers && !still;/);
+  // Listened for on the frame (the link or the button that opens the clip):
+  // a mouse or a pen, never a finger, and the keyboard's visible focus.
+  assert.match(source, /closest<HTMLElement>\("a, button"\)/);
+  assert.match(
+    source,
+    /if \(event\.pointerType !== "touch"\) setPointed\(true\);/,
+  );
+  assert.match(source, /if \(frame\.matches\(":focus-visible"\)\) setPointed/);
+  assert.doesNotMatch(source, /autoPlay/);
+  // A published clip: no source until it starts, and it is emptied again
+  // when it stops. (The upload tray's `LocalClipPreview` keeps its blob's
+  // address: the file is already on the computer, and is its own poster.)
+  const preview =
+    /export function ClipPreview\([\s\S]*?\n\}\r?\n/.exec(source)?.[0] ?? "";
+  assert.match(preview, /const active = pointed && !paused;/);
   assert.match(preview, /preload="none"/);
   assert.doesNotMatch(preview, /<video[^>]*\ssrc=/);
   assert.match(
@@ -87,19 +101,21 @@ test("a clip previews only under a pointer that hovers, and loads nothing before
     /node\.removeAttribute\("src"\);\s*[\s\S]*?node\.load\(\);/,
   );
   assert.match(preview, /\bmuted\b/);
-  assert.doesNotMatch(preview, /autoPlay/);
+  // Every poster of a clip previews through one piece, only for a reader
+  // who gets previews, its play mark stepping aside while it plays.
+  const poster =
+    /export function ClipHoverPreview\([\s\S]*?\n\}\r?\n/.exec(source)?.[0] ??
+    "";
+  assert.match(poster, /const previews = useClipPreviews\(\);/);
+  assert.match(poster, /preview && playing && "opacity-0"/);
 
   const gallery = await read(
     "src/features/screenshots/components/shots-gallery.tsx",
   );
-  // Never under a veil, never behind the viewer, never for a finger.
+  // Never under a veil, never behind the viewer.
   assert.match(
     gallery,
-    /\{clip && videoUrl && previews && !veiled && \(\s*<ClipPreview\s+src=\{videoUrl\}\s+active=\{pointed && !paused\}/,
-  );
-  assert.match(
-    gallery,
-    /if \(event\.pointerType !== "touch"\) setPointed\(true\);/,
+    /\{veiled \? \(\s*<SpoilerVeil[^>]*\/>\s*\) : \(\s*clip && <ClipHoverPreview src=\{videoUrl\} paused=\{paused\} \/>\s*\)\}/,
   );
   assert.match(gallery, /paused=\{open !== null\}/);
   // The tabs come from the address, Shots first, and each says its count

@@ -6,7 +6,8 @@ import { ArrowRight } from "lucide-react";
 import { ListPreviewCard } from "@/features/lists/components/list-preview-card";
 import type { SocialEntry } from "@/features/activity/types";
 import { SafeImage } from "@/features/media/components/safe-image";
-import { ClipDuration, ClipPlayMark } from "@/components/shared/clip-marks";
+import { ClipDuration } from "@/components/shared/clip-marks";
+import { ClipHoverPreview } from "@/features/screenshots/components/clip-preview";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { LoadError } from "@/components/ui/load-error";
 import { sectionTitleClass } from "@/components/shared/page-sections";
@@ -264,8 +265,10 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
             <div className={highlightShotGridClass(shots.length)}>
               {shots.map((shot, index) => {
                 // A clip is drawn by its poster (its `imageUrl`) with the
-                // play mark and its length, and plays on its own page: the
-                // home never starts a video by itself.
+                // play mark and its length, plays silently under the pointer
+                // as the gallery's tiles do, and with its sound on its own
+                // page: the home never starts a video by itself. The
+                // spoilers and the sensitive ones are not here at all.
                 const clip = shot.mediaKind === "clip";
                 const href = `/${lang}/${clip ? "clip" : "shot"}/${shot.publicId ?? shot.id}`;
                 const game = shot.game?.name ?? slugTitle(shot.gameSlug);
@@ -323,7 +326,7 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                       />
                       {clip && (
                         <>
-                          <ClipPlayMark />
+                          <ClipHoverPreview src={getMediaUrl(shot.videoUrl)} />
                           <ClipDuration ms={shot.durationMs} lang={lang} />
                         </>
                       )}

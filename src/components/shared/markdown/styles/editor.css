@@ -288,15 +288,19 @@ adapted to the current uloggd surface system. */
   color: inherit;
   text-decoration: none;
 }
-/* The studio under a name is the same link here as on every other card:
+/* The studio and the year under a name are the same links here as on every
+   other card:
    markdown's own blue is for links somebody wrote in their text, not for the
    furniture of a card. */
-.markdown-body a.game-meta-company {
+.markdown-body a.game-meta-company,
+.markdown-body a.game-meta-link {
   color: inherit;
   text-decoration-color: var(--underline-quiet);
 }
 .markdown-body a.game-meta-company:hover,
-.markdown-body a.game-meta-company:focus-visible {
+.markdown-body a.game-meta-company:focus-visible,
+.markdown-body a.game-meta-link:hover,
+.markdown-body a.game-meta-link:focus-visible {
   color: var(--brand-blurple-bright);
   text-decoration-color: currentColor;
 }

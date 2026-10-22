@@ -491,6 +491,25 @@ its own. Placeholders draw the same lines at their heights
 (`CardCaptionSkeleton`, with `reactions` for the buttons), the facts one
 line at every width.
 
+**A game card's line** (2026-10-22; the owner, on a profile's "Jogos
+recentes": "nem o nome da compania embaixo e clicavel, tem que se atentar
+a essas coisas"). The small print under a game's name is `GameMetaLine`
+(`features/games/components/game-meta-line.tsx`): the year, a link to the
+search for that year's games (`/search?yearFrom=Y&yearTo=Y`, a year the
+filter takes), and the credited company, a link to its page when the
+catalogue gave its slug for that same name. Both wear the quiet underline
+of a link inside a line and sit above a card's overlay link
+(`.game-meta-link` beside `.game-meta-company`, in the same legacy rules:
+`global-search.css`, `controls.css` and the Markdown card's `editor.css`).
+Whatever draws a game card hands it `primaryCompany` (the profile's games
+block dropped it, so its studios were words). The catalogue's results add
+the platform and the community's score to the line, the platform a link to
+the search for its games when the filter's list knows it by that name, and
+the API's `primary_company` gives their studio's slug. A line inside a link
+that already covers the whole thing (a series' progress row, the header
+search, a dialog's kicker) keeps its words as text: a link within a link
+is neither.
+
 **Review cards** (2026-10-20, the home's "Avaliações em destaque"; the
 owner found the highlights half empty: "bora enriquecer mais a home"). A
 review shown as a card is `ReviewPreviewCard`
@@ -1574,7 +1593,8 @@ are one post (`ScreenshotPost`) with the picture or the player at the top.
   (`ClipPlayMark`, `ClipDuration` in `components/shared/clip-marks.tsx`:
   the game page's video mark and the round pill of a tile's other marks,
   black and white over the picture), the same marks the feed, a run's
-  moments, the home's highlights and the profile's gallery block draw. A
+  moments, the home's highlights and the profile's gallery block draw
+  (the play mark through `ClipHoverPreview`, below). A
   tile's picture opens the viewer, where the grid's items are stepped
   through in its order; the item's page is the viewer's header link and
   the counts under the tile.
@@ -1586,7 +1606,23 @@ fine)`) and only for a reader who has not asked for less motion (the
   the preview starts, after 140ms of pointing, shows only once it plays,
   and is emptied when the pointer leaves, so a grid of clips holds no
   video. A finger never starts one: a phone has no player in the tile at
-  all.
+  all. Every poster of a clip does this, not only the Galeria's (2026-10-22;
+  the owner: "todo lugar que aparecer video ao passar o mouse tem que ir a
+  previa, igual faz na pagina de galeria"): the feed's card, the home's
+  community gallery, the profile's gallery block, a run's moments and a
+  session's, and the session page's "Durante a sessão" (there only when the
+  session is marked neither spoiler nor sensitive, since its events carry
+  no marks of their own). One piece draws it, `ClipHoverPreview`
+  (`features/screenshots/components/clip-preview.tsx`), put inside the
+  frame in place of the bare play mark, after the picture and before the
+  length pill; it listens on the frame (the link or the button around it)
+  rather than being handed its events, so a frame drawn on the server
+  previews as the gallery's client tile does. Where the poster is
+  contained rather than cropped (the feed), its video is too
+  (`object-contain`). The upload tray's picked clips, still files on the
+  computer with no poster but their own frame, use `LocalClipPreview`: it
+  keeps its blob address, plays the cut from its start under the pointer
+  and goes back to the poster's frame when the pointer leaves.
 - **Covers.** A spoiler or a sensitive tile is veiled; its first press
   reveals it where it is, as in the feed, and only then does it open (or
   preview). The viewer's set leaves out what is still covered, so stepping

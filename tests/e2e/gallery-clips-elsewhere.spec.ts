@@ -27,8 +27,10 @@ import {
  * A clip outside the gallery: on the home's community highlights, in the
  * profile's gallery block and in a moderation case. Outside its own page a
  * clip is its poster with the play mark and its length, and leads to
- * /clip/<id>; nothing plays by itself. A moderator judges the video itself,
- * so the case plays it, from the key its target carries.
+ * /clip/<id>; nothing plays by itself. Under a mouse it previews silently,
+ * as the gallery's tiles do (2026-10-22): its element holds no source until
+ * it is pointed at, and a finger gets none at all. A moderator judges the
+ * video itself, so the case plays it, from the key its target carries.
  *
  * The test environment has no Blob: clips are the rows the pipeline writes
  * (`giveClip`), and their files are answered from the fixture clips
@@ -62,9 +64,7 @@ test.describe("clips outside the gallery", () => {
    * The home reads the community's gallery from the browser, so its answer
    * is given here: one clip and one shot, as the activity read sends them.
    */
-  test("the home draws a clip as its poster, the play mark and its length", async ({
-    page,
-  }) => {
+  async function serveHomeGallery(page: Page) {
     const owner = randomUUID();
     const entry = (extra: Record<string, unknown>) => ({
       kind: "screenshot",
@@ -87,7 +87,7 @@ test.describe("clips outside the gallery", () => {
       comments: 0,
       ...extra,
     });
-    await serveClipMedia(page);
+    const asked = await serveClipMedia(page);
     // The shot's picture, which the clips' fixture does not answer.
     await page.route(
       /\/screenshots\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.avif$/,
@@ -125,6 +125,14 @@ test.describe("clips outside the gallery", () => {
           },
         }),
     );
+    return asked;
+  }
+
+  test("the home draws a clip as its poster, the play mark and its length", async ({
+    page,
+    isMobile,
+  }) => {
+    const asked = await serveHomeGallery(page);
     await page.goto("/pt-BR");
     await expect(
       page.getByRole("heading", { name: "Galeria da comunidade" }),
@@ -140,22 +148,61 @@ test.describe("clips outside the gallery", () => {
     await expect(
       grid.getByRole("link", { name: /^\d+ comentários? no clip de / }),
     ).toHaveAttribute("href", "/pt-BR/clip/ClipHome01#content-comments-title");
-    // The home never plays a video.
-    await expect(grid.locator("video")).toHaveCount(0);
+    // The home never plays a video by itself: the clip's preview waits,
+    // with no source, for a mouse (a finger gets none), and a shot has none.
+    await expect(clip.locator("video")).toHaveCount(isMobile ? 0 : 1);
+    if (!isMobile) {
+      const preview = clip.locator("video[data-clip-preview]");
+      await expect(preview).toHaveAttribute("data-clip-preview", "idle");
+      await expect(preview).toHaveAttribute("preload", "none");
+      await expect(preview).not.toHaveAttribute("src", /./);
+    }
+    await expect(shot.locator("video")).toHaveCount(0);
+    expect(asked).not.toContain("webm");
   });
 
-  test("the profile's gallery block shows a clip beside a shot", async ({
+  test("a clip on the home previews silently under the pointer, and stops when it leaves", async ({
     page,
+    isMobile,
   }) => {
-    test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
-    const owner = await createAccount("clipprofile");
-    accounts.push(owner);
-    const clip = await giveClip(owner, {
-      game: 1,
-      description: "Um clip do perfil",
-      durationMs: 42_000,
+    test.skip(isMobile, "a finger has no hover: the case above covers it");
+    const asked = await serveHomeGallery(page);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/pt-BR");
+    await dismissCookies(page);
+    const clip = page
+      .locator(".home-highlight-photo-grid")
+      .getByRole("link", { name: /^Abrir clip de / });
+    const preview = clip.locator("video[data-clip-preview]");
+    await expect(preview).toHaveAttribute("preload", "none", {
+      timeout: 20_000,
     });
-    await giveScreenshot(owner, { game: 2, description: "Um shot do perfil" });
+    expect(asked).not.toContain("webm");
+
+    await clip.hover();
+    await expect(preview).toHaveAttribute("data-clip-preview", "playing", {
+      timeout: 10_000,
+    });
+    expect(
+      await preview.evaluate((video: HTMLVideoElement) => video.muted),
+    ).toBe(true);
+    await expect(clip.locator("[data-clip-mark]")).toHaveCSS("opacity", "0");
+
+    await page.mouse.move(0, 0);
+    await expect(preview).toHaveAttribute("data-clip-preview", "idle");
+    await expect(preview).not.toHaveAttribute("src", /./);
+    await expect(clip.locator("[data-clip-mark]")).toHaveCSS("opacity", "1");
+  });
+
+  /**
+   * A profile whose layout is its identity and its gallery block, which
+   * leaves spoilers out unless told `all` (and then veils them).
+   */
+  async function publishGalleryBlock(
+    owner: TestAccount,
+    spoilers: "safe" | "all" = "safe",
+  ) {
+    const gallery = createBlock("screenshots", "galleryblock");
     const layout: ProfileLayout = {
       schema: LAYOUT_SCHEMA,
       page: { ...DEFAULT_PAGE },
@@ -169,7 +216,7 @@ test.describe("clips outside the gallery", () => {
               span: 12,
               blocks: [
                 createBlock("identity", "identityblock"),
-                createBlock("screenshots", "galleryblock"),
+                { ...gallery, config: { ...gallery.config, spoilers } },
               ],
             },
           ],
@@ -181,7 +228,23 @@ test.describe("clips outside the gallery", () => {
       "insert into public.profile_layouts(profile_id,draft,published,published_version,published_at) values($1,$2::jsonb,$2::jsonb,1,now())",
       [owner.id, JSON.stringify(layout)],
     );
-    await serveClipMedia(page);
+  }
+
+  test("the profile's gallery block shows a clip beside a shot", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+    const owner = await createAccount("clipprofile");
+    accounts.push(owner);
+    const clip = await giveClip(owner, {
+      game: 1,
+      description: "Um clip do perfil",
+      durationMs: 42_000,
+    });
+    await giveScreenshot(owner, { game: 2, description: "Um shot do perfil" });
+    await publishGalleryBlock(owner);
+    const asked = await serveClipMedia(page);
     await page.goto(`/pt-BR/u/${owner.username}`);
     const gallery = page.locator('[data-layout-block="screenshots"]');
     await expect(
@@ -194,10 +257,64 @@ test.describe("clips outside the gallery", () => {
     await expect(tile).toHaveAttribute("href", `/pt-BR/clip/${clip.public_id}`);
     await expect(tile.locator("svg.lucide-play")).toHaveCount(1);
     await expect(tile).toContainText("0:42");
-    await expect(
-      gallery.getByRole("link", { name: /^Abrir shot de / }),
-    ).toHaveAttribute("href", /^\/pt-BR\/shot\//);
-    await expect(gallery.locator("video")).toHaveCount(0);
+    const shot = gallery.getByRole("link", { name: /^Abrir shot de / });
+    await expect(shot).toHaveAttribute("href", /^\/pt-BR\/shot\//);
+    // Nothing plays by itself: the clip's preview waits, with no source,
+    // for a mouse (a finger gets none), and a shot has none.
+    await expect(tile.locator("video")).toHaveCount(isMobile ? 0 : 1);
+    if (!isMobile) {
+      const preview = tile.locator("video[data-clip-preview]");
+      await expect(preview).toHaveAttribute("data-clip-preview", "idle");
+      await expect(preview).toHaveAttribute("preload", "none");
+      await expect(preview).not.toHaveAttribute("src", /./);
+    }
+    await expect(shot.locator("video")).toHaveCount(0);
+    expect(asked).not.toContain("webm");
+  });
+
+  test("a clip in the profile's gallery block previews under the pointer, a covered one never", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a finger has no hover: the case above covers it");
+    test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+    const owner = await createAccount("clipblockhover");
+    accounts.push(owner);
+    await giveClip(owner, { game: 1, description: "Um clip para apontar" });
+    await giveClip(owner, {
+      game: 2,
+      description: "Um clip com spoiler",
+      spoilers: true,
+    });
+    await publishGalleryBlock(owner, "all");
+    const asked = await serveClipMedia(page);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(`/pt-BR/u/${owner.username}`);
+    await dismissCookies(page);
+    const gallery = page.locator('[data-layout-block="screenshots"]');
+    const tiles = gallery.getByRole("link", { name: /^Abrir clip de / });
+    await expect(tiles).toHaveCount(2, { timeout: 20_000 });
+    const open = tiles.filter({ hasNot: page.locator("[data-veil]") });
+    const covered = tiles.filter({ has: page.locator("[data-veil]") });
+    // Under its veil a clip has no preview at all.
+    await expect(covered).toHaveCount(1);
+    await expect(covered.locator("video")).toHaveCount(0);
+    const preview = open.locator("video[data-clip-preview]");
+    await expect(preview).toHaveAttribute("preload", "none");
+    expect(asked).not.toContain("webm");
+
+    await open.hover();
+    await expect(preview).toHaveAttribute("data-clip-preview", "playing", {
+      timeout: 10_000,
+    });
+    expect(
+      await preview.evaluate((video: HTMLVideoElement) => video.muted),
+    ).toBe(true);
+    await expect(open.locator("[data-clip-mark]")).toHaveCSS("opacity", "0");
+
+    await page.mouse.move(0, 0);
+    await expect(preview).toHaveAttribute("data-clip-preview", "idle");
+    await expect(preview).not.toHaveAttribute("src", /./);
   });
 
   test("a reported clip plays in its case, and is taken down as a clip", async ({

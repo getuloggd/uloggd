@@ -651,6 +651,7 @@
  * are shapes you can see without being told. */
 .text-link,
 .game-meta-company,
+.game-meta-link,
 .game-title-company-link,
 .game-details dd a,
 a.year-genre-name,
@@ -672,6 +673,8 @@ a.year-genre-name,
 .text-link:focus-visible,
 .game-meta-company:hover,
 .game-meta-company:focus-visible,
+.game-meta-link:hover,
+.game-meta-link:focus-visible,
 .game-details dd a:hover,
 .game-details dd a:focus-visible,
 .home-spotlight-name:hover,
@@ -681,12 +684,14 @@ a.year-genre-name:focus-visible {
   color: var(--brand-blurple-bright);
   text-decoration-color: currentColor;
 }
-/* The credit under the name goes to the studio's page.
+/* The credit under the name goes to the studio's page, and the year to the
+ * search for that year's games.
  *
  * The card's own link is a bare overlay across the whole card, so anything
  * inside it that should be clickable has to sit above it: without this the
  * company reads as a link and behaves as part of the cover. */
-.game-meta-company {
+.game-meta-company,
+.game-meta-link {
   position: relative;
   z-index: 2;
   color: inherit;
