@@ -42,6 +42,27 @@ function postgresTls({ ca, cert, key } = {}) {
   return { rejectUnauthorized: true, ...values };
 }
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+/**
+ * Whether a PostgreSQL URL can only reach this machine. pg takes its host from
+ * a `host` query parameter before the URL's own (pg-connection-string), and
+ * libpq tools read `hostaddr` and `service` as well, so the URL's hostname
+ * alone is not where a connection goes: postgres://u@127.0.0.1/x?host=remote
+ * connects to remote. Every host it can name must be loopback, and a
+ * `service` (a host in a file) never is. Parameter names in any case, so a
+ * spelling a client ignores fails closed instead of being reasoned about.
+ */
+function loopbackPostgres(url) {
+  const hosts = [url.hostname];
+  for (const [name, value] of url.searchParams) {
+    const key = name.toLowerCase();
+    if (key === "service") return false;
+    if (key === "host" || key === "hostaddr") hosts.push(value);
+  }
+  return hosts.every((host) => LOOPBACK_HOSTS.has(host.toLowerCase()));
+}
+
 function postgresConnection(env = process.env, name = "DATABASE_URL") {
   const raw =
     env[name] || (name === "DIRECT_URL" ? env.DATABASE_URL : undefined);
@@ -53,7 +74,9 @@ function postgresConnection(env = process.env, name = "DATABASE_URL") {
   } catch {
     throw new Error(`${name} is not a valid PostgreSQL connection`);
   }
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  // Judged on every host the URL can send pg to, not only its hostname: a
+  // `host` parameter elsewhere must not turn verified TLS off.
+  const local = loopbackPostgres(url);
   const prefix = name.replace(/_URL$/, "");
   const tlsPrefix = name === "DIRECT_URL" ? "DATABASE" : prefix;
   const values = {
@@ -80,4 +103,4 @@ function postgresConnection(env = process.env, name = "DATABASE_URL") {
   return { connectionString: url.toString(), ssl };
 }
 
-module.exports = { postgresTls, postgresConnection };
+module.exports = { postgresTls, postgresConnection, loopbackPostgres };

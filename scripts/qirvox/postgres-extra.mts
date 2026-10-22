@@ -9,12 +9,14 @@
  * restored.
  */
 import { Pool } from "pg";
+import { loopbackPostgres } from "../../src/server/db/postgres-tls.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { PostgresSearchProvider } from "../../src/integrations/catalog-postgres/search-provider";
 
 const url = process.argv[2] ?? process.env.QIRVOX_BENCH_DATABASE_URL;
 if (!url) throw new Error("pass the local benchmark database URL");
-if (!["127.0.0.1", "localhost", "::1"].includes(new URL(url).hostname))
+// Every host pg could take from the URL, a `host` parameter included.
+if (!loopbackPostgres(new URL(url)))
   throw new Error("the benchmark database must be on this machine");
 
 const pool = new Pool({ connectionString: url, max: 16 });

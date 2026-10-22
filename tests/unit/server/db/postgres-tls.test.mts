@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rootCertificates } from "node:tls";
 import {
+  loopbackPostgres,
   postgresConnection,
   postgresTls,
 } from "../../../../src/server/db/postgres-tls.js";
@@ -47,6 +48,34 @@ test("remote PostgreSQL always verifies TLS and URL options cannot override it",
       }),
     /verified TLS/,
   );
+});
+test("a loopback URL that sends pg elsewhere still verifies TLS", () => {
+  // pg connects to a `host` parameter before the URL's own host, so a
+  // loopback hostname with one is a remote connection and keeps TLS.
+  for (const url of [
+    "postgresql://u:secret@127.0.0.1:5432/app?host=db.example",
+    "postgresql://u:secret@localhost/app?HOST=db.example",
+    "postgresql://u:secret@localhost/app?hostaddr=203.0.113.7",
+    "postgresql://u:secret@localhost/app?host=%2Fvar%2Frun%2Fpostgresql",
+    "postgresql://u:secret@localhost/app?service=production",
+  ]) {
+    const connection = postgresConnection({ DATABASE_URL: url });
+    assert.notEqual(connection.ssl, false, url);
+    assert.equal(connection.ssl && connection.ssl.rejectUnauthorized, true);
+    assert.throws(
+      () => postgresConnection({ DATABASE_URL: `${url}&sslmode=disable` }),
+      /verified TLS/,
+      url,
+    );
+  }
+  for (const url of [
+    "postgresql://localhost/fixture?host=127.0.0.1",
+    "postgresql://127.0.0.1/fixture?hostaddr=::1",
+    "postgresql://[::1]/fixture",
+  ]) {
+    assert.equal(loopbackPostgres(new URL(url)), true, url);
+    assert.equal(postgresConnection({ DATABASE_URL: url }).ssl, false, url);
+  }
 });
 test("partial or malformed TLS material fails without exposing secrets", () => {
   assert.throws(

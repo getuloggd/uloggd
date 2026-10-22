@@ -11,12 +11,13 @@
  * name and slug.
  */
 import { Client } from "pg";
+import { loopbackPostgres } from "../../src/server/db/postgres-tls.js";
 import { readNdjson } from "./ndjson.mts";
 
 const url = process.argv[2] ?? process.env.QIRVOX_BENCH_DATABASE_URL;
 if (!url) throw new Error("pass the local benchmark database URL");
-const host = new URL(url).hostname;
-if (!["127.0.0.1", "localhost", "::1"].includes(host))
+// Every host pg could take from the URL, a `host` parameter included.
+if (!loopbackPostgres(new URL(url)))
   throw new Error("the benchmark database must be on this machine");
 
 const client = new Client({ connectionString: url });

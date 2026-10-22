@@ -8,7 +8,7 @@ Before anything opens a connection, every connection variable a test can read (`
 
 1. **Not production**, checked first and regardless of any flag: not a production host or domain (`uloggd.com`, `*.squareweb.app`, `*.squarecloud.app`, Supabase), not a production database name (`uloggd_final*`, ...), and not a host named by the production configuration (`.env.production*`, `.env.local`).
 2. Allowed explicitly by `ULOGGD_ALLOW_TEST_DATABASE=1`.
-3. On a loopback host (`localhost`, `127.0.0.1`, `::1`).
+3. On a loopback host (`localhost`, `127.0.0.1`, `::1`), and that means every host the URL can send a client to: its own and each `host` or `hostaddr` query parameter, whose names are matched in any case. pg connects to a `host` parameter before the URL's host, so `postgresql://u@127.0.0.1:5549/legacy_fixture?host=db.example.net` goes to `db.example.net`, and passed this rule while it read only the hostname. A socket path, an empty value or a list is not loopback, and a `service` parameter (a host in a file the guard cannot see) is refused. The production checks of rule 1 read the parameters too. `loopbackPostgres` in `src/server/db/postgres-tls.js` applies the same reading to TLS (a loopback URL that names a remote host keeps verified TLS) and to the scripts that only accept a local database (`scripts/db/export-baseline.mts`, the Qirvox benchmarks).
 4. For PostgreSQL, a database whose name says it is for tests (`test`, `fixture`, `e2e`, `ci`, `rehearsal`, `scratch`).
 
 Anything ambiguous (unparseable, no host, remote, unknown protocol) is refused. The flag is necessary, never sufficient. A refusal ends the run with:

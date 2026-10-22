@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile, readdir } from "node:fs/promises";
+import pg from "pg";
 import {
   GUARDED_CONNECTION_VARIABLES,
   INERT_CREDENTIAL,
@@ -86,6 +87,104 @@ test("ambiguous connections are refused", () => {
     "mysql://u@127.0.0.1/test",
   ])
     assert.equal(checkTestConnection(url, { flag: "1" }).ok, false, url);
+});
+
+/**
+ * pg takes its host from a `host` query parameter before the URL's own, and
+ * libpq tools read `hostaddr` and `service` too: judging the URL's hostname
+ * alone let `...@127.0.0.1:5549/legacy_fixture?host=remote.example.net` pass,
+ * and npm run test:db would have written to the remote host.
+ */
+const redirected = [
+  `${local}?host=remote.example.net`,
+  `${local}?hostaddr=203.0.113.7`,
+  // Spellings pg ignores are refused all the same.
+  `${local}?HOST=remote.example.net`,
+  `${local}?HostAddr=203.0.113.7`,
+  // A socket path, encoded or not, is not a loopback host.
+  `${local}?host=%2Fvar%2Frun%2Fpostgresql`,
+  `${local}?host=/tmp`,
+  "postgresql://u@%2Fvar%2Frun%2Fpostgresql/legacy_fixture",
+  // Empty, a list, or one loopback among others.
+  `${local}?host=`,
+  `${local}?host=127.0.0.1,remote.example.net`,
+  `${local}?host=localhost&host=remote.example.net`,
+  `${local}?host=remote.example.net&host=localhost`,
+  // A host the guard cannot see, in pg_service.conf.
+  `${local}?service=uloggd`,
+];
+
+test("a host the client takes from the query string is judged too", () => {
+  for (const url of redirected)
+    assert.equal(checkTestConnection(url, { flag: "1" }).ok, false, url);
+  const remote = checkTestConnection(`${local}?host=remote.example.net`, {
+    flag: "1",
+  });
+  assert.equal(remote.ok, false);
+  assert.match(!remote.ok ? remote.reason : "", /host=remote\.example\.net/);
+
+  // Production named only in a parameter is production, flag or not, and the
+  // refusal names it without the password, wherever that was written.
+  for (const flag of [undefined, "1"])
+    for (const parameter of ["host", "hostaddr"]) {
+      const verdict = checkTestConnection(
+        `postgresql://u:hunter2@127.0.0.1:5549/legacy_fixture?${parameter}=square-cloud-db-0000.squareweb.app&password=hunter2`,
+        { flag },
+      );
+      assert.equal(verdict.ok, false);
+      const reason = !verdict.ok ? verdict.reason : "";
+      assert.match(reason, /production host/);
+      assert.doesNotMatch(reason, /hunter2/);
+    }
+
+  // So is a host the production configuration names in a parameter.
+  const hosts = productionHostsFrom([
+    "postgresql://u@127.0.0.1:5432/app?host=db.internal.example",
+  ]);
+  assert.deepEqual([...hosts], ["db.internal.example"]);
+  assert.equal(
+    checkTestConnection(`${local}?hostaddr=db.internal.example`, {
+      flag: "1",
+      productionHosts: hosts,
+    }).ok,
+    false,
+  );
+
+  // A parameter that stays on this machine changes nothing.
+  for (const url of [
+    `${local}?host=127.0.0.1`,
+    `${local}?host=localhost`,
+    `${local}?host=::1`,
+    `${local}?hostaddr=127.0.0.1`,
+    `${local}?application_name=tests`,
+  ])
+    assert.deepEqual(
+      checkTestConnection(url, { flag: "1" }),
+      { ok: true },
+      url,
+    );
+});
+
+test("whatever the guard allows, pg itself connects to this machine", () => {
+  // pg's own reading of each URL (the Client parses without connecting),
+  // so the guard cannot drift from where a test run really goes.
+  const loopback = new Set(["localhost", "127.0.0.1", "::1"]);
+  for (const url of [
+    local,
+    `${local}?host=localhost`,
+    `${local}?host=::1`,
+    `${local}?hostaddr=127.0.0.1`,
+    ...redirected,
+  ]) {
+    const { host } = new pg.Client({ connectionString: url });
+    if (checkTestConnection(url, { flag: "1" }).ok)
+      assert.ok(loopback.has(host), `${url} connects to ${host}`);
+  }
+  assert.equal(
+    new pg.Client({ connectionString: redirected[0] }).host,
+    "remote.example.net",
+    "the case this guards against is real",
+  );
 });
 
 test("every guarded variable is checked and a refusal never prints a password", () => {

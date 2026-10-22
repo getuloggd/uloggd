@@ -18,6 +18,7 @@
 import { createRequire } from "node:module";
 import { readFile, writeFile } from "node:fs/promises";
 import { Pool } from "pg";
+import { loopbackPostgres } from "../../src/server/db/postgres-tls.js";
 import { PostgresSearchProvider } from "../../src/integrations/catalog-postgres/search-provider";
 import { QirvoxSearchProvider } from "../../src/integrations/qirvox/search-provider";
 import { readCatalogFilters } from "../../src/features/catalog/catalog-filters";
@@ -26,7 +27,8 @@ import type { QirvoxNative } from "../../src/integrations/qirvox/native";
 const [url, snapshot, runsArg] = process.argv.slice(2);
 if (!url || !snapshot)
   throw new Error("usage: <local catalogue URL> <snapshot.qvx> [runs]");
-if (!["127.0.0.1", "localhost", "::1"].includes(new URL(url).hostname))
+// Every host pg could take from the URL, a `host` parameter included.
+if (!loopbackPostgres(new URL(url)))
   throw new Error("benchmark a local copy of the catalogue, never production");
 const runs = Number(runsArg ?? 10);
 

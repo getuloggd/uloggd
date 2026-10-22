@@ -1,4 +1,7 @@
-import { postgresConnection } from "../../src/server/db/postgres-tls.js";
+import {
+  loopbackPostgres,
+  postgresConnection,
+} from "../../src/server/db/postgres-tls.js";
 import nextEnv from "@next/env";
 import { Client } from "pg";
 import { spawn } from "node:child_process";
@@ -17,10 +20,8 @@ if (baselineExists && !process.argv.includes("--replace"))
   );
 
 const localUrl = process.env.BASELINE_DATABASE_URL;
-if (
-  !localUrl ||
-  !["localhost", "127.0.0.1"].includes(new URL(localUrl).hostname)
-)
+// Every host pg could take from the URL, a `host` parameter included.
+if (!localUrl || !loopbackPostgres(new URL(localUrl)))
   throw new Error(
     "Baseline export requires an explicit local restored database",
   );

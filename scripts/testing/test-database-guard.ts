@@ -7,8 +7,10 @@
  * only when every one of these holds:
  *
  * - `ULOGGD_ALLOW_TEST_DATABASE=1` says the run is a test run on purpose;
- * - the URL parses, names a loopback host and, for PostgreSQL, a database
- *   whose name says it is for tests (test, fixture, e2e, rehearsal, ...);
+ * - the URL parses, every host a client could take from it is loopback (the
+ *   URL's own and any `host` or `hostaddr` query parameter, see
+ *   `connectionHosts`) and, for PostgreSQL, the database's name says it is
+ *   for tests (test, fixture, e2e, rehearsal, ...);
  * - nothing about it looks like production: a known production host or
  *   domain, a production database name, or the same host as a connection the
  *   production configuration names.
@@ -58,10 +60,49 @@ const TEST_DATABASE_NAME =
 
 export type GuardVerdict = { ok: true } | { ok: false; reason: string };
 
-/** Host and database only: a refusal must never print a password. */
+/**
+ * Query parameters that name where a connection goes. pg reads its host from
+ * a `host` parameter before the URL's own (pg-connection-string), so
+ * `postgres://u@127.0.0.1:5549/x_test?host=remote.example.net` connects to
+ * remote.example.net, and a socket path there connects to that socket;
+ * libpq tools also read `hostaddr`, and `service`, which names a host in a
+ * file this guard cannot see. Matched in any case, so a spelling a client
+ * ignores is refused rather than reasoned about.
+ */
+const HOST_PARAMETERS = new Set(["host", "hostaddr"]);
+const SERVICE_PARAMETER = "service";
+
+/**
+ * Every host a client could connect to from `url`, lowercased: the URL's own
+ * and each host parameter's value. A connection is local only when all of
+ * them are; an empty or repeated parameter, a list or a socket path is not
+ * loopback, so each is refused.
+ */
+function connectionHosts(url: URL) {
+  const hosts = [url.hostname.toLowerCase()];
+  for (const [name, value] of url.searchParams)
+    if (HOST_PARAMETERS.has(name.toLowerCase()))
+      hosts.push(value.toLowerCase());
+  return hosts;
+}
+
+function namesService(url: URL) {
+  return [...url.searchParams.keys()].some(
+    (name) => name.toLowerCase() === SERVICE_PARAMETER,
+  );
+}
+
+/**
+ * Host and database only, and the host parameters, which are where the
+ * connection really goes: a refusal must never print a password (which can
+ * also be a query parameter).
+ */
 function describe(url: URL) {
   const database = url.pathname.replace(/^\//, "");
-  return `${url.hostname}${url.port ? `:${url.port}` : ""}${database ? `/${database}` : ""}`;
+  const redirected = [...url.searchParams]
+    .filter(([name]) => HOST_PARAMETERS.has(name.toLowerCase()))
+    .map(([name, value]) => `${name}=${value}`);
+  return `${url.hostname}${url.port ? `:${url.port}` : ""}${database ? `/${database}` : ""}${redirected.length ? ` (${redirected.join(", ")})` : ""}`;
 }
 
 function parse(value: string) {
@@ -81,8 +122,9 @@ export function productionHostsFrom(values: Array<string | undefined>) {
   const hosts = new Set<string>();
   for (const value of values) {
     const url = value ? parse(value) : null;
-    if (url?.hostname && !LOOPBACK.has(url.hostname.toLowerCase()))
-      hosts.add(url.hostname.toLowerCase());
+    if (!url) continue;
+    for (const host of connectionHosts(url))
+      if (host && !LOOPBACK.has(host)) hosts.add(host);
   }
   return hosts;
 }
@@ -94,20 +136,23 @@ export function checkTestConnection(
   const url = parse(value);
   if (!url || !url.hostname)
     return { ok: false, reason: "the connection string has no readable host" };
-  const host = url.hostname.toLowerCase();
+  // Every host the client could use, not only the URL's (`connectionHosts`).
+  const hosts = connectionHosts(url);
   const database = decodeURIComponent(url.pathname.replace(/^\//, ""));
   const text = value.toLowerCase();
 
   // Production first, and regardless of the flag.
   if (
-    PRODUCTION_HOSTS.some((pattern) => pattern.test(host)) ||
+    hosts.some((host) =>
+      PRODUCTION_HOSTS.some((pattern) => pattern.test(host)),
+    ) ||
     text.includes("uloggd.com")
   )
     return {
       ok: false,
       reason: `${describe(url)} is a production host`,
     };
-  if (options.productionHosts?.has(host))
+  if (hosts.some((host) => options.productionHosts?.has(host)))
     return {
       ok: false,
       reason: `${describe(url)} is a host the production configuration uses`,
@@ -123,7 +168,12 @@ export function checkTestConnection(
       ok: false,
       reason: `${TEST_DATABASE_FLAG}=1 is not set`,
     };
-  if (!LOOPBACK.has(host))
+  if (namesService(url))
+    return {
+      ok: false,
+      reason: `${describe(url)} names a service, whose host this guard cannot see`,
+    };
+  if (!hosts.every((host) => LOOPBACK.has(host)))
     return {
       ok: false,
       reason: `${describe(url)} is not a local host`,
