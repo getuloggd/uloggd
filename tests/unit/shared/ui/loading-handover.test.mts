@@ -24,6 +24,8 @@ import { authCardClass } from "@/features/auth/components/auth-ui.ts";
 
 const ROOT = process.cwd();
 const APP = "src/app/[lang]/(platform)";
+// The sign-in pages, outside the site's shell since 2026-10-21.
+const ACCESS = "src/app/[lang]/(access)";
 const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
 const globals = () => readProjectCss(path.join(ROOT, "src/styles/globals.css"));
 
@@ -204,17 +206,20 @@ test("skeletons draw only what their page draws", async () => {
   const game = await read(`${APP}/game/[slug]/loading.tsx`);
   assert.match(game, /className="game-stage-rail"/);
   // The library no longer draws the bar it moved into the hero: it waits in
-  // the hero every workspace has, with who can see it beside the numbers, as
-  // the page draws it.
+  // the hero every workspace has, with its numbers. Who can see it is asked
+  // in the privacy settings only (2026-10-21), so neither the page nor its
+  // placeholder keeps a side column for it.
   const library = await read(
     "src/features/library/components/library-skeleton.tsx",
   );
   assert.doesNotMatch(library, /library-context-bar/);
-  assert.match(library, /<WorkspaceHeroSkeleton[^>]*\bside=\{/);
-  assert.match(
-    await read("src/features/library/components/library-screen.tsx"),
-    /<WorkspaceHero[^>]*\bside=\{\s*owner && \(\s*<LibraryPrivacyControl/,
+  assert.match(library, /<WorkspaceHeroSkeleton/);
+  assert.doesNotMatch(library, /<WorkspaceHeroSkeleton[^>]*\bside=\{/);
+  const libraryScreen = await read(
+    "src/features/library/components/library-screen.tsx",
   );
+  assert.match(libraryScreen, /<WorkspaceHero\b/);
+  assert.doesNotMatch(libraryScreen, /\bside=\{|LibraryPrivacyControl/);
   // Home: the highlights grid with its two sections, then the reviews.
   const home = await read(
     "src/features/home/components/home-page-skeleton.tsx",
@@ -246,12 +251,12 @@ test("auth wait states use the single-column frame of the page they wait for", a
     ["onboarding/username", "username"],
   ]) {
     assert.match(
-      await read(`${APP}/${route}/page.tsx`),
+      await read(`${ACCESS}/${route}/page.tsx`),
       /return \(\s*<AuthStepFrame>/,
       route,
     );
     assert.match(
-      await read(`${APP}/${route}/loading.tsx`),
+      await read(`${ACCESS}/${route}/loading.tsx`),
       new RegExp(`return <AuthStepSkeleton step="${step}" />;`),
       route,
     );
@@ -275,9 +280,9 @@ test("auth wait states use the single-column frame of the page they wait for", a
   }
   // The code step's card waits in the frame the page draws it in, from the
   // module both share, so the two cannot drift apart.
-  const mfaLoading = await read(`${APP}/auth/mfa/loading.tsx`);
+  const mfaLoading = await read(`${ACCESS}/auth/mfa/loading.tsx`);
   assert.match(
-    await read(`${APP}/auth/mfa/page.tsx`),
+    await read(`${ACCESS}/auth/mfa/page.tsx`),
     /<MfaChallengeFrame>\s*<MfaChallenge\s+lang=\{lang\}\s+canTrustDevice=\{pending && !current\}\s+signedIn=\{current !== null\}\s*\/>/,
   );
   // With "Confiar neste dispositivo" where the page offers it: the pending
@@ -301,7 +306,7 @@ test("auth wait states use the single-column frame of the page they wait for", a
   // place of the picker's 24px (mt-6).
   assert.match(
     offered,
-    /<span class="mt-6 flex w-full flex-col text-12"><span class="flex h-lh items-center justify-center"><span class="skeleton-block h-3 w-56 max-w-full"><\/span><\/span><span class="flex h-lh items-center justify-center @min-\[calc\(13\.5rem\+21px\)\]\/mfa:hidden">/,
+    /<span class="mt-6 flex w-full flex-col text-12"><span class="flex h-lh items-center"><span class="skeleton-block h-3 w-56 max-w-full"><\/span><\/span><span class="flex h-lh items-center @min-\[calc\(13\.5rem\+21px\)\]\/mfa:hidden">/,
   );
   assert.match(
     offered,
@@ -317,7 +322,7 @@ test("auth wait states use the single-column frame of the page they wait for", a
   const form = await read("src/features/auth/components/mfa-challenge.tsx");
   assert.match(
     form,
-    /className="mt-6 flex w-full min-w-0 flex-col gap-4"[\s\S]*\{canTrustDevice && \(\s*<label className="flex cursor-pointer items-center justify-center gap-2\.5 text-left text-12 text-dim">/,
+    /className="mt-6 flex w-full min-w-0 flex-col gap-4"[\s\S]*\{canTrustDevice && \(\s*<label className="flex cursor-pointer items-center gap-2\.5 text-left text-12 text-dim">/,
   );
   // The account's pill: the skeleton's placeholder right under the title,
   // and the page's, the same element, while the list says which account it
@@ -347,7 +352,9 @@ test("auth wait states use the single-column frame of the page they wait for", a
     /<div className=\{frameClass\} aria-busy="true" aria-hidden>\s*<div className=\{mfaCardClass\}>/,
   );
   // forgot-password only redirects, so it has nothing to wait for.
-  const entries = await readdir(path.join(ROOT, APP, "auth/forgot-password"));
+  const entries = await readdir(
+    path.join(ROOT, ACCESS, "auth/forgot-password"),
+  );
   assert.ok(!entries.includes("loading.tsx"));
 });
 

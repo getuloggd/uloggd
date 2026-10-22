@@ -119,19 +119,13 @@ export function LibrarySkeleton({
       aria-hidden="true"
       data-page-skeleton="library"
     >
-      {/* The hero every workspace waits in. Its side column: who can see the
-          library (its owner only, 50px: the 40px select trigger, 4px around
-          it and the frame's edge), then the numbers, which the series shelf
-          does not count. */}
+      {/* The hero every workspace waits in, with the numbers beside it, which
+          the series shelf does not count. Who can see the library is asked
+          in the privacy settings only (2026-10-21). */}
       <WorkspaceHeroSkeleton
         named={!owner}
         stats={series ? 0 : 3}
         statsClassName="library-hero-stats library-stats-skeleton"
-        side={
-          owner && (
-            <span className="skeleton-block h-12.5 w-65 max-w-full rounded-10 max-sm:w-full" />
-          )
-        }
       />
       <div className={cn(workspaceBodyClass, "library-page-body")}>
         {series ? (

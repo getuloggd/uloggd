@@ -243,22 +243,17 @@ function IdentityHero({
           {profile.thought && (
             <div className="profile-thought-bubble">
               <p>{profile.thought}</p>
-              <svg
-                className="profile-thought-tail"
-                width="16"
-                height="14"
-                viewBox="0 0 16 14"
+              {/* A thought, not a speech: two puffs trail down to the
+                  avatar instead of a pointed tail, in the bubble's own
+                  fill and line. */}
+              <span
                 aria-hidden
-              >
-                <path
-                  className="profile-thought-tail-fill"
-                  d="M0.5 0 L15 0 L0.5 13 Z"
-                />
-                <path
-                  className="profile-thought-tail-line"
-                  d="M15 0.5 L0.5 13 L0.5 0"
-                />
-              </svg>
+                className="absolute -bottom-3 left-2.5 size-2.5 rounded-full border border-(--thought-line) bg-(--console-raised)"
+              />
+              <span
+                aria-hidden
+                className="absolute -bottom-5 left-1 size-1.5 rounded-full border border-(--thought-line) bg-(--console-raised)"
+              />
             </div>
           )}
           {profile.avatar_url ? (

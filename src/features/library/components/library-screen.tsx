@@ -1,10 +1,6 @@
 import type { ReactNode } from "react";
 import { LibraryProvider, LibraryStats, LibraryBody } from "./library-loader";
 import {
-  LibraryPrivacyControl,
-  type LibraryVisibility,
-} from "./library-privacy-control";
-import {
   WorkspaceHero,
   workspaceBodyClass,
   workspacePageClass,
@@ -17,7 +13,6 @@ type Profile = {
   display_name: string | null;
   avatar_url: string | null;
   banner_url: string | null;
-  library_visibility: LibraryVisibility;
 };
 
 /**
@@ -91,17 +86,6 @@ export function LibraryScreen({
                   `Explore the games in @${profile.username}'s journey.`,
                   `Explora los juegos que forman parte del viaje de @${profile.username}.`,
                 )
-          }
-          // Who can see the library sits with its numbers (above them, and
-          // beside them from 1024px), by the name it belongs to, rather than
-          // in a bar of its own below.
-          side={
-            owner && (
-              <LibraryPrivacyControl
-                initial={profile.library_visibility}
-                lang={lang}
-              />
-            )
           }
           // Counted in the browser as the collection arrives.
           stats={<LibraryStats lang={lang} />}
