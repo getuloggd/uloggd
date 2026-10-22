@@ -632,6 +632,16 @@ deletes its likes, its comments and, through each comment's own trigger, their
 likes and notifications. Moderation notices point at the removed item too and
 are never touched by this cleanup.
 
+A play session's SHOT event names the shot or clip it claims, and since 0138
+goes with it: deleting a capture (its owner's delete, the `screenshots` data
+clear, an account's cascade) deletes the events that claimed it and leaves
+the rest of the session, as the journey's and the session's moments already
+read a capture that is gone. Before 0138 the key set the event's capture to
+null, which a SHOT may not have, so each of those deletes failed with 23514.
+A capture staff removed keeps its row (`deleted_at`), so its moment stays and
+the timeline reads it as not visible. `tests/db/claimed-moments.test.mts`
+covers each path.
+
 `require_mfa_for_mutation` refuses a mutation from a suspended account or from
 a session missing its second factor, and it guards `content_likes`. A like
 deleted by a trigger is exempt (`pg_trigger_depth() > 1`): it is the cleanup

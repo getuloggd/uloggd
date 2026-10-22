@@ -199,6 +199,14 @@ export type SessionEvent = {
   screenshot_kind?: ScreenshotKind | null;
   video_url?: string | null;
   duration_ms?: number | null;
+  /**
+   * The moment's own marks, as the screenshot carries them, apart from the
+   * session's: a picture marked inside an unmarked session is still shown
+   * behind its warning. Null without a moment the reader may see; absent
+   * from a replica on the build before them.
+   */
+  contains_spoilers?: boolean | null;
+  sensitive?: boolean | null;
 };
 export type JourneyResponse = {
   data: JourneyRecord;

@@ -264,7 +264,9 @@ export default async function DiaryEntryPage({ params }: Props) {
           events={events}
           lang={lang}
           // A clip previews under the pointer only in a session marked
-          // neither way: its events carry no marks of their own.
+          // neither way, and then only a clip marked neither way itself:
+          // the timeline reads each moment's own marks, and veils a marked
+          // picture.
           previews={!entry.contains_spoilers && !entry.sensitive}
         />
         <JournalGallery

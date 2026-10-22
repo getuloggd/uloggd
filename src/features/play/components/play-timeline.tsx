@@ -7,6 +7,10 @@ import type { SessionEvent } from "@/features/activity/content-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { ClipHoverPreview } from "@/features/screenshots/components/clip-preview";
 import { screenshotPath } from "@/features/screenshots/screenshot-kind";
+import {
+  SpoilerVeil,
+  veiledPictureClass,
+} from "@/components/shared/spoiler-veil";
 
 const MARKS = {
   NOTE: Pencil,
@@ -16,6 +20,37 @@ const MARKS = {
 } as const;
 
 /**
+ * The moment itself is marked a spoiler or sensitive, apart from the
+ * session. An answer without the marks (a replica on the build before
+ * them) reads as unmarked, as every moment did until then: its poster is
+ * shown as the page always showed it.
+ */
+function momentMarked(event: SessionEvent) {
+  return Boolean(event.contains_spoilers || event.sensitive);
+}
+
+/**
+ * Whether a moment plays under the pointer: a clip, in a session marked
+ * neither spoiler nor sensitive (`previews`), and marked neither way
+ * itself, since a marked clip is veiled and nothing plays over a veil.
+ */
+export function momentPreviews(event: SessionEvent, previews: boolean) {
+  return previews && event.screenshot_kind === "clip" && !momentMarked(event);
+}
+
+/** The moment's link read out when its picture is veiled: what and why. */
+function veiledMomentLabel(event: SessionEvent, lang: UiLang) {
+  const clip = event.screenshot_kind === "clip";
+  if (event.sensitive)
+    return clip
+      ? tri(lang, "Clip sensível", "Sensitive clip", "Clip sensible")
+      : tri(lang, "Shot sensível", "Sensitive shot", "Shot sensible");
+  return clip
+    ? tri(lang, "Clip com spoiler", "Spoiler clip", "Clip con spoiler")
+    : tri(lang, "Shot com spoiler", "Spoiler shot", "Shot con spoiler");
+}
+
+/**
  * What the session was like, in the order it happened.
  *
  * Not a second copy of the note: the note is what somebody wrote afterwards,
@@ -23,10 +58,12 @@ const MARKS = {
  * a record rather than a draft, and the time on each line is the clock from
  * the start rather than a wall time nobody remembers.
  *
- * A clip's moment plays silently under the pointer, as the gallery's tiles
- * do, only when `previews` says so: an event carries no spoiler or
- * sensitive mark of its own, so the page allows it for a session marked
- * with neither, and a marked session's clips stay still.
+ * A moment marked a spoiler or sensitive (its own marks, which a session
+ * marked neither way can still hold) is veiled as the profile's gallery
+ * block veils it (`SpoilerVeil`): its link leads to its page, where it is
+ * revealed. A clip's moment plays silently under the pointer, as the
+ * gallery's tiles do, only when neither the session (`previews`) nor the
+ * clip is marked (`momentPreviews`).
  */
 export function PlayTimeline({
   events,
@@ -65,6 +102,7 @@ export function PlayTimeline({
           const minutes = Number.isFinite(start)
             ? Math.max(0, Math.floor((at - start) / 60000))
             : null;
+          const veiled = momentMarked(event);
           return (
             <li key={event.id} data-kind={event.kind}>
               <span className="play-timeline-mark" aria-hidden>
@@ -88,10 +126,13 @@ export function PlayTimeline({
                         public_id: event.screenshot_public_id,
                         kind: event.screenshot_kind,
                       })}
+                      aria-label={
+                        veiled ? veiledMomentLabel(event, lang) : undefined
+                      }
                     >
                       {event.image_url && (
-                        // The frame a clip's preview covers, the picture's
-                        // own size and corners.
+                        // The frame a clip's preview or a veil covers, the
+                        // picture's own size and corners.
                         <span className="relative block flex-none overflow-hidden rounded-6">
                           <Image
                             src={getMediaUrl(event.image_url)}
@@ -99,12 +140,21 @@ export function PlayTimeline({
                             width={104}
                             height={58}
                             sizes="104px"
+                            className={veiled ? veiledPictureClass : undefined}
                           />
-                          {previews && event.screenshot_kind === "clip" && (
-                            <ClipHoverPreview
-                              src={getMediaUrl(event.video_url)}
-                              mark={null}
+                          {veiled ? (
+                            <SpoilerVeil
+                              lang={lang}
+                              sensitive={Boolean(event.sensitive)}
+                              compact
                             />
+                          ) : (
+                            momentPreviews(event, previews) && (
+                              <ClipHoverPreview
+                                src={getMediaUrl(event.video_url)}
+                                mark={null}
+                              />
+                            )
                           )}
                         </span>
                       )}

@@ -44,15 +44,11 @@ async function giveClip(owner: TestAccount, description: string) {
 /**
  * The clip's row and the deletes its removal queues. No file stands behind
  * its keys, so a queued delete would wait at the head of the test
- * database's queue for ever. The SHOT events that claim it go first: the
- * row's delete would set their screenshot to null, which a SHOT may not have.
+ * database's queue for ever. A session's SHOT event claims the clip, and
+ * the delete takes that event with it (0138), so this is also the delete of
+ * a claimed clip the API and the data clear make.
  */
 async function removeClips(owner: TestAccount) {
-  await fixtureQuery(
-    owner,
-    "delete from public.diary_entry_events where profile_id = $1 and kind = 'SHOT'",
-    [owner.id],
-  );
   await fixtureQuery(
     owner,
     "delete from public.screenshots where profile_id = $1 and media_kind = 'video'",
@@ -220,6 +216,39 @@ test.describe("public content API", () => {
           (row) => row.kind === "screenshot_like",
         )?.path,
       ).toBe(`clip/${clip.public_id}`);
+
+      // The session's own page reads its events, and each moment carries its
+      // own marks apart from the session's: a clip marked sensitive inside a
+      // session marked neither way is still known to be one, so the page can
+      // hold back its preview.
+      await fixtureQuery(
+        owner,
+        "update public.screenshots set sensitive = true where profile_id = $1 and id = $2",
+        [owner.id, clip.id],
+      );
+      const entry = await read(
+        `/api/v1/journal/entries/${sessions.data[0].public_id}`,
+      );
+      expect(entry.data).toMatchObject({
+        contains_spoilers: false,
+        sensitive: false,
+      });
+      const eventOf = (publicId: string) =>
+        (entry.events as Record<string, unknown>[]).find(
+          (event) => event.screenshot_public_id === publicId,
+        );
+      expect(eventOf(clip.public_id)).toMatchObject({
+        kind: "SHOT",
+        screenshot_kind: "clip",
+        contains_spoilers: false,
+        sensitive: true,
+      });
+      expect(eventOf(shot.public_id)).toMatchObject({
+        kind: "SHOT",
+        screenshot_kind: "shot",
+        contains_spoilers: false,
+        sensitive: false,
+      });
     } finally {
       await removeClips(owner);
     }

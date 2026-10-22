@@ -166,6 +166,9 @@ export const GET = apiRoute({
       // screenshot that the reader may not see comes back without its link
       // rather than being left out of the sequence. A moment that is a clip
       // says so, with its video and length beside the poster in image_url.
+      // The moment carries its own spoiler and sensitive marks, because a
+      // picture marked inside a session marked neither way must still be
+      // held behind its warning; null, like its kind, when it is not visible.
       const events = await client.query(
         `select event.id, event.kind, event.body, event.marker, event.at,
                 shot.public_id as screenshot_public_id, shot.image_url,
@@ -173,7 +176,8 @@ export const GET = apiRoute({
                      when shot.media_kind = 'video' then 'clip'
                      else 'shot' end as screenshot_kind,
                 case when shot.media_kind = 'video' then shot.video_url end as video_url,
-                case when shot.media_kind = 'video' then shot.duration_ms end as duration_ms
+                case when shot.media_kind = 'video' then shot.duration_ms end as duration_ms,
+                shot.contains_spoilers, shot.sensitive
            from public.diary_entry_events event
            left join public.screenshots shot on shot.id = event.screenshot_id
           where event.entry_id = $1

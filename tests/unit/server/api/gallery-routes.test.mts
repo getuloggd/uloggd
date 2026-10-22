@@ -480,6 +480,9 @@ test("every read says shot or clip, and a clip carries its video", async () => {
     eventSql.sql,
     /case when shot\.id is null then null when shot\.media_kind = 'video' then 'clip' else 'shot' end as screenshot_kind/,
   );
+  // The moment's own marks: the timeline veils a marked shot and never
+  // previews a marked clip, and reads a missing mark as unmarked.
+  assert.match(eventSql.sql, /shot\.contains_spoilers, shot\.sensitive/);
 
   const index = await answer("index");
   assert.equal(index.status, 200, JSON.stringify(index.body));
