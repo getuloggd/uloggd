@@ -407,7 +407,9 @@ details.review-page-content > .markdown-body {
     background-color var(--motion-quick) var(--ease-out),
     color var(--motion-quick) var(--ease-out);
 }
-.game-log-actions button:hover,
+/* A control that cannot be pressed (a game not out yet) keeps its resting
+   look under the pointer. */
+.game-log-actions button:hover:not([aria-disabled="true"]),
 .game-log-actions > a:hover {
   background: var(--console-hover);
   color: var(--screen-white);

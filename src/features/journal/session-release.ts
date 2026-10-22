@@ -70,32 +70,38 @@ export function notOutYet(
 }
 
 /**
- * The line a game not out yet shows where its session controls would be. A
- * catalogue date that is only a month or a year (`releaseFloor`) is named
- * as that, never as the period's last day.
+ * What a game not out yet shows where "Jogando agora" would be: a control
+ * that cannot be pressed, named for when the game comes out (`label`, the
+ * date short, so it keeps the row's height beside the other actions), and
+ * why it cannot be pressed (`note`, its description and its tooltip). It was
+ * one sentence with the date in full, three lines tall in a cell of the row
+ * (2026-10-22). A catalogue date that is only a month or a year
+ * (`releaseFloor`) is named as that, never as the period's last day.
  */
-export function notOutYetMessage(lang: UiLang, releaseTimestamp: number) {
+export function notOutYetNotice(lang: UiLang, releaseTimestamp: number) {
   const floor = releaseFloor(releaseTimestamp);
   if (!floor) return null;
+  const note = tri(
+    lang,
+    "As sessões abrem no lançamento.",
+    "Sessions open at release.",
+    "Las sesiones se abren en el lanzamiento.",
+  );
   if (floor.exact) {
-    const date = calendarDateFromSeconds(releaseTimestamp, lang, "long");
-    return tri(
-      lang,
-      `Sai em ${date}. As sessões abrem no lançamento.`,
-      `Out on ${date}. Sessions open at release.`,
-      `Sale el ${date}. Las sesiones se abren en el lanzamiento.`,
-    );
+    const date = calendarDateFromSeconds(releaseTimestamp, lang, "short");
+    return {
+      label: tri(lang, `Sai em ${date}`, `Out on ${date}`, `Sale el ${date}`),
+      note,
+    };
   }
   const when =
     floor.named === "month"
-      ? calendarDate(floor.day, lang, "monthYear")
+      ? calendarDate(floor.day, lang, "monthYearShort")
       : floor.day.slice(0, 4);
-  return tri(
-    lang,
-    `Sai em ${when}. As sessões abrem no lançamento.`,
-    `Out in ${when}. Sessions open at release.`,
-    `Sale en ${when}. Las sesiones se abren en el lanzamiento.`,
-  );
+  return {
+    label: tri(lang, `Sai em ${when}`, `Out in ${when}`, `Sale en ${when}`),
+    note,
+  };
 }
 
 /**

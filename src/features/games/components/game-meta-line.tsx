@@ -21,8 +21,14 @@ type MetaGame = {
  * around it: a line that clipped would cut the focus ring of every link in
  * it at its edges, and the ellipsis would land on whichever fact came last.
  * The catalogue's results print two of these (`CatalogResultMeta`).
+ *
+ * Its links draw their focus ring on their own edge. The lines are 12px tall
+ * and touch, and the site's ring, 3px out (`base.css`), ran through the words
+ * of the line above or below (2026-10-22); on the edge it no more than
+ * grazes their tops and tails. Nothing here clips, so it is drawn whole.
  */
-export const metaLineClass = "flex min-w-0 items-center whitespace-nowrap";
+export const metaLineClass =
+  "flex min-w-0 items-center whitespace-nowrap [&_a:focus-visible]:outline-offset-0";
 
 /**
  * A fact that is cut when its line runs out of room. It clips its own words

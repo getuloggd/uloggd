@@ -754,12 +754,41 @@ header[data-context-actions] .profile-secondary-actions {
     width: 82px;
     margin-top: 0;
   }
+  /* On a phone the bubble is not lifted over the avatar but given a row of
+     its own above the avatar and the name. Lifted, it ran up the page by its
+     own height and went under the site's sticky bar (2026-10-22: at 390 its
+     first line sat under it, with a banner or without one). The anchor lets
+     go of its box, so the bubble and the avatar are the header's own grid
+     items, and a bubble of one line or of three moves the row under it
+     instead. The 19px under it are the puffs' room, as above the avatar on
+     a desktop: 13px of the header's gap and 6px of margin. */
+  .profile-avatar-anchor:has(> .profile-thought-bubble) {
+    display: contents;
+  }
   .profile-thought-bubble {
-    right: auto;
-    bottom: calc(100% + 19px);
-    left: 12px;
+    position: relative;
+    inset: auto;
+    grid-column: 1 / -1;
+    justify-self: start;
     max-width: calc(100vw - 52px);
+    margin: 0 0 6px 12px;
     transform-origin: left bottom;
+  }
+  /* And the header comes up into the banner by what the banner has to
+     spare, so the bubble floats over the picture as on a desktop instead of
+     pushing the avatar out from under it. The banner's first 54px are under
+     the site's bar (the page's 22px padding less the 76px it pulls itself
+     up), the avatar sits 32px into it, and the bubble keeps 14px clear of
+     the bar: 100px of the banner's 8:3 height, which the margin's percentage
+     measures as the banner does, on the column's width. Never more than a
+     one-line bubble and its puffs (59px), so the avatar is never higher
+     than without a thought. A header without a banner sets its own margin
+     inline and keeps it. */
+  .profile-header:has(> .profile-avatar-anchor > .profile-thought-bubble) {
+    margin-top: calc(
+      -32px -
+        clamp(0px, 37.5% + var(--profile-page-gutter) * 0.75 - 100px, 59px)
+    );
   }
   /* Only the name shrinks. The row around it keeps identity.css's 1.75rem,
      so the verified mark (sized in em against the row) stays at its 34px
@@ -853,12 +882,23 @@ header[data-context-actions] .profile-secondary-actions {
     width: 82px;
     margin-top: 0;
   }
+  .profile-avatar-anchor:has(> .profile-thought-bubble) {
+    display: contents;
+  }
   .profile-thought-bubble {
-    right: auto;
-    bottom: calc(100% + 19px);
-    left: 12px;
+    position: relative;
+    inset: auto;
+    grid-column: 1 / -1;
+    justify-self: start;
     max-width: calc(100cqi - 20px);
+    margin: 0 0 6px 12px;
     transform-origin: left bottom;
+  }
+  .profile-header:has(> .profile-avatar-anchor > .profile-thought-bubble) {
+    margin-top: calc(
+      -32px -
+        clamp(0px, 37.5% + var(--profile-page-gutter) * 0.75 - 100px, 59px)
+    );
   }
   .profile-header h1 {
     font-size: 1.3125rem;

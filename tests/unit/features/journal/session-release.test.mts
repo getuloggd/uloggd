@@ -7,7 +7,7 @@ import {
   beforeReleaseDay,
   beforeReleaseMessage,
   notOutYet,
-  notOutYetMessage,
+  notOutYetNotice,
   sessionDateMin,
   sessionEndMin,
   sessionFailureMessage,
@@ -76,35 +76,43 @@ test("a game is not out yet before its first day, on the UTC day the API checks"
   assert.equal(notOutYet(june15), false);
 });
 
-test("the line for a game not out yet says when, in every language", () => {
-  assert.equal(
-    notOutYetMessage("pt-BR", june15),
-    "Sai em 15 de junho de 2025. As sessões abrem no lançamento.",
-  );
-  assert.equal(
-    notOutYetMessage("en", june15),
-    "Out on June 15, 2025. Sessions open at release.",
-  );
-  assert.equal(
-    notOutYetMessage("es", june15),
-    "Sale el 15 de junio de 2025. Las sesiones se abren en el lanzamiento.",
-  );
+test("a game not out yet says when, short, and why, in every language", () => {
+  // The control's name is the release, short enough to keep the row's
+  // height (it was a sentence three lines tall); the reason is its
+  // description.
+  assert.deepEqual(notOutYetNotice("pt-BR", june15), {
+    label: "Sai em 15 de jun. de 2025",
+    note: "As sessões abrem no lançamento.",
+  });
+  assert.deepEqual(notOutYetNotice("en", june15), {
+    label: "Out on Jun 15, 2025",
+    note: "Sessions open at release.",
+  });
+  assert.deepEqual(notOutYetNotice("es", june15), {
+    label: "Sale el 15 jun 2025",
+    note: "Las sesiones se abren en el lanzamiento.",
+  });
   // A date the catalogue knows only as a year or a month is named as that,
   // never as the period's last day ("2027" is 2027-12-31 at midnight).
   assert.equal(
-    notOutYetMessage("pt-BR", Date.UTC(2027, 11, 31) / 1000),
-    "Sai em 2027. As sess\u00f5es abrem no lan\u00e7amento.",
+    notOutYetNotice("pt-BR", Date.UTC(2027, 11, 31) / 1000)?.label,
+    "Sai em 2027",
   );
   assert.equal(
-    notOutYetMessage("en", Date.UTC(2027, 11, 31) / 1000),
-    "Out in 2027. Sessions open at release.",
+    notOutYetNotice("en", Date.UTC(2027, 11, 31) / 1000)?.label,
+    "Out in 2027",
   );
   assert.equal(
-    notOutYetMessage("es", Date.UTC(2027, 9, 31) / 1000),
-    "Sale en octubre de 2027. Las sesiones se abren en el lanzamiento.",
+    notOutYetNotice("es", Date.UTC(2027, 9, 31) / 1000)?.label,
+    "Sale en oct 2027",
+  );
+  assert.equal(
+    notOutYetNotice("pt-BR", Date.UTC(2027, 9, 31) / 1000)?.label,
+    "Sai em out. de 2027",
   );
   for (const lang of ["pt-BR", "en", "es"] as const) {
-    assert.doesNotMatch(notOutYetMessage(lang, june15)!, /\u2014/);
+    const notice = notOutYetNotice(lang, june15)!;
+    assert.doesNotMatch(`${notice.label} ${notice.note}`, /\u2014/);
     assert.doesNotMatch(beforeReleaseMessage(lang, "2025-06-15"), /\u2014/);
   }
 });

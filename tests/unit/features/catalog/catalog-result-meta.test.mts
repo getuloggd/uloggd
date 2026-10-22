@@ -54,8 +54,12 @@ const lines = (html: string) =>
 test("two lines: the year and the studio, then the score and the platform", () => {
   const [first, second, more] = lines(meta());
   assert.equal(more, undefined);
-  for (const { className } of [first, second])
+  for (const { className } of [first, second]) {
     assert.match(className, /\bflex\b.*\bmin-w-0\b.*\bwhitespace-nowrap\b/);
+    // The lines are 12px tall and touch: a link's focus ring is drawn on its
+    // own edge, not 3px out through the words of the other line.
+    assert.match(className, /\[&amp;_a:focus-visible\]:outline-offset-0/);
+  }
   assert.match(
     first.html,
     /href="\/pt-BR\/search\?yearFrom=2023&amp;yearTo=2023">2023<\/a>.* · .*href="\/pt-BR\/company\/bandai-namco-entertainment">Bandai Namco Entertainment<\/a>/,

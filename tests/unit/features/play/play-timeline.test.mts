@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { SessionEvent } from "@/features/activity/content-types";
@@ -143,4 +144,26 @@ test("a clip previews only when neither the session nor the clip is marked", () 
   // No video in the page as the server sends it: the preview's element is
   // added in the browser, for a pointer that hovers.
   assert.doesNotMatch(render([clip()]), /<video/);
+});
+
+test("the rail joins one mark to the next whatever the row holds", async () => {
+  const css = (
+    await readFile("src/features/play/styles/sessions.css", "utf8")
+  ).replaceAll("\r\n", "\n");
+  // Drawn on the row, not on the mark: on the mark it had a fixed length,
+  // which stopped about 50px short of the next mark under a shot.
+  assert.doesNotMatch(css, /\.play-timeline-mark::after/);
+  assert.match(css, /\n\.play-timeline li \{\n {2}position: relative;/);
+  const rail =
+    /\n\.play-timeline li:not\(:last-child\)::after \{([^}]*)\}/.exec(css)?.[1];
+  assert.ok(rail, "the rail");
+  // From under the mark (9px of padding and the 22px mark) to the next
+  // row's mark (the list's 2px gap and its 9px of padding), down the middle
+  // of the 22px column.
+  assert.match(rail, /top: 31px;/);
+  assert.match(rail, /bottom: -11px;/);
+  assert.match(rail, /left: 11px;/);
+  assert.match(css, /\n\.play-timeline ol \{[^}]*gap: 2px;/);
+  assert.match(css, /\n\.play-timeline li \{[^}]*padding: 9px 0;/);
+  assert.match(css, /\n\.play-timeline-mark \{[^}]*height: 22px;/);
 });

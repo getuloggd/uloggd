@@ -383,10 +383,14 @@ export function AppsGridView({
                       />
                     )}
                   </span>
-                  {/* Positioned, so the screen-reader text (absolute) is
+                  {/* Two lines, the card title's own (`cardTitleClass`), and
+                      always the room for two, so a tile is as tall as every
+                      other whatever its name: on one line a name was cut
+                      after a word or two ("Ranking da tur...", 2026-10-22).
+                      Positioned, so the screen-reader text (absolute) is
                       held by the cut instead of sitting past the end of a
                       long name and widening the page. */}
-                  <span className="relative w-full truncate px-1 text-13 font-semibold">
+                  <span className="relative line-clamp-2 h-[2.5em] w-full px-1 text-13 leading-[1.25] font-semibold wrap-break-word">
                     {app.name}
                     {app.arcade && (
                       <ArcadeTileState lang={lang} arcade={app.arcade} />
@@ -419,8 +423,11 @@ export function AppsGridSkeleton() {
         {Array.from({ length: 6 }, (_, index) => (
           <li key={index} className="flex flex-col items-center gap-2.5 p-1.5">
             <span className="skeleton-block aspect-square w-full rounded-[22%]" />
-            <span className="flex h-[1.5em] items-center text-13">
-              <span className="skeleton-block h-3 w-20 rounded-4" />
+            {/* The name's room for two lines, a bar on the first. */}
+            <span className="flex h-[2.5em] flex-col text-13 leading-[1.25]">
+              <span className="flex h-[1.25em] items-center">
+                <span className="skeleton-block h-3 w-20 rounded-4" />
+              </span>
             </span>
           </li>
         ))}

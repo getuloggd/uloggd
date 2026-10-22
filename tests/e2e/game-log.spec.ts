@@ -301,10 +301,14 @@ test.describe("game log composer", () => {
     const actions = page.locator(".game-log-actions:visible");
     await expect(actions).toHaveCount(1, { timeout: 20_000 });
     // Once the reader's today is known, the cell that began a session says
-    // when the game comes out instead.
-    await expect(
-      actions.getByText(/^Sai em .+\. As sessões abrem no lançamento\.$/),
-    ).toBeVisible({ timeout: 20_000 });
+    // when the game comes out instead: a control in the row's frame that
+    // cannot be pressed, the reason as its description.
+    const upcoming = actions.getByRole("button", { name: /^Sai em \S/ });
+    await expect(upcoming).toBeVisible({ timeout: 20_000 });
+    await expect(upcoming).toHaveAttribute("aria-disabled", "true");
+    await expect(upcoming).toHaveAccessibleDescription(
+      "As sessões abrem no lançamento.",
+    );
     await expect(
       actions.getByRole("button", { name: /jogando agora/i }),
     ).toHaveCount(0);

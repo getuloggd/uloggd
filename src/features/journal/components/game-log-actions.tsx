@@ -37,7 +37,7 @@ import {
 import { useRouter } from "next/navigation";
 import { api, settle } from "@/shared/api/api-client";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { compareEntriesWithinDay } from "@/features/journal/journal-entry";
 import { defaultJourneyId } from "@/features/journal/default-journey";
 import { journeyStartFinish } from "@/features/journal/journey-dates";
@@ -45,9 +45,10 @@ import { firstSessionDay } from "@/features/journal/session-dates";
 import {
   beforeReleaseDay,
   notOutYet,
-  notOutYetMessage,
+  notOutYetNotice,
   sessionFailureMessage,
 } from "@/features/journal/session-release";
+import { Tooltip } from "@/components/ui/tooltip";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import {
   ConfirmDialog,
@@ -162,7 +163,7 @@ export function GameLogActions({
   const firstDay = firstSessionDay(game.releaseTimestamp);
   const upcoming =
     game.releaseTimestamp !== null && notOutYet(game.releaseTimestamp)
-      ? notOutYetMessage(lang, game.releaseTimestamp)
+      ? notOutYetNotice(lang, game.releaseTimestamp)
       : null;
   const [sessions, setSessions] = useState(journeys);
   const [journeyList, setJourneyList] = useState(journeyOptions);
@@ -676,10 +677,7 @@ export function GameLogActions({
             one press and is filled in while it runs. A game not out yet has
             nothing to begin, so its cell says when it will. */}
         {upcoming ? (
-          <p className="flex min-h-10 min-w-0 items-center gap-2 text-11 leading-snug text-pretty text-dim">
-            <CalendarClock size={14} className="shrink-0" aria-hidden />
-            {upcoming}
-          </p>
+          <NotOutYetControl {...upcoming} />
         ) : (
           <StartPlaySession
             game={game}
@@ -1279,13 +1277,14 @@ export function GameLogActions({
                             </strong>
                           </div>
                           <p>
-                            {upcoming ??
-                              tri(
-                                lang,
-                                "Toque em um dia para registrar o que aconteceu.",
-                                "Choose a day to record what happened.",
-                                "Elige un día para registrar lo que pasó.",
-                              )}
+                            {upcoming
+                              ? `${upcoming.label}. ${upcoming.note}`
+                              : tri(
+                                  lang,
+                                  "Toque em um dia para registrar o que aconteceu.",
+                                  "Choose a day to record what happened.",
+                                  "Elige un día para registrar lo que pasó.",
+                                )}
                           </p>
                         </header>
                         <dl>
@@ -1506,5 +1505,38 @@ export function GameLogActions({
         </Dialog.Portal>
       </Dialog.Root>
     </>
+  );
+}
+
+/**
+ * Where "Jogando agora" sits, for a game not out yet: a control in the row's
+ * frame that cannot be pressed, named for the release, with the reason as
+ * its description and its tooltip (`notOutYetNotice`). `aria-disabled`
+ * rather than `disabled`, so it can still be focused and pointed at to say
+ * why. The row's frame and its hover come from an unlayered sheet
+ * (`.game-log-actions button` in reviews/styles/detail.css), whose hover
+ * leaves out an `aria-disabled` control. Only the icon is dimmed: the label
+ * is the one place in the row that says when the game comes out, so it
+ * keeps the row's own text colour and contrast.
+ */
+function NotOutYetControl({ label, note }: { label: string; note: string }) {
+  const noteId = useId();
+  return (
+    <Tooltip label={note}>
+      <button
+        type="button"
+        aria-disabled="true"
+        aria-describedby={noteId}
+        className="cursor-not-allowed text-left leading-snug [&>svg]:opacity-55"
+      >
+        <CalendarClock size={15} aria-hidden />
+        {label}
+        {/* Hidden, so it is not read as part of the name, but still the
+            description it is referenced as. */}
+        <span id={noteId} hidden>
+          {note}
+        </span>
+      </button>
+    </Tooltip>
   );
 }

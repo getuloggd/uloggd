@@ -479,18 +479,25 @@
   list-style: none;
 }
 .play-timeline li {
+  position: relative;
   display: grid;
   grid-template-columns: 22px 52px minmax(0, 1fr);
   align-items: start;
   gap: 12px;
   padding: 9px 0;
 }
-/* The rail: drawn on the mark column so it stops at the last row. */
-.play-timeline li:not(:last-child) .play-timeline-mark::after {
+/* The rail: drawn on the row, from under its mark (the row's 9px padding
+   and the 22px mark) to the next row's mark (the list's 2px gap and that
+   row's 9px padding), down the middle of the mark column, so it joins the
+   two whatever the row holds. Drawn on the mark it had the mark's length
+   plus 16px, which met the next mark after a line of text and stopped
+   about 50px short of it under a shot (2026-10-22). Not after the last
+   row. */
+.play-timeline li:not(:last-child)::after {
   position: absolute;
-  top: 22px;
-  bottom: -16px;
-  left: 50%;
+  top: 31px;
+  bottom: -11px;
+  left: 11px;
   width: 1px;
   background: var(--shell-line-strong);
   content: "";
