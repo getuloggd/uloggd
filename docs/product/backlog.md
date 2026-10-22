@@ -100,6 +100,59 @@ be linked to: a folder in the address bar is `?folder=7RZ4UZS94g`, not a
 uuid. A list's own page says which folder it is in, to its owner, with a way
 back to the rest of that folder.
 
+## 9. One editor for everything people write (open: next)
+
+The owner's decision of 2026-10-21. Writing on uloggd uses CodeMirror (a
+Markdown source editor) in a few places and a plain field everywhere else,
+rendered with `react-markdown`. Discord and Steam show what a person types as
+it will look, and a Markdown source editor in every field would be ugly. The
+whole stack moves to TipTap (tiptap.dev, ueberdosis/tiptap), with emoji-mart
+for emoji. The `tiptap` skill is installed for the work.
+
+Two kinds of writing surface:
+
+- **The full editor**, for long pieces: the profile's showcase (vitrine) and
+  reviews. Our own TipTap editor with the toolbar these have today (headings,
+  bold, italic, strike, link, quote, code, lists, mentions, spoilers, images
+  and, for the showcase, its many blocks of its own) and a preview, side by
+  side as well, because these are long and complex. The showcase keeps every
+  custom tag and block it has, which reviews do not; reviews keep exactly
+  their current set (heading, bold, italic, strike, link, quote, code, lists,
+  mention, spoiler, image, spoiler image).
+- **The compact field**, everywhere else: comments, bio, the thought,
+  shot and clip descriptions, and the like. A plain-looking input (like the
+  settings' bio field today) that shows its formatting as it is typed, the
+  way Discord's message box does (`**bold**` reads bold, `` `code` `` reads
+  as code, a fenced block is highlighted), limited to what Discord's chat
+  allows, so a comment never turns into a page: **bold, italic, inline code
+  and code blocks (with syntax highlighting), lists, emoji**. No headings,
+  no images, no quotes beyond that set. The thought and the bio are the
+  tightest (bold, italic, emoji).
+
+Everywhere:
+
+- **Emoji**: a button beside every field opens emoji-mart in a popover,
+  following the site's light and dark theme and its three languages, drawing
+  Twemoji (the set the site renders already, `@twemoji/api`). Custom emoji
+  like Discord's come later; the picker and the stored form must leave room
+  for them.
+- **Mentions**: `@user` with a suggestion list, in every field on the site,
+  through TipTap's mention extension, stored so the mention survives a
+  username change.
+- **Our custom tags** (spoilers, game cards, the showcase's blocks) become
+  TipTap nodes or marks, and what is already stored keeps rendering: the
+  saved form stays Markdown with our tags (TipTap's Markdown extension), or
+  a migration converts it; that is the first decision of the work.
+- **Markdown shortcuts** keep working while typing (`**`, `*`, `` ` ``,
+  `- `, ` ``` `).
+
+Docs to read before starting: tiptap.dev/docs, and the examples for
+formatting, mentions, syntax highlighting and Markdown shortcuts
+(tiptap.dev/docs/examples/basics/formatting,
+/examples/advanced/mentions, /examples/advanced/syntax-highlighting,
+/examples/basics/markdown-shortcuts); emoji-mart
+(github.com/missive/emoji-mart, its theme, locale and set options).
+
 ## What is finished, and what that means
 
 "Finished" here means a person can use it: the model, the API, the interface
