@@ -1306,9 +1306,9 @@ export const RESOURCES: Resource[] = [
         scope: "reviews.read",
         bucket: "read",
         summary: [
-          "Uma avaliação visível, autor e contexto de interação. Aceita UUID ou id público, sem exigir sessão.",
-          "A visible review, its author and interaction context. Accepts UUID or public id without requiring a session.",
-          "Una reseña visible, autor y contexto de interacción. Acepta UUID o id público sin exigir sesión.",
+          "Uma avaliação visível, autor e contexto de interação. Aceita UUID ou id público, sem exigir sessão. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "A visible review, its author and interaction context. Accepts UUID or public id without requiring a session. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Una reseña visible, autor y contexto de interacción. Acepta UUID o id público sin exigir sesión. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
@@ -1741,9 +1741,9 @@ export const RESOURCES: Resource[] = [
         scope: "journal.read",
         bucket: "read",
         summary: [
-          "Um registro visível, autor, galeria e contexto de interação, e events, o que aconteceu durante a sessão, em ordem. Um evento SHOT traz screenshot_public_id, image_url e screenshot_kind (shot ou clip, null quando quem lê não pode ver o item); num clip, image_url é o pôster, e vêm também video_url e duration_ms.",
-          "A visible entry, author, gallery and interaction context, and events, what happened during the session, in order. A SHOT event carries screenshot_public_id, image_url and screenshot_kind (shot or clip, null when the reader may not see the item); on a clip, image_url is the poster, and video_url and duration_ms come too.",
-          "Una entrada visible, autor, galería y contexto de interacción, y events, lo que pasó durante la sesión, en orden. Un evento SHOT trae screenshot_public_id, image_url y screenshot_kind (shot o clip, null cuando quien lee no puede ver el elemento); en un clip, image_url es el póster, y vienen también video_url y duration_ms.",
+          "Um registro visível, autor, galeria e contexto de interação, e events, o que aconteceu durante a sessão, em ordem. Um evento SHOT traz screenshot_public_id, image_url e screenshot_kind (shot ou clip, null quando quem lê não pode ver o item); num clip, image_url é o pôster, e vêm também video_url e duration_ms. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "A visible entry, author, gallery and interaction context, and events, what happened during the session, in order. A SHOT event carries screenshot_public_id, image_url and screenshot_kind (shot or clip, null when the reader may not see the item); on a clip, image_url is the poster, and video_url and duration_ms come too. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Una entrada visible, autor, galería y contexto de interacción, y events, lo que pasó durante la sesión, en orden. Un evento SHOT trae screenshot_public_id, image_url y screenshot_kind (shot o clip, null cuando quien lee no puede ver el elemento); en un clip, image_url es el póster, y vienen también video_url y duration_ms. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
@@ -1752,9 +1752,9 @@ export const RESOURCES: Resource[] = [
         scope: "journal.read",
         bucket: "read",
         summary: [
-          "Metadados públicos de uma jornada e quantidade de sessões públicas, e shots: os primeiros 24 shots e clips que a jornada reivindica por um evento SHOT numa das suas sessões, na ordem em que foram tirados e cada um uma vez só, mesmo reivindicado mais de uma vez, com at (a primeira reivindicação), kind (shot ou clip) e, num clip, o pôster em image_url e o vídeo (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes); e moment_count, quantos ela reivindica ao todo entre os que quem lê pode ver.",
-          "Public journey metadata and public session count, and shots: the first 24 shots and clips the journey claims through a SHOT event on one of its sessions, in the order they were taken and each once, however often it was claimed, with at (its first claim), kind (shot or clip) and, on a clip, the poster in image_url and the video (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes); and moment_count, how many it claims in all among those the reader may see.",
-          "Metadatos públicos de un recorrido y cantidad de sesiones públicas, y shots: los primeros 24 shots y clips que el recorrido reclama por un evento SHOT en una de sus sesiones, en el orden en que se tomaron y cada uno una sola vez, aunque se haya reclamado más de una, con at (su primera reclamación), kind (shot o clip) y, en un clip, el póster en image_url y el video (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes); y moment_count, cuántos reclama en total entre los que quien lee puede ver.",
+          "Metadados públicos de uma jornada e quantidade de sessões públicas, e shots: os primeiros 24 shots e clips que a jornada reivindica por um evento SHOT numa das suas sessões, na ordem em que foram tirados e cada um uma vez só, mesmo reivindicado mais de uma vez, com at (a primeira reivindicação), kind (shot ou clip) e, num clip, o pôster em image_url e o vídeo (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes); e moment_count, quantos ela reivindica ao todo entre os que quem lê pode ver. standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "Public journey metadata and public session count, and shots: the first 24 shots and clips the journey claims through a SHOT event on one of its sessions, in the order they were taken and each once, however often it was claimed, with at (its first claim), kind (shot or clip) and, on a clip, the poster in image_url and the video (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes); and moment_count, how many it claims in all among those the reader may see. standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Metadatos públicos de un recorrido y cantidad de sesiones públicas, y shots: los primeros 24 shots y clips que el recorrido reclama por un evento SHOT en una de sus sesiones, en el orden en que se tomaron y cada uno una sola vez, aunque se haya reclamado más de una, con at (su primera reclamación), kind (shot o clip) y, en un clip, el póster en image_url y el video (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes); y moment_count, cuántos reclama en total entre los que quien lee puede ver. standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
@@ -2215,9 +2215,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.read",
         bucket: "read",
         summary: [
-          "Uma lista com seus itens. Aceita o id ou o id público, e traz `owned`, para o cliente saber se pode escrever antes de tentar.",
-          "One list with its items. Accepts the id or the public id, and carries `owned` so a client knows whether it may write.",
-          "Una lista con sus elementos. Acepta el id o el id público, y trae `owned` para que el cliente sepa si puede escribir.",
+          "Uma lista com seus itens. Aceita o id ou o id público, e traz `owned`, para o cliente saber se pode escrever antes de tentar. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "One list with its items. Accepts the id or the public id, and carries `owned` so a client knows whether it may write. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Una lista con sus elementos. Acepta el id o el id público, y trae `owned` para que el cliente sepa si puede escribir. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
@@ -2409,9 +2409,9 @@ export const RESOURCES: Resource[] = [
         scope: "screenshots.read",
         bucket: "read",
         summary: [
-          "Um shot ou clip visível e seu autor. Os removidos não aparecem. kind diz qual é: shot ou clip. Traz a miniatura como a listagem do dono: thumbnail_url, thumbnail_width e thumbnail_height, ou null. Um clip traz também video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes, e o seu image_url é o pôster.",
-          "A visible shot or clip and its author. Removed ones do not appear. kind says which: shot or clip. It carries the thumbnail as the owner's listing does: thumbnail_url, thumbnail_width and thumbnail_height, or null. A clip also carries video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes, and its image_url is the poster.",
-          "Un shot o clip visible y su autor. Los eliminados no aparecen. kind dice cuál es: shot o clip. Trae la miniatura como el listado del dueño: thumbnail_url, thumbnail_width y thumbnail_height, o null. Un clip trae también video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes, y su image_url es el póster.",
+          "Um shot ou clip visível e seu autor. Os removidos não aparecem. kind diz qual é: shot ou clip. Traz a miniatura como a listagem do dono: thumbnail_url, thumbnail_width e thumbnail_height, ou null. Um clip traz também video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes, e o seu image_url é o pôster. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "A visible shot or clip and its author. Removed ones do not appear. kind says which: shot or clip. It carries the thumbnail as the owner's listing does: thumbnail_url, thumbnail_width and thumbnail_height, or null. A clip also carries video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes, and its image_url is the poster. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Un shot o clip visible y su autor. Los eliminados no aparecen. kind dice cuál es: shot o clip. Trae la miniatura como el listado del dueño: thumbnail_url, thumbnail_width y thumbnail_height, o null. Un clip trae también video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes, y su image_url es el póster. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
