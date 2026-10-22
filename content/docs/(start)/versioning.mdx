@@ -52,6 +52,29 @@ as outras seções no lugar, e isso não conta como parte perdida
 (`draft_incomplete` continua `false`). O fundo de uma seção e o do `style` de
 um bloco continuam como eram.
 
+## Descontinuados
+
+Um campo descontinuado continua na resposta, com o mesmo significado, até a
+v2. Ele não ganha nada novo, e nada novo deve depender dele.
+
+### Os níveis
+
+Desde 21 de outubro de 2026 o uloggd não mostra mais níveis nem XP em lugar
+nenhum. A atividade continua somando pontos por trás, e cada marca alcançada
+ainda sorteia um mineral no mesmo ritmo, mas esse placar só existe para os
+minerais. Os campos de nível continuam respondendo, descontinuados:
+
+- `standing` em `GET /api/v1/awards/{id}`,
+  `GET /api/v1/journal/journeys/{id}` e
+  `GET /api/v1/profiles/{username}/minerals`, e `context.standing` em
+  `GET /api/v1/reviews/{id}`, `GET /api/v1/journal/entries/{id}`,
+  `GET /api/v1/lists/{id}` e `GET /api/v1/screenshots/{id}`;
+- `levels` em `GET /api/v1/search/people` e `GET /api/v1/discovery/people`;
+- `level` em cada grant de `GET /api/v1/minerals` e
+  `GET /api/v1/profiles/{username}/minerals` e nas linhas de
+  `POST /api/v1/minerals`, onde ele continua sendo a chave de cada sorteio;
+- a rota `GET /api/v1/profiles/levels`.
+
 ## O que não é contrato
 
 - O `message` de um erro. Compare pelo `code`.

@@ -5,12 +5,12 @@ description: The little that is read about somebody else.
 full: true
 ---
 
-Connections, standing and verification. Nothing here says more than
+Connections, minerals and verification. Nothing here says more than
 the profile page already shows to anyone who opens it.
 
 <Resource slug="people" />
 
-Profile, summary, layout, library, year, minerals, connections and levels can be read
+Profile, summary, layout, library, year, minerals and connections can be read
 without a session. Database policies determine which rows are visible. A key
 still needs the listed scope, and an invalid key returns 401 even on a public
 read. Profile lookup accepts a current username or an alias from the last
@@ -18,3 +18,9 @@ read. Profile lookup accepts a current username or an alias from the last
 
 People search leaves suspended accounts out for everyone but staff and the
 account itself, the same rule that hides what they posted.
+
+Levels are deprecated. uloggd stopped showing them on 21 October 2026:
+activity still adds points behind the scenes, but they only serve to draw
+minerals. `standing`, `levels`, each grant's `level` and
+`GET /api/v1/profiles/levels` keep answering, without a session too, only for
+compatibility, and will be removed in v2. Nothing new should depend on them.
