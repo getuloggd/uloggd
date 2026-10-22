@@ -1,14 +1,12 @@
 "use client";
 
-import { tabBarClass, tabClass } from "@/components/ui/tabs";
-
 import { Checkbox } from "@/components/ui/checkbox";
 import { statusPillClass } from "@/components/ui/status-pill";
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
-import { Fingerprint, LoaderCircle, MailCheck } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fingerprint, LoaderCircle, Mail, MailCheck } from "lucide-react";
 import { IconTile } from "@/components/shared/page-sections";
 import { cn } from "@/shared/utils/utils";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
@@ -35,6 +33,8 @@ import {
   authLeadClass,
   authSubmitClass,
   authSuccessClass,
+  authSwitchActionClass,
+  authSwitchClass,
   authTitleClass,
 } from "./auth-ui";
 import { tri, uiText } from "@/shared/i18n/ui-text";
@@ -103,11 +103,36 @@ export function LoginPanel({
     if (failure === DEVICE_ACCOUNTS_FULL.toLowerCase()) return switchText.full;
     return failure ? d.auth.callbackError : null;
   });
-  const [message, setMessage] = useState<string | null>(null);
+  // A new password set a moment ago lands here (`reset-password-panel.tsx`):
+  // the form says it worked, rather than looking as if nothing happened.
+  const [message, setMessage] = useState<string | null>(() =>
+    searchParams.get("reset") === "success"
+      ? tri(
+          lang,
+          "Senha atualizada. Entre com a nova senha.",
+          "Password updated. Sign in with your new password.",
+          "Contraseña actualizada. Entra con la nueva contraseña.",
+        )
+      : null,
+  );
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [email, setEmail] = useState("");
-  const [cooldown, setCooldown] = useState(false);
+  // Seconds until the confirmation can be sent again, counted down on the
+  // button rather than shown as a fixed "60s".
+  const [cooldownLeft, setCooldownLeft] = useState(0);
+  const cooldown = cooldownLeft > 0;
+  useEffect(() => {
+    if (cooldownLeft <= 0) return;
+    const tick = window.setTimeout(
+      () => setCooldownLeft((left) => left - 1),
+      1000,
+    );
+    return () => window.clearTimeout(tick);
+  }, [cooldownLeft]);
+  // Sent again at least once. The countdown is not read aloud (a screen
+  // reader would hear a minute of it); the moment it runs out is, once.
+  const [resent, setResent] = useState(false);
   const turnstile = useRef<TurnstileInstance>(null);
   const copy = {
     signin: tri(lang, "Entrar", "Sign in", "Entrar"),
@@ -118,17 +143,30 @@ export function LoginPanel({
       "Forgot password",
       "Olvidé mi contraseña",
     ),
-    signinDescription: tri(
+    // The other way in, under the title: a sentence and its action.
+    noAccount: tri(
       lang,
-      "Acesse sua biblioteca e continue de onde parou.",
-      "Access your library and continue where you left off.",
-      "Accede a tu biblioteca y continúa donde lo dejaste.",
+      "Ainda não tem uma conta?",
+      "Don't have an account yet?",
+      "¿Aún no tienes cuenta?",
     ),
-    signupDescription: tri(
+    haveAccount: tri(
       lang,
-      "Crie sua conta e comece a organizar seus jogos.",
-      "Create your account and start organizing your games.",
-      "Crea tu cuenta y empieza a organizar tus juegos.",
+      "Já tem uma conta?",
+      "Already have an account?",
+      "¿Ya tienes cuenta?",
+    ),
+    remembered: tri(
+      lang,
+      "Lembrou a senha?",
+      "Remembered your password?",
+      "¿Recordaste tu contraseña?",
+    ),
+    confirmed: tri(
+      lang,
+      "Já confirmou?",
+      "Already confirmed?",
+      "¿Ya la confirmaste?",
     ),
     forgotDescription: tri(
       lang,
@@ -142,12 +180,6 @@ export function LoginPanel({
       "Esqueceu a senha?",
       "Forgot your password?",
       "¿Olvidaste tu contraseña?",
-    ),
-    continueWithEmail: tri(
-      lang,
-      "ou continue com e-mail",
-      "or continue with email",
-      "o continúa con correo",
     ),
     email: tri(lang, "E-mail", "Email", "Correo electrónico"),
     password: t.password,
@@ -307,6 +339,20 @@ export function LoginPanel({
       "Resend confirmation",
       "Reenviar confirmación",
     ),
+    resendIn: (clock: string) =>
+      tri(
+        lang,
+        `Reenviar em ${clock}`,
+        `Resend in ${clock}`,
+        `Reenviar en ${clock}`,
+      ),
+    resendReady: tri(
+      lang,
+      "Você já pode reenviar a confirmação.",
+      "You can resend the confirmation now.",
+      "Ya puedes reenviar la confirmación.",
+    ),
+    sentTo: tri(lang, "Enviado para", "Sent to", "Enviado a"),
     resent: tri(
       lang,
       "Se aplicável, uma nova confirmação foi enviada.",
@@ -335,6 +381,7 @@ export function LoginPanel({
     setMode(next);
     setError(null);
     setMessage(null);
+    setResent(false);
     setFieldErrors({});
     resetCaptcha();
   }
@@ -576,8 +623,8 @@ export function LoginPanel({
         return;
       }
       setMessage(copy.resent);
-      setCooldown(true);
-      window.setTimeout(() => setCooldown(false), 60_000);
+      setCooldownLeft(60);
+      setResent(true);
     } catch {
       setMessage(copy.resent);
     } finally {
@@ -586,73 +633,90 @@ export function LoginPanel({
     }
   }
 
+  const clock = `${Math.floor(cooldownLeft / 60)}:${String(cooldownLeft % 60).padStart(2, "0")}`;
+
   if (mode === "check-email")
     return (
-      <section
-        className="flex w-full flex-col items-center gap-5 rounded-16 border border-line bg-panel p-6 text-center sm:p-8"
-        aria-live="polite"
-      >
+      <section className={authCardClass} aria-labelledby="login-title">
         <IconTile icon={MailCheck} size="lg" />
-        <div className="flex flex-col gap-2">
-          <h1 className={authTitleClass}>{copy.checkTitle}</h1>
+        <header className={authHeaderClass}>
+          <h1 id="login-title" className={authTitleClass}>
+            {copy.checkTitle}
+          </h1>
           <p className={authLeadClass}>{copy.checkBody}</p>
-        </div>
-        <div className="w-full">
+          {email && (
+            <p className={addressClass}>
+              <Mail size={13} aria-hidden />
+              <span className="sr-only">{copy.sentTo} </span>
+              <span className="min-w-0 truncate">{email}</span>
+            </p>
+          )}
+        </header>
+        <div className="flex flex-col gap-4">
           <AuthTurnstile
             ref={turnstile}
             language={lang}
             onToken={setCaptchaToken}
           />
+          <button
+            type="button"
+            className={cn(authSubmitClass, "tabular-nums")}
+            onClick={resend}
+            disabled={pending !== null || cooldown}
+            data-ui
+          >
+            {pending === "resend" && (
+              <LoaderCircle className="spin" size={18} />
+            )}
+            {cooldown ? copy.resendIn(clock) : copy.resend}
+          </button>
+          {/* Always in the page, so its line is heard as it appears. */}
+          <span className="sr-only" role="status">
+            {resent && !cooldown ? copy.resendReady : ""}
+          </span>
+          {error && (
+            <div className={authErrorClass} role="alert">
+              {error}
+            </div>
+          )}
+          {message && (
+            <div className={authSuccessClass} role="status">
+              {message}
+            </div>
+          )}
         </div>
-        <button
-          type="button"
-          className={authSubmitClass}
-          onClick={resend}
-          disabled={pending !== null || cooldown}
-          data-ui
-        >
-          {pending === "resend" && <LoaderCircle className="spin" size={18} />}
-          {cooldown ? "60s" : copy.resend}
-        </button>
-        {message && (
-          <div className={authSuccessClass} role="status">
-            {message}
-          </div>
-        )}
-        <button
-          type="button"
-          className={authInlineLinkClass}
-          onClick={() => changeMode("signin")}
-          data-ui
-        >
-          {copy.signin}
-        </button>
+        <p className={authSwitchClass}>
+          {copy.confirmed}{" "}
+          <button
+            type="button"
+            className={authSwitchActionClass}
+            onClick={() => changeMode("signin")}
+            data-ui
+          >
+            {copy.signin}
+          </button>
+        </p>
       </section>
     );
 
   const showProviders = mode === "signin" || mode === "signup";
+  // Under the title, the other way in: creating an account from signing in,
+  // and signing in from creating one or from a forgotten password.
+  const [switchPrompt, switchTo] =
+    mode === "signin"
+      ? ([copy.noAccount, "signup"] as const)
+      : mode === "signup"
+        ? ([copy.haveAccount, "signin"] as const)
+        : ([copy.remembered, "signin"] as const);
+  const lead =
+    mode === "forgot"
+      ? copy.forgotDescription
+      : mode === "signin" && addAccount
+        ? switchText.addAccountDescription
+        : null;
 
   return (
     <section className={authCardClass} aria-labelledby="login-title">
-      <div className={tabBarClass()} role="tablist" aria-label={d.auth.title}>
-        {(["signin", "signup"] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            aria-selected={mode === tab}
-            className={tabClass({ fill: true })}
-            data-ui
-            tabIndex={
-              mode === tab || (mode === "forgot" && tab === "signin") ? 0 : -1
-            }
-            onClick={() => changeMode(tab)}
-          >
-            {tab === "signin" ? copy.signin : copy.signup}
-          </button>
-        ))}
-      </div>
-
       <header className={authHeaderClass}>
         <h1 id="login-title" className={authTitleClass}>
           {mode === "signin"
@@ -663,14 +727,17 @@ export function LoginPanel({
               ? copy.signup
               : copy.forgot}
         </h1>
-        <p className={authLeadClass}>
-          {mode === "signin"
-            ? addAccount
-              ? switchText.addAccountDescription
-              : copy.signinDescription
-            : mode === "signup"
-              ? copy.signupDescription
-              : copy.forgotDescription}
+        {lead && <p className={authLeadClass}>{lead}</p>}
+        <p className={authSwitchClass}>
+          {switchPrompt}{" "}
+          <button
+            type="button"
+            className={authSwitchActionClass}
+            onClick={() => changeMode(switchTo)}
+            data-ui
+          >
+            {switchTo === "signup" ? copy.signup : copy.signin}
+          </button>
         </p>
       </header>
 
@@ -678,65 +745,6 @@ export function LoginPanel({
         <div className="flex flex-col gap-4">
           {savedAccounts}
           <Divider>{switchText.orAnotherAccount}</Divider>
-        </div>
-      )}
-
-      {showProviders && (
-        <div className="flex flex-col gap-4">
-          <div
-            className="grid grid-cols-3 gap-2"
-            role="group"
-            aria-label={copy.continueWith}
-          >
-            {providers.map(([provider, label, Icon]) => (
-              <button
-                type="button"
-                key={provider}
-                data-provider={provider}
-                onClick={() => signInWithOAuth(provider, label)}
-                disabled={pending !== null}
-                data-last-used={lastMethod === provider ? "true" : undefined}
-                className={cn(
-                  "relative flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-10 border border-line bg-raised px-2 py-2.5 text-12 font-semibold text-fg transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-row sm:gap-2",
-                  lastMethod === provider && "border-brand/45",
-                )}
-                data-ui
-                // Part of the name, not decoration: a badge only somebody
-                // looking at the screen can see would leave the person using a
-                // reader with the same identical buttons.
-                aria-label={
-                  lastMethod === provider
-                    ? `${copy.continueWith} ${label} (${lastUsedLabel})`
-                    : `${copy.continueWith} ${label}`
-                }
-              >
-                {pending === provider ? (
-                  <LoaderCircle className="spin" size={20} />
-                ) : (
-                  <Icon
-                    className={cn("flex-none", providerMarkClass[provider])}
-                  />
-                )}
-                <span>{label}</span>
-                {lastMethod === provider && (
-                  <em
-                    className={cn(lastUsedClass, "absolute -top-2.5 right-2")}
-                  >
-                    {lastUsedLabel}
-                  </em>
-                )}
-              </button>
-            ))}
-          </div>
-          <Divider>
-            {copy.continueWithEmail}
-            {/* On the divider rather than on the submit button: the form below
-                is where an email sign-in happens, and the button says "sign
-                in", not which method it is. */}
-            {lastMethod === "email" && mode === "signin" && (
-              <em className={lastUsedClass}>{lastUsedLabel}</em>
-            )}
-          </Divider>
         </div>
       )}
 
@@ -754,7 +762,14 @@ export function LoginPanel({
 
       <form className={authFormClass} onSubmit={submit} noValidate>
         <label className={authLabelClass}>
-          {copy.email}
+          {/* The browser's last way in, when it was this form: part of the
+              field's name, as it is of a provider button's. */}
+          <span className="flex min-h-4.5 flex-wrap items-center gap-2">
+            {copy.email}
+            {lastMethod === "email" && mode === "signin" && (
+              <em className={lastUsedClass}>{lastUsedLabel}</em>
+            )}
+          </span>
           <input
             className={authFieldClass}
             name="email"
@@ -912,40 +927,90 @@ export function LoginPanel({
         </button>
       </form>
 
-      {mode === "signin" && (
+      {showProviders && (
         <div className="flex flex-col gap-4">
           <Divider>{d.auth.otherMethods}</Divider>
-          <button
-            type="button"
-            className="flex w-full cursor-pointer items-center gap-3.5 rounded-12 border border-line bg-raised p-3 text-left transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-brand/45 hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-            onClick={signInWithPasskey}
-            disabled={pending !== null}
-            data-last-used={lastMethod === "passkey" ? "true" : undefined}
-            data-ui
+          {/* Icon over name in a narrow column (a 320px phone, the largest
+              reading size), side by side once all three fit: 19rem, which
+              moves with the reading size as the names do. */}
+          <div
+            className="@container grid grid-cols-3 gap-2"
+            role="group"
+            aria-label={copy.continueWith}
           >
-            <span className="grid size-11 flex-none place-items-center rounded-10 border border-brand/25 bg-brand-wash text-brand-bright">
-              {pending === "passkey" ? (
-                <LoaderCircle className="spin" size={21} />
-              ) : (
-                <Fingerprint size={22} />
-              )}
-            </span>
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <strong className="flex flex-wrap items-center gap-2 text-14 font-semibold text-fg">
-                {d.auth.passkeyLabel}
-                {lastMethod === "passkey" && (
-                  <em className={lastUsedClass}>{lastUsedLabel}</em>
+            {providers.map(([provider, label, Icon]) => (
+              <button
+                type="button"
+                key={provider}
+                data-provider={provider}
+                onClick={() => signInWithOAuth(provider, label)}
+                disabled={pending !== null}
+                data-last-used={lastMethod === provider ? "true" : undefined}
+                className={cn(
+                  "relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-10 border border-line bg-raised px-2 py-2.5 text-12 font-semibold text-fg transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-line-strong hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 @min-[19rem]:min-h-11 @min-[19rem]:flex-row @min-[19rem]:gap-2 @min-[19rem]:py-2",
+                  lastMethod === provider && "border-brand/45",
                 )}
-              </strong>
-              <small className="text-12 leading-snug text-dim">
-                {d.auth.passkeyHint}
-              </small>
-            </span>
-          </button>
+                data-ui
+                // Part of the name, not decoration: a badge only somebody
+                // looking at the screen can see would leave the person using a
+                // reader with the same identical buttons.
+                aria-label={
+                  lastMethod === provider
+                    ? `${copy.continueWith} ${label} (${lastUsedLabel})`
+                    : `${copy.continueWith} ${label}`
+                }
+              >
+                {pending === provider ? (
+                  <LoaderCircle className="spin" size={20} />
+                ) : (
+                  <Icon
+                    className={cn("flex-none", providerMarkClass[provider])}
+                  />
+                )}
+                <span>{label}</span>
+                {lastMethod === provider && (
+                  <em
+                    className={cn(lastUsedClass, "absolute -top-2.5 right-2")}
+                  >
+                    {lastUsedLabel}
+                  </em>
+                )}
+              </button>
+            ))}
+          </div>
+          {mode === "signin" && (
+            <button
+              type="button"
+              className="flex w-full cursor-pointer items-center gap-3.5 rounded-12 border border-line bg-raised p-3 text-left transition-[background-color,border-color,transform] duration-(--motion-quick) hover:border-brand/45 hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={signInWithPasskey}
+              disabled={pending !== null}
+              data-last-used={lastMethod === "passkey" ? "true" : undefined}
+              data-ui
+            >
+              <span className="grid size-11 flex-none place-items-center rounded-10 border border-brand/25 bg-brand-wash text-brand-bright">
+                {pending === "passkey" ? (
+                  <LoaderCircle className="spin" size={21} />
+                ) : (
+                  <Fingerprint size={22} />
+                )}
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <strong className="flex flex-wrap items-center gap-2 text-14 font-semibold text-fg">
+                  {d.auth.passkeyLabel}
+                  {lastMethod === "passkey" && (
+                    <em className={lastUsedClass}>{lastUsedLabel}</em>
+                  )}
+                </strong>
+                <small className="text-12 leading-snug text-dim">
+                  {d.auth.passkeyHint}
+                </small>
+              </span>
+            </button>
+          )}
         </div>
       )}
 
-      <p className="text-center text-12 leading-relaxed text-muted">
+      <p className="m-0 text-center text-12 leading-relaxed text-muted">
         {d.auth.legalPrefix}{" "}
         <Link className={legalLinkClass} href={`/${lang}/legal/terms`} data-ui>
           {d.legal.terms}
@@ -978,3 +1043,7 @@ const legalLinkClass =
 
 /** "usado por último": the same pill Settings shows for the same words. */
 const lastUsedClass = statusPillClass({ tone: "brand" });
+
+/** The address the confirmation went to, in a pill like the code step's. */
+const addressClass =
+  "m-0 inline-flex max-w-full min-w-0 items-center gap-1.5 self-start rounded-full border border-line bg-raised px-3 py-1 text-12 font-semibold text-fg [&>svg]:flex-none [&>svg]:text-muted";

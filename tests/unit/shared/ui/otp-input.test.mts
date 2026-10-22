@@ -17,6 +17,11 @@ import { OtpInput } from "@/components/ui/otp-input.tsx";
 import { MfaChallenge } from "@/features/auth/components/mfa-challenge.tsx";
 import { MfaChallengeSkeleton } from "@/features/auth/components/mfa-challenge-frame.tsx";
 import {
+  accessCardClass,
+  accessColumnClass,
+  accessPageClass,
+} from "@/features/auth/components/auth-ui.ts";
+import {
   formatRecoveryCode,
   isRecoveryCode,
 } from "@/features/auth/recovery-code.ts";
@@ -180,7 +185,7 @@ test("a recovery code is typed as five, a dash, five", () => {
 });
 
 test("the sign-in code step offers to trust the device only where it works", async () => {
-  const page = await read("src/app/[lang]/(platform)/auth/mfa/page.tsx");
+  const page = await read("src/app/[lang]/(access)/auth/mfa/page.tsx");
   // The pending challenge's cookie with no session yet: the only path on
   // which Better Auth reads trustDevice.
   assert.match(
@@ -244,16 +249,17 @@ test("the code fits a 320px phone at the largest reading size", async () => {
     return (Number(found[1]) / 4) * rem;
   };
   const field = await read("src/components/ui/otp-input.tsx");
-  const frame = await read(
-    "src/features/auth/components/mfa-challenge-frame.tsx",
-  );
   const row = /const rowClass =\s*"([^"]+)"/.exec(field)?.[1] ?? "";
   const cell = /const cellClass = cn\(\s*"([^"]+)"/.exec(field)?.[1] ?? "";
-  const page = /const frameClass =\s*"([^"]+)"/.exec(frame)?.[1] ?? "";
-  const card = /export const mfaCardClass =\s*"([^"]+)"/.exec(frame)?.[1] ?? "";
-  // Six cells at their floor and five gaps, inside the page's and the card's
-  // padding and the card's 1px border. min-w-8 and gap-2 crossed the card's
-  // edge on both sides at 124%.
+  // The sign-in pages' frame since 2026-10-21 (`(access)/layout.tsx`): the
+  // page's gutter, the card's rim and the form column's own padding, the
+  // same around every step, the code step's among them.
+  const page = accessPageClass;
+  const card = accessCardClass;
+  const column = accessColumnClass;
+  // Six cells at their floor and five gaps, inside the page's gutter, the
+  // card's rim and 1px border and the column's padding. min-w-8 and gap-2
+  // crossed the card's edge on both sides at 124%.
   const code =
     6 * unit(cell, /(?:^| )min-w-(\d+(?:\.\d+)?)(?: |$)/) +
     5 * unit(row, /(?:^| )gap-(\d+(?:\.\d+)?)(?: |$)/);
@@ -261,7 +267,8 @@ test("the code fits a 320px phone at the largest reading size", async () => {
     320 -
     2 -
     2 * unit(page, /(?:^| )px-(\d+)(?: |$)/) -
-    2 * unit(card, /(?:^| )px-(\d+)(?: |$)/);
+    2 * unit(card, /(?:^| )p-(\d+)(?: |$)/) -
+    2 * unit(column, /(?:^| )px-(\d+)(?: |$)/);
   assert.ok(code <= room, `${code}px of code in ${room}px`);
   // A cell's floor is its digit's type size, so the digit always fits it.
   assert.match(cell, /(?:^| )min-w-6 /);
@@ -354,20 +361,20 @@ test("the method picker stacks rather than spilling a label", async () => {
 test("an error under the code leaves the code where it was", async () => {
   // The card hangs from a fixed offset rather than being centred: centred,
   // the error under the code moved the code up by half the error's height,
-  // and back down when the next digit cleared it.
-  const frame = await read(
-    "src/features/auth/components/mfa-challenge-frame.tsx",
-  );
-  const page = /const frameClass =\s*"([^"]+)"/.exec(frame)?.[1] ?? "";
+  // and back down when the next digit cleared it. The sign-in pages' frame
+  // holds it since 2026-10-21 (`accessPageClass`), and the form's column
+  // starts at its top.
+  const page = accessPageClass;
   assert.match(page, /(?:^| )content-start(?: |$)/);
   assert.match(
     page,
-    /(?:^| )pt-\[max\(2rem,calc\(50dvh-32px-17rem\)\)\](?: |$)/,
+    /(?:^| )sm:pt-\[max\(1\.5rem,calc\(50dvh-23rem\)\)\](?: |$)/,
   );
-  assert.doesNotMatch(
-    page,
-    /(?:^| )(?:place-items-center|items-center|content-center)(?: |$)/,
-  );
+  for (const frame of [page, accessCardClass, accessColumnClass])
+    assert.doesNotMatch(
+      frame,
+      /(?:^| )(?:place-items-center|items-center|content-center|align-middle)(?: |$)/,
+    );
   // The error is drawn under the code, in the code's own column.
   const form = await read("src/features/auth/components/mfa-challenge.tsx");
   assert.match(

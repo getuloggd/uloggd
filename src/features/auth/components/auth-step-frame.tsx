@@ -6,9 +6,11 @@ import { authCardClass, authFrameClass } from "./auth-ui";
 
 /**
  * A step of signing up or in that stands alone (choosing a username, the
- * birth date, a new password): its page, the line of steps, and the card
+ * birth date, a new password): its page, the line of steps, and the form
  * the route waits with. A plain module, shared by the pages, their client
- * forms and the routes' `loading.tsx`, so the card waits where it lands.
+ * forms and the routes' `loading.tsx`, so the form waits where it lands.
+ * The card and its picture around them are the sign-in pages' layout's
+ * (`(access)/layout.tsx`).
  */
 
 export function AuthStepFrame({ children }: { children: ReactNode }) {
@@ -57,7 +59,7 @@ export function OnboardingSteps({
 }
 
 /**
- * One line of the card's title (30px, 1.08) and of its help (14px,
+ * One line of the step's title (30px, 1.08) and of its help (14px,
  * relaxed), as tall as the text they stand for.
  */
 const titleLine = "flex h-[1.08em] items-center text-30";
@@ -65,13 +67,13 @@ const leadLine = "flex h-[1.625em] items-center text-14";
 
 /**
  * Where the Portuguese text of each step takes one line fewer, measured with
- * Inter at the width of the card's inside (a container query, so a larger
+ * Inter at the width of the form's column (a container query, so a larger
  * reading size moves them with the text): the username's title ("Escolha
- * seu nome de usuário") fits one line from 24.75rem, wider than the card
- * ever is, so it takes two everywhere, and its help two from 20rem (three on
- * a 375px phone, two from a 390px one); the new password's title one line
- * from 17.125rem and its help one from 21.875rem. On a 320px phone the
- * first three wrap; the last wraps on every phone.
+ * seu nome de usuário") fits one line from 24.75rem, which only the column
+ * beside the picture reaches (from 1024px), and its help two from 20rem
+ * (three on a 375px phone, two from a 390px one); the new password's title
+ * one line from 17.125rem and its help one from 21.875rem. On a 320px
+ * phone the first three wrap; the last wraps on every phone.
  */
 const lines: Record<
   "username" | "password",
@@ -88,7 +90,7 @@ const lines: Record<
 };
 
 /** A label (12px) over a 44px field, as `authLabelClass` spaces them. */
-function FieldSkeleton({ labelWidth }: { labelWidth: string }) {
+export function FieldSkeleton({ labelWidth }: { labelWidth: string }) {
   return (
     <span className="flex flex-col gap-2">
       <span className="flex h-[1.5em] items-center text-12">
@@ -100,9 +102,9 @@ function FieldSkeleton({ labelWidth }: { labelWidth: string }) {
 }
 
 /**
- * The card before its form arrives. Hidden rather than named, like the
- * site's other route skeletons, and a div rather than a second `main` beside
- * the page Next streams in.
+ * The step before its form arrives, in the frame's column. Hidden rather
+ * than named, like the site's other route skeletons, and a div rather than
+ * a second `main` beside the page Next streams in.
  *
  * The onboarding route draws the username step or the birth date step and
  * its wait state cannot tell which, so it draws the username step, the one
@@ -167,3 +169,5 @@ export function AuthStepSkeleton({ step }: { step: "username" | "password" }) {
     </div>
   );
 }
+
+export { titleLine as authTitleLineClass, leadLine as authLeadLineClass };

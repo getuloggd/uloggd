@@ -9,6 +9,9 @@ import { PlaySessionBar } from "@/features/play/components/play-session-bar";
 import { QuickCreateAction } from "@/components/layout/quick-create-action";
 import { HeaderSignIn } from "@/components/layout/header-sign-in";
 import { WalletHeaderLink } from "@/features/wallet/components/wallet-header-link";
+import { WelcomeDialog } from "@/features/auth/components/welcome-dialog";
+import { WelcomeArt } from "@/features/auth/components/access-art-slots";
+import { E2E_ENABLED } from "@/server/testing/e2e";
 import { getAuthUser, getNavigationAccount } from "@/server/auth/session";
 import {
   getDictionary,
@@ -22,7 +25,8 @@ import {
  * bar, around every page of the site. The developer docs and the developer
  * portal sit outside this group and draw their own frame, the way a
  * platform's developer site is a site of its own, and so does Profile
- * Studio ((editor)), which takes the whole window while somebody edits.
+ * Studio ((editor)), which takes the whole window while somebody edits, and
+ * so do the sign-in pages ((access)), which are only their card.
  */
 
 // Auth reads cookies, so it stays behind Suspense to keep the static shell
@@ -148,6 +152,21 @@ export default async function PlatformLayout({
           open while somebody walks around the site, and the clock counting it
           should not restart because they looked at a profile. */}
       <PlaySessionBar lang={lang} signedIn={Boolean(viewer)} />
+      {/* A first visit's welcome, for somebody signed out, once per
+          browser. Here rather than in the root layout so the sign-in pages,
+          outside this shell, never draw it. Its picture streams in on its
+          own; the dialog opens after hydration either way. */}
+      {!viewer && (
+        <WelcomeDialog
+          lang={lang}
+          e2e={E2E_ENABLED}
+          art={
+            <Suspense fallback={null}>
+              <WelcomeArt />
+            </Suspense>
+          }
+        />
+      )}
     </div>
   );
 }

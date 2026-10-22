@@ -58,7 +58,13 @@ test.describe("signing out", () => {
     // Arriving here at all is the regression: signed in, `/login` sends you
     // back to the home page, which is where this used to end up.
     await page.waitForURL(/\/pt-BR\/login$/, { timeout: 60_000 });
-    await expect(page.locator("a[data-account]")).toBeVisible();
+    // The sign-in page draws no header since 2026-10-21, so its "Entrar"
+    // link is not there to tell the state: the form's own title is, which
+    // a signed-in visitor sees only to add an account ("Adicionar uma
+    // conta").
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Entrar" }),
+    ).toBeVisible();
     await expect(page.locator("button[data-account]")).toHaveCount(0);
 
     // Nothing of the account is left: not the session, not the proxy's own

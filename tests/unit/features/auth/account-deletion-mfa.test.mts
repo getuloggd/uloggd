@@ -38,7 +38,7 @@ test("account deletion checks the shared MFA gate before cascading native auth d
   );
   for (const path of [
     "src/proxy.ts",
-    "src/app/[lang]/(platform)/auth/mfa/page.tsx",
+    "src/app/[lang]/(access)/auth/mfa/page.tsx",
   ])
     assert.match(await readFile(path, "utf8"), /mfaChallengeRequired/);
 });

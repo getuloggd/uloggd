@@ -10,6 +10,7 @@ import { eyebrowClass } from "@/components/ui/eyebrow.ts";
 import { fieldClass, fieldLabelClass } from "@/components/ui/field.ts";
 import { statusPillClass } from "@/components/ui/status-pill.ts";
 import {
+  accessCardClass,
   authAffixedFieldClass,
   authCardClass,
   authFieldClass,
@@ -37,13 +38,19 @@ const STEPS = ["username-panel", "birth-date-panel", "reset-password-panel"];
 test("the sign-in strings are the shared primitives", () => {
   assert.equal(authLabelClass, fieldLabelClass);
   // The field at its form size; the weight goes back to normal because a
-  // field inherits its label's semibold.
+  // field inherits its label's semibold. Under a finger its type is 16px,
+  // the size under which iPhone Safari zooms into a field it focuses.
   assert.equal(
     authFieldClass,
-    fieldClass({ size: "lg", className: "font-normal" }),
+    fieldClass({
+      size: "lg",
+      className: "font-normal pointer-coarse:text-16",
+    }),
   );
   assert.match(authFieldClass, /\bmin-h-11\b/);
   assert.match(authFieldClass, /\bfont-normal\b/);
+  assert.match(authFieldClass, /(?:^| )pointer-coarse:text-16(?: |$)/);
+  assert.match(authAffixedFieldClass, /(?:^| )pointer-coarse:text-16(?: |$)/);
   assert.doesNotMatch(authFieldClass, /\bfont-semibold\b/);
   // The "@" and the calendar sit over the field's start, which keeps its
   // own outline and ring.
@@ -54,8 +61,12 @@ test("the sign-in strings are the shared primitives", () => {
     authSubmitClass,
     buttonClass({ tone: "primary", size: "lg", className: "w-full" }),
   );
-  assert.match(authCardClass, /\brounded-16\b/);
-  assert.match(authCardClass, /\bborder-line\b/);
+  // The card is the frame's since 2026-10-21 (`(access)/layout.tsx`): a
+  // standalone frame at 16px with the line, around the picture and the
+  // form; a step's content draws none of its own inside it.
+  assert.match(accessCardClass, /\brounded-16\b/);
+  assert.match(accessCardClass, /\bborder-line\b/);
+  assert.doesNotMatch(authCardClass, /\b(?:rounded|border|bg)-/);
 });
 
 test("every step sits in the login's card under the login's title", async () => {
@@ -164,9 +175,9 @@ test("the username step waits as its card: steps, field, hint, button, way out",
   assert.match(username, /border-t border-line pt-4/);
   assert.match(username, /skeleton-block h-6 w-23 rounded-full/);
   // A second title line and a third help line only where the Portuguese
-  // text wraps to them (measured with Inter at the card's inner width).
-  // "Escolha seu nome de usuário" needs 396px on one line, more than the
-  // card's 394px inside, so its second line stays at every width.
+  // text wraps to them (measured with Inter at the column's width).
+  // "Escolha seu nome de usuário" needs 396px on one line, which only the
+  // column beside the picture (up to 416px, from 1024px) gives it.
   assert.match(username, /@container\/auth/);
   assert.match(username, /@min-\[24\.75rem\]\/auth:hidden/);
   assert.match(username, /@min-\[20rem\]\/auth:hidden/);

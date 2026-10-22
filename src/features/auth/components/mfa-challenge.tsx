@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/dialog-skin";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { authTitleClass } from "./auth-ui";
 import {
   MfaAccountPlaceholder,
   mfaAccountClass,
@@ -310,10 +311,7 @@ export function MfaChallenge({
       >
         <ShieldCheck size={26} />
       </span>
-      <h1
-        id="mfa-title"
-        className="m-0 mt-5 text-24 leading-tight font-[650] tracking-[-0.03em] text-pretty text-fg"
-      >
+      <h1 id="mfa-title" className={cn("m-0 mt-5", authTitleClass)}>
         {tri(
           lang,
           "Confirme que é você",
@@ -381,10 +379,10 @@ export function MfaChallenge({
         }}
       >
         {/* Before the code, not under it: the sixth digit sends the form,
-            so a box ticked after typing would never be read. Centred as a
-            whole; a label that wraps keeps its lines beside the box. */}
+            so a box ticked after typing would never be read. A label that
+            wraps keeps its lines beside the box. */}
         {canTrustDevice && (
-          <label className="flex cursor-pointer items-center justify-center gap-2.5 text-left text-12 text-dim">
+          <label className="flex cursor-pointer items-center gap-2.5 text-left text-12 text-dim">
             <Checkbox
               checked={trustDevice}
               onCheckedChange={setTrustDevice}
@@ -449,14 +447,13 @@ export function MfaChallenge({
               autoFocus
             />
           )}
-          {/* Centred as a whole, like the trust row: a message that wraps
-              keeps its lines beside the icon, left-aligned, rather than
-              centred away from it. */}
+          {/* From the column's start, like the trust row: a message that
+              wraps keeps its lines beside the icon. */}
           {message && (
             <p
               id="mfa-problem"
               role="alert"
-              className="m-0 flex items-start justify-center gap-1.5 text-left text-12 leading-normal text-pretty text-danger"
+              className="m-0 flex items-start gap-1.5 text-left text-12 leading-normal text-pretty text-danger"
             >
               <AlertTriangle
                 className="mt-0.5 flex-none"

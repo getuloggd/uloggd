@@ -101,6 +101,12 @@ export function ResetPasswordPanel({ lang }: { lang: UiLang }) {
             className={authFieldClass}
             name="password"
             type="password"
+            placeholder={tri(
+              lang,
+              "Crie uma senha",
+              "Create a password",
+              "Crea una contraseña",
+            )}
             autoComplete="new-password"
           />
         </label>
@@ -115,6 +121,12 @@ export function ResetPasswordPanel({ lang }: { lang: UiLang }) {
             className={authFieldClass}
             name="confirm"
             type="password"
+            placeholder={tri(
+              lang,
+              "Repita a senha",
+              "Repeat the password",
+              "Repite la contraseña",
+            )}
             autoComplete="new-password"
           />
         </label>

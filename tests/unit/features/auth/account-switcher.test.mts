@@ -389,7 +389,7 @@ test("the menus use the switcher, and the sidebar's menu stays inside the sideba
 });
 
 test("the login page opens for a signed-in visitor only to add an account", async () => {
-  const page = await read("src/app/[lang]/(platform)/login/page.tsx");
+  const page = await read("src/app/[lang]/(access)/login/page.tsx");
   assert.match(
     page,
     /const adding = isAddAccountRequest\(query\) && mayAddDeviceAccount\(cookie\);\s*if \(user && !adding\)/,
@@ -517,7 +517,7 @@ test("giving up the code says it signs out when a session owes it", async () => 
     assert.ok(!owing.includes(abandon), lang);
   }
   // The page knows which it is before anything loads: a session or none.
-  const page = await read("src/app/[lang]/(platform)/auth/mfa/page.tsx");
+  const page = await read("src/app/[lang]/(access)/auth/mfa/page.tsx");
   assert.match(
     page,
     /canTrustDevice=\{pending && !current\}\s+signedIn=\{current !== null\}/,

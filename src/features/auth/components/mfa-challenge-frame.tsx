@@ -1,30 +1,31 @@
 import type { ReactNode } from "react";
 import { cn } from "@/shared/utils/utils";
+import { authFrameClass } from "./auth-ui";
 
 /**
- * The second-factor step's page and card, shared by the page, its client
- * form and the route's wait state, so the card waits where it lands. A plain
- * module: `page.tsx` and `loading.tsx` are Server Components, and a string
- * exported from a client module reaches them as a reference, not a string.
+ * The second-factor step's page and its content, shared by the page, its
+ * client form and the route's wait state, so the step waits where it lands.
+ * A plain module: `page.tsx` and `loading.tsx` are Server Components, and a
+ * string exported from a client module reaches them as a reference, not a
+ * string.
+ *
+ * The card, its picture and the page's offset are the sign-in pages'
+ * layout's (`(access)/layout.tsx`), as for every other step since
+ * 2026-10-21: the step had a centred card of its own, a 24px title and a
+ * frame under the site's header. The frame hangs from a fixed offset rather
+ * than being centred, so an error under the code grows the card downwards,
+ * where centring moved the code up by half the error's height and back
+ * down again on the next digit.
  */
+const frameClass = authFrameClass;
 
 /**
- * Under the header, over a faint wash of the accent. The card's top sits
- * where centring would put the card as it first appears (about 34rem tall),
- * but as a fixed offset: an error under the code then grows the card
- * downwards, where centring moved the code up by half the error's height
- * and back down again on the next digit.
- */
-const frameClass =
-  "grid min-h-[calc(100dvh-64px)] w-full content-start justify-items-center bg-canvas bg-[radial-gradient(circle_at_50%_22%,var(--brand-blurple-wash),transparent_34%)] px-4 pt-[max(2rem,calc(50dvh-32px-17rem))] pb-8 sm:px-6";
-
-/**
- * The card: the mark, the title, a line of help, the method and the code.
- * Its width is a container (`mfa`) so the skeleton can tell where the real
- * card's lines wrap.
+ * The step: the mark, the title, a line of help, the method and the code,
+ * from the column's start, like the other steps. Its width is a container
+ * (`mfa`) so the skeleton can tell where the real step's lines wrap.
  */
 export const mfaCardClass =
-  "@container/mfa flex w-full max-w-[440px] min-w-0 flex-col items-center rounded-16 border border-line-strong bg-panel px-5 py-7 text-center sm:px-8 sm:py-9";
+  "@container/mfa flex w-full min-w-0 flex-col items-start text-left";
 
 export function MfaChallengeFrame({ children }: { children: ReactNode }) {
   return <main className={frameClass}>{children}</main>;
@@ -57,26 +58,32 @@ export function MfaAccountPlaceholder() {
   );
 }
 
-/** One line of the title (24px, tight) and of the trust row (12px). */
-const titleLine = "flex h-7.5 items-center justify-center";
-const trustLine = "flex h-lh items-center justify-center";
+/**
+ * One line of the title (the steps' 30px on 1.08 lines, `authTitleClass`)
+ * and of the trust row (12px).
+ */
+const titleLine = "flex h-[1.08em] w-full items-center text-30";
+const trustLine = "flex h-lh items-center";
 
 /**
- * The card before the form arrives: the mark, the title, the account's pill
+ * The step before the form arrives: the mark, the title, the account's pill
  * when a session owes the code (`account`), the help lines, the method
  * picker, "Confiar neste dispositivo" when the page will offer it (`trust`),
- * six cells, the button and the way out. Hidden
- * rather than named, like the site's other route skeletons, and a div rather
- * than a second `main` beside the page Next streams in.
+ * six cells, the button and the way out. Hidden rather than named, like the
+ * site's other route skeletons, and a div rather than a second `main` beside
+ * the page Next streams in.
  *
- * Where the real card's text wraps depends on its language, which a wait
+ * Where the real step's text wraps depends on its language, which a wait
  * state does not know, so the wraps are measured in Portuguese with Inter,
- * at each reading size, and read from the width of the card's inside (a
- * container query, so a larger reading size moves them with the text). The
- * title takes one line from 14.27rem and the help two from 11.73rem. The
- * picker's options sit side by side from 241px (290px at the largest size)
- * and the trust row takes one line from 237px (289px): their 15px icons and
- * 18px box do not grow with the text, hence a rem part and a px part.
+ * at each reading size, and read from the width of the column (a container
+ * query, so a larger reading size moves them with the text). The help takes
+ * two lines from 11.73rem. The title, at the steps' 30px since 2026-10-21,
+ * takes one line from about 17.875rem: worked out from its measure at 24px
+ * and weight 650 (14.27rem) for the larger type, the heavier weight and the
+ * tighter tracking, not measured again in the browser. The picker's options
+ * sit side by side from 241px (290px at the largest size) and the trust row
+ * takes one line from 237px (289px): their 15px icons and 18px box do not
+ * grow with the text, hence a rem part and a px part.
  */
 export function MfaChallengeSkeleton({
   trust = false,
@@ -89,21 +96,21 @@ export function MfaChallengeSkeleton({
     <div className={frameClass} aria-busy="true" aria-hidden>
       <div className={mfaCardClass}>
         <span className="skeleton-block size-14 rounded-16" />
-        {/* The title's line box (24px type, tight), two of them where a
-            narrow card wraps it. */}
+        {/* The title's line box, two of them where a narrow column wraps
+            it. */}
         <span className="mt-5 flex w-full flex-col">
           <span className={titleLine}>
             <span className="skeleton-block h-6 w-[62%] max-w-60" />
           </span>
-          <span className={cn(titleLine, "@min-[14.25rem]/mfa:hidden")}>
+          <span className={cn(titleLine, "@min-[17.875rem]/mfa:hidden")}>
             <span className="skeleton-block h-6 w-1/3" />
           </span>
         </span>
         {account && <MfaAccountPlaceholder />}
         {/* The help is held to two lines on the page, so the same height,
-            and three where the card is too narrow for two (the larger
+            and three where the column is too narrow for two (the larger
             reading sizes on a 320px phone). */}
-        <span className="mt-2 flex h-[3lh] w-full max-w-[340px] flex-col items-center justify-center gap-2 text-13 leading-relaxed @min-[11.75rem]/mfa:h-[2lh]">
+        <span className="mt-2 flex h-[3lh] w-full max-w-[340px] flex-col items-start justify-center gap-2 text-13 leading-relaxed @min-[11.75rem]/mfa:h-[2lh]">
           <span className="skeleton-block h-3 w-full" />
           <span className="skeleton-block h-3 w-full @min-[11.75rem]/mfa:hidden" />
           <span className="skeleton-block h-3 w-2/3" />

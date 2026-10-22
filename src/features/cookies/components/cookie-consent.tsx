@@ -7,6 +7,7 @@ import { Check, Cookie, LockKeyhole, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { useCookieNoticeHeld } from "@/features/cookies/cookie-notice-hold";
 
 const STORAGE_KEY = "uloggd_cookie_preferences_v1";
 const SETTINGS_EVENT = "uloggd:open-cookie-settings";
@@ -20,6 +21,9 @@ export function CookieConsent({ lang }: { lang: UiLang }) {
   const [ready, setReady] = useState(false);
   const [acknowledged, setAcknowledged] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // While the first visit's welcome dialog is open, the notice waits for it
+  // (`cookie-notice-hold.ts`) and comes up as it closes.
+  const held = useCookieNoticeHeld();
   const notice = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -72,7 +76,7 @@ export function CookieConsent({ lang }: { lang: UiLang }) {
       window.removeEventListener("resize", measure);
       clear();
     };
-  }, [ready, acknowledged]);
+  }, [ready, acknowledged, held]);
 
   function saveNecessaryChoice() {
     try {
@@ -143,7 +147,7 @@ export function CookieConsent({ lang }: { lang: UiLang }) {
 
   return (
     <>
-      {ready && !acknowledged && (
+      {ready && !acknowledged && !held && (
         <section
           ref={notice}
           className="cookie-banner"

@@ -159,13 +159,18 @@ test.describe("Mudar de conta", () => {
     await submenu.getByRole("menuitem", { name: "Adicionar conta" }).click();
 
     // The add mode: the form, for somebody signed in, under its own title,
-    // without the browser's last-used hint and without a way back.
+    // without the browser's last-used hint. The page has no shell, so its
+    // one way out is the frame's plain link to the home page (the owner's
+    // exception of 2026-10-21), and nothing else that goes back.
     await page.waitForURL(/\/pt-BR\/login\?add=1/);
     await expect(
       page.getByRole("heading", { name: "Adicionar uma conta" }),
     ).toBeVisible();
     await expect(page.locator("[data-last-used]")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /Voltar/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Voltar/ })).toHaveCount(1);
+    await expect(
+      page.getByRole("link", { name: "Voltar ao site" }),
+    ).toHaveAttribute("href", "/pt-BR");
 
     // The second account signs in on it, with its code, as the form would
     // ask: a session that has not given it acts as nobody, and would only
@@ -258,7 +263,10 @@ test.describe("Mudar de conta", () => {
       .getByRole("button", { name: "Sair de todas as contas" })
       .click();
     await page.waitForURL(/\/pt-BR\/login$/);
-    await expect(page.locator("a[data-account]")).toBeVisible();
+    // Signed out of all of them: the sign-in form, not the add mode's.
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Entrar" }),
+    ).toBeVisible();
     await context.close();
   });
 
