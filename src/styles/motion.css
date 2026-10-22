@@ -243,3 +243,74 @@ a,
     visibility: hidden;
   }
 }
+
+/* The ambient decoration (components/shared/ambient-backdrop.tsx) over the
+   accent's gradient on the sign-in pages, in the welcome and in Contato's
+   panel: the owner's request of 2026-10-22, the one loop that runs because
+   a page is shown. Not an entrance: each step is a place the part may rest
+   in, the 0% and 100% of a drift being where it is drawn, and no step
+   fades it out, so its first frame is already the composition. Each part
+   starts its loop part way through (a negative delay) and the reduced-motion
+   stop in reset.css leaves it where it is drawn. A wave is two periods
+   long and flows one period a loop (half its own length), so where a loop
+   ends looks exactly like where it starts. Transform and opacity only: the
+   compositor runs all of it without painting again. */
+@keyframes ambient-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -12px, 0) rotate(6deg);
+  }
+}
+@keyframes ambient-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(10px, -8px, 0) rotate(-8deg);
+  }
+  50% {
+    transform: translate3d(4px, 6px, 0) rotate(4deg);
+  }
+  75% {
+    transform: translate3d(-8px, -4px, 0) rotate(-3deg);
+  }
+}
+@keyframes ambient-sway {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-3%, 2%, 0);
+  }
+}
+@keyframes ambient-press {
+  0%,
+  36%,
+  100% {
+    opacity: 0.45;
+  }
+  12% {
+    opacity: 1;
+  }
+}
+@keyframes ambient-flow-x {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+@keyframes ambient-flow-y {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -50%, 0);
+  }
+}

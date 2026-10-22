@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import { buttonClass } from "@/components/ui/button";
+import { AmbientBackdrop } from "@/components/shared/ambient-backdrop";
 import {
   dialogBackdropClass,
   dialogCloseClass,
@@ -24,7 +25,8 @@ import { accessGradientClass } from "./auth-ui";
 
 /**
  * The welcome a signed-out visitor's first visit opens with (`welcome.ts`
- * says when): uloggd in three lines over a game's picture, creating an
+ * says when): uloggd in three lines over a game's picture (or the accent's
+ * gradient and its ambient decoration, `AmbientBackdrop`), creating an
  * account, looking around first, or signing in. On the dialog skin, a
  * sheet on a phone and a card from 621px, dark over the picture in every
  * theme, as text over artwork is everywhere on the site.
@@ -117,6 +119,14 @@ export function WelcomeDialog({
           <span
             className="absolute inset-0 -z-1 bg-linear-to-b from-panel/45 via-panel/75 to-panel/95"
             aria-hidden
+          />
+          {/* The decoration of the gradient alone, over the scrim so it
+              reads to the dialog's foot: once the game's picture has come
+              (`data-access-art`), the picture is the dialog's and this
+              goes. */}
+          <AmbientBackdrop
+            scene="dialog"
+            className="-z-1 [[data-welcome]:has([data-access-art])_&]:hidden"
           />
           <div className="flex flex-1 flex-col items-center justify-between gap-10 px-6 pt-14 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:px-12 sm:pt-16 sm:pb-12">
             <span className="flex items-center gap-2.5 text-24 font-[760] tracking-[-0.055em] text-fg">

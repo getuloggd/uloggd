@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { AmbientBackdrop } from "@/components/shared/ambient-backdrop";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import type { AccessArt } from "@/features/auth/server/access-art";
@@ -16,8 +17,9 @@ import { accessGradientClass, accessPanelClass } from "./auth-ui";
 /**
  * The page behind the card: the panel's picture, blurred and washed in the
  * canvas so the card stands out of it in both themes, with two soft pools
- * of the accent over it. On a phone the card covers almost all of it, so
- * the picture is not fetched twice there and the pools alone remain.
+ * of the accent over it and the ambient decoration beside the card, fainter
+ * over a picture. On a phone the card covers almost all of it, so the
+ * picture is not fetched twice there and the pools and the lines remain.
  */
 export function AccessBackdrop({ art }: { art: AccessArt | null }) {
   return (
@@ -37,13 +39,18 @@ export function AccessBackdrop({ art }: { art: AccessArt | null }) {
       )}
       <div className="absolute inset-0 bg-canvas/65" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_0%,var(--brand-blurple-wash),transparent_45%),radial-gradient(circle_at_85%_100%,var(--brand-blurple-wash),transparent_40%)]" />
+      <AmbientBackdrop
+        scene="page"
+        className={art ? "opacity-60" : undefined}
+      />
     </div>
   );
 }
 
 /**
  * The game's picture filling what holds it (a `relative` or `absolute`
- * box), or the accent's gradient without one.
+ * box), or the accent's gradient without one. The picture is marked
+ * (`data-access-art`) so the welcome can leave its decoration off it.
  */
 export function AccessArtFill({
   art,
@@ -68,6 +75,7 @@ export function AccessArtFill({
       unoptimized
       loading="eager"
       className={cn("object-cover", className)}
+      data-access-art
     />
   );
 }
@@ -76,7 +84,10 @@ export function AccessArtFill({
  * The panel: the site's mark at its top left and "Voltar ao site" at its
  * top right, over a scrim that keeps both readable on any picture; from
  * 1024px, where it is the card's left half, the game's name at its foot.
- * A banner landmark, as the site's header is on the other pages.
+ * Without a picture the gradient carries the ambient decoration, under the
+ * scrim so the top row reads as it does over a picture; a picture keeps
+ * the panel to itself. A banner landmark, as the site's header is on the
+ * other pages.
  */
 export function AccessPanel({
   art,
@@ -88,6 +99,7 @@ export function AccessPanel({
   return (
     <header className={accessPanelClass}>
       <AccessArtFill art={art} className="-z-1" />
+      {!art && <AmbientBackdrop scene="panel" className="-z-1" />}
       <span
         className="absolute inset-0 -z-1 bg-[linear-gradient(to_bottom,rgb(0_0_0/0.5),rgb(0_0_0/0.12)_45%,rgb(0_0_0/0.12)_65%,rgb(0_0_0/0.6))]"
         aria-hidden

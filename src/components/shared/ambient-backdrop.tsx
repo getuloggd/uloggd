@@ -1,0 +1,627 @@
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import {
+  Dices,
+  Gamepad2,
+  Ghost,
+  Joystick,
+  Puzzle,
+  Star,
+  Swords,
+  Trophy,
+} from "lucide-react";
+import { cn } from "@/shared/utils/utils";
+
+/**
+ * Ambient decoration over the accent's bare gradient or wash (the owner's
+ * request of 2026-10-22: "vaziozão assim fica feio"): thin waves flowing
+ * slowly along themselves, the four face buttons of a game pad as
+ * outlines, and a few game icons, drifting in long loops. It fills the box
+ * that holds it (`relative` or `absolute`, clipping), behind that box's
+ * content, and is never read, focused or clicked.
+ *
+ * It is not an entrance (`frontend-styling.md`, "Motion"): every part is
+ * drawn where it belongs in the first frame, at its own opacity, and its
+ * loop starts part way through (a negative delay) so nothing moves in
+ * step. The motion is CSS alone (keyframes in `styles/motion.css`), so the
+ * reduced-motion stop in `reset.css` (the site's switch and the system's
+ * setting) leaves each part at its resting place, which is a composition
+ * of its own. Only transform and opacity within a visible range move, so
+ * the compositor runs it and nothing is painted again while it moves (a
+ * travelling dash did repaint every frame); `contain: strict` keeps the
+ * box's layout and paint its own.
+ *
+ * One scene per place, each kept out from under the words around it:
+ * `page` behind the sign-in card (its motifs hug the card's edges; on a
+ * phone, where the card covers the page, the waves and three motifs under
+ * the card's foot), `panel` in the card's picture
+ * half when there is no picture (the richest: a band of waves and four
+ * glyphs up to 1024px, the left half from there), `dialog` in the
+ * welcome's first visit (around its column, clear of the close button) and
+ * `aside` in Contato's panel (waves and glyphs in the room its caller
+ * gives). The colour is the accent's bright step over the theme's
+ * surfaces and white over the accent's gradient, in every theme.
+ */
+
+export type AmbientScene = "page" | "panel" | "dialog" | "aside";
+
+type Glyph = "triangle" | "circle" | "cross" | "square";
+
+type Motif =
+  | { glyph: Glyph; size: number; className: string }
+  | { icon: LucideIcon; size: number; className: string }
+  | { pad: true; className: string };
+
+/**
+ * A strand's course over one period of a wave, across a 100 box: it leaves
+ * `start`, bends toward `before`, crosses `middle` halfway and bends toward
+ * `after` on its way back to `start`.
+ */
+type Shape = [start: number, before: number, middle: number, after: number];
+
+/**
+ * A wave across the scene (`x`) or down it (`y`): one or more strands that
+ * move together, two periods long, flowing one period a loop. `box` puts
+ * the wave in part of the scene only (a clipping box, with its own fade).
+ */
+type Wave = {
+  axis: "x" | "y";
+  strands: Shape[];
+  className: string;
+  box?: string;
+};
+
+type Scene = {
+  tone: string;
+  waves: { className: string; list: Wave[] };
+  motifs: Motif[];
+};
+
+const SCENES: Record<AmbientScene, Scene> = {
+  page: {
+    tone: "text-brand-bright",
+    waves: {
+      className: "animate-[ambient-sway_56s_ease-in-out_-21s_infinite]",
+      list: [
+        {
+          axis: "x",
+          strands: [
+            [76, 90, 72, 60],
+            [82, 96, 78, 66],
+          ],
+          className:
+            "opacity-35 animate-[ambient-flow-x_72s_linear_-30s_infinite]",
+        },
+        {
+          axis: "x",
+          strands: [[22, 12, 18, 30]],
+          className:
+            "opacity-30 animate-[ambient-flow-x_88s_linear_-52s_reverse_infinite]",
+        },
+      ],
+    },
+    // Placed from the card's edge (half of 34rem up to 1024px, of 70rem
+    // from there) rather than the window's, so they keep beside the card
+    // at any width and fall outside the window where there is no room.
+    motifs: [
+      {
+        pad: true,
+        className:
+          "top-[64%] right-[calc(50%+12rem)] w-60 opacity-35 max-sm:hidden lg:right-[calc(50%+36rem)] animate-[ambient-sway_48s_ease-in-out_-30s_infinite]",
+      },
+      {
+        icon: Gamepad2,
+        size: 30,
+        className:
+          "top-[16%] right-[calc(50%+20rem)] opacity-40 max-sm:hidden lg:right-[calc(50%+38rem)] animate-[ambient-float_28s_ease-in-out_-6s_infinite]",
+      },
+      {
+        glyph: "triangle",
+        size: 20,
+        className:
+          "top-[36%] right-[calc(50%+24.5rem)] opacity-45 max-sm:hidden lg:right-[calc(50%+42rem)] animate-[ambient-drift_40s_ease-in-out_-17s_infinite]",
+      },
+      {
+        icon: Trophy,
+        size: 24,
+        className:
+          "top-[50%] right-[calc(50%+19.5rem)] opacity-35 max-sm:hidden lg:right-[calc(50%+37.5rem)] animate-[ambient-float_32s_ease-in-out_-20s_infinite]",
+      },
+      {
+        icon: Ghost,
+        size: 24,
+        className:
+          "top-[44%] right-[calc(50%+52rem)] opacity-30 max-lg:hidden animate-[ambient-drift_44s_ease-in-out_-8s_infinite]",
+      },
+      {
+        icon: Joystick,
+        size: 26,
+        className:
+          "top-[12%] left-[calc(50%+20rem)] opacity-40 max-sm:hidden lg:left-[calc(50%+38rem)] animate-[ambient-drift_38s_ease-in-out_-25s_infinite]",
+      },
+      {
+        glyph: "square",
+        size: 18,
+        className:
+          "top-[31%] left-[calc(50%+24.5rem)] opacity-45 max-sm:hidden lg:left-[calc(50%+42rem)] animate-[ambient-float_24s_ease-in-out_-13s_infinite]",
+      },
+      {
+        icon: Dices,
+        size: 26,
+        className:
+          "top-[50%] left-[calc(50%+20.5rem)] opacity-35 max-sm:hidden lg:left-[calc(50%+38.5rem)] animate-[ambient-float_30s_ease-in-out_-3s_infinite]",
+      },
+      {
+        glyph: "cross",
+        size: 18,
+        className:
+          "top-[69%] left-[calc(50%+25rem)] opacity-45 max-sm:hidden lg:left-[calc(50%+43rem)] animate-[ambient-drift_36s_ease-in-out_-29s_infinite]",
+      },
+      {
+        icon: Star,
+        size: 16,
+        className:
+          "top-[86%] left-[calc(50%+21rem)] opacity-40 max-sm:hidden lg:left-[calc(50%+39rem)] animate-[ambient-float_22s_ease-in-out_-15s_infinite]",
+      },
+      {
+        icon: Puzzle,
+        size: 24,
+        className:
+          "top-[60%] left-[calc(50%+52rem)] opacity-30 max-lg:hidden animate-[ambient-drift_42s_ease-in-out_-34s_infinite]",
+      },
+      // A phone's: under the card's foot when the form is short, behind
+      // the card when it is not.
+      {
+        glyph: "triangle",
+        size: 16,
+        className:
+          "top-[74%] left-[12%] opacity-45 sm:hidden animate-[ambient-float_26s_ease-in-out_-8s_infinite]",
+      },
+      {
+        icon: Gamepad2,
+        size: 24,
+        className:
+          "top-[84%] left-[66%] opacity-35 sm:hidden animate-[ambient-drift_38s_ease-in-out_-21s_infinite]",
+      },
+      {
+        glyph: "circle",
+        size: 14,
+        className:
+          "top-[92%] left-[28%] opacity-45 sm:hidden animate-[ambient-float_30s_ease-in-out_-14s_infinite]",
+      },
+    ],
+  },
+
+  panel: {
+    tone: "text-white",
+    waves: {
+      className: "animate-[ambient-sway_46s_ease-in-out_-12s_infinite]",
+      list: [
+        {
+          axis: "x",
+          strands: [[28, 14, 24, 40]],
+          className:
+            "opacity-45 animate-[ambient-flow-x_40s_linear_-22s_reverse_infinite]",
+        },
+        {
+          axis: "x",
+          strands: [
+            [64, 82, 70, 48],
+            [71, 89, 77, 55],
+          ],
+          className:
+            "opacity-40 animate-[ambient-flow-x_52s_linear_-9s_infinite]",
+        },
+      ],
+    },
+    motifs: [
+      // The left half, from 1024px: the pad large on its right, the icons
+      // around it, clear of the mark and the way out along the top.
+      {
+        pad: true,
+        className:
+          "top-[33%] left-[46%] w-[58%] opacity-50 max-lg:hidden animate-[ambient-sway_52s_ease-in-out_-20s_infinite]",
+      },
+      {
+        icon: Gamepad2,
+        size: 32,
+        className:
+          "top-[19%] left-[11%] opacity-45 max-lg:hidden animate-[ambient-float_28s_ease-in-out_-6s_infinite]",
+      },
+      {
+        icon: Trophy,
+        size: 24,
+        className:
+          "top-[17%] left-[70%] opacity-40 max-lg:hidden animate-[ambient-drift_40s_ease-in-out_-18s_infinite]",
+      },
+      {
+        icon: Star,
+        size: 16,
+        className:
+          "top-[35%] left-[29%] opacity-50 max-lg:hidden animate-[ambient-float_22s_ease-in-out_-11s_infinite]",
+      },
+      {
+        icon: Dices,
+        size: 26,
+        className:
+          "top-[49%] left-[9%] opacity-40 max-lg:hidden animate-[ambient-drift_36s_ease-in-out_-4s_infinite]",
+      },
+      {
+        icon: Ghost,
+        size: 24,
+        className:
+          "top-[60%] left-[27%] opacity-35 max-lg:hidden animate-[ambient-float_30s_ease-in-out_-17s_infinite]",
+      },
+      {
+        icon: Puzzle,
+        size: 22,
+        className:
+          "top-[87%] left-[13%] opacity-40 max-lg:hidden animate-[ambient-drift_42s_ease-in-out_-29s_infinite]",
+      },
+      {
+        icon: Swords,
+        size: 22,
+        className:
+          "top-[89%] left-[58%] opacity-35 max-lg:hidden animate-[ambient-float_34s_ease-in-out_-23s_infinite]",
+      },
+      {
+        icon: Joystick,
+        size: 24,
+        className:
+          "top-[80%] left-[84%] opacity-40 max-lg:hidden animate-[ambient-drift_38s_ease-in-out_-9s_infinite]",
+      },
+      {
+        glyph: "cross",
+        size: 14,
+        className:
+          "top-[79%] left-[38%] opacity-50 max-lg:hidden animate-[ambient-float_26s_ease-in-out_-19s_infinite]",
+      },
+      // The band up to 1024px: four glyphs above and below the row of the
+      // mark and the way out, never on it.
+      {
+        glyph: "triangle",
+        size: 11,
+        className:
+          "top-[12%] left-[35%] opacity-55 lg:hidden animate-[ambient-float_24s_ease-in-out_-7s_infinite]",
+      },
+      {
+        glyph: "circle",
+        size: 10,
+        className:
+          "top-[72%] left-[47%] opacity-55 lg:hidden animate-[ambient-drift_30s_ease-in-out_-21s_infinite]",
+      },
+      {
+        glyph: "cross",
+        size: 11,
+        className:
+          "top-[14%] left-[59%] opacity-55 lg:hidden animate-[ambient-float_28s_ease-in-out_-14s_infinite]",
+      },
+      {
+        glyph: "square",
+        size: 10,
+        className:
+          "top-[74%] left-[74%] opacity-55 lg:hidden animate-[ambient-drift_26s_ease-in-out_-3s_infinite]",
+      },
+    ],
+  },
+
+  dialog: {
+    tone: "text-white",
+    waves: {
+      className: "animate-[ambient-sway_44s_ease-in-out_-16s_infinite]",
+      list: [
+        // Between the mark and the three lines.
+        {
+          axis: "x",
+          strands: [[26, 32, 26, 20]],
+          className:
+            "opacity-40 animate-[ambient-flow-x_44s_linear_-11s_infinite]",
+        },
+        // Down the two edges of the lower half, clear of the corner's pad
+        // and the close button, fading in from above.
+        {
+          axis: "y",
+          strands: [[4, 6, 3, 1]],
+          box: "top-[40%] -bottom-[4%] max-sm:hidden [mask-image:linear-gradient(to_bottom,transparent,black_45%)]",
+          className:
+            "opacity-40 animate-[ambient-flow-y_38s_linear_-6s_infinite]",
+        },
+        {
+          axis: "y",
+          strands: [[96, 94, 97, 99]],
+          box: "top-[40%] -bottom-[4%] max-sm:hidden [mask-image:linear-gradient(to_bottom,transparent,black_45%)]",
+          className:
+            "opacity-40 animate-[ambient-flow-y_34s_linear_-20s_reverse_infinite]",
+        },
+      ],
+    },
+    // Around the column (the mark, the three lines, the answers) and clear
+    // of the close button at the top right; on a phone's sheet only the
+    // corner's pad, the top wave and the glyphs at the very edges.
+    motifs: [
+      {
+        pad: true,
+        className:
+          "-top-[7%] -left-[6%] w-[30%] opacity-30 max-sm:w-[42%] animate-[ambient-sway_50s_ease-in-out_-8s_infinite]",
+      },
+      {
+        icon: Gamepad2,
+        size: 26,
+        className:
+          "top-[44%] left-[7%] opacity-40 max-sm:hidden animate-[ambient-float_28s_ease-in-out_-13s_infinite]",
+      },
+      {
+        icon: Dices,
+        size: 22,
+        className:
+          "top-[74%] left-[9%] opacity-35 max-sm:hidden animate-[ambient-drift_38s_ease-in-out_-24s_infinite]",
+      },
+      {
+        icon: Trophy,
+        size: 24,
+        className:
+          "top-[34%] left-[86%] opacity-40 max-sm:hidden animate-[ambient-drift_40s_ease-in-out_-5s_infinite]",
+      },
+      {
+        icon: Ghost,
+        size: 22,
+        className:
+          "top-[60%] left-[87%] opacity-35 max-sm:hidden animate-[ambient-float_32s_ease-in-out_-19s_infinite]",
+      },
+      {
+        icon: Star,
+        size: 14,
+        className:
+          "top-[60%] left-[18%] opacity-45 max-sm:hidden animate-[ambient-float_22s_ease-in-out_-9s_infinite]",
+      },
+      {
+        glyph: "circle",
+        size: 13,
+        className:
+          "top-[45%] left-[90%] opacity-50 max-sm:top-[30%] max-sm:left-[91%] animate-[ambient-drift_30s_ease-in-out_-27s_infinite]",
+      },
+      {
+        glyph: "square",
+        size: 12,
+        className:
+          "top-[85%] left-[82%] opacity-50 max-sm:top-[58%] max-sm:left-[93%] animate-[ambient-float_26s_ease-in-out_-4s_infinite]",
+      },
+      {
+        glyph: "cross",
+        size: 12,
+        className:
+          "top-[88%] left-[16%] opacity-50 max-sm:top-[62%] max-sm:left-[3%] animate-[ambient-drift_34s_ease-in-out_-15s_infinite]",
+      },
+    ],
+  },
+
+  aside: {
+    tone: "text-brand-bright",
+    waves: {
+      className: "animate-[ambient-sway_48s_ease-in-out_-27s_infinite]",
+      list: [
+        {
+          axis: "x",
+          strands: [
+            [50, 74, 54, 32],
+            [64, 88, 68, 46],
+          ],
+          className:
+            "opacity-45 animate-[ambient-flow-x_44s_linear_-17s_infinite]",
+        },
+      ],
+    },
+    motifs: [
+      {
+        pad: true,
+        className:
+          "top-[8%] right-[5%] h-[84%] opacity-50 animate-[ambient-sway_50s_ease-in-out_-14s_infinite]",
+      },
+      {
+        glyph: "triangle",
+        size: 13,
+        className:
+          "top-[16%] left-[9%] opacity-50 animate-[ambient-float_24s_ease-in-out_-10s_infinite]",
+      },
+      {
+        glyph: "circle",
+        size: 12,
+        className:
+          "top-[74%] left-[27%] opacity-50 animate-[ambient-drift_32s_ease-in-out_-22s_infinite]",
+      },
+      {
+        glyph: "cross",
+        size: 13,
+        className:
+          "top-[14%] left-[45%] opacity-50 animate-[ambient-float_28s_ease-in-out_-3s_infinite]",
+      },
+      {
+        glyph: "square",
+        size: 12,
+        className:
+          "top-[78%] left-[60%] opacity-50 animate-[ambient-drift_26s_ease-in-out_-16s_infinite]",
+      },
+    ],
+  },
+};
+
+/** Every stroke a hairline at any size: the waves stretch, the rest scale. */
+const hairline = {
+  vectorEffect: "non-scaling-stroke",
+} as const;
+
+const GLYPHS: Record<Glyph, ReactNode> = {
+  triangle: <path d="M12 4.5 20.5 19h-17z" {...hairline} />,
+  circle: <circle cx="12" cy="12" r="7.5" {...hairline} />,
+  cross: <path d="m6.5 6.5 11 11m0-11-11 11" {...hairline} />,
+  square: (
+    <rect x="5.5" y="5.5" width="13" height="13" rx="1.5" {...hairline} />
+  ),
+};
+
+const strokes = {
+  fill: "none",
+  stroke: "currentColor",
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
+
+/**
+ * A strand's path over two periods of 100 along the wave. Its first
+ * control mirrors the last, so the seam between the periods is as smooth
+ * as the rest, and a loop that moves it one period on has no seam at all.
+ */
+function strand(
+  [start, before, middle, after]: Shape,
+  axis: Wave["axis"],
+): string {
+  const at = (along: number, across: number) =>
+    axis === "x" ? `${along} ${across}` : `${across} ${along}`;
+  return (
+    `M${at(0, start)}C${at(17, 2 * start - after)} ${at(33, before)} ` +
+    `${at(50, middle)}S${at(83, after)} ${at(100, start)}S${at(133, before)} ` +
+    `${at(150, middle)}S${at(183, after)} ${at(200, start)}`
+  );
+}
+
+/**
+ * One wave: two periods long, so that moving it one period on (half its
+ * length, `ambient-flow-*`) lands on what it showed. It overhangs the
+ * scene at both ends by more than the scene's own sway, so no end ever
+ * shows.
+ */
+function WaveLines({ wave }: { wave: Wave }) {
+  const across = wave.axis === "x";
+  const svg = (
+    <svg
+      viewBox={across ? "0 0 200 100" : "0 0 100 200"}
+      preserveAspectRatio="none"
+      strokeWidth={1}
+      {...strokes}
+      className={cn(
+        "absolute max-w-none",
+        across
+          ? "inset-y-0 -left-[4%] h-full w-[216%]"
+          : "inset-x-0 -top-[4%] h-[216%] w-full",
+        wave.className,
+      )}
+    >
+      {wave.strands.map((shape) => (
+        <path key={shape.join()} d={strand(shape, wave.axis)} {...hairline} />
+      ))}
+    </svg>
+  );
+  if (!wave.box) return svg;
+  return (
+    <div className={cn("absolute inset-x-0 overflow-hidden", wave.box)}>
+      {svg}
+    </div>
+  );
+}
+
+/**
+ * A pad's four face buttons, a ring round each glyph. The glyphs light one
+ * after another, a quarter of the loop apart, as a slow combo would; at
+ * rest they share one step.
+ */
+function Pad({ className }: { className: string }) {
+  return (
+    <svg
+      viewBox="0 0 120 120"
+      strokeWidth={1.25}
+      {...strokes}
+      className={cn("absolute aspect-square", className)}
+    >
+      <g className="opacity-60">
+        <circle cx="60" cy="22" r="18" {...hairline} />
+        <circle cx="98" cy="60" r="18" {...hairline} />
+        <circle cx="60" cy="98" r="18" {...hairline} />
+        <circle cx="22" cy="60" r="18" {...hairline} />
+      </g>
+      {/* Clockwise from the top: each starts a quarter of the loop after
+          the one before it. */}
+      <path
+        d="M60 13.5 68 27.5H52z"
+        className="opacity-45 animate-[ambient-press_16s_ease-in-out_infinite]"
+        {...hairline}
+      />
+      <circle
+        cx="98"
+        cy="60"
+        r="7"
+        className="opacity-45 animate-[ambient-press_16s_ease-in-out_-12s_infinite]"
+        {...hairline}
+      />
+      <path
+        d="m53.5 91.5 13 13m0-13-13 13"
+        className="opacity-45 animate-[ambient-press_16s_ease-in-out_-8s_infinite]"
+        {...hairline}
+      />
+      <rect
+        x="15.5"
+        y="53.5"
+        width="13"
+        height="13"
+        rx="1.5"
+        className="opacity-45 animate-[ambient-press_16s_ease-in-out_-4s_infinite]"
+        {...hairline}
+      />
+    </svg>
+  );
+}
+
+export function AmbientBackdrop({
+  scene,
+  className,
+}: {
+  scene: AmbientScene;
+  className?: string;
+}) {
+  const { tone, waves, motifs } = SCENES[scene];
+  return (
+    <div
+      className={cn(
+        "pointer-events-none absolute inset-0 overflow-hidden select-none [contain:strict]",
+        tone,
+        className,
+      )}
+      aria-hidden
+      data-ambient={scene}
+    >
+      <div className={cn("absolute inset-0", waves.className)}>
+        {waves.list.map((wave) => (
+          <WaveLines key={wave.className} wave={wave} />
+        ))}
+      </div>
+      {motifs.map((motif) => {
+        if ("pad" in motif)
+          return <Pad key={motif.className} className={motif.className} />;
+        if ("icon" in motif) {
+          const Icon = motif.icon;
+          return (
+            <Icon
+              key={motif.className}
+              size={motif.size}
+              strokeWidth={1.5}
+              absoluteStrokeWidth
+              className={cn("absolute", motif.className)}
+            />
+          );
+        }
+        return (
+          <svg
+            key={motif.className}
+            viewBox="0 0 24 24"
+            width={motif.size}
+            height={motif.size}
+            strokeWidth={1.5}
+            {...strokes}
+            className={cn("absolute", motif.className)}
+          >
+            {GLYPHS[motif.glyph]}
+          </svg>
+        );
+      })}
+    </div>
+  );
+}

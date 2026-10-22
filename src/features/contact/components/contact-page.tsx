@@ -17,6 +17,7 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
+import { AmbientBackdrop } from "@/components/shared/ambient-backdrop";
 import {
   IconTile,
   pageHeadingClass,
@@ -25,6 +26,8 @@ import {
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
+  contactAmbienceClass,
+  contactAmbienceOffsetClass,
   contactBusinessClass,
   contactFrameClass,
   contactHeaderClass,
@@ -58,26 +61,33 @@ const MOSAIC: LucideIcon[] = [
 ];
 
 /**
- * The panel's top from 1024px, drawn by the page and by its loading state
- * alike: it holds nothing that waits for anything.
+ * The panel's top from 1024px, with the ambient decoration under it (or,
+ * up to 1024px, in the tiles' place) in the room the panel's layout leaves
+ * above its words, drawn by the page and by its loading state alike: it
+ * holds nothing that waits for anything.
  */
 export function ContactMosaic() {
   return (
-    <ul className={contactMosaicClass} aria-hidden>
-      {MOSAIC.map((Icon, index) => (
-        <li
-          key={index}
-          className={cn(
-            "grid aspect-square place-items-center rounded-16 border border-line bg-panel text-dim",
-            (Math.floor(index / 4) + index) % 2 === 1 &&
-              "border-brand/25 bg-brand-wash text-brand-bright",
-            Icon === MessageCircle && "border-brand bg-brand text-white",
-          )}
-        >
-          <Icon size={28} strokeWidth={1.7} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <div className={contactAmbienceClass}>
+        <AmbientBackdrop scene="aside" className={contactAmbienceOffsetClass} />
+      </div>
+      <ul className={contactMosaicClass} aria-hidden>
+        {MOSAIC.map((Icon, index) => (
+          <li
+            key={index}
+            className={cn(
+              "grid aspect-square place-items-center rounded-16 border border-line bg-panel text-dim",
+              (Math.floor(index / 4) + index) % 2 === 1 &&
+                "border-brand/25 bg-brand-wash text-brand-bright",
+              Icon === MessageCircle && "border-brand bg-brand text-white",
+            )}
+          >
+            <Icon size={28} strokeWidth={1.7} />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

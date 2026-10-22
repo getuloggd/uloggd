@@ -517,7 +517,10 @@ never cut, and the studio and the platform give way with an ellipsis
 inside their own words (`metaFactCutClass`, 2px under them for a link's
 underline), so the card keeps the same two lines of 1.1. The cut is never
 the line's: a clipping line cut the focus ring of every link on it, so
-for these lines the card's meta does not clip (`global-search.css`). A
+for these lines the card's meta does not clip (`global-search.css`). The
+two lines are 12px tall and touch, so their links draw the ring on their
+own edge (`metaLineClass`, no offset): the site's 3px offset ran it through
+the other line's words (2026-10-22). A
 line inside a link that already covers the whole thing (a series'
 progress row, the header search, a dialog's kicker) keeps its words as
 text: a link within a link is neither.
@@ -893,7 +896,12 @@ in minutes or hours (`rate_limited`), or the address to write to instead.
 Sent, it gives way to a thank-you that says where any reply will go, its
 title taking the focus. The panel is the accent's wash, as the about page's
 asides, with the about hero's feature tiles fading over its top from 1024px
-(the placeholder draws them too: they wait for nothing) and, at its foot,
+(the placeholder draws them too: they wait for nothing), the ambient
+decoration (`AmbientBackdrop`, see "Motion") in the panel's first item, a
+box the layout sizes rather than a guess at the words' height: from
+1024px all the panel has above its words, drawn from below the tiles'
+fade, and up to 1024px, where there are no tiles, a band over the words
+(2026-10-22), and, at its foot,
 where a message goes and the two pages that already answer some questions
 (the safety centre and the API documentation). The footer's Contato and the
 about page's "Falar com a gente" lead here rather than to a `mailto:`; the
@@ -1037,6 +1045,50 @@ on the address animates, when a removed page entrance comes back (by its
 keyframe's name or on its selector), when a keyframe outlives its last use,
 and when a component painted with the page starts from transparent. Keep it
 green; never loosen it to let an entrance through.
+
+**The one exception: ambient decoration** (the owner's request of
+2026-10-22, on the sign-in card's empty gradient: "vaziozão assim fica
+feio"). Where the accent's gradient or wash stands alone, `AmbientBackdrop`
+(`components/shared/ambient-backdrop.tsx`) draws thin waves flowing slowly
+along themselves, a game pad's four face buttons as outlines (their glyphs
+lighting in turn, slowly), and a few game icons, drifting in loops of 16
+to 88 seconds. It moves from the page's first paint, which is
+why it is named here, and it is allowed because it is not an entrance:
+
+- every part is drawn in its place and at its own opacity in the first
+  frame; each loop starts part way through (a negative delay), so nothing
+  moves in step and nothing appears from nothing; no step goes under 40%
+  of the part's opacity;
+- only transform and opacity within that range move, in CSS alone
+  (`ambient-*` keyframes in `styles/motion.css`), so the reduced-motion
+  stop in `reset.css` (the site's switch and the system's setting) leaves
+  each part where it is drawn, a still composition of its own;
+- the compositor runs all of it and nothing is painted again while it
+  moves: a glint travelling along a dash (`stroke-dashoffset`) repainted
+  its line every frame for as long as the page was open, and was replaced
+  by the waves (2026-10-22). A wave is two periods long and flows one
+  period a loop (half its own length), so its loop has no seam;
+- it is decoration only: `aria-hidden`, `pointer-events-none`, no text,
+  behind the content of the box that holds it, and kept out from under
+  form fields and body text.
+
+Its scenes: `page`, behind the sign-in card, its motifs placed from the
+card's edge so they keep beside it at any width (waves and three motifs
+under the card's foot on a phone, fainter over the blurred picture);
+`panel`, the card's picture half when there is no picture (a band of waves
+and four glyphs up to 1024px, above and below the row of the mark and the
+way out; from 1024px the large pad, waves and icons, under the scrim);
+`dialog`, the first visit's welcome, over its scrim, around its column (a
+wave between the mark and the three lines, and from 621px two down the
+edges of its lower half) and clear of the close button, gone once the
+game's picture has streamed in (`data-access-art` on the picture);
+`aside`, Contato's panel, in a box of the panel's own flow above its
+words. A game's
+picture is never decorated: it is the panel's and the welcome's whole
+point. The ambient keyframes may be named by that component alone
+(`no-page-entrance-animation.test.mts`), and `ambient-backdrop.test.mts`
+holds the rest of the above. A new place for it is a new scene in the
+component, never these keyframes on a page's frame, hero or cards.
 
 ## Layers: why a utility sometimes does nothing
 
@@ -1514,7 +1566,10 @@ threshold, about 17.875rem, is worked out from the 24px measure, not
 measured again). The picture is one of the popular shelf's games with a
 picture (`getAccessArt`, one per request), streamed behind Suspense
 boundaries whose fallback is the accent's gradient, which is also what the
-end-to-end fixtures, with no artwork, show. The fields are 16px under a
+end-to-end fixtures, with no artwork, show. The gradient never stands bare
+(2026-10-22): the panel, the page behind the card and the welcome carry the
+ambient decoration over it (`AmbientBackdrop`, see "Motion"), and a picture
+takes the panel and the welcome back to itself. The fields are 16px under a
 finger (`pointer-coarse:text-16`), where iPhone Safari zooms into anything
 smaller. The one exception to the site's rule of no back buttons is here, by
 the owner's request: these pages have no other way out, so the login page

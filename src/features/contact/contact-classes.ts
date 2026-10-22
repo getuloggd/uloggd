@@ -71,9 +71,27 @@ export const contactBusinessClass =
  * feature tiles fill its top, as on the about page's hero, fading out
  * before the words; the panel is then at least tall enough for both, so
  * the words never sit on the tiles when the form beside it is short (sent).
+ * Up to 1024px, where there are no tiles, its top is a band of the ambient
+ * decoration instead (`contactAmbienceClass`), the words under it.
  */
 export const contactPanelClass =
   "relative isolate flex min-w-0 flex-col justify-end gap-6 overflow-hidden rounded-12 border border-brand/25 bg-brand-wash p-5 sm:p-7 lg:min-h-[36rem] lg:p-8";
+
+/**
+ * The room of the panel's ambient decoration (`AmbientBackdrop`), the
+ * panel's first item, out to its edges: a band over the words up to
+ * 1024px; from there all the panel has above the words, which the layout
+ * measures, so the words (two lines of title or five of text in a narrow
+ * column beside the sidebar, a longer locale, a larger reading size) are
+ * never under it. The decoration itself starts below the tiles' fade
+ * (`contactAmbienceOffsetClass`); when the panel has no room left there,
+ * its box closes.
+ */
+export const contactAmbienceClass =
+  "pointer-events-none relative -z-1 -mx-5 -mt-5 h-18 min-h-0 sm:-mx-7 sm:-mt-7 sm:h-22 lg:-mx-8 lg:-mt-8 lg:h-auto lg:grow";
+
+/** Where the tiles have faded out, from the panel's top (19rem). */
+export const contactAmbienceOffsetClass = "lg:top-[19rem]";
 
 export const contactMosaicClass =
   "pointer-events-none absolute inset-x-0 top-0 -z-1 m-0 grid list-none grid-cols-4 gap-3 p-8 [mask-image:linear-gradient(to_bottom,black_35%,transparent_80%)] max-lg:hidden";

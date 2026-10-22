@@ -414,3 +414,27 @@ test("nothing keyed on the address animates", async () => {
     found.push(...addressKeyedAnimations(file, await read(file)));
   assert.deepEqual(found, []);
 });
+
+test("the one loop drawn with a page is the ambient decoration, and it stays there", async () => {
+  // The owner's exception of 2026-10-22: the decoration over the accent's
+  // gradient (the sign-in pages, the welcome, Contato's panel) moves from
+  // the page's first paint. It is allowed by name, as a loop that is never
+  // an entrance (ambient-backdrop.test.mts holds its frames to that), and
+  // only there: a page frame, a hero or a card that took these keyframes
+  // would be a page moving because it rendered.
+  const loops = keyframesIn(
+    [...(await stylesheets()).values()].join("\n"),
+  ).filter((name) => name.startsWith("ambient-"));
+  assert.ok(loops.length > 0);
+  const elsewhere: string[] = [];
+  for (const texts of [await stylesheets(), await scriptStrings()])
+    for (const [file, text] of texts)
+      for (const name of loops)
+        if (
+          named(name).test(text) &&
+          file !== "src/styles/motion.css" &&
+          file !== "src/components/shared/ambient-backdrop.tsx"
+        )
+          elsewhere.push(`${file}: ${name}`);
+  assert.deepEqual(elsewhere, []);
+});

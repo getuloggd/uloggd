@@ -14,7 +14,9 @@ import ts from "typescript";
  * reader whose system asks for reduced motion, or who turned on the site's own
  * switch in appearance settings. The bubble rests where its float starts and
  * ends, the caret stays drawn and solid, and the strip stays on what it shows
- * and still drags.
+ * and still drags. A fourth came on 2026-10-22, the ambient decoration over
+ * the accent's gradient (sign-in, the welcome, Contato), held to the same
+ * stop in `ambient-backdrop.test.mts`.
  */
 
 const ROOT = process.cwd();
