@@ -18,8 +18,8 @@ type Props = { params: Promise<{ lang: string; username: string }> };
 /**
  * The card for a wallet link.
  *
- * A wallet is public the way a level is, so this shows what somebody holds
- * rather than refusing to describe the page. What it does not show is the
+ * A wallet is public, so this shows what somebody holds rather than refusing
+ * to describe the page. What it does not show is the
  * transfer ledger, which belongs to the two accounts in it.
  *
  * The three figures are chosen to be legible at a glance: how many minerals,
@@ -36,13 +36,12 @@ export default async function Image({ params }: Props) {
       )
     )?.data;
     if (!profile) return null;
-    const { data: holdings, standing } = await api.get<ProfileWallet>(
+    const { data: holdings } = await api.get<ProfileWallet>(
       `/profiles/${encodeURIComponent(username)}/minerals`,
     );
     return {
       profile,
       holdings,
-      level: standing?.level ?? null,
       avatar: await renderableImage(getMediaUrl(profile.avatar_url)),
     };
   });
@@ -60,7 +59,7 @@ export default async function Image({ params }: Props) {
       ),
     });
 
-  const { profile, holdings, level, avatar } = data;
+  const { profile, holdings, avatar } = data;
   const owned = holdings.reduce((sum, holding) => sum + holding.amount, 0);
   const kinds = holdings.filter((holding) => holding.amount > 0).length;
   // Highest rank held, which is the one worth naming: the rarest thing in a
@@ -85,20 +84,19 @@ export default async function Image({ params }: Props) {
       owned > 0
         ? tri(
             lang,
-            "Minérios ganhos subindo de nível no uloggd.",
-            "Minerals earned by levelling up on uloggd.",
-            "Minerales ganados subiendo de nivel en uloggd.",
+            "Minérios juntados no uloggd.",
+            "Minerals collected on uloggd.",
+            "Minerales reunidos en uloggd.",
           )
         : tri(
             lang,
-            "Ainda sem minérios. Cada nível alcançado sorteia um.",
-            "No minerals yet. Every level reached draws one.",
-            "Todavía sin minerales. Cada nivel alcanzado sortea uno.",
+            "Ainda sem minérios. Eles vêm de registrar jogos, sessões e avaliações.",
+            "No minerals yet. They come from logging games, sessions and reviews.",
+            "Todavía sin minerales. Vienen de registrar juegos, sesiones y reseñas.",
           ),
     image: avatar,
     fallbackText: profile.display_name || profile.username,
     verified: Boolean(profile.verified),
-    level,
     stats: [
       {
         value: String(owned),

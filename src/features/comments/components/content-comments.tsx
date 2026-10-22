@@ -20,7 +20,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import {
   editSpoilerMark,
   isValidCommentBody,
@@ -195,7 +195,7 @@ export function ContentComments({
       setError(commentErrorMessage(reasonOf(createError), lang));
       setErrorTarget(pendingKey);
     } else {
-      requestXpRefresh();
+      requestMineralCheck();
       if (parentId) {
         setReplyTo(null);
         setReplyBody("");
@@ -261,7 +261,6 @@ export function ContentComments({
       setError(t.couldNotRemove);
       setErrorTarget(null);
     } else {
-      requestXpRefresh(false);
       await reload();
     }
     setPending(null);

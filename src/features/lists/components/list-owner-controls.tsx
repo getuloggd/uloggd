@@ -27,7 +27,6 @@ import {
 } from "@/components/shared/community-scope-select";
 import type { ListFolder } from "@/features/lists/lists-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
 
 export function ListOwnerControls({
   list,
@@ -134,7 +133,6 @@ export function ListOwnerControls({
     setPending(true);
     try {
       await api.delete(`/lists/${list.id}`);
-      requestXpRefresh(false);
       router.push(returnHref);
     } catch {
       setError(

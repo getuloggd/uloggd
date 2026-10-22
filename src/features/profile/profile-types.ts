@@ -68,8 +68,12 @@ export type ProfileResponse = {
 
 export type ProfileWallet = {
   data: MineralHolding[];
+  /**
+   * Read by the site only for how near the next draw is (the wallet's bar);
+   * no level or points are shown. Deprecated in the API until v2.
+   */
   standing: ProfileLevel | null;
-  /** Which level paid out which mineral, newest level first. */
+  /** Every draw, newest first; `level` is the ledger's key, never shown. */
   grants: {
     level: number;
     mineral: MineralHolding["mineral"];

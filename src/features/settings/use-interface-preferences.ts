@@ -14,8 +14,8 @@ import {
 /**
  * The interface preferences, live.
  *
- * Extracted from the settings panel because a second reader appeared: the XP
- * card now asks whether it is wanted. Two copies of a `useSyncExternalStore`
+ * Extracted from the settings panel because a second reader appeared: the
+ * mineral notice asks whether it is wanted. Two copies of a `useSyncExternalStore`
  * over the same key is how the two would drift.
  *
  * `useSyncExternalStore` rather than state plus an effect: the value lives in

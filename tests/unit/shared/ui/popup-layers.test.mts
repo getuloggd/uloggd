@@ -244,11 +244,9 @@ test("a layer drawn with React's createPortal holds no popup it would cover", as
 
   // Every other React portal on the site, and why no popup opens in it.
   const others: Record<string, string> = {
-    // The XP card: a notice on the toast layer, with no menu or hint.
-    "src/features/profile/components/xp-feedback-provider.tsx": "notice",
-    // The minerals to claim: the same toast layer, only a close button,
-    // drawn in the body so the play bar never covers it.
-    "src/features/wallet/components/claim-level-minerals.tsx": "notice",
+    // The mineral notice: on the toast layer, a link and a close button,
+    // no menu or hint, drawn in the body so the play bar never covers it.
+    "src/features/wallet/components/mineral-notices.tsx": "notice",
     // The studio's drag line and ghost: they follow the pointer, nothing opens.
     "src/features/profile/studio/studio-workspace.tsx": "drag",
     // A tier list's drag ghost.

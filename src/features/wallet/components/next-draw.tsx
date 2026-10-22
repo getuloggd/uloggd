@@ -1,10 +1,6 @@
 import { Sparkles } from "lucide-react";
 import { IconTile } from "@/components/shared/page-sections";
 import {
-  LevelBar,
-  levelRemainingText,
-} from "@/features/profile/components/level-progress";
-import {
   levelPosition,
   type ProfileLevel,
 } from "@/features/profile/profile-level";
@@ -21,18 +17,22 @@ import {
   walletRailCardClass,
   walletRailTitleClass,
 } from "@/features/wallet/wallet-classes";
-import { formatOdds, oddsBarPercent } from "@/features/wallet/wallet-history";
+import {
+  drawPercent,
+  formatOdds,
+  oddsBarPercent,
+} from "@/features/wallet/wallet-history";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
 /**
- * The next draw: when it comes, and what it can bring.
+ * The next mineral: how near it is, and what it can be.
  *
- * When is the level dialogs' bar and sentence (`level-progress.tsx`), read
- * from the same exact total. It said "0 / 8 XP" here, from the floored
- * total, while the dialog that opened on reaching the level said "0,1 / 8".
- * The title does not name the level: the sentence under it does ("7,9 XP
- * para o nível 3"), and saying it twice read as a stutter.
+ * How near is a percentage and a bar, read from the points the database
+ * still keeps behind the scenes (`levelPosition`, the exact total, in whole
+ * tenths), with one sentence on what counts. No points and no level: the
+ * site stopped showing them (2026-10-21) and a draw is all they buy. It
+ * said "7,9 XP para o nível 3" until then.
  *
  * What is the chance of each mineral, from the weights the database draws
  * with (`mineralOdds`), as the list statistics draw a breakdown: one accent
@@ -47,39 +47,86 @@ export function NextDraw({
   className,
 }: {
   lang: UiLang;
+  /** Only for how near the next draw is; nothing of it is shown. */
   standing: ProfileLevel | null;
-  /** The wallet's six slots, for the chances; left out, only the level. */
+  /** The wallet's six slots, for the chances; left out, only the progress. */
   holdings?: MineralHolding[];
   className?: string;
 }) {
-  const position = standing ? levelPosition(standing) : null;
+  const percent = standing ? drawPercent(levelPosition(standing)) : null;
   return (
     <section
       className={cn(walletRailCardClass, className)}
-      aria-labelledby={position ? "wallet-next-draw" : "wallet-odds"}
+      aria-labelledby={percent === null ? "wallet-odds" : "wallet-next-draw"}
     >
-      {position && (
+      {percent !== null && (
         <>
           <div className="flex min-w-0 items-center gap-3">
             <IconTile icon={Sparkles} />
             <div className="grid min-w-0 gap-0.5">
               <h2 id="wallet-next-draw" className={walletRailTitleClass}>
-                {tri(lang, "Próximo sorteio", "Next draw", "Próximo sorteo")}
+                {tri(
+                  lang,
+                  "Próximo minério",
+                  "Next mineral",
+                  "Próximo mineral",
+                )}
               </h2>
               <p className="m-0 text-12 leading-normal text-muted tabular-nums">
-                {levelRemainingText(lang, position)}
+                {tri(
+                  lang,
+                  `${percent}% do caminho`,
+                  `${percent}% of the way`,
+                  `${percent}% del camino`,
+                )}
               </p>
             </div>
           </div>
-          <div className="mt-3.5">
-            <LevelBar lang={lang} position={position} />
-          </div>
+          <DrawBar lang={lang} percent={percent} />
+          <p className="m-0 mt-2.5 text-12 leading-normal text-pretty text-muted">
+            {tri(
+              lang,
+              "Jogos na biblioteca, sessões, avaliações, listas, jornadas, publicações na galeria e comentários deixam o próximo mais perto.",
+              "Games in the library, sessions, reviews, lists, journeys, gallery posts and comments bring the next one closer.",
+              "Los juegos de la biblioteca, las sesiones, reseñas, listas, recorridos, publicaciones en la galería y comentarios acercan el próximo.",
+            )}
+          </p>
         </>
       )}
       {holdings && holdings.length > 0 && (
-        <DrawOdds lang={lang} holdings={holdings} titled={!position} />
+        <DrawOdds lang={lang} holdings={holdings} titled={percent === null} />
       )}
     </section>
+  );
+}
+
+/**
+ * The bar: its track `--shell-line-strong`, its fill the bright accent; the
+ * inset well the wallet's bar used all but disappeared on onyx's panel.
+ * Drawn at its value: nothing fills as the card around it opens. Read out
+ * as the percentage, the only figure the card shows.
+ */
+function DrawBar({ lang, percent }: { lang: UiLang; percent: number }) {
+  return (
+    <div
+      className="mt-3.5 h-2 overflow-hidden rounded-full bg-line-strong"
+      role="progressbar"
+      aria-label={tri(
+        lang,
+        "Progresso até o próximo minério",
+        "Progress to the next mineral",
+        "Progreso hasta el próximo mineral",
+      )}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={`${percent}%`}
+    >
+      <div
+        className="h-full rounded-full bg-brand-bright"
+        style={{ width: `${percent}%` }}
+      />
+    </div>
   );
 }
 

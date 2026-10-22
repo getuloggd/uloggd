@@ -21,7 +21,7 @@ import {
   GAME_STATE_EVENT,
   type GameStateEvent,
 } from "@/features/games/game-actions";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import { GameQuickActions } from "./game-quick-actions";
 
 type Status =
@@ -177,7 +177,7 @@ export function QuickGameCard({
       setState(next);
       onStateChange?.(next);
       broadcastGameState(game.id, next);
-      requestXpRefresh();
+      requestMineralCheck();
     }
     setPending(null);
   }
@@ -211,7 +211,7 @@ export function QuickGameCard({
       setState(next);
       onStateChange?.(next);
       broadcastGameState(game.id, next);
-      requestXpRefresh();
+      requestMineralCheck();
     }
     setPending(null);
   }
@@ -236,7 +236,6 @@ export function QuickGameCard({
       setPending(null);
       return;
     }
-    requestXpRefresh(false);
     setRemoving(true);
     window.setTimeout(() => {
       setRemoved(true);

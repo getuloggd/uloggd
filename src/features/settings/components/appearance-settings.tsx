@@ -1,6 +1,6 @@
 "use client";
 
-import { Accessibility, Sparkles, SwatchBook, Type } from "lucide-react";
+import { Accessibility, Gem, SwatchBook, Type } from "lucide-react";
 import { useSyncExternalStore, type CSSProperties } from "react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
@@ -483,20 +483,30 @@ function InterfacePreferencesCard({ lang }: { lang: UiLang }) {
         }
       />
       <SettingsSwitchRow
-        icon={Sparkles}
-        title={tri(lang, "Avisos de XP", "XP notices", "Avisos de XP")}
+        icon={Gem}
+        title={tri(
+          lang,
+          "Avisos de minério",
+          "Mineral notices",
+          "Avisos de minerales",
+        )}
         detail={tri(
           lang,
-          "O card no canto quando você ganha XP ou sobe de nível. Desligar não muda o que você ganha, só deixa de avisar.",
-          "The card in the corner when you earn XP or level up. Turning it off does not change what you earn, only whether you are told.",
-          "La tarjeta en la esquina cuando ganas XP o subes de nivel. Desactivarlo no cambia lo que ganas, solo si se te avisa.",
+          "O aviso no canto quando você ganha um minério. Desligar não muda o que você ganha, só deixa de avisar.",
+          "The notice in the corner when you get a mineral. Turning it off does not change what you earn, only whether you are told.",
+          "El aviso en la esquina cuando consigues un mineral. Desactivarlo no cambia lo que ganas, solo si se te avisa.",
         )}
         control={
           <Switch
-            id="xp-notices"
-            aria-label={tri(lang, "Avisos de XP", "XP notices", "Avisos de XP")}
-            checked={interfacePreferences.xpNotices}
-            onCheckedChange={(xpNotices) => update({ xpNotices })}
+            id="mineral-notices"
+            aria-label={tri(
+              lang,
+              "Avisos de minério",
+              "Mineral notices",
+              "Avisos de minerales",
+            )}
+            checked={interfacePreferences.mineralNotices}
+            onCheckedChange={(mineralNotices) => update({ mineralNotices })}
           />
         }
       />

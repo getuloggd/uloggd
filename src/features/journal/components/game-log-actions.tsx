@@ -55,7 +55,7 @@ import {
 } from "@/features/library/components/confirm-dialog";
 import { useLocalToday } from "@/shared/hooks/use-local-today";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import {
   JourneyCalendar,
   type JourneyOption,
@@ -272,7 +272,7 @@ export function GameLogActions({
       }),
     );
     if (!rpcError) {
-      requestXpRefresh();
+      requestMineralCheck();
       router.refresh();
       window.setTimeout(() => setOpen(false), 420);
     }
@@ -340,7 +340,7 @@ export function GameLogActions({
       setNaming(null);
       setNamingTitle("");
       setStep("work");
-      requestXpRefresh();
+      requestMineralCheck();
       router.refresh();
     }
     setPending(false);
@@ -382,7 +382,6 @@ export function GameLogActions({
     setSessions((current) =>
       current.filter((session) => session.journeyId !== target.id),
     );
-    requestXpRefresh(false);
     if (selectedJourney === target.id) {
       const fallback =
         defaultJourneyId(
@@ -448,7 +447,7 @@ export function GameLogActions({
       setPending(false);
       setError(sessionFailureMessage(rpcError, lang, t.couldNotSave));
     } else {
-      requestXpRefresh();
+      requestMineralCheck();
       router.refresh();
     }
   }
@@ -481,7 +480,6 @@ export function GameLogActions({
       setPending(false);
       setError(t.couldNotRemove);
     } else {
-      requestXpRefresh(false);
       router.refresh();
     }
   }
@@ -513,7 +511,6 @@ export function GameLogActions({
       ),
     );
     setOpenDay(null);
-    requestXpRefresh(false);
     router.refresh();
     return true;
   }
@@ -561,7 +558,7 @@ export function GameLogActions({
       const release = beforeReleaseDay(rpcError);
       return release ? { beforeRelease: release } : "failed";
     }
-    if (!existingId) requestXpRefresh();
+    if (!existingId) requestMineralCheck();
     const entryId = existingId ?? data?.id;
     if (typeof entryId === "string") {
       // Keep the editor mounted so its pending image drafts survive. A retry
@@ -583,7 +580,6 @@ export function GameLogActions({
       }
     }
     setDayEditor(null);
-    requestXpRefresh(false);
     router.refresh();
     return "saved";
   }
@@ -599,7 +595,6 @@ export function GameLogActions({
       return false;
     }
     setDayEditor(null);
-    requestXpRefresh(false);
     router.refresh();
     return true;
   }

@@ -8,7 +8,7 @@ import {
   TwitchLivePresence,
 } from "@/features/profile/components/profile-presence";
 import { RecordView } from "@/features/games/components/record-view";
-import { ClaimLevelMinerals } from "@/features/wallet/components/claim-level-minerals";
+import { ClaimMinerals } from "@/features/wallet/components/claim-minerals";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import { getPublicProfile } from "@/features/profile/server/profiles";
@@ -202,10 +202,10 @@ export default async function ProfilePage({ params }: Props) {
       }}
       data-has-banner={Boolean(pageBanner) || undefined}
     >
-      {/* Only on your own profile: it is the one page where finding out what
-          a level paid out belongs, and the claim is idempotent so a refresh
-          shows nothing rather than paying twice. */}
-      {bundle.isOwner && <ClaimLevelMinerals lang={lang} />}
+      {/* Only on your own profile: it is the one page where finding out
+          about a draw still owed belongs, and the claim is idempotent so a
+          refresh shows nothing rather than paying twice. */}
+      {bundle.isOwner && <ClaimMinerals />}
       {/* A private profile is described to a crawler as existing and nothing
           more. Public ones carry the fields a search result can use: who this
           is, and what they publish here. Organizations describe themselves as

@@ -35,7 +35,6 @@ import { api, settle } from "@/shared/api/api-client";
 import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
 import type { Visibility } from "@/features/privacy/visibility";
 import { ShotDescriptionField, ShotSelectField } from "./screenshot-fields";
 
@@ -135,7 +134,6 @@ export function ScreenshotActions({
       setPending(false);
       return;
     }
-    requestXpRefresh(false);
     // Back to the gallery's tab it was on.
     router.push(
       `/${lang}/gallery/${shot.ownerUsername}${shot.clip ? "?kind=clips" : ""}`,

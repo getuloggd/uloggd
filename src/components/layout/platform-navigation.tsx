@@ -12,7 +12,7 @@ import { NotificationCenter } from "@/features/notifications/components/notifica
 import { QuickCreateAction } from "./quick-create-action";
 import { RememberSignInMethod } from "@/features/auth/components/remember-sign-in-method";
 import { WalletHeaderLink } from "@/features/wallet/components/wallet-header-link";
-import { XpFeedbackProvider } from "@/features/profile/components/xp-feedback-provider";
+import { MineralNotices } from "@/features/wallet/components/mineral-notices";
 import { uiText } from "@/shared/i18n/ui-text";
 import { awardsLabel } from "@/features/awards/awards";
 import {
@@ -152,7 +152,18 @@ export function PlatformNavigation({
   ];
 
   return (
-    <XpFeedbackProvider viewerId={viewerId} lang={lang}>
+    <>
+      {/* A new mineral, after something that scores was written: a notice
+          in the corner, drawn in the body. */}
+      <MineralNotices
+        viewerId={viewerId}
+        lang={lang}
+        walletHref={
+          account?.username
+            ? `/${lang}/wallet/${account.username}`
+            : `/${lang}/wallet`
+        }
+      />
       {/* Renders nothing. It notes which provider this browser signed in with,
           so the login page can badge the right button next time; here because
           this is the first thing that renders once a sign-in has actually
@@ -245,6 +256,6 @@ export function PlatformNavigation({
           />
         </div>
       </SmartHeader>
-    </XpFeedbackProvider>
+    </>
   );
 }

@@ -27,7 +27,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import { ListRankSwitch } from "./list-rank-switch";
 import { primaryActionClass } from "@/components/shared/page-sections";
 import { cn } from "@/shared/utils/utils";
@@ -157,7 +157,7 @@ export function CreateListForm({
       // useless until games are dragged in.
       const tierlistId =
         format === "TIERLIST" || asDraft ? (created?.public_id ?? null) : null;
-      requestXpRefresh();
+      requestMineralCheck();
       startRefresh(() => {
         if (tierlistId) {
           router.push(`/${lang}/lists/${tierlistId}?edit=1`);

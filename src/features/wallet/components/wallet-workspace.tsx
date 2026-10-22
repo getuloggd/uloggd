@@ -25,6 +25,10 @@ import {
 } from "@/features/wallet/components/mineral-art";
 import { NextDraw } from "@/features/wallet/components/next-draw";
 import { HistoryBodySkeleton } from "@/features/wallet/components/wallet-skeletons";
+import {
+  announceMinerals,
+  type PaidMineral,
+} from "@/features/wallet/mineral-check";
 import { api, settle, isReadAccessFailure } from "@/shared/api/api-client";
 import {
   MINERAL_ART,
@@ -102,8 +106,9 @@ export function WalletWorkspace({
   canClaim,
 }: {
   holdings: MineralHolding[];
-  /** The wallet owner's level history, read with the page. */
+  /** The wallet owner's draws, read with the page. */
   grants: WalletGrant[];
+  /** Only for how near the next draw is; nothing of it is shown. */
   standing: ProfileLevel | null;
   lang: UiLang;
   profileId: string;
@@ -134,14 +139,16 @@ export function WalletWorkspace({
     void (async () => {
       if (attempt === 0) {
         const { data: claimed } = await settle(
-          api.post<{ data: { level: number; mineral: MineralKind }[] }>(
-            "/minerals",
-          ),
+          api.post<{ data: PaidMineral[] }>("/minerals"),
         );
         // The server drew the balances and the hero's counters before this
-        // claim, so a mineral a level had just paid showed in the history
-        // and not in the collection until a reload. Draw the page again.
-        if (active && claimed?.length) router.refresh();
+        // claim, so a mineral it had just paid showed in the history and
+        // not in the collection until a reload. Draw the page again, and
+        // tell it as the shell's notice tells any new mineral.
+        if (active && claimed?.length) {
+          router.refresh();
+          announceMinerals(claimed);
+        }
       }
       const { data, error } = await settle(
         api.get<{
@@ -275,9 +282,9 @@ export function WalletWorkspace({
               )}
               lead={tri(
                 lang,
-                "Cada nível que você alcança sorteia um minério, e ele aparece aqui.",
-                "Every level you reach draws a mineral, and it shows up here.",
-                "Cada nivel que alcanzas sortea un mineral, y aparece aquí.",
+                "O que você registra no uloggd vai sorteando minérios, e cada um aparece aqui.",
+                "What you log on uloggd keeps drawing minerals, and each one shows up here.",
+                "Lo que registras en uloggd va sorteando minerales, y cada uno aparece aquí.",
               )}
             />
           ) : (
@@ -335,9 +342,9 @@ export function WalletWorkspace({
                     show === "grant"
                       ? tri(
                           lang,
-                          "Nenhum sorteio ainda. Cada nível que você alcança sorteia um minério.",
-                          "No draws yet. Every level you reach draws a mineral.",
-                          "Ningún sorteo todavía. Cada nivel que alcanzas sortea un mineral.",
+                          "Nenhum sorteio ainda. O que você registra no uloggd vai sorteando minérios.",
+                          "No draws yet. What you log on uloggd keeps drawing minerals.",
+                          "Ningún sorteo todavía. Lo que registras en uloggd va sorteando minerales.",
                         )
                       : tri(
                           lang,
@@ -424,7 +431,7 @@ function MineralChip({
   );
 }
 
-/** One line of the history: a level's draw, or minerals changing hands. */
+/** One line of the history: a draw, or minerals changing hands. */
 function HistoryRow({
   entry,
   lang,
@@ -451,14 +458,9 @@ function HistoryRow({
             pixels={24}
           />
         </span>
-        <strong className={historyTitleClass}>
-          {tri(
-            lang,
-            `${name} no nível ${grant.level}`,
-            `${name} at level ${grant.level}`,
-            `${name} en el nivel ${grant.level}`,
-          )}
-        </strong>
+        {/* What it drew and when, as a transfer's row names the other
+            account; the second line says it was a draw. */}
+        <strong className={historyTitleClass}>{name}</strong>
         <RelativeTime
           className={historyTimeClass}
           value={grant.created_at}
@@ -466,7 +468,7 @@ function HistoryRow({
         />
         <span className={historySubClass}>
           <span className="min-w-0 truncate">
-            {tri(lang, "Sorteio de nível", "Level draw", "Sorteo de nivel")}
+            {tri(lang, "Sorteio", "Draw", "Sorteo")}
           </span>
           <span className={historyChipsClass}>
             <MineralChip

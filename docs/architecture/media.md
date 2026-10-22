@@ -298,7 +298,7 @@ folder would only import back and forth.
   carries the encoder and the upload code into pages that never upload.
   Byte counts come from `postWithProgress`, which now hands over `loaded`
   and `total` with the share. After a run that published anything,
-  `requestXpRefresh()`.
+  `requestMineralCheck()`, in case it paid a mineral.
 - **Calling an item back.** One waiting, being compressed, or (a shot) still
   being prepared is removed: nothing of it left the browser. One whose
   request has left (the runner reports it, `requested` in the outcome) is
@@ -373,8 +373,8 @@ It shows the batches whose dialog closed with items handed over:
   publish it), try again, upload again, open the published item.
 - **Where**: a bar along a phone's bottom edge above the home indicator and
   the cookie notice (`--bottom-notice`), a 360px card in the bottom right
-  corner from 621px, 24px from both edges as the XP card is, so the two line
-  up. On the toast layer, under every modal: the phone's menu and the other
+  corner from 621px, 24px from both edges as the mineral notice is, so the
+  two line up. On the toast layer, under every modal: the phone's menu and the other
   modals drawn by their own stylesheets are on the sheet layer above it
   (`--layer-sheet`, `frontend-styling.md`), so the tray dims under their veil
   with the page. Over an open play session's bar where that bar runs edge
@@ -384,8 +384,8 @@ It shows the batches whose dialog closed with items handed over:
   Profile Studio's bottom toolbar below lg and over its canvas from lg. The
   site footer keeps room for it as it does for the play bar. It measures how
   much of the bottom edge it covers (`--bottom-upload-tray`, as the cookie
-  notice does), and the XP card that ends a run, in the same corner on the
-  same layer, sits above it (`navigation.css`).
+  notice does), and the mineral notice that may end a run, in the same
+  corner on the same layer, sits above it (`mineral-notices.tsx`).
 - **Motion and access**: it is never in a page as it loads (the queue is empty
   then); it slides in (`starting:`) only when a dialog closes on it, and
   stands still under reduced motion. Every bar is a `progressbar` with its

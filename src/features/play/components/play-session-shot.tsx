@@ -6,7 +6,7 @@ import { api, settle } from "@/shared/api/api-client";
 import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { prepareImageUpload } from "@/features/media/prepare-image-upload";
 import type { OpenSession, PlayEvent } from "@/features/play/play-session";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -78,7 +78,7 @@ export function PlaySessionShot({
         ),
       );
       if (error || !data) throw new Error("event");
-      requestXpRefresh();
+      requestMineralCheck();
       onAdded(data);
     } catch {
       fail();

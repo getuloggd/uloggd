@@ -101,7 +101,11 @@ function SectionHeadSkeleton({ title, lead }: { title: string; lead: string }) {
   );
 }
 
-/** The rail's card: the next draw's head and bar, then the six chances. */
+/**
+ * The rail's card: the next mineral's head, its bar and the sentence on
+ * what counts (three lines in the rail and on a phone, two in the wide
+ * single column between), then the six chances.
+ */
 function NextDrawSkeleton() {
   return (
     <div className={walletRailCardClass}>
@@ -114,12 +118,23 @@ function NextDrawSkeleton() {
             <span className="skeleton-block h-3.5 w-32 rounded-4" />
           </span>
           <span className="flex h-[1.5em] items-center text-12">
-            <span className="skeleton-block h-3 w-36 rounded-4" />
+            <span className="skeleton-block h-3 w-24 rounded-4" />
           </span>
         </div>
       </div>
       <div className="mt-3.5">
         <span className="skeleton-block h-2 w-full rounded-full" />
+      </div>
+      <div className="mt-2.5 grid text-12">
+        <span className="flex h-[1.5em] items-center">
+          <span className="skeleton-block h-3 w-full rounded-4" />
+        </span>
+        <span className="flex h-[1.5em] items-center">
+          <span className="skeleton-block h-3 w-[85%] rounded-4" />
+        </span>
+        <span className="flex h-[1.5em] items-center sm:max-lg:hidden">
+          <span className="skeleton-block h-3 w-1/2 rounded-4" />
+        </span>
       </div>
       <div className="mt-4 border-t border-line pt-3.5">
         <span className="flex h-[1.5em] items-center text-12">

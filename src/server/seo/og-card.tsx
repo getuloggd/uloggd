@@ -66,8 +66,6 @@ export type OgCardProps = {
   stats?: { value: string; label: string }[];
   /** Small badge at the top right, like a rating. */
   badge?: string | null;
-  /** The account's level, drawn beside the title before the verified mark. */
-  level?: number | null;
   /**
    * Draws the verified mark beside the title. Only ever passed for an account
    * a moderator confirmed, since the whole value of the mark is that it cannot
@@ -102,7 +100,6 @@ export function ogCard({
   imageShape = "rounded",
   stats = [],
   badge,
-  level,
   verified = false,
 }: OgCardProps) {
   const usableImage = decodable(image) ? image : null;
@@ -256,30 +253,6 @@ export function ogCard({
             }}
           >
             {title}
-            {level ? (
-              /* The badge follows the same order the site uses: the level is
-                 the account describing itself and the mark is moderation
-                 vouching for it, so the claim comes before the confirmation.
-                 Drawn as a plain disc rather than the progress ring: at this
-                 size an arc a few degrees along reads as a rendering fault,
-                 and an unfurl has no way to explain itself. */
-              <span
-                style={{
-                  display: "flex",
-                  width: 46,
-                  height: 46,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: 999,
-                  border: "3px solid #5865f2",
-                  color: "#ffffff",
-                  fontSize: 22,
-                  fontWeight: 800,
-                }}
-              >
-                {level}
-              </span>
-            ) : null}
             {verified && (
               /* The real asset rather than a traced copy. Inlined for the same
                  reason the brand mark is: this renders on every unfurl and a

@@ -101,7 +101,7 @@ const ENTRIES: Entry[] = [
       "Texto y accesibilidad",
     ],
     keywords:
-      "fonte font fuente tamanho size tamaño leitura reading movimento motion animação animation xp acessibilidade accessibility",
+      "fonte font fuente tamanho size tamaño leitura reading movimento motion animação animation avisos notices minério minerio mineral acessibilidade accessibility",
   },
   {
     tab: "preferences",

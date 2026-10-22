@@ -19,7 +19,7 @@ import ts from "typescript";
 
 const ROOT = process.cwd();
 
-/** The words, in the three languages. "XP" only in capitals: `xp-feedback`
+/** The words, in the three languages. "XP" only in capitals: `xpNotices`
  * and the like are names in code, not words on screen. */
 const LEVEL_WORDS = /\bn[íi]v(?:el|eis|eles)\b|\blevel(?:s|led|ling)?\b/i;
 const XP_WORD = /\bXP\b/;
@@ -58,20 +58,6 @@ const OTHER_LEVELS: Record<string, string[]> = {
   // An MP4 box's place in the file, in an encoder's error.
   "src/features/media/clip-encoder/clip-mp4.ts": [" at the top level"],
 };
-
-/**
- * Still to go, in the next step of the same change: the wallet (which
- * counts the draws by level) and the XP notice with its setting, which are
- * being reworded around the minerals. Each entry must still hold a level
- * word, so it is taken out of here as soon as its file is done.
- */
-const PENDING = [
-  "src/features/wallet/",
-  "src/app/[lang]/(platform)/wallet/",
-  "src/features/profile/components/xp-feedback-provider.tsx",
-  "src/features/profile/components/level-progress.tsx",
-  "src/features/settings/components/appearance-settings.tsx",
-];
 
 /** The code and the interface dictionaries. Other JSON is data: the
  * catalogue's own game descriptions say "levels" about their games. */
@@ -137,7 +123,6 @@ test("nothing on the site says level or XP, in any of the three languages", asyn
   const files = await sourceFiles();
   assert.ok(files.length > 500, `only ${files.length} files scanned`);
   const found: string[] = [];
-  const pendingHit = new Set<string>();
   for (const file of files) {
     if (OUT_OF_SCOPE.some((prefix) => file.startsWith(prefix))) continue;
     if (isServer(file)) continue;
@@ -145,35 +130,31 @@ test("nothing on the site says level or XP, in any of the three languages", asyn
     for (const { line, text } of texts(file, source)) {
       if (!isLevelText(text)) continue;
       if (OTHER_LEVELS[file]?.includes(text)) continue;
-      const pending = PENDING.find((prefix) => file.startsWith(prefix));
-      if (pending) {
-        pendingHit.add(pending);
-        continue;
-      }
       found.push(`${file}:${line} ${JSON.stringify(text).slice(0, 100)}`);
     }
   }
   assert.deepEqual(found, [], `level text on the site:\n${found.join("\n")}`);
-  // A pending entry with nothing left to say is done: take it out above.
-  assert.deepEqual(
-    PENDING.filter((prefix) => !pendingHit.has(prefix)),
-    [],
-    "these no longer mention a level; remove them from PENDING",
-  );
 });
 
-test("the level's badge, ring and dialogs are gone, with their rules", async () => {
+test("the level's badge, ring, dialogs and XP card are gone, with their rules", async () => {
   for (const file of [
     "src/features/profile/components/profile-level-badge.tsx",
     "src/features/profile/components/level-up-dialog.tsx",
     "src/features/profile/components/stream-levels.tsx",
     "src/features/profile/use-profile-levels.ts",
+    // The XP card, its event, the bar it shared with the wallet and the
+    // claim's own notice: one mineral notice and a wallet-only bar now
+    // (`mineral-notices.tsx`, `next-draw.tsx`).
+    "src/features/profile/components/xp-feedback-provider.tsx",
+    "src/features/profile/xp-feedback.ts",
+    "src/features/profile/components/level-progress.tsx",
+    "src/features/wallet/components/claim-level-minerals.tsx",
   ])
     await assert.rejects(access(path.join(ROOT, file)), file);
 
   const components =
-    /\b(ProfileLevelBadge|LevelRing|LevelMark|LevelDialog|LevelDialogHeader|LevelBreakdown|LevelUpDialog|LevelProgress|StreamLevelBadge|StreamLevelProvider|useProfileLevels)\b/;
-  const classes = /\blevel-(badge|ring|dialog|up-dialog)\b/;
+    /\b(ProfileLevelBadge|LevelRing|LevelMark|LevelDialog|LevelDialogHeader|LevelBreakdown|LevelUpDialog|LevelProgress|StreamLevelBadge|StreamLevelProvider|useProfileLevels|XpFeedbackProvider|useXpStanding|requestXpRefresh|LevelBar|levelRemainingText|ClaimLevelMinerals)\b/;
+  const classes = /\blevel-(badge|ring|dialog|up-dialog)\b|\bxp-feedback\b/;
   const found: string[] = [];
   for (const entry of await readdir(path.join(ROOT, "src"), {
     recursive: true,
@@ -185,4 +166,22 @@ test("the level's badge, ring and dialogs are gone, with their rules", async () 
     if (classes.test(source)) found.push(`${file}: ${classes}`);
   }
   assert.deepEqual(found, []);
+});
+
+test("the share card draws no level beside a name", async () => {
+  // The wallet's card was the last to pass one; the disc and its prop went
+  // with it (`og-card.tsx` is a server file, outside the text scan above).
+  const card = await readFile(
+    path.join(ROOT, "src/server/seo/og-card.tsx"),
+    "utf8",
+  );
+  assert.doesNotMatch(card, /\blevel\b/);
+  const wallet = await readFile(
+    path.join(
+      ROOT,
+      "src/app/[lang]/(platform)/wallet/[username]/opengraph-image.tsx",
+    ),
+    "utf8",
+  );
+  assert.doesNotMatch(wallet, /\blevel\b|standing/);
 });

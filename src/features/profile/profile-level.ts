@@ -43,30 +43,6 @@ export function profileXpTenths(standing: Pick<ProfileLevel, "sources">) {
   );
 }
 
-/**
- * The confirmed difference between two database standings.
- *
- * Comparing source tenths rather than `xp` matters because most activities
- * award less than one point. A new comment worth 0.2 XP is still feedback even
- * when the rounded public total has not moved yet.
- */
-export function profileXpChange(previous: ProfileLevel, next: ProfileLevel) {
-  const before = new Map(
-    previous.sources.map((source) => [source.activity, source.earned_tenths]),
-  );
-  const activities = next.sources
-    .filter(
-      (source) => source.earned_tenths > (before.get(source.activity) ?? 0),
-    )
-    .map((source) => source.activity);
-
-  return {
-    deltaTenths: profileXpTenths(next) - profileXpTenths(previous),
-    activities,
-    levelsGained: Math.max(0, next.level - previous.level),
-  };
-}
-
 /** Tenths as a readable number of points, for printing a rate or a subtotal. */
 export function points(tenths: number) {
   return tenths / XP_TENTHS;
@@ -90,12 +66,14 @@ export function exactXp(standing: Pick<ProfileLevel, "xp" | "sources">) {
 }
 
 /**
- * Where a standing is in its level, as every surface reads it: the ring beside
- * a name, the XP breakdown, reaching a level, the XP notice and the wallet's
- * next draw. They used to read it three ways (the floored total, the exact
- * one, and the floored total minus the floor), so one standing showed "0 / 8"
- * in the wallet, "0,1 / 8" on reaching the level and a ring at zero. All of
- * them read the exact total now. The level itself is still the database's.
+ * Where a standing is between two thresholds, which is how near the next
+ * mineral is: the wallet's next draw reads it, the only surface left since
+ * the site stopped showing levels and points (2026-10-21). The ring, the
+ * breakdown, the dialogs and the XP card read it too while they lasted, and
+ * used to read it three ways (the floored total, the exact one, and the
+ * floored total minus the floor), so one standing showed "0 / 8" in the
+ * wallet, "0,1 / 8" on reaching the level and a ring at zero. It reads the
+ * exact total. The level itself is still the database's.
  */
 export function levelPosition(standing: ProfileLevel) {
   const xp = exactXp(standing);
