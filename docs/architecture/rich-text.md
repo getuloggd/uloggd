@@ -131,6 +131,7 @@ It would need a migration of every column, an API break, and a rewrite of excerp
 ### Tests (`tests/unit/shared/text/markdown/`)
 
 1. **Lossless:** `serialize(parse(x)) === x` for every corpus string. The corpus is every input in `review-markdown.test.mts`, `spoiler-pattern.test.mts`, `review-excerpt*.test.mts`, `comment-spoiler.test.mts`, `markdown-lists.test.mts`, the `giveShowcase` seed and the `profile-showcase.spec.ts` strings, plus one long showcase using every tag.
+   - Collected in phase 0 in `tests/unit/shared/text/markdown/corpus.mts` (`RICH_TEXT_CORPUS`, each text with the dialect it belongs to), with the mention boundaries of section 5. The parity test's 400 seeded inputs are built at run time and not listed. `corpus-render.test.mts` keeps how the page draws each text today (`corpus-render.snapshot.json`: both `MarkdownContent` variants, and `MentionText` for comments); a deliberate change is written back with `UPDATE_CORPUS_SNAPSHOT=1` and shows in the JSON's diff.
 2. **Edit-equivalence:** with block reuse switched off, `y = serialize(parse(x))` must satisfy:
    - `renderToStaticMarkup(MarkdownContent y) ≡ … x`, with group numbers normalised;
    - `parse(y) ≡ parse(x)`;
@@ -256,6 +257,7 @@ It would need a migration of every column, an API break, and a rewrite of excerp
   - `(?<![\w@/.])@([a-z0-9](?:[a-z0-9]|_(?!_)){1,30}[a-z0-9])(?!\w)`, case-insensitive, lower-cased for the link.
   - It is used by the renderer, `MentionText`/`RichText`, editor decorations and the server.
   - This fixes `ana@example.com` being turned into a mention, and usernames of 25–32 characters being linked only in part. Add tests.
+  - Done in phase 0 (`tests/unit/shared/text/markdown/mentions.test.mts`, with `extractMentions` and `mentionTarget` beside the pattern). Only the boundary cases draw differently: an address is linked as an address, `@ana.` links `ana` with the dot outside (it linked `/u/ana.`), an `@` in a URL stays in the URL, a name the database could not hold (under 3 or over 32 characters, a double or trailing underscore) stays text, and the link is lower-cased while the text keeps its case. `MentionText` keeps its markup (the character before the `@` inside the link's span). The CodeMirror editor highlights with `mentionPattern()` and triggers suggestions with `MENTION_QUERY` until phase 6 removes it.
 - **Stored form:** `@username`, which is what the renderer reads.
   - It survives a rename only through the 30-day alias.
   - **What durability would take (phase 7):** a mention index table `content_mentions(source_kind, source_id, field, written_username, profile_id)`, written on every save path. For each name in the text, keep the earlier `profile_id` for that source; otherwise resolve it now. On display, a server-resolved map from written name to current username is passed to `MarkdownContent`/`RichText`.
@@ -284,6 +286,9 @@ It would need a migration of every column, an API break, and a rewrite of excerp
 
 - Old comments, bios and descriptions were plain text. Read as Markdown, `*x*`, backticks, `_x_` and `- ` or `1. ` lines change how they look.
 - `scripts/maintenance/audit-rich-text.mts` renders each row both ways on a local restore and counts rows whose structure changes, per table.
+  - Built in phase 0. It reads a local database only, inside a read-only transaction: `loadTestEnvironment` refuses anything but a flagged, loopback, test-named database, and the script refuses a non-loopback host itself. Point it at the test database or at a portable restore into a local database named for tests (`uloggd_rehearsal`) with `DIRECT_URL`, then run `ULOGGD_ALLOW_TEST_DATABASE=1 npx tsx scripts/maintenance/audit-rich-text.mts`.
+  - The fields: both comment bodies, bio, thought, shot and clip descriptions, aspect notes, list descriptions, list item notes, award rules and award category descriptions, each in its dialect. Per field it prints the rows, the rows that change, the rows that change beyond whitespace, and categories (emphasis, inline code, code block, list, escape, entity, mention, whitespace); never a row's words or ids. A field a copy does not have yet is reported as missing.
+  - The audit reads the compact dialects as section 6 plans them (constructs disabled in remark-parse); `RichText` must keep to that or the audit is re-run against it.
 - If the change is under about 0.5% of rows (the owner sets the threshold), accept it. Otherwise add a `*_format` column (`plain|markdown`, existing rows set to `plain`) through the db-migration skill. A `plain` row renders through `MentionText`; when edited, it is escaped once and becomes `markdown`.
 - Update the API docs: `api-reference.ts`, `content/docs/resources/*` in three languages, using the api-endpoint skill.
 
@@ -356,7 +361,7 @@ It would need a migration of every column, an API break, and a rewrite of excerp
 ### Critical files for implementation
 
 - C:/Users/UeKei/Desktop/uloggd/src/components/shared/markdown/markdown-content.tsx
-- C:/Users/UeKei/Desktop/uloggd/src/components/shared/markdown/spoiler-syntax.ts
+- C:/Users/UeKei/Desktop/uloggd/src/shared/text/markdown/spoiler-syntax.ts (moved there in phase 0, beside `pipeline.ts` and `mentions.ts`)
 - C:/Users/UeKei/Desktop/uloggd/src/components/shared/markdown/markdown-editor.tsx
 - C:/Users/UeKei/Desktop/uloggd/src/features/comments/components/comment-parts.tsx
 - C:/Users/UeKei/Desktop/uloggd/tests/unit/shared/ui/popup-layers.test.mts

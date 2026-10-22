@@ -85,7 +85,8 @@ import {
 } from "react";
 import { Tooltip } from "@/components/ui/tooltip";
 import { MarkdownContent } from "./markdown-content";
-import { spoilerRanges } from "./spoiler-syntax";
+import { spoilerRanges } from "@/shared/text/markdown/spoiler-syntax";
+import { MENTION_QUERY, mentionPattern } from "@/shared/text/markdown/mentions";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 type Tab = "write" | "preview" | "sidebyside";
@@ -362,7 +363,7 @@ const specialSyntax = ViewPlugin.fromClass(
       const doc = view.state.doc.toString();
       const patterns = [
         {
-          regex: /@[a-zA-Z0-9_]{2,32}/g,
+          regex: mentionPattern(),
           className: "cm-uloggd-mention",
         },
         {
@@ -403,7 +404,7 @@ const specialSyntax = ViewPlugin.fromClass(
 async function mentionCompletion(
   context: CompletionContext,
 ): Promise<CompletionResult | null> {
-  const match = context.matchBefore(/@[a-zA-Z0-9_]{0,32}/);
+  const match = context.matchBefore(MENTION_QUERY);
   if (!match) return null;
   const query = match.text.slice(1);
   if (query.length < 2) return null;

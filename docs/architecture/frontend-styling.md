@@ -940,7 +940,7 @@ of them instead of drawing a sixth look.
   break but not a blank line, so a span that opens before a `||` and closes
   after it makes those pipes code, in the editor and on the page alike.
   Comments are plain text: their `||` marks hold words only. The editor
-  highlights exactly what the renderer covers (`markdown/spoiler-syntax.ts`).
+  highlights exactly what the renderer covers (`shared/text/markdown/spoiler-syntax.ts`).
 - **The veil** is black and white over artwork (a scrim and a pill), never the
   theme's tokens, whose "white" is near-black in light. On a shot's own
   page (decided 2026-10-16) a spoiler is not a cover row: the picture keeps
