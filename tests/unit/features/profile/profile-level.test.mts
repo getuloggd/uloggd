@@ -3,19 +3,18 @@ import test from "node:test";
 import {
   exactXp,
   levelProgress,
-  profileXpChange,
   profileXpTenths,
-  xpToNextLevel,
   type ProfileLevel,
 } from "@/features/profile/profile-level.ts";
 
 /**
- * The arithmetic behind the ring.
+ * The arithmetic behind the wallet's next-mineral bar (the level ring's,
+ * until the site stopped showing levels on 2026-10-21).
  *
  * The database owns the curve, the rates and the breakdown, and is tested
- * against all three. What lives here is the translation from a standing into a
- * fraction of a circle, where the failures are a ring that overflows its own
- * track or one that never moves.
+ * against all three. What lives here is the translation from a standing into
+ * a fraction of the way to the next threshold, where the failures are a bar
+ * that overflows its own track or one that never moves.
  */
 
 test("progress runs from empty to full across a level", () => {
@@ -39,12 +38,6 @@ test("a level with no width does not divide by zero", () => {
   const flat = { xp: 0, level_floor: 0, next_level_at: 0 };
   assert.equal(levelProgress(flat), 0);
   assert.ok(Number.isFinite(levelProgress(flat)));
-});
-
-test("the remaining XP never goes negative", () => {
-  assert.equal(xpToNextLevel({ xp: 118, next_level_at: 150 }), 32);
-  assert.equal(xpToNextLevel({ xp: 150, next_level_at: 150 }), 0);
-  assert.equal(xpToNextLevel({ xp: 200, next_level_at: 150 }), 0);
 });
 
 function standing(
@@ -76,26 +69,13 @@ function standing(
   };
 }
 
-test("XP feedback keeps fractional gains the public total floors", () => {
+test("the tenths keep a fractional gain the public total floors", () => {
+  // A comment is worth 0.2: the published total does not move, the lines do.
   const before = standing(1, 6, 0);
   const after = standing(1, 6, 2);
   assert.equal(before.xp, after.xp);
+  assert.equal(profileXpTenths(before), 6);
   assert.equal(profileXpTenths(after), 8);
-  assert.deepEqual(profileXpChange(before, after), {
-    deltaTenths: 2,
-    activities: ["COMMENT"],
-    levelsGained: 0,
-  });
-});
-
-test("XP feedback detects a level crossed by confirmed source totals", () => {
-  const before = standing(1, 36, 2);
-  const after = standing(2, 42, 2);
-  assert.deepEqual(profileXpChange(before, after), {
-    deltaTenths: 6,
-    activities: ["REVIEW"],
-    levelsGained: 1,
-  });
 });
 
 test("the exact total is the sum of the lines, at the floored total's level", () => {

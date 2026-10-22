@@ -213,8 +213,8 @@ function useAnnouncement(
 
 /**
  * How much of the bottom edge the tray covers, for what else is pinned
- * there: the XP card, which shares its corner and its layer, sits above it
- * (`navigation.css`). Measured, as the cookie notice measures itself
+ * there: the mineral notice, which shares its corner and its layer, sits
+ * above it (`mineral-notices.tsx`). Measured, as the cookie notice measures itself
  * (`--bottom-notice`), since the tray is taller while it works and much
  * taller opened, and its offset moves with the notice and the play bar.
  */
@@ -225,8 +225,8 @@ const trayFrameClass = cn(
   "shadow-[0_16px_42px_var(--overlay-shadow)]",
   // A bar along a phone's bottom edge, above the home indicator and the
   // cookie notice; a card in the bottom right corner from 621px, 24px from
-  // both edges as the XP card that shares the corner is (navigation.css),
-  // so the two line up.
+  // both edges as the mineral notice that shares the corner is
+  // (`mineral-notices.tsx`), so the two line up.
   "inset-x-3 bottom-[calc(12px+var(--bottom-notice,env(safe-area-inset-bottom)))]",
   "sm:inset-x-auto sm:right-6 sm:bottom-[calc(24px+var(--bottom-notice,env(safe-area-inset-bottom)))] sm:w-90",
   // Where an open play session's bar runs edge to edge (900px and under),
@@ -302,8 +302,9 @@ function Tray({
       document.documentElement.style.removeProperty(TRAY_EDGE);
     };
   }, [measure]);
-  // The run ending is when the XP card comes (`requestXpRefresh`): measured
-  // again then, in case the edge under the tray moved meanwhile.
+  // The run ending is when a mineral notice may come
+  // (`requestMineralCheck`): measured again then, in case the edge under
+  // the tray moved meanwhile.
   useEffect(() => measure(), [measure, working]);
 
   // An action that disappears under the keyboard's focus (an item retried,

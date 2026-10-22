@@ -54,6 +54,29 @@ las otras secciones en su lugar, y eso no cuenta como una parte perdida
 (`draft_incomplete` sigue en `false`). El fondo de una sección y el del
 `style` de un bloque siguen como eran.
 
+## Obsoletos
+
+Un campo obsoleto sigue en la respuesta, con el mismo significado, hasta la
+v2. No gana nada nuevo, y nada nuevo debe depender de él.
+
+### Los niveles
+
+Desde el 21 de octubre de 2026 uloggd ya no muestra niveles ni XP en ningún
+lugar. La actividad sigue sumando puntos por detrás, y cada marca alcanzada
+todavía sortea un mineral al mismo ritmo, pero ese marcador solo existe para
+los minerales. Los campos de nivel siguen respondiendo, obsoletos:
+
+- `standing` en `GET /api/v1/awards/{id}`,
+  `GET /api/v1/journal/journeys/{id}` y
+  `GET /api/v1/profiles/{username}/minerals`, y `context.standing` en
+  `GET /api/v1/reviews/{id}`, `GET /api/v1/journal/entries/{id}`,
+  `GET /api/v1/lists/{id}` y `GET /api/v1/screenshots/{id}`;
+- `levels` en `GET /api/v1/search/people` y `GET /api/v1/discovery/people`;
+- `level` en cada grant de `GET /api/v1/minerals` y
+  `GET /api/v1/profiles/{username}/minerals` y en las filas de
+  `POST /api/v1/minerals`, donde sigue siendo la clave de cada sorteo;
+- la ruta `GET /api/v1/profiles/levels`.
+
 ## Qué no es contrato
 
 - El `message` de un error. Compara por el `code`.

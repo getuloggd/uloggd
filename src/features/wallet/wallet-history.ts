@@ -7,7 +7,11 @@ import { localFormatter } from "@/shared/utils/dates";
  * placeholder and the unit tests read one answer. A plain module.
  */
 
-/** A level's draw: one mineral, at the level that paid it. */
+/**
+ * A draw: one mineral, and when. `level` is the ledger's key (one draw per
+ * threshold of the points the database keeps behind the scenes), read as
+ * the row's identity and never shown.
+ */
 export type WalletGrant = {
   level: number;
   mineral: MineralKind;
@@ -87,7 +91,7 @@ export function historyCounts(
   return { all: grant + transfers.length, grant, transfer: transfers.length };
 }
 
-/** A row's key: a level draws once, a transfer has its own id. */
+/** A row's key: a draw's ledger key, a transfer's own id. */
 export function historyKey(entry: HistoryEntry) {
   return entry.kind === "grant" ? `g${entry.grant.level}` : entry.transfer.id;
 }
@@ -153,4 +157,13 @@ export function formatOdds(odds: number, lang: UiLang) {
 export function oddsBarPercent(odds: number, peak: number) {
   if (peak <= 0) return 3;
   return Math.min(100, Math.max(3, Math.round((odds / peak) * 100)));
+}
+
+/**
+ * How near the next draw is, as a whole percentage: floored, and never 100
+ * before the draw has happened, so the figure never says done when it is
+ * not. The bar is drawn at the same figure, so the two always agree.
+ */
+export function drawPercent(position: { progress: number }) {
+  return Math.min(99, Math.max(0, Math.floor(position.progress * 100)));
 }

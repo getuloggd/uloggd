@@ -264,8 +264,8 @@ test("the space above each comment section is a utility on the section", async (
   );
 });
 
-test("the level badge beside a profile name is not resized on a phone", async () => {
-  // The row's 1.75rem (identity.css) sizes the marks in em; a phone size for
+test("the verified mark beside a profile name is not resized on a phone", async () => {
+  // The row's 1.75rem (identity.css) sizes the mark in em; a phone size for
   // the row in profile.css tied with it (see the first test).
   const { profile } = await sheets();
   assert.equal(

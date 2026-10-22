@@ -322,7 +322,6 @@ export default async function JournalPage({ params, searchParams }: Props) {
       <JourneyHero
         journey={journey}
         profile={profile}
-        standing={record.standing}
         overview={record.overview ?? null}
         game={game}
         gameName={gameName}

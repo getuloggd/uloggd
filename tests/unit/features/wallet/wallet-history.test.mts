@@ -22,7 +22,6 @@ import {
   walletRailSlotClass,
 } from "@/features/wallet/wallet-classes.ts";
 import type { MineralHolding } from "@/features/wallet/minerals.ts";
-import { ClaimLevelMinerals } from "@/features/wallet/components/claim-level-minerals.tsx";
 import { NextDraw } from "@/features/wallet/components/next-draw.tsx";
 import { WalletBodySkeleton } from "@/features/wallet/components/wallet-skeletons.tsx";
 import { isWalletPath } from "@/features/wallet/components/wallet-header-anchor.tsx";
@@ -167,8 +166,9 @@ test("the next draw lists every mineral's chance, commonest first", () => {
   assert.match(html, />45%</);
   assert.match(html, />0,20%</);
   assert.doesNotMatch(html, /\d\.\d+%/);
-  // The level's part is there, titled, with the chances under it.
+  // The next mineral's part is there, titled, with the chances under it.
   assert.match(html, /id="wallet-next-draw"/);
+  assert.match(html, /Próximo minério/);
   assert.match(html, /Chance em cada sorteio/);
   // Without a standing the chances stand alone, under their own title.
   const alone = renderToStaticMarkup(
@@ -225,24 +225,31 @@ test("a claim redraws the wallet only when it paid something", async () => {
   // whole page again on every visit to your own wallet.
   assert.match(
     wallet,
-    /if \(active && claimed\?\.length\) router\.refresh\(\);/,
+    /if \(active && claimed\?\.length\) \{\s*router\.refresh\(\);/,
   );
   assert.equal(wallet.split("router.refresh(").length - 1, 1);
 });
 
-test("the level notice is drawn from the body, above the play bar", async () => {
-  const notice = await source(
-    "features/wallet/components/claim-level-minerals.tsx",
-  );
+test("the mineral notice is drawn from the body, above the play bar", async () => {
+  const notice = await source("features/wallet/components/mineral-notices.tsx");
   // `.profile-page` isolates its own stacking context, so the toast layer
   // only outranks the fixed play bar from `document.body`.
   assert.match(notice, /createPortal\(/);
   assert.match(notice, /document\.body,?\s*\)/);
-  assert.match(notice, /z-\(--layer-toast\)/);
+  assert.match(notice, /"fixed z-\(--layer-toast\) /);
   // And the server renders nothing, so the portal never reaches for a body
-  // there (an owner's profile would throw "document is not defined").
-  assert.equal(
-    renderToStaticMarkup(createElement(ClaimLevelMinerals, { lang: "pt-BR" })),
-    "",
+  // there (every signed-in page would throw "document is not defined").
+  assert.match(notice, /if \(!mounted \|\| !viewerId\) return null;/);
+});
+
+test("a draw in the history is the mineral and when, never a level", async () => {
+  const wallet = await source(
+    "features/wallet/components/wallet-workspace.tsx",
   );
+  assert.match(
+    wallet,
+    /<strong className=\{historyTitleClass\}>\{name\}<\/strong>/,
+  );
+  assert.match(wallet, /tri\(lang, "Sorteio", "Draw", "Sorteo"\)/);
+  assert.doesNotMatch(wallet, /grant\.level/);
 });

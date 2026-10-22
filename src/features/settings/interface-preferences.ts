@@ -11,20 +11,20 @@ export type InterfacePreferences = {
   readingSize: ReadingSize;
   reduceMotion: boolean;
   /**
-   * Whether earning XP raises a card in the corner.
+   * Whether a new mineral raises a notice in the corner.
    *
    * On by default: somebody has to see the thing once to know it exists and
-   * decide they would rather not. Turning it off silences the card only, not
-   * the earning; the level, the ring and the minerals all keep moving.
+   * decide they would rather not. Turning it off silences the notice only,
+   * not the earning; the minerals keep coming either way.
    */
-  xpNotices: boolean;
+  mineralNotices: boolean;
 };
 
 export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   font: "inter",
   readingSize: "standard",
   reduceMotion: false,
-  xpNotices: true,
+  mineralNotices: true,
 };
 
 export function normalizeInterfacePreferences(
@@ -32,7 +32,7 @@ export function normalizeInterfacePreferences(
 ): InterfacePreferences {
   const input =
     value && typeof value === "object"
-      ? (value as Partial<InterfacePreferences>)
+      ? (value as Partial<InterfacePreferences> & { xpNotices?: unknown })
       : {};
   return {
     font:
@@ -48,8 +48,11 @@ export function normalizeInterfacePreferences(
         : "standard",
     reduceMotion: input.reduceMotion === true,
     // Absent means on, unlike the others, so an existing browser that has
-    // never seen this setting does not silently lose the card.
-    xpNotices: input.xpNotices !== false,
+    // never seen this setting does not silently lose the notice. Until the
+    // levels left (2026-10-21) it was the XP card's, stored as `xpNotices`:
+    // somebody who had silenced that card stays silenced, and the next save
+    // keeps only the new name.
+    mineralNotices: (input.mineralNotices ?? input.xpNotices) !== false,
   };
 }
 

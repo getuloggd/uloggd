@@ -137,17 +137,23 @@ test.describe("the browser goes through the API", () => {
     await expect(page).toHaveURL(/onboarding\/username/);
   });
 
-  test("the level card comes from our own route", async ({ page, context }) => {
-    const owner = await createAccount("apilevel");
+  test("the mineral notice reads from our own route", async ({
+    page,
+    context,
+  }) => {
+    const owner = await createAccount("apiminerals");
     accounts.push(owner);
     await signIn(context, owner);
 
-    // It used to call the `profile_level` function through the Supabase
-    // client, from the browser, on every page.
-    const asked = page.waitForRequest((request) =>
-      request.url().includes("/api/v1/profiles/levels"),
+    // The shell's notice reads the reader's draws on every page. The XP card
+    // before it used to call the `profile_level` function through the
+    // Supabase client, from the browser.
+    const asked = page.waitForRequest(
+      (request) =>
+        request.method() === "GET" &&
+        new URL(request.url()).pathname === "/api/v1/minerals",
     );
     await page.goto("/pt-BR");
-    expect((await asked).url()).toContain("/api/v1/profiles/levels?ids=");
+    expect(new URL((await asked).url()).pathname).toBe("/api/v1/minerals");
   });
 });

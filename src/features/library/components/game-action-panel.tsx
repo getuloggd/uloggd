@@ -19,7 +19,7 @@ import { useState } from "react";
 import { StarRating } from "./star-rating";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { libraryStatusLabels } from "@/features/games/game-status";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { requestMineralCheck } from "@/features/wallet/mineral-check";
 
 type Status =
   "WISHLIST" | "BACKLOG" | "PLAYING" | "COMPLETED" | "DROPPED" | "ON_HOLD";
@@ -115,7 +115,7 @@ export function GameActionPanel({
       );
     } else {
       setState(data as State);
-      requestXpRefresh();
+      requestMineralCheck();
     }
     setPending(null);
   }
@@ -145,7 +145,7 @@ export function GameActionPanel({
       );
     } else {
       setState(data as State);
-      requestXpRefresh();
+      requestMineralCheck();
     }
     setPending(null);
   }

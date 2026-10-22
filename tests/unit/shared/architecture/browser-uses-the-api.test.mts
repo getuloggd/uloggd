@@ -81,13 +81,15 @@ test("no client component reads the database directly", async () => {
 test("the API client is how the browser asks for data", async () => {
   // A sanity check on the rule above: if nothing imported the API client, the
   // first test would pass by there being no browser data access at all.
-  const provider = await readFile(
-    path.join(ROOT, "src/features/profile/components/xp-feedback-provider.tsx"),
+  // The shell's mineral notice reads the reader's draws on every page. The
+  // XP card it replaced had been the last direct read of the database from
+  // a page (the `profile_level` function, through the Supabase client)
+  // until it asked the API too.
+  const notices = await readFile(
+    path.join(ROOT, "src/features/wallet/components/mineral-notices.tsx"),
     "utf8",
   );
-  assert.match(provider, /from "@\/shared\/api\/api-client"/);
-  assert.match(provider, /\/profiles\/levels\?ids=/);
-  // The word still appears, in the comment explaining why it does not any
-  // more, so this asks about the import rather than the prose.
-  assert.doesNotMatch(provider, /from "@\/lib\/supabase\//);
+  assert.match(notices, /from "@\/shared\/api\/api-client"/);
+  assert.match(notices, /\("\/minerals"\)/);
+  assert.doesNotMatch(notices, /from "@\/lib\/supabase\//);
 });

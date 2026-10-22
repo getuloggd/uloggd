@@ -7,7 +7,7 @@ import {
 } from "@/features/media/clip-encoder/clip-encoder";
 import { ClipEncodeError } from "@/features/media/clip-encoder/clip-rules";
 import { prepareImageUpload } from "@/features/media/prepare-image-upload";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import { posterForUpload } from "@/features/screenshots/components/clip-trim";
 import {
   clipEncodeRequest,
@@ -108,7 +108,7 @@ async function runQueue() {
     }
   } finally {
     running = false;
-    if (published > 0) requestXpRefresh();
+    if (published > 0) requestMineralCheck();
   }
 }
 

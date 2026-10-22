@@ -13,7 +13,6 @@ import { LoadMoreConnections } from "./load-more-connections";
 import { LoadError } from "@/components/ui/load-error";
 import type { ConnectionRow } from "@/features/connections/connections";
 import { useApi } from "@/shared/hooks/use-api";
-import { useProfileLevels } from "@/features/profile/use-profile-levels";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 const PAGE_SIZE = 24;
@@ -64,9 +63,6 @@ export function ConnectionsList({
   });
   const rows = answer.payload?.data ?? null;
   const people = useMemo(() => (rows ?? []).map((row) => row.person), [rows]);
-  const levels = useProfileLevels(
-    useMemo(() => people.map((person) => person.id), [people]),
-  );
 
   const base = `/${lang}/u/${username}/connections`;
   const hrefFor = (next: "followers" | "following") =>
@@ -164,7 +160,6 @@ export function ConnectionsList({
                 key={person.id}
                 person={person}
                 lang={lang}
-                standing={levels.get(person.id)}
                 viewerId={viewerId}
               />
             ))}

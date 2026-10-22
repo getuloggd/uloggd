@@ -762,8 +762,8 @@ header[data-context-actions] .profile-secondary-actions {
     transform-origin: left bottom;
   }
   /* Only the name shrinks. The row around it keeps identity.css's 1.75rem,
-     so the level and verified marks (sized in em against the row) stay at
-     their 34px cap on a phone. A phone size for the row used to sit here;
+     so the verified mark (sized in em against the row) stays at its 34px
+     cap on a phone. A phone size for the row used to sit here;
      it tied with identity.css's rule and lost under webpack, so the marks
      were reviewed at the cap, and it won under Turbopack. */
   .profile-header h1 {
@@ -2403,81 +2403,6 @@ a.year-top-game:hover .year-top-copy strong {
   min-width: 0;
 }
 
-/* The level, beside the name.
-   Sized off the exact slot the verified mark uses, in `em` against the name it
-   follows, so the two are the same size in a heading, in a comment byline and
-   in a card without either one needing a breakpoint. Fixed pixel sizes had
-   them matching in one place and disagreeing everywhere else. */
-.level-badge {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: clamp(15px, 1.45em, 34px);
-  height: clamp(15px, 1.45em, 34px);
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  line-height: 1;
-  cursor: pointer;
-  transition: transform var(--motion-instant) var(--ease-out);
-}
-.level-badge[data-static] {
-  cursor: inherit;
-}
-.level-badge:not([data-static]):hover {
-}
-.level-badge:active {
-  transform: scale(0.92);
-}
-.level-badge:focus-visible {
-  outline: 2px solid var(--brand-blurple-bright);
-  outline-offset: 2px;
-}
-/* The same inner size as the check mark, so the two read as one row of marks
-   rather than as a badge next to a slightly different badge. */
-.level-ring {
-  width: clamp(14px, 1.2em, 26px);
-  height: clamp(14px, 1.2em, 26px);
-  overflow: visible;
-}
-.level-ring-track,
-.level-ring-fill {
-  fill: none;
-  stroke-width: 3;
-}
-.level-ring-track {
-  stroke: var(--shell-line-strong);
-}
-.level-ring-fill {
-  stroke: var(--brand-blurple-bright);
-  stroke-linecap: round;
-  transition: stroke-dashoffset var(--motion-slow) var(--ease-out);
-}
-.level-ring-value {
-  fill: var(--screen-white);
-  /* User units inside the 36-unit viewBox, so it scales with the ring rather
-     than with whatever font-size the element inherited. Wide enough for two
-     digits inside a stroke-3 ring. */
-  font-size: 17px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-anchor: middle;
-  /* `dominant-baseline: central` rather than a nudged `y`: the nudge is only
-     right for two digits, and levels run from one to three. */
-  dominant-baseline: central;
-}
-/* The badge sizes itself in `em` against the name it sits beside, in an
-   unlayered rule no utility can beat; at the head of the two level dialogs
-   (`LevelDialogHeader`, on the dialog skin as utilities) it is the subject,
-   so it fills the box the markup gives it (`size-14`). The only rule the
-   level dialogs keep here. */
-.level-dialog-ring .level-ring {
-  width: 100%;
-  height: 100%;
-}
-
 /* The follow control on a connection card.
    The card is one link plus one button, so the button sits over the card's
    trailing edge rather than inside the grid: putting it in the grid would mean
@@ -2507,8 +2432,8 @@ a.year-top-game:hover .year-top-copy strong {
   padding-right: 108px;
 }
 
-/* Name and marks in a comment byline. The link holds only the name so the
-   level badge, which is a button, can sit beside it instead of inside it. */
+/* Name and mark in a comment byline. The link holds only the name so the
+   verified badge, which is a button, can sit beside it instead of inside it. */
 .comment-identity {
   display: inline-flex;
   align-items: center;

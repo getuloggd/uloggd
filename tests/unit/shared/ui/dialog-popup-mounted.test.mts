@@ -273,7 +273,6 @@ test("no dialog's popup or portal can leave before its root", async () => {
   // root whatever happens: named, so a new one is looked at.
   assert.deepEqual([...components].sort(), [
     "FilterDrawerContent",
-    "LevelBreakdown",
     "VerifiedDetails",
   ]);
 });

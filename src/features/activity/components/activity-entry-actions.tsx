@@ -27,7 +27,6 @@ import { EditReviewDialog } from "@/features/reviews/components/edit-review-dial
 import { VisibilitySelect } from "@/components/shared/visibility-select";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { screenshotPath } from "@/features/screenshots/screenshot-kind";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
 
 export function ActivityEntryActions({
   entry,
@@ -118,7 +117,6 @@ export function ActivityEntryActions({
       setPending(false);
       return;
     }
-    requestXpRefresh(false);
     onRemoved?.();
     if (afterDelete) {
       router.replace(afterDelete);

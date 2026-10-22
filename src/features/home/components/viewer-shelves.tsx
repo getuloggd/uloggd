@@ -13,12 +13,10 @@ import { TasteNeighboursShelf } from "./taste-neighbours-shelf";
 import { ShelfSkeleton } from "./shelf-skeleton";
 import { HomeGameShelf } from "./home-game-shelf";
 import { homeSectionRowClass } from "./home-ui";
-import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import type { DiscoveryPeople } from "@/features/catalog/discovery-types";
 import type { PlayNextEntry } from "@/features/home/server/play-next";
 import type { LibrarySnapshot } from "@/features/library/server/library-state";
-import type { ProfileLevel } from "@/features/profile/profile-level";
 import type { Game } from "@/integrations/igdb/igdb";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -57,12 +55,6 @@ export function ViewerShelves({
   }>(signedIn ? "/discovery/library" : null, { keepPrevious: true });
   const friends = people.payload?.data.friends ?? [];
   const neighbours = people.payload?.data.neighbours ?? [];
-  const levels = new Map(
-    (people.payload?.data.levels ?? []).map((level) => [
-      level.profile_id,
-      level as ProfileLevel,
-    ]),
-  );
   const continuing = playNext.payload?.data.continuing ?? [];
   const queued = playNext.payload?.data.queued ?? [];
 
@@ -219,9 +211,10 @@ export function ViewerShelves({
                       )}
                     </Link>
                     <span>
-                      {/* The marks are siblings of the link, not children of
-                          it: the level is a button, and a button inside an
-                          anchor is invalid and would fight it for the click. */}
+                      {/* The mark is a sibling of the link, not a child of
+                          it: the verified badge is a button, and a button
+                          inside an anchor is invalid and would fight it for
+                          the click. */}
                       <span className="home-playing-identity">
                         <Link
                           prefetch={false}
@@ -229,12 +222,6 @@ export function ViewerShelves({
                         >
                           {item.displayName || `@${item.username}`}
                         </Link>
-                        {levels.get(item.profileId) && (
-                          <ProfileLevelBadge
-                            lang={lang}
-                            standing={levels.get(item.profileId)!}
-                          />
-                        )}
                         {item.verified && (
                           <VerifiedBadge
                             lang={lang}
@@ -257,7 +244,6 @@ export function ViewerShelves({
       {people.payload && (
         <TasteNeighboursShelf
           neighbours={neighbours}
-          levels={levels}
           lang={lang}
           viewerId={viewerId}
         />

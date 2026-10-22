@@ -22,13 +22,6 @@ const DIALOGS = [
   "src/features/profile/components/verified-badge.tsx",
 ];
 
-// The two level dialogs, off the frame and on the dialog skin since
-// 2026-10-20, which carries the same two layers in its own classes.
-const SKINNED = [
-  "src/features/profile/components/level-up-dialog.tsx",
-  "src/features/profile/components/profile-level-badge.tsx",
-];
-
 // The classes a part names itself: a plain string, or the first string of a
 // `cn(...)` that adds a shared class to them (the overlays' root veil).
 const classesOf = (source: string, part: "Overlay" | "Content") =>
@@ -87,7 +80,7 @@ test("the verified frame's dialogs take their stacking from the layer tokens", a
     await readProjectCss(path.join(ROOT, "src/styles/globals.css"))
   ).replace(/\/\*[\s\S]*?\*\//g, "");
   const frame =
-    /(^|[\s>+~])\.(verified-dialog|verified-dialog-overlay|level-dialog|level-up-dialog|screening-dialog)(\[[^\]]*\]|:[\w-]+)*$/;
+    /(^|[\s>+~])\.(verified-dialog|verified-dialog-overlay|screening-dialog)(\[[^\]]*\]|:[\w-]+)*$/;
   for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const framed = selectors
       .split(",")
@@ -97,26 +90,12 @@ test("the verified frame's dialogs take their stacking from the layer tokens", a
 });
 
 test("the dialogs that left the frame for the skin keep the dialog layer", async () => {
+  // The two that left it, the level dialogs, went with the levels
+  // (2026-10-21); the skin they moved to still carries both layers.
   const { dialogBackdropClass, dialogPopupClass } =
     await import("@/components/ui/dialog-skin.ts");
   assert.ok(
     dialogBackdropClass().split(" ").includes("z-(--layer-dialog-backdrop)"),
   );
   assert.ok(dialogPopupClass().split(" ").includes("z-(--layer-dialog)"));
-  for (const file of SKINNED) {
-    const source = await read(file);
-    // Forced where the dialog can open from inside the phone's drawer.
-    assert.match(
-      source,
-      /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\}( forceRender)? \/>/,
-      file,
-    );
-    assert.match(
-      source,
-      /<Dialog\.Content\s+className=\{dialogPopupClass\(/,
-      file,
-    );
-    // Half on the frame would stack by whichever class won.
-    assert.doesNotMatch(source, /verified-dialog/, file);
-  }
 });

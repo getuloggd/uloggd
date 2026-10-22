@@ -33,7 +33,6 @@ import {
 import { SafeImage } from "@/features/media/components/safe-image";
 import { getMediaUrl } from "@/features/media/media-url";
 import { visibilityLabel } from "@/features/privacy/visibility";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
 import { ShotsWorkspaceControls } from "./shots-workspace-controls";
 import {
   ClipDuration,
@@ -149,9 +148,6 @@ function DeleteShot({
               { method: "DELETE" },
             );
             if (!answer.ok) throw new Error("delete failed");
-            // An item of the gallery is worth XP, so taking one down moves
-            // the meter, as it does from the item's own page.
-            requestXpRefresh(false);
             onGone();
           } catch {
             setFailed(true);

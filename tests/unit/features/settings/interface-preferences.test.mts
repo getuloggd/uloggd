@@ -11,13 +11,13 @@ test("interface preferences accept only supported local values", () => {
       font: "readable",
       readingSize: "extra-large",
       reduceMotion: true,
-      xpNotices: false,
+      mineralNotices: false,
     }),
     {
       font: "readable",
       readingSize: "extra-large",
       reduceMotion: true,
-      xpNotices: false,
+      mineralNotices: false,
     },
   );
 });

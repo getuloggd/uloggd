@@ -66,7 +66,7 @@ middleware refuses anything outside it before the request reaches the database.
 
 | Scope               | Covers                                        |
 | ------------------- | --------------------------------------------- |
-| `profile.read`      | the owner's profile, counts, level            |
+| `profile.read`      | the owner's profile, counts, minerals         |
 | `profile.write`     | display name, bio, links, pronouns            |
 | `library.read`      | `user_games`, play status, ratings            |
 | `library.write`     | add, update and remove entries                |
@@ -219,6 +219,47 @@ date, announced before either means anything.
 
 `/api/v1/me` returns the key's identity and its scopes, so an integration can
 tell what it is holding without guessing.
+
+A field whose feature leaves the site but whose value the database still
+computes truthfully is deprecated rather than removed: it keeps answering,
+with the same meaning, until v2, and the reference and the developers'
+versioning page (`content/docs/(start)/versioning*.mdx`) say so. There is no
+per-field `Deprecation` header; that header is for v1 as a whole.
+
+### Levels, deprecated on 2026-10-21
+
+The owner removed levels from uloggd to invest in the minerals instead: nothing
+called a level, XP or "Nível" is shown on the site any more. Activity still
+scores points behind the scenes and each threshold still grants one mineral
+draw at the same rate, paid by the database when the activity is written
+(the `settle_minerals` statement triggers calling
+`private.grant_level_minerals`). So the machinery stays as it is, with no
+migration: `public.profile_level`, `profile_levels`, the thresholds,
+`mineral_grants.level` (the idempotency key, `UNIQUE (profile_id, level)`)
+and `claim_level_minerals`.
+
+v1 keeps every level field, deprecated, and drops them in v2 (paths under
+`/api/v1`):
+
+- `standing` on `GET /awards/{id}`, `GET /journal/journeys/{id}` and
+  `GET /profiles/{username}/minerals`, and `context.standing` on
+  `GET /reviews/{id}`, `GET /journal/entries/{id}`, `GET /lists/{id}` and
+  `GET /screenshots/{id}`;
+- `levels` on `GET /search/people` and `GET /discovery/people`;
+- `level` on each grant of `GET /minerals` and
+  `GET /profiles/{username}/minerals` and on the rows `POST /minerals`
+  answers, where it is still the key of each draw;
+- the route `GET /profiles/levels`.
+
+The rule was set aside twice for the Profile Studio layout
+(`versioning*.mdx`), for fields that had been live for less than a day or
+that described documents no page could draw any more. Neither holds here:
+these are reads an integration may already show, the database still computes
+them correctly, and keeping them costs nothing new. Removing them would break
+a reader silently for no gain. The website stops showing them; it may still
+read `standing` where its arithmetic needs it (the wallet's progress towards
+the next draw), but nothing reaches the screen as a level. `profile.read` no
+longer lists the level among what it covers, though it still returns it.
 
 ## What this does not change
 

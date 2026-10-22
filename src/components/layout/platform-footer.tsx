@@ -231,7 +231,7 @@ export function PlatformFooter({
     // (12px, 24px from 621px, 32px from 1024px), so the footer starts where
     // the page above it does. The gallery's upload tray floats over the
     // bottom edge too while it is up (up to 88px tall with its offset on a
-    // phone, 100px from 621px, where it sits 24px up as the XP card does;
+    // phone, 100px from 621px, where it sits 24px up as the mineral notice does;
     // gallery-upload-tray.tsx), over the play bar where that bar runs edge
     // to edge, so the footer keeps room for one, or both stacked.
     <footer

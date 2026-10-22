@@ -2,14 +2,13 @@
 import type { ConnectionPerson } from "@/features/connections/types";
 
 import { LoaderCircle, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { api, settle } from "@/shared/api/api-client";
 import type {
   ConnectionRow,
   ConnectionTab,
 } from "@/features/connections/connections";
 import { ConnectionCard } from "./connection-card";
-import { useProfileLevels } from "@/features/profile/use-profile-levels";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 export function LoadMoreConnections({
@@ -34,9 +33,6 @@ export function LoadMoreConnections({
   const [cursor, setCursor] = useState(initialCursor);
   const [done, setDone] = useState(!hasMore || !initialCursor);
   const [pending, setPending] = useState(false);
-  const levels = useProfileLevels(
-    useMemo(() => extra.map((person) => person.id), [extra]),
-  );
   const [error, setError] = useState(false);
 
   async function loadMore() {
@@ -76,7 +72,6 @@ export function LoadMoreConnections({
               key={person.id}
               person={person}
               lang={lang}
-              standing={levels.get(person.id)}
               viewerId={viewerId}
             />
           ))}

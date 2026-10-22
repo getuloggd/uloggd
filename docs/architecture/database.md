@@ -66,7 +66,8 @@ backlog take images only.
 Since 0136 the Galeria's two kinds are rows of the same table: a screenshot
 is a shot or a clip, `media_kind` `image` or `video` (default `image`). One
 table on purpose: comments, likes, notifications, reports and moderation
-(`moderate_screenshot`), XP, the feed, the export (every column, through
+(`moderate_screenshot`), the points behind the mineral draws, the feed, the
+export (every column, through
 `to_jsonb`) and erasure apply to a clip unchanged, and `content_type
 'screenshot'`, the notification kinds, the `SCREENSHOT` report kind and the
 `screenshots.*` scopes name both kinds; nothing was renamed. A shot is

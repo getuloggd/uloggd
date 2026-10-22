@@ -232,9 +232,8 @@ an edition opens on its title too, as a list's page does (2026-10-20: the
 eyebrow over it, "2026 · Meus vencedores" in small accent capitals, was too
 small to be worth having); the year is a fact on its facts' line, and a
 prediction or a draft says so in a status pill (`statusPillClass`) at the
-start of that line. Its byline is a list's: the author's level badge
-(`ProfileLevelBadge`, from the `standing` the edition's answer carries, as
-a list's carries its own) and then the verified mark beside the name.
+start of that line. Its byline is a list's: the verified mark beside the
+name, and nothing between them since the levels left (2026-10-21).
 The workspaces' hero (`WorkspaceHero` on the
 library, lists, reviews, gallery, wallet and awards) takes the same title,
 `heroTitleClass` being `pageHeadingClass` (the owner's decision of
@@ -783,11 +782,13 @@ body's frames are class strings in `features/wallet/wallet-classes.ts`,
 read by the page and its placeholder (`WalletBodySkeleton` and
 `HistoryBodySkeleton`, `wallet-skeletons.tsx`), and what the history and
 the odds work out is `wallet-history.ts`, pure and unit-tested. Under the
-workspace hero, its counters unchanged, the body takes the whole width as
+workspace hero (its third counter is the draws so far, "Sorteios", public as
+the ledger is, where the level was until the levels left, so the
+placeholder keeps its three), the body takes the whole width as
 the lists' does (the reviews' `reviews-workspace` column, 1600px at most,
 stopped it 73px short of the hero at 1920px): the collection, the history
 under it, and from 1024px a rail beside both (19rem, 21rem from 1280px, the
-journey's); below that one column, in the order collection, next draw,
+journey's); below that one column, in the order collection, next mineral,
 history. The collection is six cards at 12px, three to a row until its
 column is 768px wide (`@container`) and six from there, where six stacked
 cards took 500px of a phone: the mineral on its halo (48px, 64px from
@@ -795,8 +796,13 @@ cards took 500px of a phone: the mineral on its halo (48px, 64px from
 is a dashed slot with the neutral silhouette. Every mineral is drawn by
 `MineralArt` (`mineral-art.tsx`), which in the light theme gives the picture
 a thin edge in the text colour, since the pale diamond vanished on white and
-on a grey tile. The rail's card is the next draw: the level's bar and
-sentence as before, then "Chance em cada sorteio", each mineral's chance
+on a grey tile. The rail's card is the next mineral ("Próximo minério",
+2026-10-21): how far along, as a percentage ("50% do caminho") and a bar
+drawn at that same figure, floored and never 100 before the draw
+(`drawPercent`), then one sentence on what counts (the library, sessions,
+reviews, lists, journeys, the gallery and comments); no points and no
+level, though the bar still reads the standing for its maths. Then "Chance
+em cada sorteio", each mineral's chance
 from the database's weights drawn as the list statistics draw a breakdown
 (an accent bar from one baseline against the likeliest, never under 3%, the
 rows a subgrid so the bars line up in every language), the figure in the
@@ -806,14 +812,16 @@ grouped by month in the reader's zone (`historyMonths`, through
 `localFormatter`; it is read in the browser), each month a panel of rows of
 one height on two lines: what happened and when, then where it came from
 and what changed, in chips (`text-success` coming in, `text-dim` going out).
-A draw's tile is tinted with its mineral's colour; a transfer's row is the
-other account's link, whose `after` covers the row (a 70px target where the
-name was 17px). The filter over it (Tudo, Sorteios, Transferências) is
+A draw's tile is tinted with its mineral's colour and its row names the
+mineral, the second line saying "Sorteio" (it said "Ouro no nível 4"
+until 2026-10-21); a transfer's row is the other account's link, whose
+`after` covers the row (a 70px target where the name was 17px). The filter over it (Tudo, Sorteios, Transferências) is
 toggle buttons, `aria-pressed` on the tab classes, since it filters one
 list rather than switching panels; an empty filter says so in its own words,
-and "Mostrar mais" is `buttonClass`. When the owner's visit claims what a
-level paid, the page is asked for again (`router.refresh()`), so the cards
-and the counters include it; they had waited for a reload. A signed-in
+and "Mostrar mais" is `buttonClass`. When the owner's visit claims a draw
+still owed, the page is asked for again (`router.refresh()`), so the cards
+and the counters include it (they had waited for a reload), and the
+shell's mineral notice tells it. A signed-in
 visitor's "Enviar minérios" is the hero's call to action (`SendMinerals`
 with `variant="hero"`: the large primary button, the whole row on a phone),
 and the route's placeholder draws it for a reader signed in. The send
@@ -823,9 +831,10 @@ answers `dialogFooterBarClass`), so the `.send-minerals-*` and dead
 `.mineral-wallet` rules left `profile.css`, and `stylesheet-order.test.mts`
 keeps either file from naming them again; `send-minerals-dialog` stays on
 the popup as the specs' hook. The profile's trigger keeps the profile's
-42px look, in utilities. The notice of what a level paid on the owner's
-profile (`ClaimLevelMinerals`), unstyled since its rules went with the old
-wallet, sits where the XP card does, on the toast layer. The header's
+42px look, in utilities. The owner's profile claims a draw still owed too
+(`ClaimMinerals`, the quiet fallback now that the database pays on write)
+and hands what it paid to the shell's mineral notice rather than drawing a
+notice of its own. The header's
 wallet button, the wallet's only door, marks its page with `aria-current`
 and draws it as the sidebar marks its item, from inside the link
 (`WalletHeaderAnchor`), because `.header-wallet-link` is the header's
@@ -1147,31 +1156,57 @@ definite height on a phone. Studio keeps its own centred `dialogClass` on its
 editor surface, at 16px. Short states beside a name ("Ativa", "esta sessão")
 use `statusPillClass({ tone })` from `components/ui/status-pill.ts`.
 
-Both level dialogs are on the skin since 2026-10-20 (the owner: "ta muito
-feio ... menos poluição visual"): the XP breakdown (`ProfileLevelBadge`, or
-`LevelDialog` where the badge cannot own it) and reaching a level
-(`LevelUpDialog`), each `dialogPopupClass({ size: "sm" })` with one head,
-`LevelDialogHeader` (the ring at 56px, the level as the title, the skin's
-close), and one bar, `LevelProgress`
-(`features/profile/components/level-progress.tsx`). The level's progress is
-read one way wherever it is shown, the ring beside a name, both dialogs,
-the XP card and the wallet's next draw: `levelPosition`
-(`features/profile/profile-level.ts`) takes the exact total, the lines'
-tenths summed (`exactXp`), worked in whole tenths, so the total is the sum
-of the breakdown's lines and needs no note about flooring; the level stays
-the database's, and the thresholds are whole points. The bar is `LevelBar`,
-in the ring's own track and fill (`bg-line-strong`, `bg-brand-bright`) and
-drawn at its value, and what is left is said in one sentence,
-`levelRemainingText` ("7,9 XP para o nível 3"). Nothing in either dialog
-fills or pops in; the skin's opening is their only motion. `level-dialog`
-and `level-up-dialog` stay on the popups as the specs' hooks, and no
-stylesheet rule may name them; the one rule left,
-`.level-dialog-ring .level-ring`, sizes the ring, whose em-based size beside
-a name is an unlayered rule no utility can beat. Inside the account menu
-the level and verified badges take `onOpen`: the menu is controlled,
-closes, and opens `LevelDialog` or `VerifiedDialog` beside itself, with
-`finalFocus` on the account button and the backdrop forced, since on a
-phone the menu is inside the drawer's dialog.
+The site has no levels since 2026-10-21 (the owner: "remove o sistema de
+niveis, nao vamos mais ter isso, vamos investir nos minerios"). Activities
+still score points behind the scenes and each threshold still draws one
+mineral, in the database; the public API keeps its level fields,
+deprecated, until v2 (`public-api.md`). On the site, the badge beside a
+name (on the profile, in every byline, in comments, cards, the search and
+the account menu), the XP breakdown it opened and the dialog on reaching a
+level are gone, with their rules and the per-page level requests
+(`no-levels.test.mts` keeps the words and the pieces out, in the three
+languages). A byline is the name and then the verified mark. What still
+reads the standing is the wallet's next mineral, for its maths only:
+`levelPosition` (`features/profile/profile-level.ts`) takes the exact
+total, the lines' tenths summed (`exactXp`), worked in whole tenths (the
+thresholds are whole points), and the card shows a percentage of the way
+(`drawPercent`) and its bar (`bg-line-strong` and `bg-brand-bright`, in
+`next-draw.tsx`), never a point or a level. Inside the account menu the
+verified badge takes `onOpen`: the menu is controlled, closes, and opens
+`VerifiedDialog` beside itself, with `finalFocus` on the account button and
+the backdrop forced, since on a phone the menu is inside the drawer's
+dialog.
+
+The XP card became the mineral notice the same day
+(`features/wallet/components/mineral-notices.tsx`). Whatever writes
+something that scores (a game added, a session, a review, a list, a
+journey, a gallery item, a comment, an import) calls
+`requestMineralCheck()` (`features/wallet/mineral-check.ts`, the
+`uloggd:mineral-check` event on `window`). The notice reads the reader's
+own draws (`GET /minerals`) once, again after each check, and tells what
+was not there before (`unseenDraws`): "Novo minério: Ouro", or "3 novos
+minérios" with each kind and how many (`drawSummary`), the rarest on the
+history's tinted tile, and "Abrir carteira" (left out on the wallet
+itself). A claim that paid something (`ClaimMinerals` on the owner's
+profile, the wallet's own) hands its answer over (`announceMinerals`)
+instead, since a read made after it would count those draws as seen; a
+claim answered before the notice is listening waits in `mineral-check.ts`
+and is told once its first read lands. What was read and told is kept by
+`createMineralTracker()` in that module (nothing told on load, one notice
+per batch, never twice), which the unit tests drive as behaviour.
+Removals ask nothing: the database pays after an insert only and never
+takes a draw back. It is utilities in the corner the XP card had (24px
+from the edges and 360px wide from 621px, as the upload tray; 12px over the
+tray while it is up; 90px up on a phone), on the toast layer, portalled to
+the body, inside a live region that stays in the page so it is heard. With
+a play session open it sits 12px over the closed bar at every width, at
+its full width (the room beside the bar from 901px is too narrow for its
+words), and is not drawn over the opened bar on a phone; a notice hidden
+there keeps waiting until it can be seen. It stays 7.6s, held while
+pointed at or focused, and a draw found while it is up joins it. "Avisos
+de minério" in the appearance settings silences it (`mineralNotices`; a
+stored `xpNotices: false` carries over) and clears a notice on screen,
+never the earning. The `.xp-feedback` rules left `navigation.css`.
 
 A dialog still off the skin stacks on the same layer as the skin, or one
 that opens from inside an editor opens behind it: the image check's dialog
@@ -1185,8 +1220,8 @@ The modals still drawn by their own stylesheets (the phone's menu, the
 notifications, the phone's search, the cover picker, the cookie settings)
 are on the sheet layer, `--layer-sheet-backdrop` and `--layer-sheet`,
 between the toasts and the dialogs. They were at 60 to 91, under the toast
-layer, so the gallery's upload tray, the XP card and the cookie notice were
-drawn over the open phone menu, outside it for a screen reader and still
+layer, so the gallery's upload tray, the XP card (the mineral notice now)
+and the cookie notice were drawn over the open phone menu, outside it for a screen reader and still
 taking clicks. Over the toasts, as every modal is; under the dialogs,
 because a dialog opens over some of them (the accounts sheet from the menu's
 account row, a notification's detail over the notifications) and its veil has to
@@ -1246,16 +1281,15 @@ context menu) is on one layer: `--layer-dialog-backdrop`, `--layer-dialog`,
 value, and the one opened later is drawn on top. On one layer the order on
 screen is the order in the page, and a portal is added at the end of its
 container when it mounts: the body, or the portal of the popup it is
-rendered inside, after that popup (a select in a dialog, the level dialog
-from the badge inside the account menu). A dialog opened from a menu item is
-drawn beside the menu and goes to the end of the body, after the menu either
+rendered inside, after that popup (a select in a dialog). A dialog opened
+from a menu item is drawn beside the menu and goes to the end of the body, after the menu either
 way, and its veil covers it. A dialog therefore draws its veil before its
 popup. The names stay, for what each thing is, but their values must not
 differ again (`popup-layers.test.mts`): a fixed order had put the popovers
-over the dialogs so that a select in a dialog would open over it, and the
-level dialog opened from the account menu then left the menu bright beside
-it. Two things are later in the page without having opened later: a select
-whose value has changed keeps its portal where it first mounted (Base UI
+over the dialogs so that a select in a dialog would open over it, and a
+dialog opened from the account menu (the level dialog, while there were
+levels) then left the menu bright beside it. Two things are later in the
+page without having opened later: a select whose value has changed keeps its portal where it first mounted (Base UI
 force-mounts it to hold its labels and never lets go), and a layer drawn
 with React's `createPortal` is not a Base UI portal. What opens inside such
 a layer still goes to the Base UI portal around it, or to the body, and
@@ -1266,7 +1300,7 @@ which also reaches the popups it cannot name, a game card's in the preview.
 Its menus and tooltips had opened under it in the review editor and the
 studio's sheet. Under the popups' layer sit the sheets drawn by their own
 stylesheets (a dialog opened from one covers it) and, under them, the
-notices (the toasts, the upload tray, the XP card), which dim under any
+notices (the toasts, the upload tray, the mineral notice), which dim under any
 modal's veil with the page: a notice nobody asked for does not cover a
 dialog somebody opened, and on a phone a dialog is a sheet whose answers
 are where the notices are. Over it, `--layer-float` holds what nothing

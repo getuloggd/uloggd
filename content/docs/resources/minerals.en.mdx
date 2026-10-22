@@ -5,7 +5,13 @@ description: The wallet and what passes through it.
 full: true
 ---
 
-What levels gave, and what was sent or received. Collecting what a
-level owes twice does not pay twice.
+The minerals activity drew, and what was sent or received. Every
+activity adds points behind the scenes, and each threshold reached draws one
+mineral, paid by the database when the activity is written. Collecting the
+same draw twice does not pay twice.
+
+Each grant's `level` is only the draw's key and is deprecated: uloggd has not
+shown levels since 21 October 2026, and the field remains only for
+compatibility until it is removed in v2.
 
 <Resource slug="minerals" />

@@ -13,7 +13,6 @@ import { ContentComments } from "@/features/comments/components/content-comments
 import { LikeButton } from "@/components/shared/like-button";
 import { ShareButton } from "@/components/shared/share-button";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
-import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { ScreenshotActions } from "./screenshot-actions";
 import { ShotUnavailable, ShotViewer } from "./screenshot-lightbox";
 import { ClipPlayer } from "./clip-player";
@@ -184,7 +183,6 @@ export function ScreenshotPost({
     ? shot.profiles[0]
     : shot.profiles;
   const clip = isClip(shot);
-  const standing = context.standing;
   const follow = context.viewer_follows;
   // A shot's picture, or a clip's poster.
   const imageUrl = getMediaUrl(shot.image_url);
@@ -316,17 +314,11 @@ export function ScreenshotPost({
                   </small>
                 </span>
               </Link>
-              {/* Beside the name and never inside the link: both of these
-                open something of their own, and a button inside a link is
-                neither. */}
-              <span className="flex flex-none items-center gap-1.5">
-                {standing && (
-                  <ProfileLevelBadge lang={lang} standing={standing} />
-                )}
-                {profile.verified && (
-                  <VerifiedBadge lang={lang} profileId={shot.profile_id} />
-                )}
-              </span>
+              {/* Beside the name and never inside the link: the mark opens
+                a dialog of its own, and a button inside a link is neither. */}
+              {profile.verified && (
+                <VerifiedBadge lang={lang} profileId={shot.profile_id} />
+              )}
               <span className="ml-auto flex flex-none items-center gap-1">
                 <RelativeTime
                   value={shot.created_at}

@@ -52,6 +52,29 @@ other sections in place, and that does not count as a part left behind
 (`draft_incomplete` stays `false`). A section's background and a block
 `style`'s stay as they were.
 
+## Deprecated
+
+A deprecated field stays in the answer, with the same meaning, until v2. It
+gains nothing new, and nothing new should depend on it.
+
+### Levels
+
+Since 21 October 2026 uloggd no longer shows levels or XP anywhere. Activity
+still adds points behind the scenes, and each threshold reached still draws
+one mineral at the same rate, but that score only exists for the minerals.
+The level fields keep answering, deprecated:
+
+- `standing` on `GET /api/v1/awards/{id}`,
+  `GET /api/v1/journal/journeys/{id}` and
+  `GET /api/v1/profiles/{username}/minerals`, and `context.standing` on
+  `GET /api/v1/reviews/{id}`, `GET /api/v1/journal/entries/{id}`,
+  `GET /api/v1/lists/{id}` and `GET /api/v1/screenshots/{id}`;
+- `levels` on `GET /api/v1/search/people` and `GET /api/v1/discovery/people`;
+- `level` on each grant of `GET /api/v1/minerals` and
+  `GET /api/v1/profiles/{username}/minerals` and on the rows of
+  `POST /api/v1/minerals`, where it is still the key of each draw;
+- the `GET /api/v1/profiles/levels` route.
+
 ## What is not a contract
 
 - `message` on an error. Match on `code`.

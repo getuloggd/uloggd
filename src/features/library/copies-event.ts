@@ -5,7 +5,7 @@ import type { Copy } from "./library-copies";
  *
  * The copies card sits in the game's rail and the run editor sits on the
  * journey page, and both can make one. Neither is inside the other, so they
- * meet on `window`, the way XP feedback and the playlog bar already do.
+ * meet on `window`, the way the mineral check and the playlog bar already do.
  */
 export const COPIES_CHANGED_EVENT = "uloggd:copies-changed";
 

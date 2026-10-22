@@ -19,16 +19,14 @@ import {
   Send,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { useCallback, useEffect, useState } from "react";
+import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import {
   editSpoilerMark,
   isValidCommentBody,
   normalizeCommentBody,
 } from "@/features/comments/comments";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
-import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
-import { useProfileLevels } from "@/features/profile/use-profile-levels";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
@@ -127,10 +125,6 @@ export function ContentComments({
   const [error, setError] = useState<string | null>(null);
   const [errorTarget, setErrorTarget] = useState<string | null>(null);
 
-  const levels = useProfileLevels(
-    useMemo(() => (rows ?? []).map((row) => row.author_id), [rows]),
-  );
-
   const fetchRows = useCallback(async () => {
     const query = new URLSearchParams({ on: contentType, id: contentId });
     const { data } = await api.get<{ data: ContentComment[] }>(
@@ -201,7 +195,7 @@ export function ContentComments({
       setError(commentErrorMessage(reasonOf(createError), lang));
       setErrorTarget(pendingKey);
     } else {
-      requestXpRefresh();
+      requestMineralCheck();
       if (parentId) {
         setReplyTo(null);
         setReplyBody("");
@@ -267,7 +261,6 @@ export function ContentComments({
       setError(t.couldNotRemove);
       setErrorTarget(null);
     } else {
-      requestXpRefresh(false);
       await reload();
     }
     setPending(null);
@@ -378,19 +371,9 @@ export function ContentComments({
           createdAt={comment.created_at}
           edited={edited}
           badge={
-            <>
-              {/* Level, check, then the organization mark, the same order as
-                  every other name row. */}
-              {levels.get(comment.author_id) && (
-                <ProfileLevelBadge
-                  lang={lang}
-                  standing={levels.get(comment.author_id)!}
-                />
-              )}
-              {comment.verified && (
-                <VerifiedBadge lang={lang} profileId={comment.author_id} />
-              )}
-            </>
+            comment.verified && (
+              <VerifiedBadge lang={lang} profileId={comment.author_id} />
+            )
           }
           body={comment.body}
           editor={

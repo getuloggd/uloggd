@@ -9,7 +9,6 @@ import { AwardPreviewCard } from "@/features/awards/components/award-preview-car
 import { awardsLabel, type AwardPreview } from "@/features/awards/awards";
 import { ActivityStream } from "@/features/activity/components/activity-stream";
 import type { CompanySearchResult } from "@/integrations/igdb/igdb";
-import type { ProfileLevel } from "@/features/profile/profile-level";
 import type { ListPreview } from "@/features/lists/lists-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -57,7 +56,6 @@ export function EntitySearchWorkspace({
   role = "any",
   status = "any",
   verified = false,
-  levels,
   viewerId = null,
   page,
   total,
@@ -84,8 +82,6 @@ export function EntitySearchWorkspace({
   role?: string;
   status?: string;
   verified?: boolean;
-  /** Levels for this page of people, read in one call by the page. */
-  levels?: Map<string, ProfileLevel>;
   viewerId?: string | null;
   page: number;
   total: number;
@@ -531,7 +527,6 @@ export function EntitySearchWorkspace({
                     key={person.id}
                     person={person}
                     lang={lang}
-                    standing={levels?.get(person.id)}
                     viewerId={viewerId}
                     note={
                       shared >= 3

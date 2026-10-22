@@ -5,12 +5,12 @@ description: Lo poco que se lee sobre otra cuenta.
 full: true
 ---
 
-Conexiones, nivel y verificación. Nada aquí dice más de lo que la
+Conexiones, minerales y verificación. Nada aquí dice más de lo que la
 página de perfil ya muestra a quien la abra.
 
 <Resource slug="people" />
 
-Perfil, resumen, layout, biblioteca, año, minerales, conexiones y niveles se pueden leer
+Perfil, resumen, layout, biblioteca, año, minerales y conexiones se pueden leer
 sin sesión. Las policies del banco deciden qué filas son visibles. Una llave
 necesita el permiso indicado; una llave inválida devuelve 401 incluso en
 lecturas públicas. La consulta acepta el nombre actual o un alias de los
@@ -18,3 +18,9 @@ lecturas públicas. La consulta acepta el nombre actual o un alias de los
 
 La búsqueda de personas deja fuera las cuentas suspendidas, para todos salvo
 el equipo y la propia cuenta, la misma regla que oculta lo que publicaron.
+
+Los niveles están obsoletos. uloggd dejó de mostrarlos el 21 de octubre de
+2026: la actividad sigue sumando puntos por detrás, pero solo sirven para
+sortear minerales. `standing`, `levels`, el `level` de cada grant y
+`GET /api/v1/profiles/levels` siguen respondiendo, también sin sesión, solo por
+compatibilidad, y salen en la v2. Nada nuevo debe depender de ellos.

@@ -6,10 +6,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { Reveal } from "@/components/ui/reveal.tsx";
-import {
-  LevelMark,
-  ProfileLevelBadge,
-} from "@/features/profile/components/profile-level-badge.tsx";
 
 /**
  * A page appears; only what is on it moves.
@@ -272,28 +268,6 @@ test("server HTML painted with the page is the final frame, not a first one", as
     ),
   );
   assert.equal(row, "<li>row</li>");
-
-  // The level ring beside a name is drawn at its value from the first frame,
-  // as are the ones in the two level dialogs, which no longer fill as they
-  // open.
-  const standing = {
-    level: 4,
-    xp: 150,
-    level_floor: 100,
-    next_level_at: 200,
-    sources: [],
-  };
-  for (const ring of [
-    renderToStaticMarkup(createElement(LevelMark, { lang: "pt-BR", standing })),
-    renderToStaticMarkup(
-      createElement(ProfileLevelBadge, { lang: "pt-BR", standing }),
-    ),
-  ]) {
-    const length = Number(/stroke-dasharray="([\d.]+)"/.exec(ring)?.[1]);
-    const offset = Number(/stroke-dashoffset="([\d.]+)"/.exec(ring)?.[1]);
-    assert.ok(length > 0, ring);
-    assert.ok(Math.abs(offset - length / 2) < 0.01, ring);
-  }
 
   // The components the sweep stilled. Each is part of a page's first paint,
   // so none starts from transparent or staggers in.

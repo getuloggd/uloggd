@@ -9,7 +9,6 @@ import type { ConnectionPerson } from "@/features/connections/types";
 import type { CompanySearchResult } from "@/integrations/igdb/igdb";
 import type { ListPreview } from "@/features/lists/lists-types";
 import type { AwardPreview } from "@/features/awards/awards";
-import type { ProfileLevel } from "@/features/profile/profile-level";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 type EntityScope = Exclude<SearchScope, "games">;
@@ -24,7 +23,6 @@ type Answer = {
   /** The awards endpoint names its count this, as the shelf page reads it. */
   matching?: number;
   total_pages?: number;
-  levels?: (ProfileLevel & { profile_id: string })[];
   shared?: { profile_id: string; shared_games: number }[];
 };
 
@@ -161,13 +159,6 @@ export function EntitySearchClient({
           : undefined
       }
       awards={scope === "awards" ? (data as AwardPreview[]) : undefined}
-      levels={
-        scope === "people"
-          ? new Map(
-              (found?.levels ?? []).map((level) => [level.profile_id, level]),
-            )
-          : undefined
-      }
       sharedGames={
         scope === "people"
           ? new Map(

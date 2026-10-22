@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Coins, Gem, TrendingUp } from "lucide-react";
+import { Coins, Gem, Sparkles } from "lucide-react";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { getAuthUser } from "@/server/auth/session";
 import { getPublicProfile } from "@/features/profile/server/profiles";
@@ -38,9 +38,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
   const description = tri(
     lang,
-    `Veja os minérios que @${profile.username} conquistou subindo de nível no uloggd.`,
-    `See the minerals @${profile.username} earned by levelling up on uloggd.`,
-    `Mira los minerales que @${profile.username} consiguió al subir de nivel en uloggd.`,
+    `Veja os minérios que @${profile.username} juntou no uloggd.`,
+    `See the minerals @${profile.username} has collected on uloggd.`,
+    `Mira los minerales que @${profile.username} ha reunido en uloggd.`,
   );
   return {
     title,
@@ -74,9 +74,8 @@ async function readViewerWallet(): Promise<MineralHolding[] | null> {
  * Somebody's minerals, laid out like every other workspace here.
  *
  * Public and keyed by username, the way `/library`, `/lists` and `/gallery` are.
- * A wallet is part of a profile: hiding other people's would leave the number
- * on their level badge unexplainable, and half of what a collectible is for is
- * that other people can see it.
+ * A wallet is part of a profile, and half of what a collectible is for is that
+ * other people can see it.
  *
  * What is not public is the ledger. Balances are a collection; who sent what
  * to whom belongs to the two accounts involved, which the row-level policy
@@ -102,6 +101,7 @@ export default async function WalletPage({ params }: Props) {
     ),
   ]);
   const { data: holdings, standing } = wallet;
+  const grants = wallet.grants ?? [];
   const isOwner = viewer?.id === profile.id;
   const name = profile.display_name || `@${profile.username}`;
   const owned = holdings.reduce((sum, holding) => sum + holding.amount, 0);
@@ -130,15 +130,15 @@ export default async function WalletPage({ params }: Props) {
           isOwner
             ? tri(
                 lang,
-                "Cada nível alcançado sorteia um minério. Eles vão servir para comprar coisas na loja.",
-                "Every level reached draws one mineral. They will buy things in the shop.",
-                "Cada nivel alcanzado sortea un mineral. Servirán para comprar cosas en la tienda.",
+                "O que você registra no uloggd vai sorteando minérios, um de cada vez. Eles vão servir para comprar coisas na loja.",
+                "What you log on uloggd keeps drawing minerals, one at a time. They will buy things in the shop.",
+                "Lo que registras en uloggd va sorteando minerales, de uno en uno. Servirán para comprar cosas en la tienda.",
               )
             : tri(
                 lang,
-                "O que esta conta juntou subindo de nível.",
-                "What this account has collected by levelling up.",
-                "Lo que esta cuenta ha reunido subiendo de nivel.",
+                "Os minérios que esta conta juntou no uloggd.",
+                "The minerals this account has collected on uloggd.",
+                "Los minerales que esta cuenta ha reunido en uloggd.",
               )
         }
         stats={[
@@ -152,10 +152,12 @@ export default async function WalletPage({ params }: Props) {
             label: tri(lang, "Coleção", "Collection", "Colección"),
             value: `${kinds}/${holdings.length}`,
           },
+          // Every draw so far, public as the ledger's draws are; the level
+          // that stood here left with the levels (2026-10-21).
           {
-            icon: <TrendingUp size={14} />,
-            label: tri(lang, "Nível", "Level", "Nivel"),
-            value: standing?.level ?? 1,
+            icon: <Sparkles size={14} />,
+            label: tri(lang, "Sorteios", "Draws", "Sorteos"),
+            value: grants.length,
           },
         ]}
       >
@@ -175,7 +177,7 @@ export default async function WalletPage({ params }: Props) {
       <div className={cn(workspaceBodyClass, "workspace-page-body")}>
         <WalletWorkspace
           holdings={holdings}
-          grants={wallet.grants ?? []}
+          grants={grants}
           standing={standing}
           lang={lang}
           profileId={profile.id}

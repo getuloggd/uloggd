@@ -34,9 +34,7 @@ import {
 import { useRouter } from "next/navigation";
 import { api, settle } from "@/shared/api/api-client";
 import { useEffect, useMemo, useState } from "react";
-import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
-import { useProfileLevels } from "@/features/profile/use-profile-levels";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import {
   editSpoilerMark,
   isValidCommentBody,
@@ -120,9 +118,6 @@ export function ProfileComments({
   const tree = useMemo(
     () => buildCommentTree(comments) as CommentNode[],
     [comments],
-  );
-  const levels = useProfileLevels(
-    useMemo(() => comments.map((comment) => comment.author_id), [comments]),
   );
   const [body, setBody] = useState("");
   // The author's own spoiler mark for each form: the new comment, the reply
@@ -260,7 +255,7 @@ export function ProfileComments({
       }
       setPending(null);
     } else {
-      requestXpRefresh();
+      requestMineralCheck();
       if (parentId) {
         setReplyTo(null);
         setReplyBody("");
@@ -338,7 +333,6 @@ export function ProfileComments({
       setErrorTarget(null);
       setPending(null);
     } else {
-      requestXpRefresh(false);
       // The spinner stays up until the refreshed list arrives without this
       // comment; the effect above clears it.
       setAwaitingRemovalId(comment.id);
@@ -508,17 +502,9 @@ export function ProfileComments({
           createdAt={comment.created_at}
           edited={edited}
           badge={
-            <>
-              {levels.get(comment.author_id) && (
-                <ProfileLevelBadge
-                  lang={lang}
-                  standing={levels.get(comment.author_id)!}
-                />
-              )}
-              {comment.author.verified && (
-                <VerifiedBadge lang={lang} profileId={comment.author_id} />
-              )}
-            </>
+            comment.author.verified && (
+              <VerifiedBadge lang={lang} profileId={comment.author_id} />
+            )
           }
           body={comment.body}
           editor={

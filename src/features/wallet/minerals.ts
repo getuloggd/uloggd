@@ -41,7 +41,7 @@ export const MINERAL_TINT: Record<MineralKind, string> = {
   RUBY: "#e0245e",
 };
 
-/** Shared localized name for wallet and level-up reward surfaces. */
+/** Shared localized name for the wallet and the mineral notice. */
 export function mineralName(mineral: MineralKind, lang: UiLang) {
   const names: Record<MineralKind, [string, string, string]> = {
     COPPER: ["Cobre", "Copper", "Cobre"],

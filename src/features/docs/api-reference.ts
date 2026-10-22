@@ -226,9 +226,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.read",
         bucket: "read",
         summary: [
-          "Edição visível com jogos e categorias filtrados pela elegibilidade atual. invalid_ids é exclusivo do dono. standing é o nível do autor (level, xp e de onde ele veio), o mesmo que aparece ao lado do nome dele. Aceita UUID ou public_id.",
-          "Visible edition with games and categories filtered by current eligibility. invalid_ids is owner-only. standing is the author's level (level, xp and where it came from), the one shown beside their name. Accepts UUID or public_id.",
-          "Edición visible con juegos y categorías filtrados por la elegibilidad actual. invalid_ids solo para el dueño. standing es el nivel del autor (level, xp y de dónde vino), el mismo que aparece junto a su nombre. Acepta UUID o public_id.",
+          "Edição visível com jogos e categorias filtrados pela elegibilidade atual. invalid_ids é exclusivo do dono. Aceita UUID ou public_id. standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "Visible edition with games and categories filtered by current eligibility. invalid_ids is owner-only. Accepts UUID or public_id. standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Edición visible con juegos y categorías filtrados por la elegibilidad actual. invalid_ids solo para el dueño. Acepta UUID o public_id. standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
@@ -1306,9 +1306,9 @@ export const RESOURCES: Resource[] = [
         scope: "reviews.read",
         bucket: "read",
         summary: [
-          "Uma avaliação visível, autor e contexto de interação. Aceita UUID ou id público, sem exigir sessão.",
-          "A visible review, its author and interaction context. Accepts UUID or public id without requiring a session.",
-          "Una reseña visible, autor y contexto de interacción. Acepta UUID o id público sin exigir sesión.",
+          "Uma avaliação visível, autor e contexto de interação. Aceita UUID ou id público, sem exigir sessão. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "A visible review, its author and interaction context. Accepts UUID or public id without requiring a session. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Una reseña visible, autor y contexto de interacción. Acepta UUID o id público sin exigir sesión. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
@@ -1741,9 +1741,9 @@ export const RESOURCES: Resource[] = [
         scope: "journal.read",
         bucket: "read",
         summary: [
-          "Um registro visível, autor, galeria e contexto de interação, e events, o que aconteceu durante a sessão, em ordem. Um evento SHOT traz screenshot_public_id, image_url e screenshot_kind (shot ou clip, null quando quem lê não pode ver o item); num clip, image_url é o pôster, e vêm também video_url e duration_ms.",
-          "A visible entry, author, gallery and interaction context, and events, what happened during the session, in order. A SHOT event carries screenshot_public_id, image_url and screenshot_kind (shot or clip, null when the reader may not see the item); on a clip, image_url is the poster, and video_url and duration_ms come too.",
-          "Una entrada visible, autor, galería y contexto de interacción, y events, lo que pasó durante la sesión, en orden. Un evento SHOT trae screenshot_public_id, image_url y screenshot_kind (shot o clip, null cuando quien lee no puede ver el elemento); en un clip, image_url es el póster, y vienen también video_url y duration_ms.",
+          "Um registro visível, autor, galeria e contexto de interação, e events, o que aconteceu durante a sessão, em ordem. Um evento SHOT traz screenshot_public_id, image_url e screenshot_kind (shot ou clip, null quando quem lê não pode ver o item); num clip, image_url é o pôster, e vêm também video_url e duration_ms. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "A visible entry, author, gallery and interaction context, and events, what happened during the session, in order. A SHOT event carries screenshot_public_id, image_url and screenshot_kind (shot or clip, null when the reader may not see the item); on a clip, image_url is the poster, and video_url and duration_ms come too. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Una entrada visible, autor, galería y contexto de interacción, y events, lo que pasó durante la sesión, en orden. Un evento SHOT trae screenshot_public_id, image_url y screenshot_kind (shot o clip, null cuando quien lee no puede ver el elemento); en un clip, image_url es el póster, y vienen también video_url y duration_ms. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
@@ -1752,9 +1752,9 @@ export const RESOURCES: Resource[] = [
         scope: "journal.read",
         bucket: "read",
         summary: [
-          "Metadados públicos de uma jornada e quantidade de sessões públicas, e shots: os primeiros 24 shots e clips que a jornada reivindica por um evento SHOT numa das suas sessões, na ordem em que foram tirados e cada um uma vez só, mesmo reivindicado mais de uma vez, com at (a primeira reivindicação), kind (shot ou clip) e, num clip, o pôster em image_url e o vídeo (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes); e moment_count, quantos ela reivindica ao todo entre os que quem lê pode ver.",
-          "Public journey metadata and public session count, and shots: the first 24 shots and clips the journey claims through a SHOT event on one of its sessions, in the order they were taken and each once, however often it was claimed, with at (its first claim), kind (shot or clip) and, on a clip, the poster in image_url and the video (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes); and moment_count, how many it claims in all among those the reader may see.",
-          "Metadatos públicos de un recorrido y cantidad de sesiones públicas, y shots: los primeros 24 shots y clips que el recorrido reclama por un evento SHOT en una de sus sesiones, en el orden en que se tomaron y cada uno una sola vez, aunque se haya reclamado más de una, con at (su primera reclamación), kind (shot o clip) y, en un clip, el póster en image_url y el video (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes); y moment_count, cuántos reclama en total entre los que quien lee puede ver.",
+          "Metadados públicos de uma jornada e quantidade de sessões públicas, e shots: os primeiros 24 shots e clips que a jornada reivindica por um evento SHOT numa das suas sessões, na ordem em que foram tirados e cada um uma vez só, mesmo reivindicado mais de uma vez, com at (a primeira reivindicação), kind (shot ou clip) e, num clip, o pôster em image_url e o vídeo (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes); e moment_count, quantos ela reivindica ao todo entre os que quem lê pode ver. standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "Public journey metadata and public session count, and shots: the first 24 shots and clips the journey claims through a SHOT event on one of its sessions, in the order they were taken and each once, however often it was claimed, with at (its first claim), kind (shot or clip) and, on a clip, the poster in image_url and the video (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes); and moment_count, how many it claims in all among those the reader may see. standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Metadatos públicos de un recorrido y cantidad de sesiones públicas, y shots: los primeros 24 shots y clips que el recorrido reclama por un evento SHOT en una de sus sesiones, en el orden en que se tomaron y cada uno una sola vez, aunque se haya reclamado más de una, con at (su primera reclamación), kind (shot o clip) y, en un clip, el póster en image_url y el video (video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes); y moment_count, cuántos reclama en total entre los que quien lee puede ver. standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
@@ -2215,9 +2215,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.read",
         bucket: "read",
         summary: [
-          "Uma lista com seus itens. Aceita o id ou o id público, e traz `owned`, para o cliente saber se pode escrever antes de tentar.",
-          "One list with its items. Accepts the id or the public id, and carries `owned` so a client knows whether it may write.",
-          "Una lista con sus elementos. Acepta el id o el id público, y trae `owned` para que el cliente sepa si puede escribir.",
+          "Uma lista com seus itens. Aceita o id ou o id público, e traz `owned`, para o cliente saber se pode escrever antes de tentar. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "One list with its items. Accepts the id or the public id, and carries `owned` so a client knows whether it may write. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Una lista con sus elementos. Acepta el id o el id público, y trae `owned` para que el cliente sepa si puede escribir. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
@@ -2409,9 +2409,9 @@ export const RESOURCES: Resource[] = [
         scope: "screenshots.read",
         bucket: "read",
         summary: [
-          "Um shot ou clip visível e seu autor. Os removidos não aparecem. kind diz qual é: shot ou clip. Traz a miniatura como a listagem do dono: thumbnail_url, thumbnail_width e thumbnail_height, ou null. Um clip traz também video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes, e o seu image_url é o pôster.",
-          "A visible shot or clip and its author. Removed ones do not appear. kind says which: shot or clip. It carries the thumbnail as the owner's listing does: thumbnail_url, thumbnail_width and thumbnail_height, or null. A clip also carries video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes, and its image_url is the poster.",
-          "Un shot o clip visible y su autor. Los eliminados no aparecen. kind dice cuál es: shot o clip. Trae la miniatura como el listado del dueño: thumbnail_url, thumbnail_width y thumbnail_height, o null. Un clip trae también video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes, y su image_url es el póster.",
+          "Um shot ou clip visível e seu autor. Os removidos não aparecem. kind diz qual é: shot ou clip. Traz a miniatura como a listagem do dono: thumbnail_url, thumbnail_width e thumbnail_height, ou null. Um clip traz também video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes, e o seu image_url é o pôster. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "A visible shot or clip and its author. Removed ones do not appear. kind says which: shot or clip. It carries the thumbnail as the owner's listing does: thumbnail_url, thumbnail_width and thumbnail_height, or null. A clip also carries video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes, and its image_url is the poster. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Un shot o clip visible y su autor. Los eliminados no aparecen. kind dice cuál es: shot o clip. Trae la miniatura como el listado del dueño: thumbnail_url, thumbnail_width y thumbnail_height, o null. Un clip trae también video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes, y su image_url es el póster. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
@@ -3493,9 +3493,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
     slug: "people",
     title: ["Pessoas", "People", "Personas"],
     blurb: [
-      "O pouco que se lê sobre outra conta: a quem ela está ligada, o nível dela, e quem respondeu pela verificação dela. Tudo isso já está na página de perfil para quem abrir; nada aqui diz mais do que ela.",
-      "The little that is read about somebody else: who they are connected to, their standing, and who vouched for their badge. All of it is already on the profile page for anyone who opens it; nothing here says more than that.",
-      "Lo poco que se lee sobre otra cuenta: con quién está conectada, su nivel, y quién respondió por su verificación. Todo eso ya está en la página de perfil para quien la abra; nada aquí dice más que ella.",
+      "O pouco que se lê sobre outra conta: a quem ela está ligada, os minerais dela, e quem respondeu pela verificação dela. Tudo isso já está na página de perfil para quem abrir; nada aqui diz mais do que ela. Os níveis (standing, levels, o level de cada grant e GET /api/v1/profiles/levels) estão descontinuados: o uloggd deixou de mostrá-los em 21 de outubro de 2026, e eles continuam só por compatibilidade até sair na v2.",
+      "The little that is read about somebody else: who they are connected to, their minerals, and who vouched for their badge. All of it is already on the profile page for anyone who opens it; nothing here says more than that. Levels (standing, levels, each grant's level and GET /api/v1/profiles/levels) are deprecated: uloggd stopped showing them on 21 October 2026, and they remain only for compatibility until they are removed in v2.",
+      "Lo poco que se lee sobre otra cuenta: con quién está conectada, sus minerales, y quién respondió por su verificación. Todo eso ya está en la página de perfil para quien la abra; nada aquí dice más que ella. Los niveles (standing, levels, el level de cada grant y GET /api/v1/profiles/levels) están obsoletos: uloggd dejó de mostrarlos el 21 de octubre de 2026, y siguen solo por compatibilidad hasta salir en la v2.",
     ],
     endpoints: [
       {
@@ -3570,9 +3570,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "social.read",
         bucket: "read",
         summary: [
-          "Amigos jogando e pessoas com gostos próximos, com níveis.",
-          "Friends playing and people with similar taste, including levels.",
-          "Amigos jugando y personas con gustos similares, con niveles.",
+          "Amigos jogando e pessoas com gostos próximos. levels (o nível de cada um) está descontinuado e continua só por compatibilidade até sair na v2: o uloggd não mostra mais níveis desde 21 de outubro de 2026.",
+          "Friends playing and people with similar taste. levels (each one's level) is deprecated and remains only for compatibility until it is removed in v2: uloggd has not shown levels since 21 October 2026.",
+          "Amigos jugando y personas con gustos similares. levels (el nivel de cada uno) está obsoleto y sigue solo por compatibilidad hasta salir en la v2: uloggd ya no muestra niveles desde el 21 de octubre de 2026.",
         ],
       },
       {
@@ -3592,9 +3592,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Pessoas visíveis, níveis e relações com o solicitante. q, verified=1, sort: relevance, newest ou name; page: 1 a 100, 24 por página. Uma conta suspensa fica de fora, inclusive do total, para todos menos a equipe e ela mesma.",
-          "Visible people, levels and relationships with the caller. q, verified=1, sort: relevance, newest or name; page: 1 to 100, 24 per page. A suspended account is left out, of the total too, for everyone but staff and itself.",
-          "Personas visibles, niveles y relaciones con el solicitante. q, verified=1, sort: relevance, newest o name; page: 1 a 100, 24 por página. Una cuenta suspendida queda fuera, también del total, para todos salvo el equipo y ella misma.",
+          "Pessoas visíveis e relações com o solicitante. q, verified=1, sort: relevance, newest ou name; page: 1 a 100, 24 por página. Uma conta suspensa fica de fora, inclusive do total, para todos menos a equipe e ela mesma. levels está descontinuado e continua só por compatibilidade até sair na v2: o uloggd não mostra mais níveis desde 21 de outubro de 2026.",
+          "Visible people and relationships with the caller. q, verified=1, sort: relevance, newest or name; page: 1 to 100, 24 per page. A suspended account is left out, of the total too, for everyone but staff and itself. levels is deprecated and remains only for compatibility until it is removed in v2: uloggd has not shown levels since 21 October 2026.",
+          "Personas visibles y relaciones con el solicitante. q, verified=1, sort: relevance, newest o name; page: 1 a 100, 24 por página. Una cuenta suspendida queda fuera, también del total, para todos salvo el equipo y ella misma. levels está obsoleto y sigue solo por compatibilidad hasta salir en la v2: uloggd ya no muestra niveles desde el 21 de octubre de 2026.",
         ],
       },
       {
@@ -3778,9 +3778,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Saldo publico de minerais e nivel, sem o historico de transferencias.",
-          "Public mineral balances and level, without the transfer ledger.",
-          "Saldos publicos de minerales y nivel, sin el historial de transferencias.",
+          "Saldo público de minerais e grants, os minerais que a atividade da conta sorteou, sem o histórico de transferências. standing e o level de cada grant estão descontinuados: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e eles continuam só por compatibilidade até sair na v2.",
+          "Public mineral balances and grants, the minerals the account's activity drew, without the transfer ledger. standing and each grant's level are deprecated: uloggd has not shown levels since 21 October 2026, and they remain only for compatibility until they are removed in v2.",
+          "Saldos públicos de minerales y grants, los minerales que sorteó la actividad de la cuenta, sin el historial de transferencias. standing y el level de cada grant están obsoletos: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y siguen solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {
@@ -3849,9 +3849,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: null,
         bucket: "read",
         summary: [
-          "O nível de várias contas de uma vez. Uma página desenha muitos cartões querendo a mesma coisa sobre pessoas diferentes, e perguntar por cartão é como uma lista de vinte vira vinte requisições.",
-          "Standing for several accounts at once. A page renders many cards wanting the same thing about different people, and asking per card is how a list of twenty becomes twenty requests.",
-          "El nivel de varias cuentas a la vez. Una página dibuja muchas tarjetas queriendo lo mismo sobre personas distintas, y preguntar por tarjeta es cómo una lista de veinte se vuelve veinte peticiones.",
+          "Descontinuada. O nível de várias contas de uma vez (level, xp e de onde ele veio). O uloggd não mostra mais níveis desde 21 de outubro de 2026: a rota continua respondendo só por compatibilidade até sair na v2, e nada novo deve depender dela.",
+          "Deprecated. Standing for several accounts at once (level, xp and where it came from). uloggd has not shown levels since 21 October 2026: the route keeps answering only for compatibility until it is removed in v2, and nothing new should depend on it.",
+          "Obsoleta. El nivel de varias cuentas a la vez (level, xp y de dónde vino). uloggd ya no muestra niveles desde el 21 de octubre de 2026: la ruta sigue respondiendo solo por compatibilidad hasta salir en la v2, y nada nuevo debe depender de ella.",
         ],
         query: [
           {
@@ -3872,9 +3872,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
     slug: "minerals",
     title: ["Minerais", "Minerals", "Minerales"],
     blurb: [
-      "A carteira: o que foi ganho por nível e o que trocou de mãos.",
-      "The wallet: what was earned by levelling and what has changed hands.",
-      "La cartera: lo que se ganó por nivel y lo que cambió de manos.",
+      "A carteira: o que a atividade sorteou e o que trocou de mãos. Cada atividade escrita (na biblioteca, no diário, nas avaliações, nas listas, na galeria ou nos comentários) soma pontos por trás, e cada marca alcançada sorteia um mineral, pago pelo banco quando a atividade é gravada. O level das linhas de grants está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+      "The wallet: what activity drew and what has changed hands. Every activity written (in the library, the journal, reviews, lists, the gallery or comments) adds points behind the scenes, and each threshold reached draws one mineral, paid by the database when the activity is written. The level on grant rows is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+      "La cartera: lo que sorteó la actividad y lo que cambió de manos. Cada actividad escrita (en la biblioteca, el diario, las reseñas, las listas, la galería o los comentarios) suma puntos por detrás, y cada marca alcanzada sortea un mineral, que la base paga cuando se graba la actividad. El level de las filas de grants está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
     ],
     endpoints: [
       {
@@ -3883,9 +3883,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "O que a conta ganhou e as últimas cinquenta transferências em que ela aparece, de um lado ou do outro.",
-          "What the account earned, and the last fifty transfers it appears in, on either side.",
-          "Lo que la cuenta ganó y las últimas cincuenta transferencias en las que aparece, de un lado o del otro.",
+          "Os minerais que a atividade da conta sorteou (grants) e as últimas cinquenta transferências em que ela aparece, de um lado ou do outro. O level de cada grant está descontinuado e sai na v2.",
+          "The minerals the account's activity drew (grants), and the last fifty transfers it appears in, on either side. Each grant's level is deprecated and will be removed in v2.",
+          "Los minerales que sorteó la actividad de la cuenta (grants) y las últimas cincuenta transferencias en las que aparece, de un lado o del otro. El level de cada grant está obsoleto y sale en la v2.",
         ],
       },
       {
@@ -3894,9 +3894,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.write",
         bucket: "write",
         summary: [
-          "Recolhe o que os níveis devem. Pedir duas vezes não cobra duas vezes: as linhas são chaveadas por conta e nível, então a segunda chamada não insere nada e responde uma lista vazia.",
-          "Collects what levels owe. Asking twice does not pay twice: the rows are keyed on the account and the level, so the second call inserts nothing and answers an empty list.",
-          "Recoge lo que deben los niveles. Pedir dos veces no paga dos veces: las filas están indexadas por cuenta y nivel, así que la segunda llamada no inserta nada y responde una lista vacía.",
+          "Recolhe algum sorteio que a atividade da conta ainda deva. O banco já paga cada sorteio quando a atividade é gravada, então o comum é uma lista vazia. Pedir duas vezes não cobra duas vezes: cada sorteio é chaveado pela conta e pelo seu level, então a segunda chamada não insere nada e responde uma lista vazia. O level de cada linha está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+          "Collects any draw the account's activity is still owed. The database already pays each draw when the activity is written, so the usual answer is an empty list. Asking twice does not pay twice: each draw is keyed on the account and its level, so the second call inserts nothing and answers an empty list. Each row's level is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+          "Recoge algún sorteo que la actividad de la cuenta todavía deba. La base ya paga cada sorteo cuando se graba la actividad, así que lo común es una lista vacía. Pedir dos veces no paga dos veces: cada sorteo está indexado por la cuenta y su level, así que la segunda llamada no inserta nada y responde una lista vacía. El level de cada fila está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
         ],
       },
       {

@@ -5,12 +5,12 @@ description: O pouco que se lê sobre outra conta.
 full: true
 ---
 
-Conexões, nível e verificação. Nada aqui diz mais do que a própria
+Conexões, minerais e verificação. Nada aqui diz mais do que a própria
 página de perfil já mostra a quem abrir.
 
 <Resource slug="people" />
 
-Perfil, resumo, layout, biblioteca, ano, minerais, conexões e níveis podem ser lidos
+Perfil, resumo, layout, biblioteca, ano, minerais e conexões podem ser lidos
 sem sessão. As policies do banco decidem quais linhas aparecem. Uma chave
 ainda precisa do escopo indicado; uma chave inválida retorna 401 mesmo em
 leitura pública. A consulta de perfil aceita o nome atual ou um alias dos
@@ -18,3 +18,9 @@ leitura pública. A consulta de perfil aceita o nome atual ou um alias dos
 
 A busca de pessoas deixa de fora as contas suspensas, para todos menos a
 equipe e a própria conta, a mesma regra que esconde o que elas publicaram.
+
+Os níveis estão descontinuados. O uloggd deixou de mostrá-los em 21 de
+outubro de 2026: a atividade continua somando pontos por trás, mas eles só
+servem para sortear minerais. `standing`, `levels`, o `level` de cada grant e
+`GET /api/v1/profiles/levels` continuam respondendo, também sem sessão, só por
+compatibilidade, e saem na v2. Nada novo deve depender deles.

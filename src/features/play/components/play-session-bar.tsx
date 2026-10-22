@@ -38,7 +38,7 @@ import {
   type PlayEvent,
 } from "@/features/play/play-session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { requestMineralCheck } from "@/features/wallet/mineral-check";
 
 /**
  * The one session somebody has open, wherever they are on the site.
@@ -272,7 +272,7 @@ export function PlaySessionBar({
       announcePlaySession(null);
       router.refresh();
     });
-    requestXpRefresh();
+    requestMineralCheck();
   }
 
   async function discard() {

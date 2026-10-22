@@ -6,10 +6,10 @@ import {
   signIn,
 } from "./fixtures/account";
 
-test("list metadata, session width and level dialog retain their layout", async ({
+test("list metadata and session width retain their layout, and no level shows", async ({
   page,
   context,
-}, info) => {
+}) => {
   test.skip(!canSignIn, "needs a database fixture connection");
   test.setTimeout(120_000);
   const owner = await createAccount("layout");
@@ -66,28 +66,15 @@ test("list metadata, session width and level dialog retain their layout", async 
       expect(main && content, "page and content boxes").toBeTruthy();
       expect(Math.abs(main!.width - content!.width)).toBeLessThan(2);
     }).toPass({ timeout: 10_000 });
+    // The levels left the site (2026-10-21): the profile's name row, where
+    // the badge and its dialog were, carries no level, and nothing offers
+    // the XP breakdown it opened.
     await page.goto(`/pt-BR/u/${owner.username}`);
-    const badge = page.locator(".profile-verified-title .level-badge:visible");
-    await badge.click();
-    const dialog = page.locator(".level-dialog");
-    await expect(dialog).toBeVisible();
-    expect(await dialog.evaluate((el) => getComputedStyle(el).textAlign)).toBe(
-      "left",
-    );
-    await expect
-      .poll(
-        async () =>
-          (await dialog.locator(".level-dialog-ring").boundingBox())!.width,
-      )
-      .toBeCloseTo(56, 1);
-    const bounds = (await dialog.boundingBox())!;
-    expect(bounds.x).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(
-      page.viewportSize()!.width + 1,
-    );
-    await page.screenshot({
-      path: `test-results/level-${info.project.name}.png`,
-    });
+    await expect(page.locator(".profile-verified-title:visible")).toBeVisible();
+    await expect(page.locator(".level-badge")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /ver detalhes de xp/i }),
+    ).toHaveCount(0);
   } finally {
     await destroyAccount(owner);
   }

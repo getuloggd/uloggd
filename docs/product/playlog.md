@@ -284,8 +284,9 @@ The clock ticks every thirty seconds, which is as often as a minute counter
 can change, and only while there is something to count.
 
 Anything that starts or ends a session is somewhere else in the tree
-entirely, so they meet over an event on `window`, the same way XP feedback
-already did, rather than through a context threaded past the layout boundary.
+entirely, so they meet over an event on `window`, the same way the XP
+feedback did (the mineral check now), rather than through a context threaded
+past the layout boundary.
 
 ### Two things the build turned up
 

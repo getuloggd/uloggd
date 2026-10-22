@@ -36,7 +36,7 @@ import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { localDate } from "@/shared/utils/dates";
 import { cn } from "@/shared/utils/utils";
-import { requestXpRefresh } from "@/features/profile/xp-feedback";
+import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import { useSettingsTabDirty } from "./settings-tab-state";
 import {
   SettingsCard,
@@ -385,7 +385,7 @@ export function BackloggdImportSettings({
         body: JSON.stringify({ importId: preview.importId }),
       });
       const payload = await readImportResponse<ImportResult>(response);
-      requestXpRefresh();
+      requestMineralCheck();
       setResult(payload);
       setPreview(null);
       setConfirmOpen(false);
