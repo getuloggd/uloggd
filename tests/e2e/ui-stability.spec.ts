@@ -235,8 +235,9 @@ test("links the studio credit above a game to its company page", async ({
 });
 
 test("a company page opens on its hero and fits a phone", async ({ page }) => {
-  // The fixture company: no logo, art or catalogue under the harness, so
-  // the hero, its counters and the empty shelf's way to the search.
+  // The fixture company (`E2E_COMPANIES` in igdb-e2e.ts): no logo or art,
+  // the developer of every fixture game, so the hero, its counters and a
+  // shelf of ten covers with the way to the rest.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/pt-BR/company/uloggd-e2e");
 
@@ -250,17 +251,36 @@ test("a company page opens on its hero and fits a phone", async ({ page }) => {
   expect(box!.y).toBeLessThan(200);
   // Each count is the search for those games.
   await expect(
-    hero.locator("[data-company-stats]").getByRole("link", { name: "47" }),
+    hero.locator("[data-company-stats]").getByRole("link", { name: "61" }),
   ).toHaveAttribute("href", "/pt-BR/search?publishers=900100&role=developer");
+  // Ten main games on the shelf; its way to the rest counts all 61.
+  const shelf = page.locator('[data-company-shelf="company-developed"]');
+  await expect(shelf.locator(".quick-game-card")).toHaveCount(10);
   await expect(
-    page.getByRole("link", { name: "Ver no catálogo", exact: true }),
-  ).toBeVisible();
+    shelf.getByRole("link", { name: "Ver todos (61)", exact: true }),
+  ).toHaveAttribute("href", "/pt-BR/search?publishers=900100&role=developer");
   const overflow = await page.evaluate(
     () =>
       document.documentElement.scrollWidth -
       document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("a company with nothing to shelve leads to its games in the search", async ({
+  page,
+}) => {
+  // Credited with two games no shelf can show (`E2E_COMPANIES`): the
+  // column holds the empty state, whose one action is the search.
+  await page.goto("/pt-BR/company/e2e-archive");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "E2E Archive" }),
+  ).toBeVisible();
+  await expect(page.locator("[data-company-shelf]")).toHaveCount(0);
+  await expect(page.getByText("Nenhum jogo para mostrar aqui")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Ver no catálogo", exact: true }),
+  ).toHaveAttribute("href", "/pt-BR/search?publishers=900102");
 });
 
 test("contains intrinsic review-editor width inside the mobile sheet", async ({

@@ -32,17 +32,19 @@ test.describe("site API reads", () => {
     const personalized = await context.request.get(path);
     expect(personalized.status(), await personalized.text()).toBe(200);
     expect(personalized.headers()["cache-control"]).toBe("private, no-store");
+    // The fixture's own cover (`e2eCoverUrl` in igdb-e2e.ts) stays the
+    // fallback under a chosen one.
     expect((await personalized.json()).results[0]).toMatchObject({
       id: 900001,
       coverUrl: cover,
-      fallbackCoverUrl: "/logo.jpg",
+      fallbackCoverUrl: "/api/e2e/cover/900001",
       releaseTimestamp: null,
     });
     const anonymous = await request.get(path);
     expect(anonymous.status(), await anonymous.text()).toBe(200);
     expect((await anonymous.json()).results[0]).toMatchObject({
-      coverUrl: "/logo.jpg",
-      fallbackCoverUrl: "/logo.jpg",
+      coverUrl: "/api/e2e/cover/900001",
+      fallbackCoverUrl: "/api/e2e/cover/900001",
     });
   });
   test("discovery, search and account reads support the website", async ({

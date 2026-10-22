@@ -388,10 +388,11 @@ test.describe("public content API", () => {
       const named = new URL(declared!.replaceAll("&amp;", "&"));
       // A session's page names its game's cover when the game has one, as
       // every fixture game does, and its own card only without one
-      // (entry/[id]/page.tsx); a journey's names the game's picture, or the
-      // logo (journal/[id]/page.tsx). That is what a previewer gets there.
+      // (entry/[id]/page.tsx); a journey's names the game's picture, or its
+      // cover (journal/[id]/page.tsx). That is what a previewer gets there:
+      // here E2E Game 01's cover, served by the harness (`e2eCoverUrl`).
       if (path.startsWith("/entry/") || path.startsWith("/journal/")) {
-        expect(named.pathname, path).toBe("/logo.jpg");
+        expect(named.pathname, path).toBe("/api/e2e/cover/900001");
         const cover = await request.get(named.pathname + named.search);
         expect(cover.status(), named.pathname).toBe(200);
         expect(cover.headers()["content-type"]).toMatch(/^image\//);

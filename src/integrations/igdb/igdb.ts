@@ -498,10 +498,10 @@ export async function getCatalogPublisherOptions(ids: number[]) {
     .slice(0, 24);
   if (!safeIds.length) return [];
   if (E2E_ENABLED) {
-    const { e2eCatalogOptions } = await import("@/integrations/igdb/igdb-e2e");
-    return e2eCatalogOptions.publishers.filter((option) =>
-      safeIds.includes(option.id),
-    );
+    // Any fixture company, as `companiesByIds` reads any company: a company
+    // page's counters open the search with its id.
+    const { e2eCompaniesByIds } = await import("@/integrations/igdb/igdb-e2e");
+    return e2eCompaniesByIds(safeIds);
   }
   if (!catalogConfigured()) return [];
   return companiesByIds(safeIds).catch(
@@ -626,11 +626,25 @@ export type CompanySearchResult = {
 
 /** The companies tab's count for the search counts, stopping at `cap`. */
 export async function countCompanies(rawQuery: string, cap: number) {
-  if (E2E_ENABLED || !catalogConfigured()) return 0;
-  return countCompanyRows(
-    rawQuery.trim().replace(/\s+/g, " ").slice(0, 60),
-    cap,
-  );
+  const query = rawQuery.trim().replace(/\s+/g, " ").slice(0, 60);
+  if (E2E_ENABLED) {
+    // Counted by the tab's own reader with a page of one, so the count never
+    // disagrees with the list under it.
+    const { e2eSearchCompanies } = await import("@/integrations/igdb/igdb-e2e");
+    return Math.min(
+      cap,
+      e2eSearchCompanies({
+        query,
+        role: "any",
+        status: "any",
+        sort: "relevance",
+        page: 1,
+        pageSize: 1,
+      }).total,
+    );
+  }
+  if (!catalogConfigured()) return 0;
+  return countCompanyRows(query, cap);
 }
 
 export async function searchCompanies(options: {
@@ -645,9 +659,23 @@ export async function searchCompanies(options: {
   total: number;
   totalPages: number;
 }> {
-  if (E2E_ENABLED || !catalogConfigured())
-    return { companies: [], total: 0, totalPages: 0 };
   const pageSize = options.pageSize ?? 24;
+  if (E2E_ENABLED) {
+    // The fixtures credit companies on every game; answering none here left
+    // the "Empresas" tab at 0 under the harness.
+    const { e2eSearchCompanies } = await import("@/integrations/igdb/igdb-e2e");
+    const { companies, total } = e2eSearchCompanies({
+      ...options,
+      query: options.query.trim().replace(/\s+/g, " ").slice(0, 60),
+      pageSize,
+    });
+    return {
+      companies,
+      total,
+      totalPages: total ? Math.ceil(total / pageSize) : 0,
+    };
+  }
+  if (!catalogConfigured()) return { companies: [], total: 0, totalPages: 0 };
   const { rows, total } = await searchCompanyRows({
     ...options,
     query: options.query.trim().replace(/\s+/g, " ").slice(0, 60),
@@ -1565,7 +1593,12 @@ export const getCompanyCatalogue = cache(async function getCompanyCatalogue(
     platforms: [],
     counted: 0,
   };
-  if (E2E_ENABLED || !catalogConfigured()) return empty;
+  if (E2E_ENABLED) {
+    const { e2eCompanyCatalogue } =
+      await import("@/integrations/igdb/igdb-e2e");
+    return e2eCompanyCatalogue(companyId);
+  }
+  if (!catalogConfigured()) return empty;
   if (!Number.isSafeInteger(companyId) || companyId <= 0) return empty;
   return companyCatalogue(companyId).catch(
     unavailable("company catalogue", empty),
@@ -1586,7 +1619,11 @@ const sectionsOf = cache(async (companyId: number) =>
 export const getCompanyUpcoming = cache(async function getCompanyUpcoming(
   companyId: number,
 ): Promise<Game[]> {
-  if (E2E_ENABLED || !catalogConfigured()) return [];
+  if (E2E_ENABLED) {
+    const { e2eCompanyUpcoming } = await import("@/integrations/igdb/igdb-e2e");
+    return e2eCompanyUpcoming(companyId);
+  }
+  if (!catalogConfigured()) return [];
   if (!Number.isSafeInteger(companyId) || companyId <= 0) return [];
   const { upcoming } = await sectionsOf(companyId);
   return asResponse(upcoming).map(normalize);
@@ -1595,6 +1632,8 @@ export const getCompanyUpcoming = cache(async function getCompanyUpcoming(
 export const getCompanyTrailers = cache(async function getCompanyTrailers(
   companyId: number,
 ): Promise<CompanyTrailer[]> {
+  // None under the harness: a trailer is a YouTube frame, and a test run
+  // loads nothing from outside the machine.
   if (E2E_ENABLED || !catalogConfigured()) return [];
   if (!Number.isSafeInteger(companyId) || companyId <= 0) return [];
   const { trailers } = await sectionsOf(companyId);

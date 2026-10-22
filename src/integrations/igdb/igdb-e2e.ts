@@ -16,33 +16,30 @@ import type {
   CatalogOption,
   CatalogSearchFilters,
   CatalogSearchOptions,
+  CompanyCatalogue,
   CompanyProfile,
+  CompanySearchResult,
   DiscoveryGames,
   Game,
   GameDetail,
   SeriesGame,
 } from "./igdb";
 
-export function e2eCompanyBySlug(slug: string): CompanyProfile | null {
-  if (slug !== "uloggd-e2e") return null;
-  return {
-    id: 900_100,
-    name: "uloggd E2E",
-    slug,
-    description: "Company fixture for catalogue navigation.",
-    countryCode: null,
-    foundedTimestamp: null,
-    logoUrl: null,
-    websites: [],
-    parent: null,
-    status: null,
-    igdbUrl: null,
-    publishedCount: 0,
-    developedCount: 47,
-    published: [],
-    developed: [],
-  };
-}
+/**
+ * Where a fixture game's cover is served under the harness
+ * (`app/api/e2e/cover/[id]/route.ts`, from `e2eCoverSvg`).
+ *
+ * Every fixture used to carry the site's logo as its cover, which reads as
+ * the missing-cover fallback, so a shelf of fixtures looked like a shelf of
+ * nothing in a screenshot. An address on the site rather than a data URI, as
+ * an IGDB cover is an address: it travels wherever a cover does (a page's
+ * og:image, the context menu's "Ver imagem", the viewer's link to the
+ * original), and none of them takes a `data:` address.
+ */
+export const e2eCoverUrl = (id: number) => `/api/e2e/cover/${id}`;
+
+/** The cover's colours: one hue per fixture, six apart, then again. */
+const COVER_HUES = [262, 204, 158, 32, 342, 48];
 
 export const e2eCatalogOptions: CatalogSearchOptions = {
   genres: [
@@ -119,7 +116,7 @@ const allGames: CatalogGame[] = Array.from({ length: 61 }, (_, index) => {
       ? new Date(RELEASED[900_000 + number] * 1000).getUTCFullYear()
       : 2026 - (number % 12),
     releaseTimestamp: RELEASED[900_000 + number] ?? null,
-    coverUrl: "/logo.jpg",
+    coverUrl: e2eCoverUrl(900_000 + number),
     heroUrl: null,
     genres: [adventure ? "Adventure" : "RPG"],
     platforms: [adventure ? "Nintendo Switch" : "PC (Microsoft Windows)"],
@@ -155,6 +152,289 @@ const allGames: CatalogGame[] = Array.from({ length: 61 }, (_, index) => {
     spawndAvailable: number === 1,
   };
 });
+
+/**
+ * A fixture game's cover: a gradient in its own hue with its number, drawn
+ * here so nothing is fetched and no file is added to `public/`. 3:4, the
+ * shape every cover frame on the site crops to. Null for an id that is not a
+ * fixture game, which the route answers with a 404 like a missing cover.
+ */
+export function e2eCoverSvg(id: number): string | null {
+  if (!allGames.some((game) => game.id === id)) return null;
+  const number = id - 900_000;
+  const hue = COVER_HUES[number % COVER_HUES.length];
+  const deep = (hue + 24 + ((number * 7) % 30)) % 360;
+  const label = String(number).padStart(2, "0");
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="264" height="352" viewBox="0 0 264 352">',
+    '<defs><linearGradient id="c" x1="0" y1="0" x2="1" y2="1">',
+    `<stop offset="0" stop-color="hsl(${hue}, 72%, 60%)"/>`,
+    `<stop offset="1" stop-color="hsl(${deep}, 64%, 22%)"/>`,
+    "</linearGradient></defs>",
+    '<rect width="264" height="352" fill="url(#c)"/>',
+    '<text x="22" y="42" fill="#fff" fill-opacity=".72" font-family="system-ui,sans-serif" font-size="17" font-weight="600" letter-spacing="2">E2E GAME</text>',
+    `<text x="18" y="322" fill="#fff" fill-opacity=".94" font-family="system-ui,sans-serif" font-size="120" font-weight="700">${label}</text>`,
+    "</svg>",
+  ].join("");
+}
+
+type E2ECompany = Pick<
+  CompanyProfile,
+  | "id"
+  | "name"
+  | "slug"
+  | "description"
+  | "countryCode"
+  | "foundedTimestamp"
+  | "status"
+  | "websites"
+> & {
+  /** The games credited to it in each role, as `catalog.companies` holds them. */
+  developed: number[];
+  published: number[];
+};
+
+const FIXTURE_IDS = allGames.map((game) => game.id);
+
+/**
+ * The companies the fixture games credit, with what their pages and the
+ * companies search read under the harness. "uloggd E2E" develops every
+ * fixture and "E2E Publisher" publishes every one (its id is the publisher
+ * option's, so a filter chip names it). "E2E Archive" is credited with two
+ * games the catalogue cannot shelve (ids with no fixture, as a game without a
+ * cover is absent from a shelf), which keeps the page's empty state, "credited
+ * but nothing to show", reachable.
+ */
+const E2E_COMPANIES: E2ECompany[] = [
+  {
+    id: 900_100,
+    name: "uloggd E2E",
+    slug: "uloggd-e2e",
+    description: "Company fixture for catalogue navigation.",
+    countryCode: 76,
+    foundedTimestamp: Date.UTC(2015, 0, 1) / 1000,
+    status: "active",
+    websites: ["https://uloggd-e2e.example.com/"],
+    developed: FIXTURE_IDS,
+    published: [],
+  },
+  {
+    id: 1,
+    name: "E2E Publisher",
+    slug: "e2e-publisher",
+    description: "Publisher fixture for catalogue navigation.",
+    countryCode: null,
+    foundedTimestamp: null,
+    status: null,
+    websites: [],
+    developed: [],
+    published: FIXTURE_IDS,
+  },
+  {
+    id: 900_102,
+    name: "E2E Archive",
+    slug: "e2e-archive",
+    description: "Company fixture whose games no shelf can show.",
+    countryCode: null,
+    foundedTimestamp: null,
+    status: "defunct",
+    websites: [],
+    developed: [900_901, 900_902],
+    published: [],
+  },
+];
+
+const creditedGames = (company: E2ECompany) =>
+  allGames.filter(
+    (game) =>
+      company.developed.includes(game.id) ||
+      company.published.includes(game.id),
+  );
+
+/**
+ * A company shelf as `companyShelf` reads it: main games only (the expansion
+ * is an add-on), the most kept first, as uloggd's own engagement orders the
+ * real one, then the newest. The library count stands in for engagement, as
+ * it does for the search's "trending" sort.
+ */
+function e2eShelf(ids: number[], limit = 10): Game[] {
+  return allGames
+    .filter((game) => ids.includes(game.id) && game.type !== 2)
+    .toSorted(
+      (a, b) =>
+        e2eFacts(b).libraries - e2eFacts(a).libraries ||
+        (b.releaseYear ?? 0) - (a.releaseYear ?? 0) ||
+        a.id - b.id,
+    )
+    .slice(0, limit);
+}
+
+export function e2eCompanyBySlug(slug: string): CompanyProfile | null {
+  const company = E2E_COMPANIES.find((one) => one.slug === slug);
+  if (!company) return null;
+  const { developed, published, ...profile } = company;
+  return {
+    ...profile,
+    logoUrl: null,
+    parent: null,
+    igdbUrl: null,
+    publishedCount: published.length,
+    developedCount: developed.length,
+    published: e2eShelf(published),
+    developed: e2eShelf(developed),
+  };
+}
+
+/**
+ * `companyCatalogue` under the harness: releases per year, genres and
+ * platforms over every credited fixture. The fixtures carry a year rather
+ * than a date, so the year is what is counted.
+ */
+export function e2eCompanyCatalogue(companyId: number): CompanyCatalogue {
+  const company = E2E_COMPANIES.find((one) => one.id === companyId);
+  const games = company
+    ? creditedGames(company).filter((game) => game.releaseYear !== null)
+    : [];
+  // Most common first, then by name, as the SQL orders them.
+  const tally = (slices: { id: number; name: string }[]) => {
+    const counts = new Map<
+      number,
+      { id: number; name: string; count: number }
+    >();
+    for (const slice of slices) {
+      const held = counts.get(slice.id);
+      if (held) held.count += 1;
+      else counts.set(slice.id, { ...slice, count: 1 });
+    }
+    return [...counts.values()].toSorted(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+    );
+  };
+  const years = new Map<number, number>();
+  for (const game of games)
+    years.set(game.releaseYear!, (years.get(game.releaseYear!) ?? 0) + 1);
+  return {
+    timeline: [...years]
+      .map(([year, count]) => ({ year, count }))
+      .toSorted((a, b) => a.year - b.year),
+    genres: tally(
+      games.flatMap((game) =>
+        e2eCatalogOptions.genres.filter((genre) =>
+          game.genres.includes(genre.name),
+        ),
+      ),
+    ),
+    platforms: tally(games.flatMap((game) => game.platformList)),
+    counted: games.length,
+  };
+}
+
+/**
+ * `getCompanyUpcoming` under the harness: the credited games not out yet,
+ * nearest first, which among the fixtures is E2E Game 60 alone.
+ */
+export function e2eCompanyUpcoming(companyId: number, now = Date.now()) {
+  const company = E2E_COMPANIES.find((one) => one.id === companyId);
+  if (!company) return [];
+  return creditedGames(company)
+    .filter(
+      (game) =>
+        game.type !== 2 &&
+        game.releaseTimestamp !== null &&
+        game.releaseTimestamp * 1000 > now,
+    )
+    .toSorted(
+      (a, b) => a.releaseTimestamp! - b.releaseTimestamp! || a.id - b.id,
+    )
+    .slice(0, 8);
+}
+
+/** Folded as `catalog.fold` folds: lowercase, accents dropped. */
+const fold = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * `searchCompanyRows` and `countCompanyRows` under the harness, with their
+ * rules: a company with no credit in the role is never listed, the term is
+ * found anywhere in the folded name, and the exact name ranks before a prefix
+ * before the rest. The SQL's trigram match for a misspelt name has no
+ * stand-in here.
+ */
+export function e2eSearchCompanies(options: {
+  query: string;
+  role: "any" | "publisher" | "developer";
+  status: "any" | "active";
+  sort: "relevance" | "name" | "oldest" | "newest" | "catalog";
+  page: number;
+  pageSize: number;
+}): { companies: CompanySearchResult[]; total: number } {
+  const term = fold(options.query);
+  const found = E2E_COMPANIES.flatMap((company) => {
+    const name = fold(company.name);
+    const credited =
+      options.role === "publisher"
+        ? company.published.length > 0
+        : options.role === "developer"
+          ? company.developed.length > 0
+          : company.published.length + company.developed.length > 0;
+    if (!credited) return [];
+    if (options.status === "active" && company.status !== "active") return [];
+    if (term && !name.includes(term)) return [];
+    const rank = !term ? 3 : name === term ? 0 : name.startsWith(term) ? 1 : 2;
+    return [{ company, rank }];
+  });
+  const catalog = (company: E2ECompany) =>
+    company.published.length + company.developed.length;
+  const started = (company: E2ECompany) => company.foundedTimestamp;
+  const byName = (a: E2ECompany, b: E2ECompany) => a.name.localeCompare(b.name);
+  // Nulls last both ways, as `nulls last` orders them.
+  const byStart = (a: E2ECompany, b: E2ECompany, direction: 1 | -1) =>
+    started(a) === started(b)
+      ? 0
+      : started(a) === null
+        ? 1
+        : started(b) === null
+          ? -1
+          : (started(a)! - started(b)!) * direction;
+  const sorted = found.toSorted(
+    ({ company: a, rank: rankA }, { company: b, rank: rankB }) =>
+      (options.sort === "relevance"
+        ? rankA - rankB || catalog(b) - catalog(a) || byName(a, b)
+        : options.sort === "name"
+          ? byName(a, b)
+          : options.sort === "oldest"
+            ? byStart(a, b, 1) || byName(a, b)
+            : options.sort === "newest"
+              ? byStart(a, b, -1) || byName(a, b)
+              : catalog(b) - catalog(a) || byName(a, b)) || a.id - b.id,
+  );
+  const offset = (Math.max(1, options.page) - 1) * options.pageSize;
+  return {
+    companies: sorted
+      .slice(offset, offset + options.pageSize)
+      .map(({ company }) => ({
+        id: company.id,
+        name: company.name,
+        slug: company.slug,
+        logoUrl: null,
+        status: company.status,
+        foundedYear:
+          company.foundedTimestamp === null
+            ? null
+            : new Date(company.foundedTimestamp * 1000).getUTCFullYear(),
+        publishedCount: company.published.length,
+        developedCount: company.developed.length,
+      })),
+    total: sorted.length,
+  };
+}
+
+/** `companiesByIds` under the harness, for the chips a shared link names. */
+export function e2eCompaniesByIds(ids: number[]): CatalogOption[] {
+  return E2E_COMPANIES.filter((company) => ids.includes(company.id))
+    .map(({ id, name }) => ({ id, name }))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+}
 
 export function e2ePopularGames(): Game[] {
   return allGames.slice(0, 16);
@@ -435,7 +715,8 @@ export function e2eGameBySlug(slug: string): GameDetail | null {
     alternativeCovers:
       game.id === 900_002
         ? [
-            { url: "/logo.jpg", source: "default" },
+            // The default is the game's own cover, as IGDB's is.
+            { url: game.coverUrl, source: "default" },
             { url: "/logo.jpg?edition=localized", source: "localized" },
           ]
         : [],

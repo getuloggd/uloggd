@@ -109,6 +109,16 @@ id; and an enum column takes a plain string in `VALUES (...)` but not in
 `SELECT`, so insert with `VALUES` (use `(select $2::uuid where $1::uuid is not
 null)` to bind the owner when the row is keyed on something else).
 
+**The catalogue under `ULOGGD_E2E=1`** (`src/integrations/igdb/igdb-e2e.ts`):
+61 games, "E2E Game 01" onwards. Game 60 is released a year after the
+harness starts, and game 61 on 2025-06-15. Their covers are numbered
+gradients served by `/api/e2e/cover/<igdbId>` (`e2eCoverSvg`), which answers
+404 outside the harness. No game has a hero picture, so the sign-in pages'
+art stays the gradient fallback. The fixture companies are:
+- `uloggd-e2e`, the developer of all 61;
+- `e2e-publisher`, which publishes all 61;
+- `e2e-archive`, defunct, with no shelf, for the company page's empty state.
+
 **Arcade specs** also need the fixture game origins:
 
 - **The fixture server**: `scripts/testing/arcade-fixture-server.ts` serves the developer origin at `http://arcade-fixture.localhost:3201`, the attacker origin at `http://arcade-evil.localhost:3202` and the development URL game at `http://arcade-dev.localhost:3203` (role `local`, no proof file, not in `ARCADE_E2E_ORIGINS`, used by `tests/e2e/arcade-override.spec.ts`). Playwright starts it as the second `webServer` entry, or reuses one already running. It probes only 3201, so a fixture server started before 3203 existed must be stopped first.

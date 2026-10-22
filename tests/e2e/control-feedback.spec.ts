@@ -138,9 +138,10 @@ test("game cover opens the shared viewer and restores keyboard focus", async ({
   await cover.click();
   const viewer = page.getByRole("dialog", { name: "E2E Game 01", exact: true });
   await expect(viewer).toBeVisible();
+  // The fixture's own cover (`e2eCoverUrl` in igdb-e2e.ts).
   await expect(
     viewer.getByRole("link", { name: "Abrir imagem original" }),
-  ).toHaveAttribute("href", "/logo.jpg");
+  ).toHaveAttribute("href", "/api/e2e/cover/900001");
   await viewer.getByRole("button", { name: "Ampliar imagem" }).click();
   await expect(viewer.locator(".media-lightbox-stage")).toHaveAttribute(
     "data-zoomed",
