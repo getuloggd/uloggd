@@ -1,0 +1,156 @@
+import type { MineralKind } from "@/features/wallet/minerals";
+import type { UiLang } from "@/shared/i18n/ui-text";
+import { localFormatter } from "@/shared/utils/dates";
+
+/**
+ * The wallet's history and odds, worked out without React, so the page, its
+ * placeholder and the unit tests read one answer. A plain module.
+ */
+
+/** A level's draw: one mineral, at the level that paid it. */
+export type WalletGrant = {
+  level: number;
+  mineral: MineralKind;
+  created_at: string;
+};
+
+/** Minerals changing hands, as `/minerals` answers with it. */
+export type WalletTransfer = {
+  id: string;
+  sender_id: string;
+  recipient_id: string;
+  note: string | null;
+  created_at: string;
+  // The names the route actually answers with: the aggregate as `items` and
+  // the two accounts as flat columns. A nested shape from the old client
+  // once made every ledger row throw and took the page down with it.
+  items: { mineral: MineralKind; amount: number }[];
+  sender_username: string | null;
+  sender_display_name: string | null;
+  recipient_username: string | null;
+  recipient_display_name: string | null;
+};
+
+export type HistoryEntry =
+  | { kind: "grant"; at: string; grant: WalletGrant }
+  | { kind: "transfer"; at: string; transfer: WalletTransfer };
+
+/** What the history shows: everything, the draws, or the transfers. */
+export type HistoryFilter = "all" | "grant" | "transfer";
+
+/** How many history rows show before "Mostrar mais", and how many it adds. */
+export const HISTORY_PAGE = 8;
+export const HISTORY_MORE = HISTORY_PAGE * 2;
+
+/** When an entry happened, as a number to sort by (0 when unreadable). */
+function moment(at: string) {
+  const time = Date.parse(at);
+  return Number.isNaN(time) ? 0 : time;
+}
+
+/**
+ * Draws and transfers in one list, newest first. By the time itself rather
+ * than the string: the two come from different queries and the same instant
+ * can be written with more or fewer digits of a second.
+ */
+export function historyEntries(
+  grants: WalletGrant[] | null,
+  transfers: WalletTransfer[],
+): HistoryEntry[] {
+  const all: HistoryEntry[] = [
+    ...(grants ?? []).map((grant): HistoryEntry => ({
+      kind: "grant",
+      at: grant.created_at,
+      grant,
+    })),
+    ...transfers.map((transfer): HistoryEntry => ({
+      kind: "transfer",
+      at: transfer.created_at,
+      transfer,
+    })),
+  ];
+  return all.sort((a, b) => moment(b.at) - moment(a.at));
+}
+
+export function filterHistory(entries: HistoryEntry[], show: HistoryFilter) {
+  return show === "all"
+    ? entries
+    : entries.filter((entry) => entry.kind === show);
+}
+
+/** The count beside each filter. */
+export function historyCounts(
+  grants: WalletGrant[] | null,
+  transfers: WalletTransfer[],
+): Record<HistoryFilter, number> {
+  const grant = grants?.length ?? 0;
+  return { all: grant + transfers.length, grant, transfer: transfers.length };
+}
+
+/** A row's key: a level draws once, a transfer has its own id. */
+export function historyKey(entry: HistoryEntry) {
+  return entry.kind === "grant" ? `g${entry.grant.level}` : entry.transfer.id;
+}
+
+export type HistoryMonth = {
+  /** `2026-10`, unique per month and stable across languages. */
+  key: string;
+  /** "Outubro de 2026", "October 2026", "Octubre de 2026". */
+  label: string;
+  entries: HistoryEntry[];
+};
+
+/**
+ * The entries under the month they happened in, in the reader's own time
+ * zone (`localFormatter`: a draw and a transfer are moments that happened).
+ * The history is read and drawn in the browser after the page arrives, so
+ * the zone is the reader's, never the server's. The order of the entries is
+ * kept, so the months come newest first too.
+ */
+export function historyMonths(
+  entries: HistoryEntry[],
+  lang: UiLang,
+): HistoryMonth[] {
+  const labelFormat = localFormatter(lang, "monthYear");
+  const months: HistoryMonth[] = [];
+  for (const entry of entries) {
+    const date = new Date(moment(entry.at));
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    const last = months.at(-1);
+    if (last?.key === key) {
+      last.entries.push(entry);
+      continue;
+    }
+    const label = labelFormat.format(date);
+    months.push({
+      key,
+      label: label.charAt(0).toLocaleUpperCase(lang) + label.slice(1),
+      entries: [entry],
+    });
+  }
+  return months;
+}
+
+/**
+ * The chance of a mineral, as a percentage written in the reader's
+ * language: two decimals at the rare end (ruby is 0,20%, and 0% would read
+ * as broken), one under 10%, none above. `toFixed` wrote "8.0%" in
+ * Portuguese.
+ */
+export function formatOdds(odds: number, lang: UiLang) {
+  const digits = odds < 1 ? 2 : odds < 10 ? 1 : 0;
+  return `${odds.toLocaleString(lang, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })}%`;
+}
+
+/**
+ * An odds bar's width, in percent of the likeliest mineral's: as the list
+ * statistics draw their bars, against the longest one, never under 3% so
+ * the rarest still shows, never past the whole.
+ */
+export function oddsBarPercent(odds: number, peak: number) {
+  if (peak <= 0) return 3;
+  return Math.min(100, Math.max(3, Math.round((odds / peak) * 100)));
+}

@@ -1,7 +1,6 @@
 import "server-only";
-import Link from "next/link";
-import { Wallet } from "lucide-react";
 import { getNavigationAccount } from "@/server/auth/session";
+import { WalletHeaderAnchor } from "@/features/wallet/components/wallet-header-anchor";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -16,8 +15,8 @@ import { uiText, type UiLang } from "@/shared/i18n/ui-text";
  */
 
 /**
- * Cached for the request, since the header renders this twice, once per
- * layout. Without it a single page view would look the same username up twice.
+ * The header renders this twice, once per layout; `getNavigationAccount` is
+ * cached for the request, so a page view looks the username up once.
  */
 async function walletUsername(userId: string) {
   const account = await getNavigationAccount();
@@ -35,12 +34,6 @@ export async function WalletHeaderLink({
   const username = await walletUsername(userId);
   if (!username) return null;
   return (
-    <Link
-      className="header-wallet-link"
-      href={`/${lang}/wallet/${username}`}
-      aria-label={t.wallet}
-    >
-      <Wallet size={17} aria-hidden />
-    </Link>
+    <WalletHeaderAnchor href={`/${lang}/wallet/${username}`} label={t.wallet} />
   );
 }

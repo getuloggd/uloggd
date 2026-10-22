@@ -254,16 +254,25 @@ test("missing minerals use one neutral silhouette in light and dark themes", asy
     ),
     "utf8",
   );
-  assert.match(
-    styles,
-    /\.mineral-wallet li\[data-empty\] img \{[\s\S]*?opacity: 0\.72;[\s\S]*?filter: brightness\(0\) invert\(72%\);/,
-  );
-  assert.match(
-    styles,
-    /:root\[data-theme="light"\] \.mineral-wallet li\[data-empty\] img \{[\s\S]*?opacity: 0\.44;[\s\S]*?filter: brightness\(0\);/,
-  );
+  // The level dialog's `.mineral-wallet` slots, whose rules drew the
+  // silhouette from profile.css, are gone (nothing rendered them since the
+  // wallet got its own page); the silhouette is one component now.
+  assert.doesNotMatch(styles, /\.mineral-wallet\b/);
   assert.doesNotMatch(styles, /grayscale\(1\) brightness\(1\.9\)/);
-  // The wallet page draws the same silhouette in utilities.
+  // `MineralArt` draws it in utilities, wherever a mineral is not held.
+  const art = await readFile(
+    new URL(
+      "../../../../src/features/wallet/components/mineral-art.tsx",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(
+    art,
+    /opacity-72 brightness-0 invert-72 \[\[data-theme=light\]_&\]:opacity-44 \[\[data-theme=light\]_&\]:invert-0/,
+  );
+  assert.doesNotMatch(art, /grayscale/);
+  // The wallet's collection draws a slot not held yet through it.
   const wallet = await readFile(
     new URL(
       "../../../../src/features/wallet/components/wallet-workspace.tsx",
@@ -273,7 +282,7 @@ test("missing minerals use one neutral silhouette in light and dark themes", asy
   );
   assert.match(
     wallet,
-    /opacity-72 brightness-0 invert-72 \[\[data-theme=light\]_&\]:opacity-44 \[\[data-theme=light\]_&\]:invert-0/,
+    /<MineralArt\s+mineral=\{holding\.mineral\}\s+missing=\{missing\}/,
   );
   assert.doesNotMatch(wallet, /grayscale/);
 });

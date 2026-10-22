@@ -88,23 +88,27 @@ export default async function WalletPage({ params }: Props) {
   const profile = await loadProfile(username);
   if (!profile?.username) notFound();
 
-  const [wallet, viewer] = await Promise.all([
+  // A signed-in visitor can send minerals from here, as from the profile; the
+  // dialog's steppers stop at the sender's own balances, read beside the
+  // wallet rather than after it.
+  const viewerRead = getAuthUser();
+  const [wallet, viewer, senderWallet] = await Promise.all([
     serverApi.get<ProfileWallet>(
       `/profiles/${encodeURIComponent(username)}/minerals`,
     ),
-    getAuthUser(),
+    viewerRead,
+    viewerRead.then((viewer) =>
+      viewer && viewer.id !== profile.id ? readViewerWallet() : null,
+    ),
   ]);
   const { data: holdings, standing } = wallet;
   const isOwner = viewer?.id === profile.id;
   const name = profile.display_name || `@${profile.username}`;
   const owned = holdings.reduce((sum, holding) => sum + holding.amount, 0);
   const kinds = holdings.filter((holding) => holding.amount > 0).length;
-  // A signed-in visitor can send minerals from here, as from the profile; the
-  // dialog's steppers stop at the sender's own balances, read here.
-  const senderWallet = viewer && !isOwner ? await readViewerWallet() : null;
 
   return (
-    <main className={cn(workspacePageClass, "wallet-page")}>
+    <main className={workspacePageClass}>
       <WorkspaceHero
         profile={profile}
         // The owner's own wallet says so, as every workspace does; anybody
@@ -161,15 +165,14 @@ export default async function WalletPage({ params }: Props) {
             recipientUsername={profile.username}
             recipientName={name}
             wallet={senderWallet}
+            variant="hero"
           />
         )}
       </WorkspaceHero>
-      <div
-        className={cn(
-          workspaceBodyClass,
-          "workspace-page-body reviews-workspace",
-        )}
-      >
+      {/* The whole width, as the lists' and the awards' bodies: the
+          reviews' column (`reviews-workspace`, 1600px at most) stopped it
+          73px short of the hero at 1920px. */}
+      <div className={cn(workspaceBodyClass, "workspace-page-body")}>
         <WalletWorkspace
           holdings={holdings}
           grants={wallet.grants ?? []}

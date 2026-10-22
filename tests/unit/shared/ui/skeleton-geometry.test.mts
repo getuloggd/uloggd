@@ -366,15 +366,16 @@ test("a named workspace title waits on two lines on a phone, every hero line at 
   // Who has a named title: anybody else's workspace. The owner's own says so
   // on one line ("Suas avaliações"), so each workspace's loading state draws
   // the named title for a visitor only.
-  for (const file of [
-    `${APP}/reviews/loading.tsx`,
-    `${APP}/wallet/[username]/loading.tsx`,
-  ])
-    assert.match(
-      await read(file),
-      /<WorkspaceHeroSkeleton named=\{!owner\} \/>/,
-      file,
-    );
+  assert.match(
+    await read(`${APP}/reviews/loading.tsx`),
+    /<WorkspaceHeroSkeleton named=\{!owner\} \/>/,
+  );
+  // The wallet's, with "Enviar minérios" under the words for a signed-in
+  // visitor, the one reader its hero has an action for (2026-10-21).
+  assert.match(
+    await read(`${APP}/wallet/[username]/loading.tsx`),
+    /<WorkspaceHeroSkeleton named=\{!owner\} action=\{!owner && signedIn\} \/>/,
+  );
   // The Galeria's, with the owner's "Publicar na galeria" under it on their
   // own gallery.
   assert.match(

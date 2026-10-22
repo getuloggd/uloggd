@@ -18,7 +18,7 @@ import path from "node:path";
  * one property: one rule has to go, or win on its own terms (a utility in
  * the markup, a more specific selector). Each fix kept what webpack showed,
  * the look the site had been reviewed in. The route stylesheets (awards,
- * catalog, publisher, developers, legal) are linked after both on every
+ * catalog, developers, legal) are linked after both on every
  * bundler, so their ties always resolve the same way and are not checked here.
  */
 
@@ -176,7 +176,9 @@ test("no selector is styled both by the global sheet and by profile.css", async 
  * pending request, the minerals dialog), found by reading the two files.
  * The level dialogs' pairs went with the dialogs' rules (2026-10-20): both
  * are on the dialog skin, and dialog-skin-adoption.test.mts keeps any rule
- * from naming their classes again.
+ * from naming their classes again. The minerals dialog's two pairs went with
+ * its rules (2026-10-21): it is utilities, and the test after this one keeps
+ * any rule from naming its classes again.
  */
 const SAME_ELEMENT: Array<{ global: string; profile: string; why: string }> = [
   {
@@ -188,16 +190,6 @@ const SAME_ELEMENT: Array<{ global: string; profile: string; why: string }> = [
     global: ".profile-follow-control button[data-requested]",
     profile: ".profile-follow-control button:not([data-following])",
     why: "a pending request is not following either",
-  },
-  {
-    global: ".social-editor-form input",
-    profile: ".send-minerals-note input",
-    why: "the note field is inside the send dialog's .social-editor-form",
-  },
-  {
-    global: ".social-editor-form footer",
-    profile: ".send-minerals-done footer",
-    why: "the sent state is inside the same form",
   },
 ];
 
@@ -215,6 +207,28 @@ test("selectors that reach one element do not tie across the two files", async (
           );
   }
   assert.deepEqual([...new Set(found)], []);
+});
+
+test("the minerals dialog is drawn by its markup, not by either file", async () => {
+  // Its note field and its sent state tied `.social-editor-form`'s rules in
+  // globals with `.send-minerals-*` in profile.css. The dialog's body is
+  // utilities since 2026-10-21 (`send-minerals.tsx`), so no rule in either
+  // file may name it again and bring the tie back.
+  const { globals, profile } = await sheets();
+  assert.deepEqual(
+    [...globals, ...profile]
+      .map((rule) => rule.selector)
+      .filter((selector) =>
+        /\.(send-minerals|mineral-wallet)\b/.test(selector),
+      ),
+    [],
+  );
+  const dialog = await read("src/features/wallet/components/send-minerals.tsx");
+  // `send-minerals-dialog` stays on the popup as the specs' hook.
+  assert.doesNotMatch(
+    dialog,
+    /className=["{][^>]*(social-editor-form|send-minerals-(?!dialog))/,
+  );
 });
 
 test("the space above each comment section is a utility on the section", async () => {

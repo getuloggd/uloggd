@@ -305,6 +305,8 @@ test("server HTML painted with the page is the final frame, not a first one", as
     "src/features/developers/components/portal/portal-shell.tsx",
     "src/features/developers/components/portal/apps-grid.tsx",
     "src/features/wallet/components/wallet-workspace.tsx",
+    "src/features/wallet/components/next-draw.tsx",
+    "src/features/wallet/components/mineral-art.tsx",
   ]) {
     const text = await read(file);
     assert.doesNotMatch(text, /initial=\{[^}]*opacity:\s*0(?![.\d])/, file);
