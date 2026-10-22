@@ -83,8 +83,8 @@ test("the XP card can be silenced without silencing the earning", async () => {
     claim < gate && gate < raise,
     "the preference now gates claiming minerals, not just showing the card",
   );
-  // The standing itself is never gated: the level badge and the ring have to
-  // keep moving whether or not the card is wanted.
+  // The standing itself is never gated: it keeps moving whether or not the
+  // card is wanted.
   const setStandingCount = (source.match(/setStanding\(/g) ?? []).length;
   assert.ok(setStandingCount >= 2, "the standing stopped refreshing");
 });

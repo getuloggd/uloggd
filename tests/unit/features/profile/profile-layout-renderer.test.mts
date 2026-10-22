@@ -100,7 +100,6 @@ function bundle(overrides: Partial<ProfileBundle> = {}): ProfileBundle {
       comments: [],
       viewer_wallet: [],
     },
-    standing: null,
     mineralCount: 0,
     viewerId: null,
     isOwner: false,

@@ -246,8 +246,8 @@ test("a layer drawn with React's createPortal holds no popup it would cover", as
   const others: Record<string, string> = {
     // The XP card: a notice on the toast layer, with no menu or hint.
     "src/features/profile/components/xp-feedback-provider.tsx": "notice",
-    // The level's minerals to claim: the same toast layer, only a close
-    // button, drawn in the body so the play bar never covers it.
+    // The minerals to claim: the same toast layer, only a close button,
+    // drawn in the body so the play bar never covers it.
     "src/features/wallet/components/claim-level-minerals.tsx": "notice",
     // The studio's drag line and ghost: they follow the pointer, nothing opens.
     "src/features/profile/studio/studio-workspace.tsx": "drag",

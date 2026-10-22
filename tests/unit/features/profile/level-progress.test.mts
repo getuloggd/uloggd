@@ -4,11 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { LevelProgress } from "@/features/profile/components/level-progress.tsx";
-import {
-  LevelMark,
-  ProfileLevelBadge,
-} from "@/features/profile/components/profile-level-badge.tsx";
+import { LevelBar } from "@/features/profile/components/level-progress.tsx";
 import { NextDraw } from "@/features/wallet/components/next-draw.tsx";
 import {
   levelPosition,
@@ -16,12 +12,14 @@ import {
 } from "@/features/profile/profile-level.ts";
 
 /**
- * One standing, one reading, wherever the level's progress is shown.
+ * One standing, one reading, wherever the progress to the next draw is shown.
  *
  * The wallet said "0 / 8 XP" from the floored total, the dialog on reaching
  * the level "0,1 / 8 XP" from the exact one, the breakdown "faltam 8" and the
  * ring beside a name sat at zero, all for the same 4.1 XP (2026-10-20). Every
- * surface now goes through `levelPosition` and draws `LevelBar`.
+ * surface goes through `levelPosition` and draws `LevelBar`. The ring, the
+ * breakdown and the level dialogs went with the levels (2026-10-21); the
+ * wallet and the XP notice are what still read it.
  */
 
 const ROOT = process.cwd();
@@ -63,7 +61,7 @@ test("the position reads the exact total, at the published level", () => {
   assert.ok(Math.abs(position.progress - 0.1 / 8) < 1e-9);
 });
 
-test("the wallet and the dialogs read the same total, in the same words", () => {
+test("the wallet reads the exact total, in the same words", () => {
   for (const [lang, sentence] of [
     ["pt-BR", "7,9 XP para o nível 3"],
     ["en", "7.9 XP to level 3"],
@@ -72,21 +70,17 @@ test("the wallet and the dialogs read the same total, in the same words", () => 
     const wallet = renderToStaticMarkup(
       createElement(NextDraw, { lang, standing }),
     );
-    const dialog = renderToStaticMarkup(
-      createElement(LevelProgress, { lang, standing }),
+    const shared = renderToStaticMarkup(
+      createElement(LevelBar, { lang, position: levelPosition(standing) }),
     );
     assert.ok(
       wallet.includes(sentence),
       `${lang}: the wallet says ${sentence}`,
     );
-    assert.ok(
-      dialog.includes(sentence),
-      `${lang}: the dialog says ${sentence}`,
-    );
-    // The same bar, attribute for attribute: valuenow 4.1 and 1.25% wide.
+    // The shared bar, attribute for attribute: valuenow 4.1 and 1.25% wide.
     const walletBar = bar(wallet);
     assert.ok(walletBar, `${lang}: the wallet draws the level's bar`);
-    assert.equal(walletBar, bar(dialog), lang);
+    assert.equal(walletBar, bar(shared), lang);
     assert.match(walletBar, /aria-valuenow="4\.1"/);
     assert.match(walletBar, /width:1\.25%/);
     // The floored reading is gone from the wallet.
@@ -94,24 +88,8 @@ test("the wallet and the dialogs read the same total, in the same words", () => 
   }
 });
 
-test("the ring beside a name stands where the dialog's bar does", () => {
-  const { progress } = levelPosition(standing);
-  for (const ring of [
-    renderToStaticMarkup(createElement(LevelMark, { lang: "pt-BR", standing })),
-    renderToStaticMarkup(
-      createElement(ProfileLevelBadge, { lang: "pt-BR", standing }),
-    ),
-  ]) {
-    const length = Number(/stroke-dasharray="([\d.]+)"/.exec(ring)?.[1]);
-    const offset = Number(/stroke-dashoffset="([\d.]+)"/.exec(ring)?.[1]);
-    assert.ok(length > 0, ring);
-    // At the floored total this would be the whole circumference, empty.
-    assert.ok(Math.abs(offset - length * (1 - progress)) < 0.01, ring);
-  }
-});
-
 test("nothing outside the reading works the progress out on its own", async () => {
-  // The XP notice and the two dialogs read the position and its sentence.
+  // The XP notice reads the position and its sentence.
   const notice = await read(
     "src/features/profile/components/xp-feedback-provider.tsx",
   );

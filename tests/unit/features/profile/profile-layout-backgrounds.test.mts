@@ -46,7 +46,6 @@ const bundle = (overrides: Partial<ProfileBundle> = {}): ProfileBundle =>
     profile: { id: PROFILE_ID, username: "ana" },
     summary: {},
     social: {},
-    standing: null,
     mineralCount: 0,
     viewerId: null,
     isOwner: false,

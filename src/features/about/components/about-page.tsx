@@ -252,9 +252,9 @@ export function AboutPage({ lang }: { lang: UiLang }) {
       icon: Users,
       title: t("Comunidade", "Community", "Comunidad"),
       body: t(
-        "Perfis, seguidores, comentários, curtidas e níveis.",
-        "Profiles, follows, comments, likes and levels.",
-        "Perfiles, seguidores, comentarios, me gusta y niveles.",
+        "Perfis, seguidores, comentários e curtidas.",
+        "Profiles, follows, comments and likes.",
+        "Perfiles, seguidores, comentarios y me gusta.",
       ),
     },
     {
@@ -290,9 +290,9 @@ export function AboutPage({ lang }: { lang: UiLang }) {
         "Los minerales se ganan, no se compran",
       ),
       body: t(
-        "Participando, subindo de nível e completando coisas. Um dia, uma loja interna vai trocar isso por personalizações e outras coisas do próprio uloggd.",
-        "By taking part, levelling up and completing things. One day an in-site shop will trade them for customisation and other things on uloggd itself.",
-        "Participando, subiendo de nivel y completando cosas. Algún día una tienda interna los cambiará por personalizaciones y otras cosas del propio uloggd.",
+        "Registrando o que você joga, avaliando, montando listas e comentando: o que você faz no site vai virando minérios. Um dia, uma loja interna vai trocar isso por personalizações e outras coisas do próprio uloggd.",
+        "By logging what you play, reviewing, making lists and commenting: what you do on the site keeps turning into ores. One day an in-site shop will trade them for customisation and other things on uloggd itself.",
+        "Registrando lo que juegas, reseñando, armando listas y comentando: lo que haces en el sitio se va convirtiendo en minerales. Algún día una tienda interna los cambiará por personalizaciones y otras cosas del propio uloggd.",
       ),
     },
     {

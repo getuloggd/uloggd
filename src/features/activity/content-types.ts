@@ -160,6 +160,11 @@ export type ListCollaborator = {
   verified: boolean;
 };
 export type ContentContext = {
+  /**
+   * The author's level, still in the answer for API clients and deprecated
+   * there (the API reference says so). The site shows no level and does not
+   * read it.
+   */
   standing: ProfileLevel | null;
   like: { like_count: number; liked_by_viewer: boolean };
   viewer_follows: boolean;
@@ -197,7 +202,6 @@ export type SessionEvent = {
 };
 export type JourneyResponse = {
   data: JourneyRecord;
-  standing: ProfileLevel | null;
   suspended: boolean;
   public_sessions: number;
   overview: JourneyOverview | null;

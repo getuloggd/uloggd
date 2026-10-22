@@ -5,11 +5,6 @@
   align-items: center;
   gap: 6px;
 }
-/* Marks keep a visible gap in both inline and flex identity rows. */
-.level-badge + .verified-badge,
-.level-badge + .verified-name-mark {
-  margin-inline-start: -4px;
-}
 .verified-badge,
 .verified-name-mark {
   display: inline-flex;
@@ -64,9 +59,6 @@
       top: -0.125em;
       margin-inline-start: 6px;
       vertical-align: middle;
-    }
-    .profile-header .profile-verified-title > .level-badge + .verified-badge {
-      margin-inline-start: 2px;
     }
   }
 }

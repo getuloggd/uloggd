@@ -156,10 +156,10 @@ export function CommentHeader({
 }) {
   return (
     <header>
-      {/* The marks are siblings of the link rather than inside it: the level
-          badge is a button, and a button in an anchor is invalid and would
-          fight it for the click. Wrapped together so the header still lays out
-          as name-then-timestamp rather than as three loose items. */}
+      {/* The mark is a sibling of the link rather than inside it: the
+          verified badge is a button, and a button in an anchor is invalid and
+          would fight it for the click. Wrapped together so the header still
+          lays out as name-then-timestamp rather than as loose items. */}
       <span className="comment-identity">
         <Link href={`/${lang}/u/${username}`} data-context-link>
           {name}

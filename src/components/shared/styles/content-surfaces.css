@@ -349,9 +349,10 @@ and lists */
   margin-top: 10px;
   color: var(--screen-dim);
 }
-/* The name and avatar are a link; the level badge is a button beside it, so
-   the row is a plain element and the link is the flex child that used to be
-   the row. The avatar rule is scoped through the link for the same reason. */
+/* The name and avatar are a link; the verified badge is a button beside it,
+   so the row is a plain element and the link is the flex child that used to
+   be the row. The avatar rule is scoped through the link for the same
+   reason. */
 .list-detail-author > a {
   display: inline-flex;
   align-items: center;

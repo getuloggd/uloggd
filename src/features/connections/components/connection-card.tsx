@@ -8,9 +8,7 @@ import { avatarInitial } from "@/features/profile/avatar";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { VerifiedNameMark } from "@/features/profile/components/verified-badge";
-import { LevelMark } from "@/features/profile/components/profile-level-badge";
 import { FollowButton } from "./follow-button";
-import type { ProfileLevel } from "@/features/profile/profile-level";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { withEmoji } from "@/shared/text/emoji";
 
@@ -35,14 +33,11 @@ function relationshipLabel(person: ConnectionPerson, lang: UiLang) {
 export function ConnectionCard({
   person,
   lang,
-  standing,
   viewerId,
   note,
 }: {
   person: ConnectionPerson;
   lang: UiLang;
-  /** Optional: pages that batch the levels for a whole result set pass it in. */
-  standing?: ProfileLevel;
   /** Signed-in viewer, so the card can offer to follow without a detour. */
   viewerId?: string | null;
   /**
@@ -84,14 +79,8 @@ export function ConnectionCard({
             <span>
               {withEmoji(person.display_name) || `@${person.username}`}
             </span>
-            {/* Name, level, check, then the organization mark. The same order
-                everywhere: the level is the account describing itself, the
-                check is moderation vouching for it, and the organization mark
-                is a separate claim about what kind of account this is.
-                Both marks are pictures here, not buttons: the whole card is
-                one link, so neither can open anything, and one reacting while
-                the other ignores the click is the state worth avoiding. */}
-            {standing && <LevelMark lang={lang} standing={standing} />}
+            {/* The check is a picture here, not a button: the whole card is
+                one link, so the mark cannot open anything of its own. */}
             {person.verified && <VerifiedNameMark />}
           </strong>
           <small>

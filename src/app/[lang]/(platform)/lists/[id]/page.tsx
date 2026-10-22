@@ -56,8 +56,6 @@ import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
-import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
-import type { ProfileLevel } from "@/features/profile/profile-level";
 import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
 import { hasLocale } from "@/shared/i18n/dictionaries";
@@ -70,7 +68,6 @@ type Props = PageProps<"/[lang]/lists/[id]">;
 function ListAuthor({
   owner,
   lang,
-  standing,
   ownerId,
 }: {
   owner: {
@@ -80,7 +77,6 @@ function ListAuthor({
     verified: boolean;
   } | null;
   lang: UiLang;
-  standing?: ProfileLevel | null;
   ownerId: string;
 }) {
   const t = uiText(lang);
@@ -105,8 +101,7 @@ function ListAuthor({
           {t.by} {owner.display_name || `@${owner.username}`}
         </small>
       </Link>
-      {/* Siblings of the link: the level badge is a button. */}
-      {standing && <ProfileLevelBadge lang={lang} standing={standing} />}
+      {/* A sibling of the link: the verified mark is a button. */}
       {owner.verified && <VerifiedBadge lang={lang} profileId={ownerId} />}
     </span>
   );
@@ -502,7 +497,6 @@ export default async function ListPage({ params, searchParams }: Props) {
   const collaborators = list.collaborators ?? [];
   const listHref = `/${lang}/lists/${list.public_id}`;
   const { context } = response;
-  const standing = context.standing;
   // Two rules decide who may comment, and both apply: the owner's, for
   // everything they post, and this list's own (the list dialog sets it, and
   // the database enforces both). Gating on the owner's alone showed the box
@@ -538,12 +532,7 @@ export default async function ListPage({ params, searchParams }: Props) {
         {user && <RecordView type="list" listId={list.id} />}
         <header className="list-detail-header">
           <h1 className={pageHeadingClass}>{list.name}</h1>
-          <ListAuthor
-            owner={owner}
-            lang={lang}
-            standing={standing}
-            ownerId={list.profile_id}
-          />
+          <ListAuthor owner={owner} lang={lang} ownerId={list.profile_id} />
           <ListCollaboratorsLine
             people={collaborators}
             owner={owner ?? null}
@@ -679,12 +668,7 @@ export default async function ListPage({ params, searchParams }: Props) {
       {user && <RecordView type="list" listId={list.id} />}
       <header className="list-detail-header">
         <h1 className={pageHeadingClass}>{list.name}</h1>
-        <ListAuthor
-          owner={owner}
-          lang={lang}
-          standing={standing}
-          ownerId={list.profile_id}
-        />
+        <ListAuthor owner={owner} lang={lang} ownerId={list.profile_id} />
         <ListCollaboratorsLine
           people={collaborators}
           owner={owner ?? null}

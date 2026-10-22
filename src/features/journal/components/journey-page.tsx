@@ -40,8 +40,6 @@ import { journeyStatusLabel } from "@/features/games/game-status";
 import type { Copy } from "@/features/library/library-copies";
 import { getMediaUrl } from "@/features/media/media-url";
 import { playtime, playtimeHours } from "@/features/play/playtime";
-import type { ProfileLevel } from "@/features/profile/profile-level";
-import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { formatVerdict } from "@/features/reviews/review-rating";
 import { isClip, screenshotPath } from "@/features/screenshots/screenshot-kind";
@@ -109,7 +107,6 @@ export type JourneyPageProfile = {
 export function JourneyHero({
   journey,
   profile,
-  standing,
   overview,
   game,
   gameName,
@@ -120,7 +117,6 @@ export function JourneyHero({
 }: {
   journey: JourneyResponse["data"];
   profile: JourneyPageProfile;
-  standing: ProfileLevel | null;
   overview: JourneyOverview | null;
   game: Game | null;
   gameName: string;
@@ -234,15 +230,8 @@ export function JourneyHero({
               >
                 {profile.display_name || `@${profile.username}`}
               </Link>
-              {(standing || profile.verified) && (
-                <div className="flex flex-none items-center gap-2">
-                  {standing && (
-                    <ProfileLevelBadge lang={lang} standing={standing} />
-                  )}
-                  {profile.verified && (
-                    <VerifiedBadge lang={lang} profileId={journey.profile_id} />
-                  )}
-                </div>
+              {profile.verified && (
+                <VerifiedBadge lang={lang} profileId={journey.profile_id} />
               )}
             </div>
           </div>

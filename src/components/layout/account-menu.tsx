@@ -22,13 +22,7 @@ import {
   VerifiedDialog,
   VerifiedNameMark,
 } from "@/features/profile/components/verified-badge";
-import {
-  LevelDialog,
-  LevelMark,
-  ProfileLevelBadge,
-} from "@/features/profile/components/profile-level-badge";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { useXpStanding } from "@/features/profile/components/xp-feedback-provider";
 import {
   OpenReportsBadge,
   useOpenReportCount,
@@ -185,7 +179,6 @@ export function AccountMenu({
   const profileHref = account.username
     ? `/${lang}/u/${account.username}`
     : `/${lang}/onboarding/username`;
-  const standing = useXpStanding();
   // Staff learn that reports are waiting from here, without the console
   // open: the same polled count the console's title uses.
   const staff = account.role === "ADMIN" || account.role === "MODERATOR";
@@ -193,21 +186,16 @@ export function AccountMenu({
 
   const switcher = useAccountSwitcher(lang, useSignOut(lang));
   const trigger = useRef<HTMLButtonElement>(null);
-  // The level and the check mark at the menu's head open their dialogs here,
-  // beside the menu rather than inside it: a menu item that opens a dialog
-  // closes its menu, and a dialog living in the menu would close with it.
-  // The menu is controlled for that, and focus goes back to the account
-  // button once the dialog closes, since the badge that opened it is gone.
+  // The check mark at the menu's head opens its dialog here, beside the menu
+  // rather than inside it: a menu item that opens a dialog closes its menu,
+  // and a dialog living in the menu would close with it. The menu is
+  // controlled for that, and focus goes back to the account button once the
+  // dialog closes, since the badge that opened it is gone.
   const [menuOpen, setMenuOpen] = useState(false);
-  const [badgeDialog, setBadgeDialog] = useState<"level" | "verified" | null>(
-    null,
-  );
-  const openBadgeDialog = (which: "level" | "verified") => {
+  const [verifiedOpen, setVerifiedOpen] = useState(false);
+  const openVerifiedDialog = () => {
     setMenuOpen(false);
-    setBadgeDialog(which);
-  };
-  const closeBadgeDialog = (open: boolean) => {
-    if (!open) setBadgeDialog(null);
+    setVerifiedOpen(true);
   };
   const sideOffset = useCallback<MenuOffset>(
     ({ side, positioner }) =>
@@ -250,10 +238,9 @@ export function AccountMenu({
           <span className={cn("min-w-0", variant === "sidebar" && RAIL_LABEL)}>
             <strong className="flex min-w-0 items-center gap-1.5 text-12 text-fg">
               <span className="min-w-0 truncate">{label}</span>
-              {/* Marks, not badges: this whole row is the trigger, and a button
-                inside a button is invalid. The interactive pair lives in the
-                menu below, where each has room to open what it describes. */}
-              {standing && <LevelMark lang={lang} standing={standing} />}
+              {/* A mark, not the badge: this whole row is the trigger, and a
+                button inside a button is invalid. The badge lives in the menu
+                below, where it has room to open what it describes. */}
               {account.verified && <VerifiedNameMark />}
             </strong>
             <small className="mt-0.75 block truncate text-11 text-muted">
@@ -280,18 +267,11 @@ export function AccountMenu({
             <div className="p-2.25 [&>*]:block [&>*]:truncate">
               <strong className="flex! min-w-0 items-center gap-1.5 text-11">
                 <span className="min-w-0 truncate">{label}</span>
-                {standing && (
-                  <ProfileLevelBadge
-                    lang={lang}
-                    standing={standing}
-                    onOpen={() => openBadgeDialog("level")}
-                  />
-                )}
                 {account.verified && (
                   <VerifiedBadge
                     lang={lang}
                     profileId={account.id}
-                    onOpen={() => openBadgeDialog("verified")}
+                    onOpen={openVerifiedDialog}
                   />
                 )}
               </strong>
@@ -341,21 +321,12 @@ export function AccountMenu({
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
       <AccountsDialog switcher={switcher} lang={lang} onNavigate={onNavigate} />
-      {standing && (
-        <LevelDialog
-          lang={lang}
-          standing={standing}
-          open={badgeDialog === "level"}
-          onOpenChange={closeBadgeDialog}
-          finalFocus={trigger}
-        />
-      )}
       {account.verified && (
         <VerifiedDialog
           lang={lang}
           profileId={account.id}
-          open={badgeDialog === "verified"}
-          onOpenChange={closeBadgeDialog}
+          open={verifiedOpen}
+          onOpenChange={setVerifiedOpen}
           finalFocus={trigger}
         />
       )}

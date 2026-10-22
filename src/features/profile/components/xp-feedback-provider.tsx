@@ -36,7 +36,6 @@ import {
   type MineralKind,
 } from "@/features/wallet/minerals";
 import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
-import { LevelUpDialog } from "@/features/profile/components/level-up-dialog";
 import { levelRemainingText } from "@/features/profile/components/level-progress";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
@@ -427,19 +426,6 @@ export function XpFeedbackProvider({
           </AnimatePresence>,
           document.body,
         )}
-      {/* A level is announced in a dialog of its own, not the XP toast. */}
-      {notice && noticesWanted && notice.levelsGained > 0 && (
-        <LevelUpDialog
-          key={notice.id}
-          lang={lang}
-          next={notice.next}
-          levelsGained={notice.levelsGained}
-          deltaTenths={notice.deltaTenths}
-          reason={activityMessage(notice.activities, lang)}
-          grants={notice.grants}
-          onClose={closeNotice}
-        />
-      )}
     </XpStandingContext.Provider>
   );
 }

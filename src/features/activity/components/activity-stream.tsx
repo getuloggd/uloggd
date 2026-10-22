@@ -33,10 +33,6 @@ import { ReviewMarkdownPreview } from "@/features/reviews/components/review-mark
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import {
-  StreamLevelBadge,
-  StreamLevelProvider,
-} from "@/features/profile/components/stream-levels";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import { ScreenshotLightbox } from "@/features/screenshots/components/screenshot-lightbox";
 import { screenshotPath } from "@/features/screenshots/screenshot-kind";
@@ -255,7 +251,6 @@ export function ActivityStream({
                       {entry.profile.display_name ||
                         `@${entry.profile.username}`}
                     </Link>
-                    <StreamLevelBadge profileId={entry.profileId} lang={lang} />
                     {entry.profile.verified && (
                       <VerifiedBadge lang={lang} profileId={entry.profileId} />
                     )}
@@ -617,32 +612,25 @@ export function ActivityStream({
       </div>
     );
   });
-  // One request for every author in the stream, wrapped around whichever
-  // container the caller asked for.
-  const authorIds = entries.map((entry) => entry.profileId);
   if (carousel)
     return (
-      <StreamLevelProvider profileIds={authorIds}>
-        <ShelfCarousel
-          label={carousel.label}
-          lang={lang}
-          autoPlay={carousel.autoPlay}
-          className={carousel.className ?? ""}
-        >
-          {items}
-        </ShelfCarousel>
-      </StreamLevelProvider>
+      <ShelfCarousel
+        label={carousel.label}
+        lang={lang}
+        autoPlay={carousel.autoPlay}
+        className={carousel.className ?? ""}
+      >
+        {items}
+      </ShelfCarousel>
     );
   // `.activity-stream` stays as the specs' hook; the archive's look is in
   // reviews/styles/workspace.css.
   const streamClass = cn("activity-stream grid", streamGapClass(tight));
   if (!twoColumns)
     return (
-      <StreamLevelProvider profileIds={authorIds}>
-        <div className={streamClass} data-display={display}>
-          {items}
-        </div>
-      </StreamLevelProvider>
+      <div className={streamClass} data-display={display}>
+        {items}
+      </div>
     );
   // Two columns once the stream is 856px wide (stream-classes.ts), each
   // stacking its posts at their own height (stream-columns.ts). Narrower,
@@ -652,23 +640,21 @@ export function ActivityStream({
   // posts and then the right's, at every width: `reading-flow` would fix
   // that in Chromium, but it does not look inside a `contents` box.
   return (
-    <StreamLevelProvider profileIds={authorIds}>
-      <div className={streamFrameClass}>
-        <div
-          className={cn(streamClass, streamColumnsClass)}
-          data-display={display}
-        >
-          {streamColumns(entries).map((column, side) => (
-            <div
-              key={side}
-              className={streamColumnClass}
-              data-stream-column={side ? "right" : "left"}
-            >
-              {column.map((index) => items[index])}
-            </div>
-          ))}
-        </div>
+    <div className={streamFrameClass}>
+      <div
+        className={cn(streamClass, streamColumnsClass)}
+        data-display={display}
+      >
+        {streamColumns(entries).map((column, side) => (
+          <div
+            key={side}
+            className={streamColumnClass}
+            data-stream-column={side ? "right" : "left"}
+          >
+            {column.map((index) => items[index])}
+          </div>
+        ))}
       </div>
-    </StreamLevelProvider>
+    </div>
   );
 }

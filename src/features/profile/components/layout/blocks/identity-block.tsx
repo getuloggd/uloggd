@@ -5,7 +5,6 @@ import { CalendarDays } from "lucide-react";
 import { getMediaUrl } from "@/features/media/media-url";
 import { avatarInitial } from "@/features/profile/avatar";
 import { ProfileAvatarViewer } from "@/features/profile/components/profile-avatar-viewer";
-import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { statusPillClass } from "@/components/ui/status-pill";
@@ -24,8 +23,8 @@ import { IdentityActions, SocialIcons } from "./block-parts";
  * narrower column it is drawn as a card. card is a compact column for a
  * sidebar, the banner as a short cover. centered puts everything on one axis.
  *
- * Every shape carries the level, the verified mark and the actions: the
- * follow and block controls live here, which is why the header is required.
+ * Every shape carries the verified mark and the actions: the follow and
+ * block controls live here, which is why the header is required.
  */
 export function IdentityBlock(props: BlockViewProps<"identity">) {
   const variant = props.block.config.variant;
@@ -60,7 +59,7 @@ function NameRow({
   /** The compact shapes size the row themselves; the hero keeps its rules. */
   compact?: { centered: boolean };
 }) {
-  const { profile, standing } = bundle;
+  const { profile } = bundle;
   return (
     // The row carries the name's size so the marks, sized in em, match it.
     <div
@@ -82,10 +81,6 @@ function NameRow({
       >
         {withEmoji(profile.display_name) || `@${profile.username}`}
       </h1>
-      {/* Before the verified mark: the level is the account describing
-          itself and the mark is moderation vouching for it, so the claim
-          reads before the confirmation of it. */}
-      {standing && <ProfileLevelBadge lang={lang} standing={standing} />}
       {profile.verified && <VerifiedBadge lang={lang} profileId={profile.id} />}
     </div>
   );

@@ -252,9 +252,9 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
     category: "identity",
     name: ["Cabeçalho do perfil", "Profile header", "Encabezado del perfil"],
     description: [
-      "Avatar, nome, nível, bio e as ações de seguir.",
-      "Avatar, name, level, bio and the follow actions.",
-      "Avatar, nombre, nivel, bio y las acciones de seguir.",
+      "Avatar, nome, bio e as ações de seguir.",
+      "Avatar, name, bio and the follow actions.",
+      "Avatar, nombre, bio y las acciones de seguir.",
     ],
     max: 1,
     required: true,

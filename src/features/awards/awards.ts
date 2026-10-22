@@ -1,7 +1,6 @@
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { isVisibility, type Visibility } from "@/features/privacy/visibility";
 import type { CommentScope } from "@/features/privacy/comment-scope";
-import type { ProfileLevel } from "@/features/profile/profile-level";
 
 export const AWARD_LIMITS = {
   categories: 30,
@@ -53,8 +52,6 @@ export type AwardAnswer = {
     verified: boolean;
     content_comment_scope: CommentScope;
   };
-  /** The author's level, for the badge beside their name; null without one. */
-  standing: ProfileLevel | null;
   social: {
     like_count: number;
     liked_by_viewer: boolean;

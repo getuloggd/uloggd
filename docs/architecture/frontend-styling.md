@@ -232,9 +232,8 @@ an edition opens on its title too, as a list's page does (2026-10-20: the
 eyebrow over it, "2026 · Meus vencedores" in small accent capitals, was too
 small to be worth having); the year is a fact on its facts' line, and a
 prediction or a draft says so in a status pill (`statusPillClass`) at the
-start of that line. Its byline is a list's: the author's level badge
-(`ProfileLevelBadge`, from the `standing` the edition's answer carries, as
-a list's carries its own) and then the verified mark beside the name.
+start of that line. Its byline is a list's: the verified mark beside the
+name, and nothing between them since the levels left (2026-10-21).
 The workspaces' hero (`WorkspaceHero` on the
 library, lists, reviews, gallery, wallet and awards) takes the same title,
 `heroTitleClass` being `pageHeadingClass` (the owner's decision of
@@ -1147,31 +1146,26 @@ definite height on a phone. Studio keeps its own centred `dialogClass` on its
 editor surface, at 16px. Short states beside a name ("Ativa", "esta sessão")
 use `statusPillClass({ tone })` from `components/ui/status-pill.ts`.
 
-Both level dialogs are on the skin since 2026-10-20 (the owner: "ta muito
-feio ... menos poluição visual"): the XP breakdown (`ProfileLevelBadge`, or
-`LevelDialog` where the badge cannot own it) and reaching a level
-(`LevelUpDialog`), each `dialogPopupClass({ size: "sm" })` with one head,
-`LevelDialogHeader` (the ring at 56px, the level as the title, the skin's
-close), and one bar, `LevelProgress`
-(`features/profile/components/level-progress.tsx`). The level's progress is
-read one way wherever it is shown, the ring beside a name, both dialogs,
-the XP card and the wallet's next draw: `levelPosition`
+The site has no levels since 2026-10-21 (the owner: "remove o sistema de
+niveis, nao vamos mais ter isso, vamos investir nos minerios"). Activities
+still score points behind the scenes and each threshold still draws one
+mineral, in the database; the public API keeps its level fields,
+deprecated, until v2 (`public-api.md`). On the site, the badge beside a
+name (on the profile, in every byline, in comments, cards, the search and
+the account menu), the XP breakdown it opened and the dialog on reaching a
+level are gone, with their rules and the per-page level requests
+(`no-levels.test.mts` keeps the words and the pieces out, in the three
+languages). A byline is the name and then the verified mark. What still
+reads the standing is the wallet's next draw and the XP card, both being
+reworded around the minerals: `levelPosition`
 (`features/profile/profile-level.ts`) takes the exact total, the lines'
-tenths summed (`exactXp`), worked in whole tenths, so the total is the sum
-of the breakdown's lines and needs no note about flooring; the level stays
-the database's, and the thresholds are whole points. The bar is `LevelBar`,
-in the ring's own track and fill (`bg-line-strong`, `bg-brand-bright`) and
-drawn at its value, and what is left is said in one sentence,
-`levelRemainingText` ("7,9 XP para o nível 3"). Nothing in either dialog
-fills or pops in; the skin's opening is their only motion. `level-dialog`
-and `level-up-dialog` stay on the popups as the specs' hooks, and no
-stylesheet rule may name them; the one rule left,
-`.level-dialog-ring .level-ring`, sizes the ring, whose em-based size beside
-a name is an unlayered rule no utility can beat. Inside the account menu
-the level and verified badges take `onOpen`: the menu is controlled,
-closes, and opens `LevelDialog` or `VerifiedDialog` beside itself, with
-`finalFocus` on the account button and the backdrop forced, since on a
-phone the menu is inside the drawer's dialog.
+tenths summed (`exactXp`), worked in whole tenths; the thresholds are whole
+points. The bar is `LevelBar` (`features/profile/components/level-progress.tsx`,
+`bg-line-strong` and `bg-brand-bright`), drawn at its value. Inside the
+account menu the verified badge takes `onOpen`: the menu is controlled,
+closes, and opens `VerifiedDialog` beside itself, with `finalFocus` on the
+account button and the backdrop forced, since on a phone the menu is inside
+the drawer's dialog.
 
 A dialog still off the skin stacks on the same layer as the skin, or one
 that opens from inside an editor opens behind it: the image check's dialog

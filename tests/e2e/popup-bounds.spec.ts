@@ -253,7 +253,7 @@ test.describe("a modal over what was open before it", () => {
       [x, y] as const,
     );
 
-  test("the level badge in the account menu closes the menu, opens its dialog and gives focus back", async ({
+  test("the account menu opens on top and carries no level", async ({
     page,
     context,
   }) => {
@@ -273,22 +273,14 @@ test.describe("a modal over what was open before it", () => {
       const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       expect(await hitAt(page, centre.x, centre.y)).toBe("menu");
 
-      await menu.getByRole("button", { name: /ver detalhes de xp/i }).click();
-      await expect(page.locator(".level-dialog")).toBeVisible();
+      // The levels left the site (2026-10-21): neither the menu's head nor
+      // the account row that opens it shows one, or offers its breakdown.
       await expect(
-        page.getByRole("dialog", { name: /^Nível \d+$/ }),
-      ).toBeVisible();
-      // The badge is a menu entry that opens a dialog, so the menu closes as
-      // the dialog opens (the dialog lives beside the menu, not inside it).
-      await expect(menu).toBeHidden();
-      // Closed, or under the dialog's veil: never over it.
-      await expect
-        .poll(() => hitAt(page, centre.x, centre.y), { timeout: 5_000 })
-        .toMatch(/^(dialog|veil)$/);
+        menu.getByRole("button", { name: /ver detalhes de xp/i }),
+      ).toHaveCount(0);
+      await expect(page.locator(".level-badge")).toHaveCount(0);
       await page.keyboard.press("Escape");
-      await expect(page.locator(".level-dialog")).toBeHidden();
-      // The badge went with the menu; focus goes back to the account button.
-      await expect(page.locator(size.account)).toBeFocused();
+      await expect(menu).toBeHidden();
     }
   });
 

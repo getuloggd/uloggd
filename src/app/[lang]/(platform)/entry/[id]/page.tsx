@@ -19,7 +19,6 @@ import { LikeButton } from "@/components/shared/like-button";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
 import { ShareButton } from "@/components/shared/share-button";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
-import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { JournalGallery } from "@/features/journal/components/journal-gallery";
 import { PlayTimeline } from "@/features/play/components/play-timeline";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
@@ -93,7 +92,6 @@ export default async function DiaryEntryPage({ params }: Props) {
   const profile = Array.isArray(entry.profiles)
     ? entry.profiles[0]
     : entry.profiles;
-  const standing = context.standing;
   if (!profile) notFound();
   const games = await getGamesForRows([entry]);
   const follow = context.viewer_follows;
@@ -186,9 +184,6 @@ export default async function DiaryEntryPage({ params }: Props) {
                   {profile.display_name || `@${profile.username}`}
                 </strong>
               </Link>
-              {standing && (
-                <ProfileLevelBadge lang={lang} standing={standing} />
-              )}
               {profile.verified && (
                 <VerifiedBadge lang={lang} profileId={entry.profile_id} />
               )}

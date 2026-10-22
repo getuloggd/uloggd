@@ -24,21 +24,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { Dictionary } from "@/shared/i18n/dictionaries";
 import type { GameSearchResult } from "@/integrations/igdb/igdb";
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";
 import { VerifiedNameMark } from "@/features/profile/components/verified-badge";
-import { LevelMark } from "@/features/profile/components/profile-level-badge";
-import { useProfileLevels } from "@/features/profile/use-profile-levels";
 import { LoadError } from "@/components/ui/load-error";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
@@ -293,9 +284,6 @@ function ResultList({
   onClearRecent: () => void | Promise<void>;
 }) {
   const t = uiText(lang);
-  const personLevels = useProfileLevels(
-    useMemo(() => people.map((person) => person.id), [people]),
-  );
   if (status === "loading" && !results.length && !people.length) {
     return (
       <div className="search-message" role="status">
@@ -539,12 +527,6 @@ function ResultList({
                       {person.displayName || `@${person.username}`}
                       {/* A mark, not the button: the whole row is one link
                           acting as a listbox option, and it closes on click. */}
-                      {personLevels.get(person.id) && (
-                        <LevelMark
-                          lang={lang}
-                          standing={personLevels.get(person.id)!}
-                        />
-                      )}
                       {person.verified && <VerifiedNameMark />}
                     </strong>
                     <small>@{person.username}</small>

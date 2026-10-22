@@ -3,7 +3,6 @@ import { ArrowRight } from "lucide-react";
 import { sectionTitleClass } from "@/components/shared/page-sections";
 import { ConnectionCard } from "@/features/connections/components/connection-card";
 import type { TasteNeighbour } from "@/features/connections/taste-neighbours-order";
-import type { ProfileLevel } from "@/features/profile/profile-level";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { homeSectionLinkClass, homeSectionRowClass } from "./home-ui";
 
@@ -23,12 +22,10 @@ const SHOWN = 6;
 
 export function TasteNeighboursShelf({
   neighbours,
-  levels,
   lang,
   viewerId,
 }: {
   neighbours: TasteNeighbour[];
-  levels: Map<string, ProfileLevel>;
   lang: UiLang;
   viewerId: string;
 }) {
@@ -62,7 +59,6 @@ export function TasteNeighboursShelf({
             key={neighbour.person.id}
             person={neighbour.person}
             lang={lang}
-            standing={levels.get(neighbour.person.id)}
             viewerId={viewerId}
             note={tri(
               lang,

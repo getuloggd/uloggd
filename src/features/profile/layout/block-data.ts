@@ -17,7 +17,6 @@ import type {
   ScreenshotGallery,
   ScreenshotPreview,
 } from "@/features/screenshots/screenshot-types";
-import type { ProfileLevel } from "@/features/profile/profile-level";
 import type {
   ProfileLibraryRecord,
   ProfileResponse,
@@ -61,7 +60,6 @@ export type ProfileBundle = {
   profile: PublicProfile;
   summary: ProfileSummary;
   social: ProfileSocial["data"];
-  standing: ProfileLevel | null;
   /** Minerals held, for the wallet shortcut. */
   mineralCount: number;
   viewerId: string | null;
@@ -152,7 +150,6 @@ export function shapeProfileBundle(
     profile,
     summary: answers.summary.data,
     social: answers.social.data,
-    standing: answers.minerals.standing,
     mineralCount: answers.minerals.data.reduce(
       (sum, held) => sum + held.amount,
       0,

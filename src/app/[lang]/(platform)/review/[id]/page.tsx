@@ -25,7 +25,6 @@ import type { SocialEntry } from "@/features/activity/types";
 import { LikeButton } from "@/components/shared/like-button";
 import { ShareButton } from "@/components/shared/share-button";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
-import { ProfileLevelBadge } from "@/features/profile/components/profile-level-badge";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { getGamesForRows } from "@/integrations/igdb/igdb";
@@ -110,7 +109,6 @@ export default async function ReviewPage({ params }: Props) {
   const profile = Array.isArray(review.profiles)
     ? review.profiles[0]
     : review.profiles;
-  const standing = context.standing;
   if (!profile?.username) notFound();
   const t = uiText(lang);
   const isOwner = user?.id === review.profile_id;
@@ -283,9 +281,6 @@ export default async function ReviewPage({ params }: Props) {
                   {profile.display_name || `@${profile.username}`}
                 </strong>
               </Link>
-              {standing && (
-                <ProfileLevelBadge lang={lang} standing={standing} />
-              )}
               {profile.verified && (
                 <VerifiedBadge lang={lang} profileId={review.profile_id} />
               )}
