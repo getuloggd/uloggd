@@ -349,15 +349,20 @@ export function e2eCompanyUpcoming(companyId: number, now = Date.now()) {
     .slice(0, 8);
 }
 
-/** Folded as `catalog.fold` folds: lowercase, accents dropped. */
+/**
+ * Folded as `catalog.fold` folds: lowercase, accents dropped, and the
+ * compatibility forms (a fullwidth "％" or "＿") made plain, as unaccent
+ * makes them.
+ */
 const fold = (text: string) =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
 /**
  * `searchCompanyRows` and `countCompanyRows` under the harness, with their
  * rules: a company with no credit in the role is never listed, the term is
- * found anywhere in the folded name, and the exact name ranks before a prefix
- * before the rest. The SQL's trigram match for a misspelt name has no
+ * found anywhere in the folded name as typed (a `%` or `_` means itself, as
+ * the SQL's escaped pattern makes it), and the exact name ranks before a
+ * prefix before the rest. The SQL's trigram match for a misspelt name has no
  * stand-in here.
  */
 export function e2eSearchCompanies(options: {

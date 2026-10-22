@@ -1,5 +1,10 @@
 import "server-only";
 import { catalogPool } from "@/server/db/catalog-pool";
+import { likeLiteral } from "./like-literal";
+
+/** The lookup query folded, as a `like` pattern that means only itself. */
+const QUERY = likeLiteral("catalog.fold($4)");
+
 export async function localEntities(
   kind: string,
   options: { ids?: number[]; names?: string[]; query?: string } = {},
@@ -12,7 +17,7 @@ export async function localEntities(
       [key: string]: unknown;
     };
   }>(
-    "select payload from catalog.entities where kind=$1 and ($2::integer[] is null or id=any($2)) and ($3::text[] is null or name=any($3)) and ($4::text is null or catalog.fold(name) like '%'||catalog.fold($4)||'%') order by case when catalog.fold(name)=catalog.fold($4) then 0 when catalog.fold(name) like catalog.fold($4)||'%' then 1 else 2 end,name,id limit 500",
+    `select payload from catalog.entities where kind=$1 and ($2::integer[] is null or id=any($2)) and ($3::text[] is null or name=any($3)) and ($4::text is null or catalog.fold(name) like '%'||${QUERY}||'%') order by case when catalog.fold(name)=catalog.fold($4) then 0 when catalog.fold(name) like ${QUERY}||'%' then 1 else 2 end,name,id limit 500`,
     [
       kind,
       options.ids ?? null,

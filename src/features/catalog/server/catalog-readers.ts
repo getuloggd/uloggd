@@ -1,6 +1,7 @@
 import "server-only";
 import { catalogPool } from "@/server/db/catalog-pool";
 import { publicCatalogue } from "./catalog-runtime";
+import { likeLiteral } from "./like-literal";
 import type { CatalogDocument } from "@/integrations/igdb/catalog-document";
 
 /**
@@ -312,6 +313,15 @@ export type CompanySearchRow = {
   developed_count: number;
 };
 
+/**
+ * Where every company name search starts: `term`, the query folded as
+ * `search_text` is, for the exact and trigram matches, and `literal`, the
+ * same term as a `like` pattern in which a typed `%`, `_` or backslash means
+ * itself, for the contains and prefix matches.
+ */
+const COMPANY_TERM = `with q as (select term, ${likeLiteral("term")} as literal
+  from (select catalog.fold($1::text) as term) folded)`;
+
 /** Company search: exact, then prefix, then fuzzy, filtered and sorted in SQL. */
 /**
  * How many companies the companies search tab would list for any role and
@@ -321,12 +331,12 @@ export type CompanySearchRow = {
  */
 export async function countCompanyRows(query: string, cap: number) {
   const { rows } = await catalogPool().query<{ total: number }>(
-    `with q as (select catalog.fold($1::text) as term)
+    `${COMPANY_TERM}
      select count(*)::int as total from (
        select 1 from catalog.companies c cross join q
        where c.deleted_at is null
          and (cardinality(c.published) > 0 or cardinality(c.developed) > 0)
-         and (q.term = '' or c.search_text like '%' || q.term || '%' or c.search_text % q.term)
+         and (q.term = '' or c.search_text like '%' || q.literal || '%' or c.search_text % q.term)
        limit $2
      ) capped`,
     [query, cap],
@@ -359,17 +369,17 @@ export async function searchCompanyRows(options: {
   const { rows } = await catalogPool().query<
     CompanySearchRow & { total: string }
   >(
-    `with q as (select catalog.fold($1::text) as term)
+    `${COMPANY_TERM}
      select c.id, c.name, c.slug, c.logo_image_id, c.status, c.start_date,
        cardinality(c.published) as published_count, cardinality(c.developed) as developed_count,
        count(*) over () as total,
        case when q.term = '' then 3 when c.search_text = q.term then 0
-            when c.search_text like q.term || '%' then 1 else 2 end as rank,
+            when c.search_text like q.literal || '%' then 1 else 2 end as rank,
        cardinality(c.published) + cardinality(c.developed) as catalog
      from catalog.companies c cross join q
      where c.deleted_at is null and ${role}
        and ($2::boolean is false or lower(c.status) = 'active')
-       and (q.term = '' or c.search_text like '%' || q.term || '%' or c.search_text % q.term)
+       and (q.term = '' or c.search_text like '%' || q.literal || '%' or c.search_text % q.term)
      order by ${sort}, c.id
      limit $3 offset $4`,
     [
@@ -401,11 +411,11 @@ export async function companiesByIds(ids: number[]) {
 /** Companies whose name contains the query, exact and prefix matches first. */
 export async function companiesNamed(query: string, limit: number) {
   const { rows } = await catalogPool().query<{ id: number; name: string }>(
-    `with q as (select catalog.fold($1::text) as term)
+    `${COMPANY_TERM}
      select c.id, c.name from catalog.companies c cross join q
      where c.deleted_at is null and cardinality(c.published) > 0
-       and c.search_text like '%' || q.term || '%'
-     order by case when c.search_text = q.term then 0 when c.search_text like q.term || '%' then 1 else 2 end,
+       and c.search_text like '%' || q.literal || '%'
+     order by case when c.search_text = q.term then 0 when c.search_text like q.literal || '%' then 1 else 2 end,
        cardinality(c.published) + cardinality(c.developed) desc, c.name, c.id
      limit $2`,
     [query, limit],
