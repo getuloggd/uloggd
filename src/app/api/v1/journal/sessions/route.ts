@@ -6,6 +6,7 @@ import {
   requireSlug,
 } from "@/server/api/body";
 import { VISIBILITIES } from "@/server/api/enums";
+import { refuseBeforeRelease } from "@/features/journal/server/api/session-release";
 import { apiRoute } from "@/server/api/route";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 
@@ -80,6 +81,14 @@ export const POST = apiRoute({
       optionalUuid(body, "journey_id"),
       optionalOneOf(body, "visibility", VISIBILITIES) ?? "PUBLIC",
     ];
+    // Asked before opening rather than after, since the session it opens is
+    // dated today (open_play_session writes current_date, which is the UTC
+    // day): a game not out yet, past the day of grace, has nothing to time.
+    // The body names no date, so the refusal names the game.
+    const [game] = await getGamesByIds([parameters[0] as number]);
+    refuseBeforeRelease(game?.releaseTimestamp, {
+      igdb_id: new Date().toISOString().slice(0, 10),
+    });
     const data = await db(async (client) => {
       const { rows } = await client.query(
         `select ${SESSION_COLUMNS} from public.open_play_session(
@@ -89,7 +98,6 @@ export const POST = apiRoute({
       );
       return rows[0];
     });
-    const [game] = await getGamesByIds([parameters[0] as number]);
     const resume = await db(async (client) => {
       if (!data.journey_id) return null;
       const { rows } = await client.query<{ said: string | null }>(

@@ -243,4 +243,70 @@ test.describe("game log composer", () => {
     });
     expect(cut).toEqual([]);
   });
+
+  /**
+   * No session is dated before its game came out (session-dates.ts). E2E
+   * Game 61 came out on 2025-06-15, so the diary's first day is the 14th, a
+   * day of grace for the time zones east of UTC; E2E Game 60 is never out.
+   */
+  test("the diary stops at the game's release", async ({ page, context }) => {
+    const owner = await ready(context, "release");
+    // One session a few days after the release, so the calendar's jump to
+    // the start lands on June 2025.
+    await giveJourney(owner, {
+      game: 61,
+      title: "Lançamento",
+      sessions: [
+        {
+          daysAgo: Math.round(
+            (Date.now() - Date.UTC(2025, 5, 20, 12)) / 86_400_000,
+          ),
+          minutes: 30,
+        },
+      ],
+    });
+
+    await page.goto("/pt-BR/game/e2e-game-61?session=1");
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
+    await expect(page.locator(".journey-history-strip:visible")).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.getByRole("button", { name: /abrir o diário/i }).click();
+    await expect(
+      page.locator(".journey-open-day:visible input[type=date]"),
+    ).toHaveAttribute("min", "2025-06-14");
+
+    const calendar = page.locator(".journey-calendar:visible");
+    await expect(calendar).toHaveCount(1);
+    await calendar.getByRole("button", { name: "Início", exact: true }).click();
+    await expect(calendar.locator('[data-day="2025-06-14"]')).toHaveCount(1);
+    await expect(calendar.locator('[data-day="2025-06-13"]')).toHaveCount(0);
+    await expect(calendar.locator('[data-day="2025-06-01"]')).toHaveCount(0);
+  });
+
+  test("a game not out yet offers no session to begin", async ({
+    page,
+    context,
+  }) => {
+    await ready(context, "upcoming");
+
+    await page.goto("/pt-BR/game/e2e-game-60");
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
+    const actions = page.locator(".game-log-actions:visible");
+    await expect(actions).toHaveCount(1, { timeout: 20_000 });
+    // Once the reader's today is known, the cell that began a session says
+    // when the game comes out instead.
+    await expect(
+      actions.getByText(/^Sai em .+\. As sessões abrem no lançamento\.$/),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(
+      actions.getByRole("button", { name: /jogando agora/i }),
+    ).toHaveCount(0);
+  });
 });

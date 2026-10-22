@@ -137,6 +137,25 @@ now:
   (`journal/journey-dates.ts`). The diary summary on the game page reads the
   run's written dates through `JourneyOption.startedOn` and `finishedOn` once
   the page passes them.
+- **A session is not dated before its game came out** (2026-10-21, the
+  owner's decision, after a run below showed sessions dated in the 1970s).
+  The floor is the catalogue's `first_release_date` (`Game.releaseTimestamp`),
+  and the first day allowed is the day before the release's UTC day: a
+  release reaches the time zones east of UTC first and the play timer dates
+  a session by the UTC day, so a session played on release morning in Tokyo
+  is still the UTC day before (`journal/session-dates.ts`). The API enforces
+  it, not the database, because the release lives in the catalogue and the
+  product database holds none: `POST` and `PATCH /journal/entries`,
+  `PUT /journal/days` and `POST /journal/sessions` answer
+  `400 invalid_request` with `reason` `before_release`, the `field` refused
+  and the `release_date` (`journal/server/api/session-release.ts`). It fails
+  open: a game the catalogue does not know, a release it does not give, or a
+  catalogue that cannot be read refuses nothing, because logging must not
+  depend on the catalogue being up. A `PATCH` checks only the dates it
+  changes, after `update_diary_entry` has decided the entry is the caller's,
+  so a session dated before the rule stays and still takes edits to
+  everything else, and a reader of somebody else's public session still gets
+  the 404. The interface stops its date controls at the same day.
 - **Taking something away asks first.** Deleting a copy, a session, a day or a
   run, and removing a game from the library, open one confirmation
   (`library/components/confirm-dialog.tsx`) that says what goes and what
@@ -177,10 +196,12 @@ now:
     ("Começou em ..."), so each is read for what it is. Found on a member's
     run that showed a day in the 1970s under a period from 2021: a batch of
     sessions written within a minute of each other, all dated decades before
-    the run's declared start. Nothing refuses a past date
+    the run's declared start. Nothing refused a past date then
     (`save_diary_entry` refuses only the future), so it was the member's
-    data, shown against the declared start. "Sessões" counted one page of
-    sessions (40) rather than the whole run; it reads the whole summary now.
+    data, shown against the declared start; since 2026-10-21 a session dated
+    before its game came out is refused (see above). "Sessões" counted one
+    page of sessions (40) rather than the whole run; it reads the whole
+    summary now.
   - **`GET /journal/journeys/{id}/entries` answers `reactions` and
     `moments`** for its page of sessions, keyed by the session's id as
     `images` is: each session's likes (the reader's own among them) and

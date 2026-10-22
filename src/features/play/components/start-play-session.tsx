@@ -9,6 +9,7 @@ import {
   type OpenSession,
 } from "@/features/play/play-session";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { sessionFailureMessage } from "@/features/journal/session-release";
 
 /**
  * Starts a session on this game, here, with no form in between.
@@ -59,11 +60,17 @@ export function StartPlaySession({
             "You already have a session open. Finish it in the bar below.",
             "Ya tienes una sesión abierta. Termínala en la barra de abajo.",
           )
-        : tri(
+        : // The play timer dates a session by UTC, which can still be
+          // before the game came out where the reader is.
+          sessionFailureMessage(
+            failure,
             lang,
-            "Não deu para começar agora.",
-            "That could not be started right now.",
-            "No se pudo empezar ahora.",
+            tri(
+              lang,
+              "Não deu para começar agora.",
+              "That could not be started right now.",
+              "No se pudo empezar ahora.",
+            ),
           ),
     );
   }
@@ -85,7 +92,11 @@ export function StartPlaySession({
           {tri(lang, "Jogando agora", "Playing now", "Jugando ahora")}
         </span>
       </button>
-      {error && <p className="play-start-error">{error}</p>}
+      {error && (
+        <p className="play-start-error" role="alert">
+          {error}
+        </p>
+      )}
     </>
   );
 }

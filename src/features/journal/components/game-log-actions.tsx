@@ -17,6 +17,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  CalendarClock,
   CalendarDays,
   CalendarPlus,
   Check,
@@ -40,6 +41,13 @@ import { useState } from "react";
 import { compareEntriesWithinDay } from "@/features/journal/journal-entry";
 import { defaultJourneyId } from "@/features/journal/default-journey";
 import { journeyStartFinish } from "@/features/journal/journey-dates";
+import { firstSessionDay } from "@/features/journal/session-dates";
+import {
+  beforeReleaseDay,
+  notOutYet,
+  notOutYetMessage,
+  sessionFailureMessage,
+} from "@/features/journal/session-release";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
 import {
   ConfirmDialog,
@@ -108,7 +116,14 @@ export function GameLogActions({
   initialJourneyId = null,
   initialDraft = null,
 }: {
-  game: { id: number; slug: string; name: string; releaseYear: number | null };
+  game: {
+    id: number;
+    slug: string;
+    name: string;
+    releaseYear: number | null;
+    /** Seconds; a session is not dated before it (session-dates.ts). */
+    releaseTimestamp: number | null;
+  };
   /** The account writing: unsent text in this browser is kept per account. */
   viewerId: string;
   platforms: string[];
@@ -140,6 +155,15 @@ export function GameLogActions({
   const [open, setOpen] = useState(Boolean(initialMode));
   const [pending, setPending] = useState(false);
   const today = useLocalToday();
+  // No session is dated before the game came out: the date controls stop at
+  // its first allowed day, and a game not out yet offers no control that
+  // could only be refused. Read on the UTC day the API checks, so the
+  // server's render and the browser's agree.
+  const firstDay = firstSessionDay(game.releaseTimestamp);
+  const upcoming =
+    game.releaseTimestamp !== null && notOutYet(game.releaseTimestamp)
+      ? notOutYetMessage(lang, game.releaseTimestamp)
+      : null;
   const [sessions, setSessions] = useState(journeys);
   const [journeyList, setJourneyList] = useState(journeyOptions);
   const [prevJourneys, setPrevJourneys] = useState(journeys);
@@ -422,7 +446,7 @@ export function GameLogActions({
     if (rpcError) {
       setSessions(sessions);
       setPending(false);
-      setError(t.couldNotSave);
+      setError(sessionFailureMessage(rpcError, lang, t.couldNotSave));
     } else {
       requestXpRefresh();
       router.refresh();
@@ -534,7 +558,8 @@ export function GameLogActions({
     );
     if (rpcError) {
       setPending(false);
-      return "failed";
+      const release = beforeReleaseDay(rpcError);
+      return release ? { beforeRelease: release } : "failed";
     }
     if (!existingId) requestXpRefresh();
     const entryId = existingId ?? data?.id;
@@ -653,16 +678,24 @@ export function GameLogActions({
     <>
       <div className="game-log-actions">
         {/* First, and the only one that is not a form: a session begins with
-            one press and is filled in while it runs. */}
-        <StartPlaySession
-          game={game}
-          lang={lang}
-          journeyId={
-            selectedJourney && selectedJourney !== "loose"
-              ? selectedJourney
-              : null
-          }
-        />
+            one press and is filled in while it runs. A game not out yet has
+            nothing to begin, so its cell says when it will. */}
+        {upcoming ? (
+          <p className="flex min-h-10 min-w-0 items-center gap-2 text-11 leading-snug text-pretty text-dim">
+            <CalendarClock size={14} className="shrink-0" aria-hidden />
+            {upcoming}
+          </p>
+        ) : (
+          <StartPlaySession
+            game={game}
+            lang={lang}
+            journeyId={
+              selectedJourney && selectedJourney !== "loose"
+                ? selectedJourney
+                : null
+            }
+          />
+        )}
         <button type="button" onClick={() => openMode("review")}>
           <BookOpen size={15} /> {labels.review}
         </button>
@@ -1251,12 +1284,13 @@ export function GameLogActions({
                             </strong>
                           </div>
                           <p>
-                            {tri(
-                              lang,
-                              "Toque em um dia para registrar o que aconteceu.",
-                              "Choose a day to record what happened.",
-                              "Elige un día para registrar lo que pasó.",
-                            )}
+                            {upcoming ??
+                              tri(
+                                lang,
+                                "Toque em um dia para registrar o que aconteceu.",
+                                "Choose a day to record what happened.",
+                                "Elige un día para registrar lo que pasó.",
+                              )}
                           </p>
                         </header>
                         <dl>
@@ -1300,46 +1334,55 @@ export function GameLogActions({
                           </div>
                         </dl>
                       </section>
-                      <div className="journey-open-day">
-                        <label>
-                          <span>
-                            {tri(
-                              lang,
-                              "Abrir um dia",
-                              "Open a day",
-                              "Abrir un día",
-                            )}
-                          </span>
-                          <input
-                            type="date"
-                            max={today || undefined}
-                            value={openDayValue || today}
-                            onChange={(event) =>
-                              setOpenDayValue(event.target.value)
-                            }
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          disabled={!(openDayValue || today) || pending}
-                          onClick={() => {
-                            const day = openDayValue || today;
-                            if (day) showDay(day);
-                          }}
-                        >
-                          {t.open}
-                        </button>
-                      </div>
+                      {!upcoming && (
+                        <div className="journey-open-day">
+                          <label>
+                            <span>
+                              {tri(
+                                lang,
+                                "Abrir um dia",
+                                "Open a day",
+                                "Abrir un día",
+                              )}
+                            </span>
+                            <input
+                              type="date"
+                              min={firstDay ?? undefined}
+                              max={today || undefined}
+                              value={openDayValue || today}
+                              onChange={(event) =>
+                                setOpenDayValue(event.target.value)
+                              }
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={!(openDayValue || today) || pending}
+                            onClick={() => {
+                              const day = openDayValue || today;
+                              if (day) showDay(day);
+                            }}
+                          >
+                            {t.open}
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <JourneyCalendar
-                      lang={lang}
-                      maxDate={today}
-                      sessions={currentSessions}
-                      busy={pending}
-                      onDayOpen={showDay}
-                      onBulkAdd={bulkAdd}
-                      onBulkRemove={bulkRemove}
-                    />
+                    {/* Every day of a game not out yet would be refused, so
+                        the overview's line above says when they open
+                        instead. */}
+                    {!upcoming && (
+                      <JourneyCalendar
+                        lang={lang}
+                        minDate={firstDay}
+                        maxDate={today}
+                        sessions={currentSessions}
+                        busy={pending}
+                        onDayOpen={showDay}
+                        onBulkAdd={bulkAdd}
+                        onBulkRemove={bulkRemove}
+                      />
+                    )}
                   </div>
                   {error && (
                     <p className="social-form-error" role="alert">

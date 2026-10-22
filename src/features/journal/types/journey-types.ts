@@ -11,8 +11,13 @@ import type { CommunityScope } from "@/components/shared/community-scope-select"
 import type { Visibility } from "@/features/privacy/visibility";
 export type { Visibility };
 
-/** "images" means the entry is stored and only its gallery failed. */
-export type SaveOutcome = "saved" | "images" | "failed";
+/**
+ * "images" means the entry is stored and only its gallery failed. A save
+ * refused because the session would be dated before the game came out
+ * carries the release's day, `YYYY-MM-DD`, for the editor to name.
+ */
+export type SaveOutcome =
+  "saved" | "images" | "failed" | { beforeRelease: string };
 
 export type DayPayload = {
   minutes: number | null;

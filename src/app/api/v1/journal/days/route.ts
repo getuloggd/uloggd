@@ -4,6 +4,7 @@ import {
   requireInt,
   requireSlug,
 } from "@/server/api/body";
+import { refuseSessionBeforeRelease } from "@/features/journal/server/api/session-release";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 
 export const runtime = "nodejs";
@@ -48,6 +49,9 @@ export const PUT = apiRoute({
     const slug = requireSlug(body, "game_slug");
     const journey = optionalUuid(body, "journey_id");
     const wanted = days(body.days, "days");
+    // Every day, before anything is written: one day too early refuses the
+    // stroke whole, as a future day does in the database.
+    await refuseSessionBeforeRelease(gameId, { days: wanted });
 
     const added = await db(async (client) => {
       const { rows } = await client.query<{ added: number }>(

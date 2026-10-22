@@ -101,9 +101,14 @@ function intensity(sessions: JourneySession[]) {
  * many there are; opening it hands the whole day to the parent. The grid is
  * pointer-only (aria-hidden): the parent form provides the accessible
  * date-input path.
+ *
+ * Days outside `minDate` and `maxDate` cannot be opened or painted: nothing
+ * is played tomorrow, and nothing before the game came out (the API refuses
+ * it, see session-dates.ts).
  */
 export function JourneyCalendar({
   lang,
+  minDate = null,
   maxDate,
   sessions,
   busy = false,
@@ -112,6 +117,8 @@ export function JourneyCalendar({
   onBulkRemove,
 }: {
   lang: UiLang;
+  /** The first day a session may have, or null when any is allowed. */
+  minDate?: string | null;
   maxDate: string;
   sessions: JourneySession[];
   busy?: boolean;
@@ -158,12 +165,16 @@ export function JourneyCalendar({
     );
   }
 
+  function outOfRange(key: string) {
+    return key > maxDate || (minDate !== null && key < minDate);
+  }
+
   function dayFromPoint(clientX: number, clientY: number) {
     const target = document
       .elementFromPoint(clientX, clientY)
       ?.closest<HTMLElement>("[data-day]");
     const day = target?.dataset.day;
-    return day && day <= maxDate ? day : null;
+    return day && !outOfRange(day) ? day : null;
   }
 
   function daysBetween(a: string, b: string) {
@@ -331,7 +342,7 @@ export function JourneyCalendar({
         {Array.from({ length: daysInMonth }, (_, index) => {
           const key = dayKey(view.year, view.month, index + 1);
           const weekday = (leadingBlanks + index) % 7;
-          const disabled = key > maxDate;
+          const disabled = outOfRange(key);
           const daySessions = sessionsFor(key);
           const logged = daySessions.length > 0;
           const level = intensity(daySessions);

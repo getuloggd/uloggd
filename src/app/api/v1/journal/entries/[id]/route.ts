@@ -17,6 +17,7 @@ import {
 import { VISIBILITIES } from "@/server/api/enums";
 import { lastSegment, UUID } from "@/server/api/path";
 import { applyCommentsScope } from "@/features/comments/server/api/comments";
+import { refuseSessionBeforeRelease } from "@/features/journal/server/api/session-release";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 
 export const runtime = "nodejs";
@@ -31,7 +32,7 @@ export const PATCH = apiRoute({
 
     return await db(async (client) => {
       const { rows: existing } = await client.query(
-        `select id, played_on, ended_on, started_at, minutes, note,
+        `select id, igdb_id, played_on, ended_on, started_at, minutes, note,
                 contains_spoilers, visibility, marks_start, marks_finish
            from public.diary_entries where id = $1`,
         [id],
@@ -44,6 +45,8 @@ export const PATCH = apiRoute({
 
       await applyCommentsScope(client, "diary", id, body);
 
+      const playedOn = keep(optionalDate(body, "played_on"), before.played_on);
+      const endedOn = keep(optionalDate(body, "ended_on"), before.ended_on);
       await client.query(
         `select public.update_diary_entry(
            entry_id => $1, entry_date => $2, entry_end => $3,
@@ -54,8 +57,8 @@ export const PATCH = apiRoute({
          )`,
         [
           id,
-          keep(optionalDate(body, "played_on"), before.played_on),
-          keep(optionalDate(body, "ended_on"), before.ended_on),
+          playedOn,
+          endedOn,
           keep(optionalInt(body, "minutes", 0, 100000), before.minutes),
           keep(optionalText(body, "note", 5000), before.note),
           keep(
@@ -71,6 +74,22 @@ export const PATCH = apiRoute({
           keep(optionalTime(body, "started_at"), before.started_at),
         ],
       );
+
+      // Only a date that changes is held to the game's release, so a session
+      // dated before the rule existed still takes a new note, pictures or
+      // flags. An end equal to the start is stored as no end, and is no
+      // change when there was none. Checked after update_diary_entry, which
+      // is what decides that the entry is the caller's: the select above also
+      // reads somebody else's public session, and its reader must get the
+      // database's 404, not a refusal that names the game's release. The
+      // throw rolls the update and the comments scope back with it.
+      await refuseSessionBeforeRelease(before.igdb_id, {
+        played_on: playedOn === before.played_on ? null : playedOn,
+        ended_on:
+          (endedOn === playedOn ? null : endedOn) === before.ended_on
+            ? null
+            : endedOn,
+      });
 
       // Two writes of their own, because neither is a column
       // update_diary_entry touches: the flag keeps a record of an automatic

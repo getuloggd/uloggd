@@ -90,6 +90,23 @@ const fixtureScore = (id: number) => 95 - ((id - 900_000) % 30);
  */
 const EXPANSION = { id: 900_045, of: 900_001 };
 
+/**
+ * Two fixtures carry a release date, for the rule that a session is not
+ * dated before its game came out (`features/journal/session-dates.ts`):
+ * E2E Game 61 came out on 2025-06-15, and E2E Game 60 comes out a year
+ * from the day the harness starts, so it is never out yet. Every other
+ * fixture has none, and none of its sessions is refused.
+ */
+const RELEASED = {
+  900_061: Date.UTC(2025, 5, 15) / 1000,
+  900_060:
+    Date.UTC(
+      new Date().getUTCFullYear() + 1,
+      new Date().getUTCMonth(),
+      new Date().getUTCDate(),
+    ) / 1000,
+} as Record<number, number>;
+
 const allGames: CatalogGame[] = Array.from({ length: 61 }, (_, index) => {
   const number = index + 1;
   const adventure = number % 2 === 1;
@@ -98,8 +115,10 @@ const allGames: CatalogGame[] = Array.from({ length: 61 }, (_, index) => {
     name: `E2E Game ${String(number).padStart(2, "0")}`,
     slug: `e2e-game-${number}`,
     summary: "Deterministic catalog fixture used by browser tests.",
-    releaseYear: 2026 - (number % 12),
-    releaseTimestamp: null,
+    releaseYear: RELEASED[900_000 + number]
+      ? new Date(RELEASED[900_000 + number] * 1000).getUTCFullYear()
+      : 2026 - (number % 12),
+    releaseTimestamp: RELEASED[900_000 + number] ?? null,
     coverUrl: "/logo.jpg",
     heroUrl: null,
     genres: [adventure ? "Adventure" : "RPG"],

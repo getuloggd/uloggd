@@ -16,6 +16,12 @@ import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { useEffect, useRef, useState } from "react";
 import { useLocalToday } from "@/shared/hooks/use-local-today";
 import { entryTimeInputValue } from "@/features/journal/journal-entry";
+import { firstSessionDay } from "@/features/journal/session-dates";
+import {
+  sessionDateMin,
+  sessionEndMin,
+  sessionFailureMessage,
+} from "@/features/journal/session-release";
 
 import { EditReviewDialog } from "@/features/reviews/components/edit-review-dialog";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
@@ -63,6 +69,9 @@ export function ActivityEntryActions({
   const [error, setError] = useState<string | null>(null);
   const [journeyStart, setJourneyStart] = useState(entry.playedOn ?? today);
   const [journeyEnd, setJourneyEnd] = useState(entry.endedOn ?? "");
+  // A session is not dated before its game came out. One already dated
+  // earlier keeps its own date as the floor, so it saves unchanged.
+  const firstDay = firstSessionDay(entry.game?.releaseTimestamp);
   const [startedAt, setStartedAt] = useState(
     entryTimeInputValue(entry.startedAt),
   );
@@ -138,11 +147,15 @@ export function ActivityEntryActions({
     );
     if (actionError)
       setError(
-        tri(
+        sessionFailureMessage(
+          actionError,
           lang,
-          "Não foi possível atualizar a sessão.",
-          "Could not update the session.",
-          "No se pudo actualizar la sesión.",
+          tri(
+            lang,
+            "Não foi possível atualizar a sessão.",
+            "Could not update the session.",
+            "No se pudo actualizar la sesión.",
+          ),
         ),
       );
     else {
@@ -235,6 +248,7 @@ export function ActivityEntryActions({
                     <span>{t.from}</span>
                     <input
                       type="date"
+                      min={sessionDateMin(entry.playedOn, firstDay)}
                       max={journeyEnd || today || undefined}
                       value={journeyStart}
                       onChange={(event) => {
@@ -256,7 +270,7 @@ export function ActivityEntryActions({
                     </span>
                     <input
                       type="date"
-                      min={journeyStart || undefined}
+                      min={sessionEndMin(journeyStart, entry.endedOn, firstDay)}
                       max={today || undefined}
                       value={journeyEnd}
                       onChange={(event) => setJourneyEnd(event.target.value)}

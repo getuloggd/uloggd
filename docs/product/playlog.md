@@ -133,7 +133,9 @@ five minutes late can still say when it happened.
 `played_on = current_date`, no `minutes`, and the visibility the person
 usually posts at. An open entry is **not** in the feed: it is a draft with a
 clock on it, and a post that appears before it says anything is a post nobody
-can read.
+can read. A game that has not come out yet (its release day in UTC, less a
+day of grace, still ahead) cannot be opened, as no session may be dated
+before its game came out (`docs/architecture/playthroughs.md`, 2026-10-21).
 
 **Closing** computes `minutes` from `open_since` to now, rounded, and offers
 it for editing, because the clock is a suggestion rather than a claim: people leave

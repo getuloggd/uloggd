@@ -24,6 +24,7 @@ import {
   formatEntryTime,
   JOURNAL_DAY_ENTRY_LIMIT,
 } from "@/features/journal/journal-entry";
+import { beforeReleaseMessage } from "@/features/journal/session-release";
 import { JournalImageEditor, useJournalImages } from "./journal-image-editor";
 import { type JourneySession } from "./journey-calendar";
 import { playtimeCell } from "@/features/play/playtime";
@@ -466,6 +467,9 @@ export function JourneyEntryEditor({
       });
   }
   const [failure, setFailure] = useState<"save" | "remove" | null>(null);
+  // The release's day when the save was refused for a date before it, so
+  // the failure says why rather than only that it failed.
+  const [refusedFor, setRefusedFor] = useState<string | null>(null);
   // Owned here rather than read from the parent's `pending`: the form action
   // runs inside a transition, so the parent's flag is a low-priority update and
   // the button could sit there looking idle through a multi-image upload.
@@ -478,6 +482,7 @@ export function JourneyEntryEditor({
   async function submit() {
     if (saving || images.loading || !images.ready) return;
     setFailure(null);
+    setRefusedFor(null);
     setSaving(true);
     const totalMinutes =
       (Number(hours) || 0) * 60 + Math.min(59, Number(minutes) || 0);
@@ -496,7 +501,10 @@ export function JourneyEntryEditor({
     );
     // "images" already surfaced its own message inside the gallery editor, and
     // the entry is stored, so it must not claim the session failed to save.
-    if (saved === "failed") setFailure("save");
+    if (typeof saved === "object") {
+      setFailure("save");
+      setRefusedFor(saved.beforeRelease);
+    } else if (saved === "failed") setFailure("save");
     else void drafts.clear();
     // On "saved" the editor is unmounting; leaving the spinner up avoids a
     // flash of the idle label on the way out.
@@ -704,12 +712,14 @@ export function JourneyEntryEditor({
       </div>
       {failure === "save" && (
         <p className="social-form-error" role="alert">
-          {tri(
-            lang,
-            "Não foi possível salvar a sessão.",
-            "Could not save the session.",
-            "No se pudo guardar la sesión.",
-          )}
+          {refusedFor
+            ? beforeReleaseMessage(lang, refusedFor)
+            : tri(
+                lang,
+                "Não foi possível salvar a sessão.",
+                "Could not save the session.",
+                "No se pudo guardar la sesión.",
+              )}
         </p>
       )}
       {onRemove && (
