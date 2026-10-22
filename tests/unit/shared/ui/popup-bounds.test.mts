@@ -135,9 +135,11 @@ test("the select, the menu and the popover all draw through them", async () => {
   assert.ok(
     positioner.includes('alignItemWithTrigger={position==="item-aligned"}'),
   );
+  // The scroll over the list's skin and the caller's classes
+  // (`select-skin.test.mts` holds the skin).
   assert.ok(
     (await tag(select, "BaseSelect.Popup")).includes(
-      "className={withPopupScroll(className)}",
+      "className={withPopupScroll(skin(selectPopupClass,className))}",
     ),
   );
   const selectSource = squash(await read(select));

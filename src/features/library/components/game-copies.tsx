@@ -8,12 +8,19 @@ import * as Select from "@/components/ui/select";
 import { selectTriggerClass } from "@/components/ui/field";
 import {
   Check,
-  ChevronDown,
+  CloudDownload,
   Disc3,
+  HandHelping,
+  History,
+  Hourglass,
+  KeyRound,
   LoaderCircle,
   Pencil,
   Plus,
+  Repeat,
   Trash2,
+  UsersRound,
+  type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { api, settle, isReadAccessFailure } from "@/shared/api/api-client";
@@ -67,7 +74,25 @@ const OWNERSHIPS = [
 ];
 const MEDIUMS = ["PHYSICAL", "DIGITAL"];
 
-/** The select shape this file needs, written once. */
+/** The mark of each medium and each way of having a copy, in their selects. */
+const MEDIUM_ICONS: Record<string, LucideIcon> = {
+  PHYSICAL: Disc3,
+  DIGITAL: CloudDownload,
+};
+const OWNERSHIP_ICONS: Record<string, LucideIcon> = {
+  OWNED: KeyRound,
+  SUBSCRIPTION: Repeat,
+  BORROWED: HandHelping,
+  RENTED: Hourglass,
+  SHARED: UsersRound,
+  PREVIOUSLY_OWNED: History,
+};
+
+/**
+ * The select shape this file needs, written once. A fixed set (the medium,
+ * the ownership) gives each option its icon, shown in the trigger for the
+ * chosen one; the platforms and the stores carry none.
+ */
 function Picker({
   value,
   onChange,
@@ -77,7 +102,7 @@ function Picker({
   value: string;
   onChange: (next: string) => void;
   placeholder: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; icon?: LucideIcon }[];
 }) {
   const chosen = options.find((option) => option.value === value);
   return (
@@ -88,29 +113,20 @@ function Picker({
         })}
         data-ui
       >
+        <Select.ValueIcon />
         <Select.Value>{chosen?.label ?? placeholder}</Select.Value>
-        <Select.Icon>
-          <ChevronDown size={15} />
-        </Select.Icon>
+        <Select.Icon />
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className="editor-select-menu"
-          position="popper"
-          sideOffset={6}
-        >
+        <Select.Content>
           <Select.Viewport>
             {options.map((option) => (
-              <Select.Item
-                className="editor-select-option"
+              <Select.Option
                 key={option.value}
                 value={option.value}
-              >
-                <Select.ItemText>{option.label}</Select.ItemText>
-                <Select.ItemIndicator>
-                  <Check size={14} />
-                </Select.ItemIndicator>
-              </Select.Item>
+                label={option.label}
+                icon={option.icon && <option.icon size={14} aria-hidden />}
+              />
             ))}
           </Select.Viewport>
         </Select.Content>
@@ -523,6 +539,7 @@ export function GameCopies({
                         options={MEDIUMS.map((one) => ({
                           value: one,
                           label: mediumLabel(one, lang),
+                          icon: MEDIUM_ICONS[one],
                         }))}
                       />
                     </label>
@@ -563,6 +580,7 @@ export function GameCopies({
                         options={OWNERSHIPS.map((one) => ({
                           value: one,
                           label: ownershipLabel(one, lang),
+                          icon: OWNERSHIP_ICONS[one],
                         }))}
                       />
                     </label>

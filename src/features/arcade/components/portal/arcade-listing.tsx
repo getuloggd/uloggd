@@ -11,7 +11,6 @@ import {
   ARCADE_LOCALES,
   ARCADE_TAGS,
   LISTING_LIMITS,
-  ORIENTATIONS,
   PLATFORMS,
   listingDraftInputSchema,
   type ArcadeOwnerView,
@@ -22,7 +21,11 @@ import {
   type Locale,
 } from "@/features/arcade/contracts";
 import { arcadeCountryName } from "@/features/arcade/consent";
-import { arcadeRatingText } from "@/features/arcade/components/common/rating-badge";
+import { FlagMark } from "@/components/shared/flag-mark";
+import {
+  ArcadeRatingBadge,
+  arcadeRatingText,
+} from "@/features/arcade/components/common/rating-badge";
 import { arcadeTagLabel, isArcadeTag } from "@/features/arcade/tags";
 import {
   formError,
@@ -38,7 +41,6 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
   listingStatusLabel,
-  orientationLabel,
   platformLabel,
   revisionStatusTone,
   reviewReasonLabel,
@@ -58,6 +60,7 @@ import {
   PortalField,
   PortalSelect,
   fieldDescribedBy,
+  orientationOptions,
 } from "./portal-fields";
 import {
   fieldsRefusedMessage,
@@ -74,6 +77,13 @@ const LOCALE_NAMES: Record<Locale, string> = {
   "pt-BR": "Português",
   en: "English",
   es: "Español",
+};
+
+/** The flag each language is shown by, as the site's language menu has it. */
+const LOCALE_FLAGS: Record<Locale, string> = {
+  "pt-BR": "BR",
+  en: "US",
+  es: "ES",
 };
 
 /**
@@ -558,6 +568,7 @@ export function ArcadeListing({
                 options={ARCADE_LOCALES.map((locale) => ({
                   value: locale,
                   label: LOCALE_NAMES[locale],
+                  icon: <FlagMark region={LOCALE_FLAGS[locale]} />,
                 }))}
                 onChange={(value) =>
                   set("description", {
@@ -656,6 +667,14 @@ export function ArcadeListing({
                 options={AGE_RATINGS.map((rating) => ({
                   value: rating,
                   label: `${rating}: ${arcadeRatingText(rating, lang)}`,
+                  icon: (
+                    <ArcadeRatingBadge
+                      rating={rating}
+                      lang={lang}
+                      size={16}
+                      decorative
+                    />
+                  ),
                 }))}
                 invalid={bad("age_rating")}
                 describedBy={fieldDescribedBy(`${id}-rating`, {
@@ -675,10 +694,7 @@ export function ArcadeListing({
               <PortalSelect
                 label={t("Orientação", "Orientation", "Orientación")}
                 value={fields.orientation}
-                options={ORIENTATIONS.map((one) => ({
-                  value: one,
-                  label: orientationLabel(one, lang),
-                }))}
+                options={orientationOptions(lang)}
                 invalid={bad("orientation")}
                 describedBy={fieldDescribedBy(`${id}-orientation`, {
                   error: errorFor("orientation"),

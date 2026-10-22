@@ -1,23 +1,24 @@
 "use client";
 
 import * as Select from "@/components/ui/select";
-import { menuItemClass, menuPanelClass } from "@/components/ui/dropdown-menu";
 import {
   selectTriggerClass,
   selectTriggerLabelClass,
 } from "@/components/ui/field";
 import { tabCountClass } from "@/components/ui/tabs";
 import { cn } from "@/shared/utils/utils";
-import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
 export type FilterOption = {
   value: string;
   label: string;
   /**
-   * Drawn beside the label. Every option in every select here carries one, so
-   * a menu does not read as half-finished: some had icons and others did not,
-   * which looks like a mistake even when each is individually fine.
+   * Drawn beside the label, and in the trigger when it is the choice. An
+   * option of a fixed set carries its own (an order, a visibility); one that
+   * comes from data (a game) carries none, and the filter's `icon` stands in
+   * the trigger. Some with icons and others without, or the same icon on
+   * every row, read as a mistake (`select-skin.test.mts`).
    */
   icon?: ReactNode;
   /**
@@ -32,8 +33,11 @@ export type FilterOption = {
 
 /**
  * A dropdown in a workspace's filter row: an icon, what it filters
- * ("Jogo:"), the current choice and a menu drawn like every other menu on
- * the site.
+ * ("Jogo:"), the current choice and the list every select draws
+ * (`components/ui/select.tsx`).
+ *
+ * The icon is the chosen option's when the options carry one, so "Ordem"
+ * shows the order in force; otherwise it is `icon`, the filter's own.
  *
  * The name stays on a phone. It used to be hidden there to save room, which
  * left "Todos" and "Mais recentes" told apart by their icons alone.
@@ -70,40 +74,28 @@ export function FilterSelect({
         aria-label={label}
         data-ui
         className={selectTriggerClass({
-          className: cn("flex-auto md:flex-none [&>svg]:text-muted", className),
+          className: cn("flex-auto md:flex-none", className),
         })}
       >
-        {icon}
+        <Select.ValueIcon fallback={icon} />
         <span className={selectTriggerLabelClass}>{label}:</span>
         <span className="min-w-0 truncate sm:max-w-47.5">
           <Select.Value />
         </span>
-        <Select.Icon className="ml-auto flex-none text-muted md:ml-0.5">
+        <Select.Icon className="ml-auto md:ml-0.5">
           <ChevronDown size={13} aria-hidden />
         </Select.Icon>
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className={menuPanelClass(
-            "max-h-[min(60dvh,360px)] min-w-(--anchor-width) overflow-y-auto",
-          )}
-          position="popper"
-          sideOffset={6}
-          collisionPadding={12}
-        >
+        <Select.Content>
           <Select.Viewport>
             {options.map((option) => (
-              <Select.Item
+              <Select.Option
                 key={option.value}
                 value={option.value}
-                className={menuItemClass({
-                  className: "data-selected:text-fg [&_svg]:flex-none",
-                })}
+                label={option.label}
+                icon={option.icon}
               >
-                {option.icon}
-                <Select.ItemText className="min-w-0 truncate">
-                  {option.label}
-                </Select.ItemText>
                 {option.count != null && (
                   <span
                     className={tabCountClass({
@@ -114,21 +106,7 @@ export function FilterSelect({
                     {option.count}
                   </span>
                 )}
-                {/* Beside a count the tick keeps its place on every row,
-                    shown on the chosen one alone, so the counts stand in one
-                    column instead of the chosen row's moving left for it. */}
-                <Select.ItemIndicator
-                  keepMounted={option.count != null}
-                  className={cn(
-                    "text-brand-bright",
-                    option.count == null
-                      ? "ml-auto"
-                      : "invisible data-selected:visible",
-                  )}
-                >
-                  <Check size={13} aria-hidden />
-                </Select.ItemIndicator>
-              </Select.Item>
+              </Select.Option>
             ))}
           </Select.Viewport>
         </Select.Content>

@@ -3,15 +3,18 @@
 import {
   Ban,
   BookOpen,
+  Calendar1,
+  CalendarDays,
+  CalendarRange,
   Camera,
-  Check,
-  ChevronDown,
   FileX2,
+  Infinity as Forever,
   LoaderCircle,
   MessageSquareOff,
   TriangleAlert,
   UserCheck,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useId, useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
@@ -27,7 +30,7 @@ import {
   dialogPopupClass,
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
-import { menuItemClass, menuPanelClass } from "@/components/ui/dropdown-menu";
+import { selectTriggerClass } from "@/components/ui/field";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { MODERATION_BAN_DURATIONS } from "@/features/moderation/moderation";
 import {
@@ -50,6 +53,14 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { consoleFieldClass, consoleLabelClass } from "./console-classes";
 import { busyMessage, moderate } from "./moderation-request";
+
+/** The mark of each ban length: a day, a week, a month, for good. */
+const DURATION_ICONS: Record<string, LucideIcon> = {
+  "1": Calendar1,
+  "7": CalendarRange,
+  "30": CalendarDays,
+  permanent: Forever,
+};
 
 export { removalId };
 
@@ -500,39 +511,32 @@ export function ModerationDialogs({
                   {tri(lang, "Duração", "Duration", "Duración")}
                 </span>
                 <Select.Root value={duration} onValueChange={setDuration}>
+                  {/* The height and type of the reason box under it. */}
                   <Select.Trigger
-                    className={cn(
-                      consoleFieldClass,
-                      "flex min-h-11 items-center justify-between gap-2 py-0",
-                    )}
+                    className={selectTriggerClass({
+                      className: "min-h-11 w-full text-13 font-normal",
+                    })}
                     aria-labelledby={`${ids}-duration`}
                     data-ui
                   >
+                    <Select.ValueIcon />
                     <Select.Value />
-                    <Select.Icon className="text-muted">
-                      <ChevronDown size={14} aria-hidden />
-                    </Select.Icon>
+                    <Select.Icon />
                   </Select.Trigger>
                   <Select.Portal>
-                    <Select.Content
-                      className={menuPanelClass("w-(--anchor-width)")}
-                      position="popper"
-                      sideOffset={6}
-                      collisionPadding={12}
-                    >
+                    <Select.Content className="w-(--anchor-width)">
                       <Select.Viewport>
-                        {durations.map(([value, label]) => (
-                          <Select.Item
-                            className={menuItemClass({ className: "text-12" })}
-                            value={value}
-                            key={value}
-                          >
-                            <Select.ItemText>{label}</Select.ItemText>
-                            <Select.ItemIndicator className="ml-auto text-brand-bright">
-                              <Check size={13} aria-hidden />
-                            </Select.ItemIndicator>
-                          </Select.Item>
-                        ))}
+                        {durations.map(([value, label]) => {
+                          const Mark = DURATION_ICONS[value] ?? CalendarDays;
+                          return (
+                            <Select.Option
+                              key={value}
+                              value={value}
+                              label={label}
+                              icon={<Mark size={14} aria-hidden />}
+                            />
+                          );
+                        })}
                       </Select.Viewport>
                     </Select.Content>
                   </Select.Portal>

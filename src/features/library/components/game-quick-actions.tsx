@@ -142,7 +142,13 @@ export function GameQuickActions({
                     >
                       <StatusDot status={status} />
                       {labels[status]}
-                      {state?.status === status && <Check size={13} />}
+                      {state?.status === status && (
+                        <Check
+                          size={14}
+                          aria-hidden
+                          className="ml-auto text-brand-bright"
+                        />
+                      )}
                     </DropdownMenu.Item>
                   ))}
                   {state?.status !== "BACKLOG" && (

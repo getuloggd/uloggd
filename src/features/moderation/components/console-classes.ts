@@ -134,11 +134,3 @@ export function reportStatusTone(status: string): StatusPillTone {
 export function reportStatusPillClass(status: string, className?: string) {
   return statusPillClass({ tone: reportStatusTone(status), className });
 }
-
-/** The trigger of a filter select in the console's filter rows. */
-export const consoleSelectTriggerClass = cn(
-  "inline-flex min-h-9 min-w-0 items-center gap-2 rounded-8 border border-field bg-raised px-3 text-12 font-semibold text-dim pointer-coarse:min-h-10",
-  "transition-[background-color,border-color,color] duration-(--motion-quick)",
-  "hover:border-field-hover hover:bg-hover hover:text-fg data-popup-open:border-brand data-popup-open:text-fg",
-  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-);

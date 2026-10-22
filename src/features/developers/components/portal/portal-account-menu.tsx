@@ -19,6 +19,7 @@ import {
   SwitchAccountEntry,
   useAccountSwitcher,
 } from "@/components/layout/account-switcher";
+import { FlagMark } from "@/components/shared/flag-mark";
 import { LANGUAGES } from "@/components/layout/locale-switcher";
 import { getMediaUrl } from "@/features/media/media-url";
 import { ThemeSwitch } from "@/features/settings/components/theme-switch";
@@ -156,13 +157,15 @@ export function PortalAccountMenu({
                   {LANGUAGES.map((one) => (
                     <DropdownMenu.Item
                       key={one.locale}
-                      className="grid grid-cols-[1fr_16px] gap-3"
+                      className="grid grid-cols-[auto_1fr_16px] gap-2.5"
                       onSelect={() => {
                         const parts = pathname.split("/");
                         parts[1] = one.locale;
                         router.push(parts.join("/"));
                       }}
                     >
+                      {/* The flag the site's language menu shows it by. */}
+                      <FlagMark region={one.region} />
                       <span>{one.label}</span>
                       {one.locale === lang && (
                         <Check size={15} className="text-brand-bright" />

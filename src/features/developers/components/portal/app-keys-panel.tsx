@@ -2,14 +2,20 @@
 
 import { useState } from "react";
 import {
+  CalendarDays,
+  CalendarFold,
+  CalendarRange,
   Check,
   ChevronDown,
   Copy,
+  Infinity as Forever,
   KeyRound,
   LoaderCircle,
   TriangleAlert,
+  type LucideIcon,
 } from "lucide-react";
-import * as DropdownMenu from "@/components/ui/dropdown-menu";
+import { selectTriggerClass } from "@/components/ui/field";
+import * as Select from "@/components/ui/select";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { api } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
@@ -26,6 +32,14 @@ import {
 } from "./portal-ui";
 
 const LIFETIMES = [30, 90, 365, 0] as const;
+
+/** The mark of each lifetime: a month, a season, a year, for good. */
+const LIFETIME_ICONS: Record<(typeof LIFETIMES)[number], LucideIcon> = {
+  30: CalendarDays,
+  90: CalendarRange,
+  365: CalendarFold,
+  0: Forever,
+};
 
 /**
  * An app's keys: making one (its token shown once, here, and never again),
@@ -202,46 +216,44 @@ export function AppKeysPanel({
             <span id="key-lifetime">
               {t("Expira em", "Expires in", "Expira en")}
             </span>
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild>
-                <button
-                  type="button"
-                  aria-labelledby="key-lifetime"
-                  className={cn(
-                    portalInput,
-                    "flex h-11 cursor-pointer items-center justify-between text-left",
-                  )}
-                  data-ui
-                >
-                  {lifetimeLabel(lifetime)}
-                  <ChevronDown size={15} className="text-muted" aria-hidden />
-                </button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content
-                  className="min-w-(--anchor-width) p-1.5"
-                  align="start"
-                  sideOffset={6}
-                >
-                  {LIFETIMES.map((days) => (
-                    <DropdownMenu.Item
-                      key={days}
-                      className="grid grid-cols-[1fr_16px] gap-3"
-                      onSelect={() => setLifetime(days)}
-                    >
-                      <span>{lifetimeLabel(days)}</span>
-                      {lifetime === days && (
-                        <Check
-                          size={15}
-                          className="text-brand-bright"
-                          aria-hidden
+            {/* A select, the list every select draws, on the portal
+                fields' 44px. */}
+            <Select.Root
+              value={String(lifetime)}
+              onValueChange={(next) => setLifetime(Number(next))}
+            >
+              <Select.Trigger
+                aria-labelledby="key-lifetime"
+                className={selectTriggerClass({
+                  size: "lg",
+                  className: "w-full",
+                })}
+                data-ui
+              >
+                <Select.ValueIcon />
+                <Select.Value />
+                <Select.Icon>
+                  <ChevronDown size={15} aria-hidden />
+                </Select.Icon>
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Content align="start">
+                  <Select.Viewport>
+                    {LIFETIMES.map((days) => {
+                      const Mark = LIFETIME_ICONS[days];
+                      return (
+                        <Select.Option
+                          key={days}
+                          value={String(days)}
+                          label={lifetimeLabel(days)}
+                          icon={<Mark size={14} aria-hidden />}
                         />
-                      )}
-                    </DropdownMenu.Item>
-                  ))}
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
+                      );
+                    })}
+                  </Select.Viewport>
+                </Select.Content>
+              </Select.Portal>
+            </Select.Root>
           </div>
         </div>
         {error && (

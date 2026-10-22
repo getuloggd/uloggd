@@ -12,7 +12,14 @@ import {
   dialogPopupClass,
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
-import { Plus, X, LoaderCircle, Trophy } from "lucide-react";
+import {
+  FilePlus2,
+  LoaderCircle,
+  Plus,
+  Trophy,
+  UserRound,
+  X,
+} from "lucide-react";
 import { api } from "@/shared/api/api-client";
 import {
   awardPreset,
@@ -171,6 +178,7 @@ export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
                     options={[
                       {
                         value: "personal",
+                        icon: UserRound,
                         label: tri(
                           lang,
                           "Pessoal: 6 categorias",
@@ -180,6 +188,7 @@ export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
                       },
                       {
                         value: "tga",
+                        icon: Trophy,
                         label: tri(
                           lang,
                           "Inspirado no TGA: 12 categorias",
@@ -189,6 +198,7 @@ export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
                       },
                       {
                         value: "blank",
+                        icon: FilePlus2,
                         label: tri(
                           lang,
                           "Começar do zero",

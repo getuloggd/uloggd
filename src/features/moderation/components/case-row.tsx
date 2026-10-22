@@ -6,6 +6,7 @@ import {
   Gamepad2,
   ListChecks,
   MessageSquare,
+  MessageSquareText,
   NotebookPen,
   Star,
   UserRound,
@@ -39,7 +40,9 @@ const KIND_ICON: Record<string, LucideIcon> = {
   DIARY: NotebookPen,
   LIST: ListChecks,
   SCREENSHOT: Camera,
-  PROFILE_COMMENT: MessageSquare,
+  // Two kinds of comment, told apart in the queue's "Tipo" select too:
+  // one on a profile, one under a piece of content.
+  PROFILE_COMMENT: MessageSquareText,
   CONTENT_COMMENT: MessageSquare,
   ARCADE_APP: Gamepad2,
 };

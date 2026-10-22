@@ -521,10 +521,6 @@ test("the shared fields draw the field outline, not the quieter edge", async () 
       "src/features/moderation/components/console-classes.ts",
       "consoleFieldClass",
     ],
-    [
-      "src/features/moderation/components/console-classes.ts",
-      "consoleSelectTriggerClass",
-    ],
     ["src/features/profile/studio/studio-ui.ts", "inputClass"],
     [
       "src/features/settings/components/settings-parts.tsx",

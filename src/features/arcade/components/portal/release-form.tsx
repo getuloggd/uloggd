@@ -5,7 +5,6 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
   CAPABILITIES,
-  ORIENTATIONS,
   PLATFORMS,
   RELEASE_LIMITS,
   type ReleaseDraftInput,
@@ -24,7 +23,7 @@ import {
 } from "@/features/docs/docs-links";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-import { orientationLabel, platformLabel } from "../moderation/arcade-labels";
+import { platformLabel } from "../moderation/arcade-labels";
 import {
   CheckRow,
   Counter,
@@ -32,6 +31,7 @@ import {
   PortalField,
   PortalSelect,
   fieldDescribedBy,
+  orientationOptions,
 } from "./portal-fields";
 import { releaseFieldMessage, savedUrl } from "./portal-rules";
 
@@ -319,10 +319,7 @@ export function ReleaseForm({
             describedBy={fieldDescribedBy(`${id}-orientation`, {
               error: errorFor("orientation"),
             })}
-            options={ORIENTATIONS.map((one) => ({
-              value: one,
-              label: orientationLabel(one, lang),
-            }))}
+            options={orientationOptions(lang)}
             onChange={(value) =>
               set("orientation", value as ReleaseDraftInput["orientation"])
             }

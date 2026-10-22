@@ -1,15 +1,21 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import {
+  ChevronDown,
+  RectangleHorizontal,
+  RectangleVertical,
+  RotateCcwSquare,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import * as Select from "@/components/ui/select";
-import { menuItemClass, menuPanelClass } from "@/components/ui/dropdown-menu";
-import {
-  portalInput,
-  portalLabel,
-} from "@/features/developers/components/portal/portal-ui";
+import { selectTriggerClass } from "@/components/ui/field";
+import { portalLabel } from "@/features/developers/components/portal/portal-ui";
+import { ORIENTATIONS, type Orientation } from "@/features/arcade/contracts";
+import type { UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { orientationLabel } from "../moderation/arcade-labels";
 
 /**
  * The ids a control is described by: its hint, and what is wrong with it
@@ -87,12 +93,14 @@ export function PortalField({
 }
 
 /**
- * The Arcade forms' choices, on the portal's own field look: a select drawn
- * like the key lifetime menu, and a row of checkboxes with their words. The
- * same menu panel as every other menu on the site.
+ * The Arcade forms' choices: a select on the shared trigger at the portal
+ * fields' 44px (`selectTriggerClass`, the same fill, outline and ring as
+ * `portalInput`), with the list every select draws, and a row of checkboxes
+ * with their words. A fixed set gives each option its icon, shown in the
+ * trigger for the chosen one; a list from data (the releases) carries none.
  */
 
-export type PortalOption = { value: string; label: string };
+export type PortalOption = { value: string; label: string; icon?: ReactNode };
 
 export function PortalSelect({
   label,
@@ -117,52 +125,56 @@ export function PortalSelect({
   return (
     <Select.Root value={value} onValueChange={onChange} disabled={disabled}>
       <Select.Trigger
-        className={cn(
-          portalInput,
-          "flex h-11 cursor-pointer items-center justify-between gap-2 text-left",
-          className,
-        )}
+        className={selectTriggerClass({
+          size: "lg",
+          className: cn("w-full", className),
+        })}
         aria-label={label}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         data-ui
       >
-        <span className="min-w-0 truncate">
-          <Select.Value />
-        </span>
-        <Select.Icon className="flex-none text-muted">
+        <Select.ValueIcon />
+        <Select.Value />
+        <Select.Icon>
           <ChevronDown size={15} aria-hidden />
         </Select.Icon>
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className={menuPanelClass(
-            "max-h-[min(60dvh,420px)] min-w-(--anchor-width) overflow-y-auto",
-          )}
-          position="popper"
-          sideOffset={6}
-          collisionPadding={12}
-        >
+        <Select.Content className="max-h-[min(60dvh,420px)]">
           <Select.Viewport>
             {options.map((option) => (
-              <Select.Item
+              <Select.Option
                 key={option.value}
                 value={option.value}
-                className={menuItemClass({
-                  className: "data-selected:text-fg",
-                })}
-              >
-                <Select.ItemText>{option.label}</Select.ItemText>
-                <Select.ItemIndicator className="ml-auto text-brand-bright">
-                  <Check size={13} aria-hidden />
-                </Select.ItemIndicator>
-              </Select.Item>
+                label={option.label}
+                icon={option.icon}
+              />
             ))}
           </Select.Viewport>
         </Select.Content>
       </Select.Portal>
     </Select.Root>
   );
+}
+
+/** The mark of each orientation a game asks for. */
+const ORIENTATION_ICONS: Record<Orientation, LucideIcon> = {
+  any: RotateCcwSquare,
+  landscape: RectangleHorizontal,
+  portrait: RectangleVertical,
+};
+
+/** The orientations as both forms offer them, each with its mark. */
+export function orientationOptions(lang: UiLang): PortalOption[] {
+  return ORIENTATIONS.map((one) => {
+    const Mark = ORIENTATION_ICONS[one];
+    return {
+      value: one,
+      label: orientationLabel(one, lang),
+      icon: <Mark size={14} aria-hidden />,
+    };
+  });
 }
 
 /** A checkbox with its words and, under them, what it means. */

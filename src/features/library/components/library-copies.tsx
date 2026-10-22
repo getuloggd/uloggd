@@ -2,7 +2,21 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, Disc3, LoaderCircle, Search, X } from "lucide-react";
+import {
+  ArrowDownAZ,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  CalendarCheck,
+  Disc3,
+  KeyRound,
+  LoaderCircle,
+  Monitor,
+  Rows3,
+  Search,
+  Store,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Select from "@/components/ui/select";
@@ -437,15 +451,22 @@ export function LibraryCopies({
             {
               value: "newest",
               label: t.newest,
+              icon: ArrowDownWideNarrow,
             },
             {
               value: "oldest",
               label: t.oldest,
+              icon: ArrowUpNarrowWide,
             },
-            { value: "title", label: tri(lang, "Título", "Title", "Título") },
+            {
+              value: "title",
+              label: tri(lang, "Título", "Title", "Título"),
+              icon: ArrowDownAZ,
+            },
             {
               value: "acquired",
               label: tri(lang, "Adquirida em", "Acquired", "Adquirida en"),
+              icon: CalendarCheck,
             },
           ]}
           label={t.sort}
@@ -460,11 +481,20 @@ export function LibraryCopies({
             {
               value: "none",
               label: tri(lang, "Sem grupo", "No grouping", "Sin grupo"),
+              icon: Rows3,
             },
-            { value: "platform", label: facetTitle.platform },
-            { value: "medium", label: facetTitle.medium },
-            { value: "ownership", label: facetTitle.ownership },
-            { value: "storefront", label: facetTitle.storefront },
+            { value: "platform", label: facetTitle.platform, icon: Monitor },
+            { value: "medium", label: facetTitle.medium, icon: Disc3 },
+            {
+              value: "ownership",
+              label: facetTitle.ownership,
+              icon: KeyRound,
+            },
+            {
+              value: "storefront",
+              label: facetTitle.storefront,
+              icon: Store,
+            },
           ]}
           label={tri(lang, "Agrupar", "Group", "Agrupar")}
           className={toolbarPickerClass}
@@ -661,7 +691,11 @@ export function LibraryCopies({
 const toolbarPickerClass =
   "min-h-9 w-auto min-w-37 max-sm:min-w-0 max-sm:flex-[1_1_132px]";
 
-/** The one select shape this view needs, written once. */
+/**
+ * The one select shape this view needs, written once. A fixed set (the
+ * order, the grouping) gives each option its icon, shown in the trigger for
+ * the chosen one; the facets come from the copies and carry none.
+ */
 function Picker({
   value,
   onChange,
@@ -671,7 +705,7 @@ function Picker({
 }: {
   value: string;
   onChange: (next: string) => void;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; icon?: LucideIcon }[];
   label: string;
   className?: string;
 }) {
@@ -688,26 +722,20 @@ function Picker({
         aria-label={label}
         data-ui
       >
+        <Select.ValueIcon />
         <Select.Value>{chosen?.label ?? label}</Select.Value>
-        <Select.Icon>
-          <ChevronDown size={15} />
-        </Select.Icon>
+        <Select.Icon />
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className="editor-select-menu"
-          position="popper"
-          sideOffset={6}
-        >
+        <Select.Content>
           <Select.Viewport>
             {options.map((option) => (
-              <Select.Item
-                className="editor-select-option"
+              <Select.Option
                 key={option.value}
                 value={option.value}
-              >
-                <Select.ItemText>{option.label}</Select.ItemText>
-              </Select.Item>
+                label={option.label}
+                icon={option.icon && <option.icon size={14} aria-hidden />}
+              />
             ))}
           </Select.Viewport>
         </Select.Content>

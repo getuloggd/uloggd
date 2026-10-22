@@ -79,15 +79,15 @@ test.describe("developer portal", () => {
     await page.getByRole("button", { name: "Salvar permissões" }).click();
     await expect(page.getByRole("status")).toHaveText("Salvo");
 
-    // A key, its expiry chosen in the site's own menu, its token shown once.
+    // A key, its expiry chosen in the site's own select, its token shown
+    // once.
     await page.getByRole("link", { name: "Chaves" }).click();
     await expect(page.locator("select")).toHaveCount(0);
     await page.getByLabel("Nome").fill("Produção");
-    await page.getByRole("button", { name: "Expira em" }).click();
-    await page.getByRole("menuitem", { name: "Nunca" }).click();
-    await expect(page.getByRole("button", { name: "Expira em" })).toContainText(
-      "Nunca",
-    );
+    const expiry = page.getByRole("combobox", { name: "Expira em" });
+    await expiry.click();
+    await page.getByRole("option", { name: "Nunca" }).click();
+    await expect(expiry).toContainText("Nunca");
     await page.getByRole("button", { name: "Criar chave" }).click();
     const token = page.locator("code", { hasText: /^ulg_live_[0-9a-f]{32}$/ });
     await expect(token).toBeVisible();

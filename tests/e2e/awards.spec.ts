@@ -99,6 +99,9 @@ test.describe("custom game awards", () => {
     ).toHaveAttribute("placeholder", "Ex.: Meus jogos do ano");
     // Unselected indicators unmount. The label must keep the wide column even
     // when it is the only child, rather than becoming the last-child marker.
+    // Each select is the shared one (`components/ui/select.tsx`): an option
+    // is its icon, its name (Base UI's ItemText, the row's only div) and the
+    // tick on the chosen one.
     for (const label of [
       "Objetivo",
       "Jogos elegíveis",
@@ -106,17 +109,11 @@ test.describe("custom game awards", () => {
       "Modelo inicial",
     ]) {
       await create.getByRole("combobox", { name: label, exact: true }).click();
-      const options = page.locator(
-        ".editor-select-menu:not([data-closed]) .editor-select-option",
-      );
+      const options = page.getByRole("option");
       await expect(options.first()).toBeVisible();
       for (const option of await options.all()) {
         const row = await option.boundingBox();
-        const text = await option
-          .locator(
-            ".awards-select-option-label, .visibility-select-option-label",
-          )
-          .boundingBox();
+        const text = await option.locator(":scope > div").boundingBox();
         expect(text!.width).toBeGreaterThan(row!.width * 0.7);
         expect(text!.x - row!.x).toBeLessThan(44);
         expect(text!.height).toBeLessThan(80);
@@ -132,11 +129,16 @@ test.describe("custom game awards", () => {
       exact: true,
     });
     await expect(selected).toBeVisible();
+    // The chosen row ends with the tick, after its name.
+    const tick = selected.locator(":scope > span").last();
+    await expect(tick).toBeVisible();
+    const [chosenRow, chosenTick] = [
+      await selected.boundingBox(),
+      await tick.boundingBox(),
+    ];
     expect(
-      await selected.evaluate(
-        (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
-      ),
-    ).toBe(2);
+      chosenRow!.x + chosenRow!.width - (chosenTick!.x + chosenTick!.width),
+    ).toBeLessThan(16);
     await selected.click();
     await create
       .getByLabel("Nome da premiação", { exact: true })

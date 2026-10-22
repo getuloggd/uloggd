@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
+import { Check, Plus, Search, X, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import { LoadError } from "@/components/ui/load-error";
 import * as Select from "@/components/ui/select";
-import { menuItemClass, menuPanelClass } from "@/components/ui/dropdown-menu";
+import { selectTriggerClass } from "@/components/ui/field";
 import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
 import {
   LAYOUT_LIMITS,
@@ -33,6 +33,10 @@ import {
   inputClass,
   overlayClass,
 } from "./studio-ui";
+
+/** A select in the properties panel: the shared trigger at the studio fields' size. */
+const studioSelectClass =
+  "min-h-9.5 w-full text-13 font-normal pointer-coarse:min-h-11";
 
 /**
  * The pickers a block's properties need for things chosen
@@ -463,37 +467,20 @@ export function FolderSelect({
           aria-label={label}
           data-ui
           disabled={folders === null}
-          className={cn(
-            inputClass,
-            "flex cursor-pointer items-center justify-between gap-2 text-left",
-          )}
+          className={selectTriggerClass({ className: studioSelectClass })}
         >
-          <Select.Value className="min-w-0 truncate" />
-          <Select.Icon>
-            <ChevronDown size={14} aria-hidden className="text-muted" />
-          </Select.Icon>
+          <Select.Value />
+          <Select.Icon />
         </Select.Trigger>
         <Select.Portal>
-          <Select.Content
-            position="popper"
-            sideOffset={6}
-            className={menuPanelClass(
-              "max-h-72 w-(--anchor-width) overflow-y-auto",
-            )}
-          >
+          <Select.Content className="max-h-72 w-(--anchor-width)">
             <Select.Viewport>
               {options.map((option) => (
-                <Select.Item
+                <Select.Option
                   key={option.value}
                   value={option.value}
-                  data-ui
-                  className={menuItemClass()}
-                >
-                  <Select.ItemText>{option.label}</Select.ItemText>
-                  <Select.ItemIndicator className="ml-auto">
-                    <Check size={13} aria-hidden />
-                  </Select.ItemIndicator>
-                </Select.Item>
+                  label={option.label}
+                />
               ))}
             </Select.Viewport>
           </Select.Content>
@@ -513,7 +500,11 @@ export function FolderSelect({
   );
 }
 
-/** A choice from a few options, as a select: for sets too long for a segmented row. */
+/**
+ * A choice from a few options, as a select: for sets too long for a
+ * segmented row. A fixed set, so each option has its icon, shown in the
+ * trigger for the chosen one.
+ */
 export function OptionSelect<T extends string>({
   label,
   value,
@@ -522,7 +513,7 @@ export function OptionSelect<T extends string>({
 }: {
   label: string;
   value: T;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; icon: LucideIcon }[];
   onChange: (value: T) => void;
 }) {
   return (
@@ -538,37 +529,22 @@ export function OptionSelect<T extends string>({
         <Select.Trigger
           aria-label={label}
           data-ui
-          className={cn(
-            inputClass,
-            "flex cursor-pointer items-center justify-between gap-2 text-left",
-          )}
+          className={selectTriggerClass({ className: studioSelectClass })}
         >
-          <Select.Value className="min-w-0 truncate" />
-          <Select.Icon>
-            <ChevronDown size={14} aria-hidden className="text-muted" />
-          </Select.Icon>
+          <Select.ValueIcon />
+          <Select.Value />
+          <Select.Icon />
         </Select.Trigger>
         <Select.Portal>
-          <Select.Content
-            position="popper"
-            sideOffset={6}
-            className={menuPanelClass(
-              "max-h-72 w-(--anchor-width) overflow-y-auto",
-            )}
-          >
+          <Select.Content className="max-h-72 w-(--anchor-width)">
             <Select.Viewport>
               {options.map((option) => (
-                <Select.Item
+                <Select.Option
                   key={option.value}
                   value={option.value}
-                  data-ui
-                  className={menuItemClass()}
-                >
-                  <Select.ItemText>{option.label}</Select.ItemText>
-                  <Select.ItemIndicator className="ml-auto">
-                    <Check size={13} aria-hidden />
-                  </Select.ItemIndicator>
-                </Select.Item>
+                  label={option.label}
+                  icon={<option.icon size={14} aria-hidden />}
+                />
               ))}
             </Select.Viewport>
           </Select.Content>

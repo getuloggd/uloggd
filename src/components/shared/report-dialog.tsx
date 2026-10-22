@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, ChevronDown, Flag, LoaderCircle, X } from "lucide-react";
+import { Check, Flag, LoaderCircle, X } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import * as Select from "@/components/ui/select";
+import { selectTriggerClass } from "@/components/ui/field";
 import {
   dialogActionClass,
   dialogBackdropClass,
@@ -16,7 +17,6 @@ import {
   dialogPopupClass,
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
-import { menuItemClass, menuPanelClass } from "@/components/ui/dropdown-menu";
 import {
   ARCADE_REPORT_KIND,
   REPORT_DETAILS_MAX,
@@ -439,10 +439,10 @@ export function ReportDialog({
                     }}
                   >
                     <Select.Trigger
-                      className={cn(
-                        consoleFieldClass,
-                        "flex min-h-11 items-center gap-2 py-0 text-left",
-                      )}
+                      // The height and type of the details box under it.
+                      className={selectTriggerClass({
+                        className: "min-h-11 w-full text-13 font-normal",
+                      })}
                       aria-labelledby={`${id}-reason`}
                       aria-invalid={tried && !reason ? true : undefined}
                       aria-describedby={
@@ -450,48 +450,31 @@ export function ReportDialog({
                       }
                       data-ui
                     >
-                      <span className="min-w-0 flex-1 truncate">
-                        <Select.Value
-                          placeholder={
-                            <span className="text-muted">
-                              {tri(
-                                lang,
-                                "Escolha um motivo",
-                                "Choose a reason",
-                                "Elige un motivo",
-                              )}
-                            </span>
-                          }
-                        />
-                      </span>
-                      <Select.Icon className="flex-none text-muted">
-                        <ChevronDown size={14} aria-hidden />
-                      </Select.Icon>
+                      <Select.ValueIcon />
+                      <Select.Value
+                        placeholder={
+                          <span className="text-muted">
+                            {tri(
+                              lang,
+                              "Escolha um motivo",
+                              "Choose a reason",
+                              "Elige un motivo",
+                            )}
+                          </span>
+                        }
+                      />
+                      <Select.Icon />
                     </Select.Trigger>
                     <Select.Portal container={container ?? undefined}>
-                      <Select.Content
-                        className={menuPanelClass(
-                          "max-h-[min(60dvh,440px)] w-(--anchor-width) overflow-y-auto",
-                        )}
-                        position="popper"
-                        sideOffset={6}
-                        collisionPadding={12}
-                      >
+                      <Select.Content className="max-h-[min(60dvh,440px)] w-(--anchor-width)">
                         <Select.Viewport>
                           {reasons.map(({ value, label, Icon }) => (
-                            <Select.Item
+                            <Select.Option
                               key={value}
                               value={value}
-                              className={menuItemClass({
-                                className: "text-12 data-selected:text-fg",
-                              })}
-                            >
-                              <Icon size={15} />
-                              <Select.ItemText>{label}</Select.ItemText>
-                              <Select.ItemIndicator className="ml-auto text-brand-bright">
-                                <Check size={13} aria-hidden />
-                              </Select.ItemIndicator>
-                            </Select.Item>
+                              label={label}
+                              icon={<Icon size={14} aria-hidden />}
+                            />
                           ))}
                         </Select.Viewport>
                       </Select.Content>

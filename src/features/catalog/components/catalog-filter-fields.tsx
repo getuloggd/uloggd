@@ -3,8 +3,9 @@
 import Image from "next/image";
 import * as Select from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { menuItemClass, menuPanelClass } from "@/components/ui/dropdown-menu";
-import { Check, ChevronDown } from "lucide-react";
+import { selectTriggerClass } from "@/components/ui/field";
+import { FlagMark } from "@/components/shared/flag-mark";
+import { ChevronDown } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import type {
   CatalogOption,
@@ -30,7 +31,6 @@ import {
 } from "@/features/age/age-ratings";
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { cn } from "@/shared/utils/utils";
 import {
   CheckRow,
   ChoiceGroup,
@@ -704,6 +704,10 @@ function NumberBox({
   );
 }
 
+/** Where a board rates: "US/CA", "EU", "JP". */
+const boardRegion = (board: AgeRatingBoard) =>
+  ageRatingStep(board, AGE_RATING_SCALES[board][0]).region;
+
 /**
  * "Up to" an age rating, on one board's scale. The board the reader's
  * language goes with comes first (ClassInd in Portuguese); any other can be
@@ -739,12 +743,12 @@ function AgeRatingField({
             onChange(null);
           }}
         >
+          {/* Compact, beside the filter's name in the drawer. */}
           <Select.Trigger
-            className={cn(
-              "inline-flex h-8 min-w-0 items-center gap-1.5 rounded-8 border border-field bg-raised px-2.5 text-11 font-semibold text-dim pointer-coarse:h-10",
-              "transition-colors duration-(--motion-quick) hover:border-field-hover hover:text-fg data-popup-open:border-brand data-popup-open:text-fg",
-              "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-            )}
+            className={selectTriggerClass({
+              className:
+                "h-8 min-h-0 gap-1.5 px-2.5 text-11 pointer-coarse:h-10",
+            })}
             aria-label={tri(
               lang,
               "Órgão de classificação",
@@ -753,37 +757,27 @@ function AgeRatingField({
             )}
             data-ui
           >
+            <Select.ValueIcon />
             <Select.Value />
-            <Select.Icon className="flex-none text-muted">
+            <Select.Icon>
               <ChevronDown size={12} aria-hidden />
             </Select.Icon>
           </Select.Trigger>
           <Select.Portal>
-            <Select.Content
-              className={menuPanelClass(
-                "max-h-[min(60dvh,360px)] overflow-y-auto",
-              )}
-              position="popper"
-              sideOffset={6}
-              collisionPadding={12}
-            >
+            <Select.Content>
               <Select.Viewport>
                 {AGE_RATING_BOARDS.map((one) => (
-                  <Select.Item
+                  <Select.Option
                     key={one}
                     value={one}
-                    className={menuItemClass({
-                      className: "text-12 data-selected:text-fg",
-                    })}
+                    label={BOARD_NAMES[one]}
+                    // The flag of where it rates, the first of "US/CA".
+                    icon={<FlagMark region={boardRegion(one).slice(0, 2)} />}
                   >
-                    <Select.ItemText>{BOARD_NAMES[one]}</Select.ItemText>
                     <span className="text-10 text-muted">
-                      {ageRatingStep(one, AGE_RATING_SCALES[one][0]).region}
+                      {boardRegion(one)}
                     </span>
-                    <Select.ItemIndicator className="ml-auto text-brand-bright">
-                      <Check size={13} aria-hidden />
-                    </Select.ItemIndicator>
-                  </Select.Item>
+                  </Select.Option>
                 ))}
               </Select.Viewport>
             </Select.Content>

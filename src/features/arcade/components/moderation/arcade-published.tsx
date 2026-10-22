@@ -3,12 +3,15 @@
 import {
   Ban,
   CalendarClock,
+  EyeOff,
   Flag,
+  Layers3,
   LoaderCircle,
   Power,
   RefreshCw,
   RotateCcw,
   Search,
+  type LucideIcon,
 } from "lucide-react";
 import {
   useCallback,
@@ -76,6 +79,14 @@ import {
   reportHoldText,
 } from "./report-hold";
 import { StaffActionDialog } from "./staff-action-dialog";
+
+/** The mark of each state in the filter. */
+const STATE_ICONS: Record<ArcadePublishedState, LucideIcon> = {
+  all: Layers3,
+  report_hidden: EyeOff,
+  reported: Flag,
+  suspended: Ban,
+};
 
 /** The list's state filter (0132), as its menu says each choice. */
 export function publishedStateLabel(state: ArcadePublishedState, lang: UiLang) {
@@ -304,10 +315,14 @@ export function ArcadePublished({
           <ConsoleSelect
             label={tri(lang, "Estado", "State", "Estado")}
             value={state}
-            options={ARCADE_PUBLISHED_STATES.map((one) => ({
-              value: one,
-              label: publishedStateLabel(one, lang),
-            }))}
+            options={ARCADE_PUBLISHED_STATES.map((one) => {
+              const Mark = STATE_ICONS[one];
+              return {
+                value: one,
+                label: publishedStateLabel(one, lang),
+                icon: <Mark size={14} aria-hidden />,
+              };
+            })}
             onChange={(value) => {
               const picked = ARCADE_PUBLISHED_STATES.find(
                 (one) => one === value,

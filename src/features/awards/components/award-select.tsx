@@ -1,7 +1,14 @@
 "use client";
 import * as Select from "@/components/ui/select";
 import { selectTriggerClass } from "@/components/ui/field";
-import { Check, ChevronDown } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+
+/** One of the form's fixed choices, with the mark it is shown by. */
+export type AwardSelectOption = {
+  value: string;
+  label: string;
+  icon: LucideIcon;
+};
 
 export function AwardSelect({
   label,
@@ -11,7 +18,7 @@ export function AwardSelect({
 }: {
   label: string;
   value: string;
-  options: { value: string; label: string }[];
+  options: AwardSelectOption[];
   onChange: (value: string) => void;
 }) {
   return (
@@ -20,38 +27,25 @@ export function AwardSelect({
           fields it sits between. */}
       <Select.Trigger
         className={selectTriggerClass({
-          className:
-            "editor-select-trigger awards-select-trigger min-h-10.5 w-full justify-between text-14",
+          className: "editor-select-trigger min-h-10.5 w-full text-14",
         })}
         aria-label={label}
         data-ui
       >
+        <Select.ValueIcon />
         <Select.Value />
-        <Select.Icon>
-          <ChevronDown size={14} />
-        </Select.Icon>
+        <Select.Icon />
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className="editor-select-menu awards-select-menu"
-          position="popper"
-          sideOffset={6}
-          collisionPadding={12}
-        >
+        <Select.Content>
           <Select.Viewport>
-            {options.map((o) => (
-              <Select.Item
-                className="editor-select-option awards-select-option"
-                value={o.value}
-                key={o.value}
-              >
-                <Select.ItemText className="awards-select-option-label">
-                  {o.label}
-                </Select.ItemText>
-                <Select.ItemIndicator className="awards-select-option-indicator">
-                  <Check size={13} />
-                </Select.ItemIndicator>
-              </Select.Item>
+            {options.map((option) => (
+              <Select.Option
+                key={option.value}
+                value={option.value}
+                label={option.label}
+                icon={<option.icon size={14} aria-hidden />}
+              />
             ))}
           </Select.Viewport>
         </Select.Content>

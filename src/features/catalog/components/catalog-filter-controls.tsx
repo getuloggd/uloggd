@@ -2,12 +2,12 @@
 
 import * as Dialog from "@/components/ui/dialog";
 import * as Select from "@/components/ui/select";
+import { selectTriggerClass } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { LoadError } from "@/components/ui/load-error";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { tabCountClass } from "@/components/ui/tabs";
-import { menuItemClass, menuPanelClass } from "@/components/ui/dropdown-menu";
 import {
   dialogActionClass,
   dialogBackdropClass,
@@ -15,12 +15,23 @@ import {
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
 import {
-  Check,
+  ArrowDownAZ,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
   ChevronDown,
+  Flame,
+  Heart,
+  Hourglass,
+  Library,
   LoaderCircle,
   Search,
   SlidersHorizontal,
+  Star,
+  TextSearch,
+  TrendingUp,
+  UsersRound,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import type { CatalogOption } from "@/integrations/igdb/igdb";
@@ -104,6 +115,27 @@ export function FiltersTrigger({
 
 export type SortOption = { value: string; label: string };
 
+/**
+ * The mark of each order, by what it orders by, so "Mais recentes" wears the
+ * same one on every tab (and as the library's and the gallery's do). An order
+ * this table does not know draws none, which `select-skin.test.mts` would
+ * not catch: a new order comes here with its mark.
+ */
+const SORT_ICONS: Record<string, LucideIcon> = {
+  popular: Flame,
+  trending: TrendingUp,
+  rating: Star,
+  votes: UsersRound,
+  newest: ArrowDownWideNarrow,
+  recent: ArrowDownWideNarrow,
+  oldest: ArrowUpNarrowWide,
+  hype: Hourglass,
+  name: ArrowDownAZ,
+  likes: Heart,
+  relevance: TextSearch,
+  catalog: Library,
+};
+
 /** The order of the results, on the right of the toolbar. */
 export function SortSelect({
   lang,
@@ -120,13 +152,14 @@ export function SortSelect({
 }) {
   return (
     <Select.Root value={value} onValueChange={onChange}>
+      {/* The toolbar's height and corners, beside "Filtros". */}
       <Select.Trigger
-        className={cn(
-          toolbarControlClass,
-          "min-w-0 justify-between border-field bg-raised text-dim hover:border-field-hover hover:text-fg data-popup-open:border-brand data-popup-open:text-fg sm:min-w-43",
-          "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-          className,
-        )}
+        className={selectTriggerClass({
+          className: cn(
+            "h-9.5 min-h-0 justify-between rounded-10 pointer-coarse:h-10 sm:min-w-43",
+            className,
+          ),
+        })}
         aria-label={tri(
           lang,
           "Ordenar resultados",
@@ -135,37 +168,26 @@ export function SortSelect({
         )}
         data-ui
       >
-        <span className="min-w-0 truncate">
-          <Select.Value />
-        </span>
-        <Select.Icon className="flex-none text-muted">
+        <Select.ValueIcon />
+        <Select.Value />
+        <Select.Icon>
           <ChevronDown size={13} aria-hidden />
         </Select.Icon>
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className={menuPanelClass(
-            "max-h-[min(60dvh,420px)] min-w-(--anchor-width) overflow-y-auto",
-          )}
-          position="popper"
-          sideOffset={6}
-          collisionPadding={12}
-        >
+        <Select.Content className="max-h-[min(60dvh,420px)]">
           <Select.Viewport>
-            {options.map((option) => (
-              <Select.Item
-                key={option.value}
-                value={option.value}
-                className={menuItemClass({
-                  className: "text-12 data-selected:text-fg",
-                })}
-              >
-                <Select.ItemText>{option.label}</Select.ItemText>
-                <Select.ItemIndicator className="ml-auto text-brand-bright">
-                  <Check size={13} aria-hidden />
-                </Select.ItemIndicator>
-              </Select.Item>
-            ))}
+            {options.map((option) => {
+              const Mark = SORT_ICONS[option.value];
+              return (
+                <Select.Option
+                  key={option.value}
+                  value={option.value}
+                  label={option.label}
+                  icon={Mark && <Mark size={14} aria-hidden />}
+                />
+              );
+            })}
           </Select.Viewport>
         </Select.Content>
       </Select.Portal>

@@ -1,6 +1,18 @@
 "use client";
 
-import { LoaderCircle, Plus, Trash2 } from "lucide-react";
+import {
+  Ban,
+  CircleOff,
+  Flag,
+  Globe,
+  LoaderCircle,
+  Network,
+  Plus,
+  ShieldAlert,
+  ShieldPlus,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { LoadError } from "@/components/ui/load-error";
@@ -1099,6 +1111,12 @@ function NetworkDenylist({
             options={ARCADE_NETWORK_LIST_KINDS.map((one) => ({
               value: one,
               label: networkKindLabel(one, lang),
+              icon:
+                one === "asn" ? (
+                  <Network size={14} aria-hidden />
+                ) : (
+                  <Globe size={14} aria-hidden />
+                ),
             }))}
             onChange={(next) => {
               const picked = ARCADE_NETWORK_LIST_KINDS.find(
@@ -1113,6 +1131,12 @@ function NetworkDenylist({
             options={ARCADE_NETWORK_LIST_ACTIONS.map((one) => ({
               value: one,
               label: networkActionLabel(one, lang),
+              icon:
+                one === "deny" ? (
+                  <Ban size={14} aria-hidden />
+                ) : (
+                  <Flag size={14} aria-hidden />
+                ),
             }))}
             onChange={(next) => {
               const picked = ARCADE_NETWORK_LIST_ACTIONS.find(
@@ -1531,6 +1555,13 @@ function AddressRules({ lang, settings, onChanged }: SettingsProps) {
   );
 }
 
+/** The mark of each hold mode: off, child safety alone, or both causes. */
+const HOLD_MODE_ICONS: Record<ArcadeReportHoldMode, LucideIcon> = {
+  off: CircleOff,
+  child_safety: ShieldAlert,
+  all: ShieldPlus,
+};
+
 function holdModeLabel(mode: ArcadeReportHoldMode, lang: UiLang) {
   switch (mode) {
     case "child_safety":
@@ -1601,10 +1632,14 @@ function ReportHolds({
           value={settings.report_hold_mode}
           disabled={Boolean(pending)}
           className="justify-self-start"
-          options={ARCADE_REPORT_HOLD_MODES.map((mode) => ({
-            value: mode,
-            label: holdModeLabel(mode, lang),
-          }))}
+          options={ARCADE_REPORT_HOLD_MODES.map((mode) => {
+            const Mark = HOLD_MODE_ICONS[mode];
+            return {
+              value: mode,
+              label: holdModeLabel(mode, lang),
+              icon: <Mark size={14} aria-hidden />,
+            };
+          })}
           onChange={(value) => {
             const mode = ARCADE_REPORT_HOLD_MODES.find((one) => one === value);
             if (mode && mode !== settings.report_hold_mode)

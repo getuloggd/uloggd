@@ -57,22 +57,6 @@
 
 /* Brand-only social marks and tactile sharing feedback. */
 
-.library-sort-option {
-  /* Icon, label, check. A grid rather than space-between now that each row
-     leads with a mark: flex would let the label drift as icons vary in width. */
-  display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) 14px;
-  align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  padding: 0 9px;
-  border-radius: 5px;
-  outline: 0;
-  color: var(--screen-dim);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
 /* Reviews on the search page. The results column is as wide as a grid of
    cards needs to be, and a paragraph that wide is hard to track back to the
    start of the next line, so the text stops before the column does. */

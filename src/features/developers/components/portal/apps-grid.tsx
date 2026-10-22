@@ -3,19 +3,23 @@
 import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
 import {
-  Check,
+  ArrowDownAZ,
+  CalendarPlus,
   ChevronDown,
+  History,
   Gamepad2,
   Grid2x2,
   LayoutGrid,
   Plus,
+  type LucideIcon,
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   PageHeader,
   primaryActionClass,
 } from "@/components/shared/page-sections";
-import * as DropdownMenu from "@/components/ui/dropdown-menu";
+import { selectTriggerClass } from "@/components/ui/field";
+import * as Select from "@/components/ui/select";
 import { LoadError } from "@/components/ui/load-error";
 import type { StatusPillTone } from "@/components/ui/status-pill";
 import type { ArcadeOwnerSummary } from "@/features/arcade/contracts";
@@ -29,9 +33,16 @@ import { cn } from "@/shared/utils/utils";
 import { AppIcon } from "./app-icon";
 import { usePortalData } from "./portal-data";
 import { NewAppDialog } from "./new-app-dialog";
-import { portalPrimary, portalSecondary } from "./portal-ui";
+import { portalPrimary } from "./portal-ui";
 
 type Sort = "updated" | "created" | "name";
+
+/** The mark of each order in the sort select. */
+const SORT_ICONS: Record<Sort, LucideIcon> = {
+  updated: History,
+  created: CalendarPlus,
+  name: ArrowDownAZ,
+};
 type Size = "small" | "large";
 const SIZE_KEY = "uloggd-portal-grid";
 const SORT_KEY = "uloggd-portal-sort";
@@ -278,49 +289,42 @@ export function AppsGridView({
               <span className="text-12 font-semibold whitespace-nowrap text-muted max-lg:sr-only">
                 {t("Ordenar por", "Sort by", "Ordenar por")}
               </span>
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger asChild>
-                  <button
-                    type="button"
-                    className={cn(portalSecondary, "min-h-9 min-w-0 px-3")}
-                    aria-label={`${t("Ordenar por", "Sort by", "Ordenar por")}: ${sorts.find((one) => one.id === sort)?.label}`}
-                    data-portal-sort={sort}
-                    data-ui
-                  >
-                    <span className="truncate">
-                      {sorts.find((one) => one.id === sort)?.label}
-                    </span>
+              {/* A select, the list every select draws: one of three fixed
+                  orders, each with its own mark. */}
+              <Select.Root
+                value={sort}
+                onValueChange={(next) => remember(SORT_KEY, String(next))}
+              >
+                <Select.Trigger
+                  aria-label={t("Ordenar por", "Sort by", "Ordenar por")}
+                  className={selectTriggerClass({ className: "min-w-0" })}
+                  data-portal-sort={sort}
+                  data-ui
+                >
+                  <Select.ValueIcon />
+                  <Select.Value />
+                  <Select.Icon>
                     <ChevronDown size={14} aria-hidden />
-                  </button>
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Portal>
-                  <DropdownMenu.Content
-                    className="p-1.5"
-                    align="end"
-                    sideOffset={6}
-                  >
-                    <DropdownMenu.Label>
-                      {t("Ordenar por", "Sort by", "Ordenar por")}
-                    </DropdownMenu.Label>
-                    {sorts.map((one) => (
-                      <DropdownMenu.Item
-                        key={one.id}
-                        className="grid grid-cols-[1fr_16px] gap-3"
-                        onSelect={() => remember(SORT_KEY, one.id)}
-                      >
-                        <span>{one.label}</span>
-                        {sort === one.id && (
-                          <Check
-                            size={15}
-                            className="text-brand-bright"
-                            aria-hidden
+                  </Select.Icon>
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Content align="end">
+                    <Select.Viewport>
+                      {sorts.map((one) => {
+                        const Mark = SORT_ICONS[one.id];
+                        return (
+                          <Select.Option
+                            key={one.id}
+                            value={one.id}
+                            label={one.label}
+                            icon={<Mark size={14} aria-hidden />}
                           />
-                        )}
-                      </DropdownMenu.Item>
-                    ))}
-                  </DropdownMenu.Content>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Root>
+                        );
+                      })}
+                    </Select.Viewport>
+                  </Select.Content>
+                </Select.Portal>
+              </Select.Root>
               <div
                 className="flex flex-none rounded-10 border border-line bg-raised p-0.5"
                 role="group"

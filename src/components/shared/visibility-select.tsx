@@ -1,6 +1,5 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
 import * as Select from "@/components/ui/select";
 import { VISIBILITY_MARKS } from "@/components/shared/card-caption";
 import { selectTriggerClass } from "@/components/ui/field";
@@ -59,35 +58,22 @@ export function VisibilitySelect({
         aria-label={label}
         data-ui
       >
+        <Select.ValueIcon />
         <Select.Value />
-        <Select.Icon>
-          <ChevronDown size={14} />
-        </Select.Icon>
+        <Select.Icon />
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className="editor-select-menu"
-          position="popper"
-          sideOffset={6}
-          collisionPadding={12}
-        >
+        <Select.Content>
           <Select.Viewport>
             {VISIBILITIES.map((option) => {
               const Mark = VISIBILITY_MARKS[option];
               return (
-                <Select.Item
-                  className="editor-select-option"
+                <Select.Option
                   key={option}
                   value={option}
-                >
-                  <Mark size={14} />
-                  <Select.ItemText className="visibility-select-option-label">
-                    {visibilityLabel(option, lang)}
-                  </Select.ItemText>
-                  <Select.ItemIndicator>
-                    <Check size={13} />
-                  </Select.ItemIndicator>
-                </Select.Item>
+                  label={visibilityLabel(option, lang)}
+                  icon={<Mark size={14} aria-hidden />}
+                />
               );
             })}
           </Select.Viewport>

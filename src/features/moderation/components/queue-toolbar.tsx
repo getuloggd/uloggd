@@ -1,6 +1,14 @@
 "use client";
 
-import { ListFilter, Search, X } from "lucide-react";
+import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  ChevronsUp,
+  Layers3,
+  ListFilter,
+  Search,
+  X,
+} from "lucide-react";
 import { useId, useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import {
@@ -35,6 +43,7 @@ import {
   consoleFieldClass,
   consoleIconButtonClass,
 } from "./console-classes";
+import { CaseKindIcon } from "./case-row";
 import { ConsoleSelect } from "./console-select";
 
 /** A tab of the queue: a state of the cases, or "Meus", the reader's own. */
@@ -139,7 +148,7 @@ export function QueueToolbar({
       value={state.reason ?? ANY}
       className={className}
       options={[
-        { value: ANY, label: t.all },
+        { value: ANY, label: t.all, icon: <Layers3 size={14} aria-hidden /> },
         ...MODERATION_REPORT_REASONS.map((reason) => {
           const Icon = reportReasonIcon(reason);
           return {
@@ -163,10 +172,11 @@ export function QueueToolbar({
       value={state.kind ?? ANY}
       className={className}
       options={[
-        { value: ANY, label: t.all },
+        { value: ANY, label: t.all, icon: <Layers3 size={14} aria-hidden /> },
         ...MODERATION_CONTENT_TYPES.map((kind) => ({
           value: kind,
           label: reportContentLabel(kind, lang),
+          icon: <CaseKindIcon kind={kind} size={14} />,
         })),
       ]}
       onChange={(value) =>
@@ -186,12 +196,18 @@ export function QueueToolbar({
         {
           value: "priority",
           label: tri(lang, "Prioridade", "Priority", "Prioridad"),
+          icon: <ChevronsUp size={14} aria-hidden />,
         },
         {
           value: "oldest",
           label: tri(lang, "Mais antigos", "Oldest", "Más antiguos"),
+          icon: <ArrowUpNarrowWide size={14} aria-hidden />,
         },
-        { value: "newest", label: t.newest },
+        {
+          value: "newest",
+          label: t.newest,
+          icon: <ArrowDownWideNarrow size={14} aria-hidden />,
+        },
       ]}
       onChange={(value) => onNavigate({ sort: value as QueueSort, page: 1 })}
     />

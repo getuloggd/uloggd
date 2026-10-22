@@ -8,18 +8,24 @@ import * as Select from "@/components/ui/select";
 import { selectTriggerClass } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+  CalendarClock,
   Check,
-  ChevronDown,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
   Flag,
+  Gamepad2,
   Gauge,
   LoaderCircle,
   MapPin,
   Monitor,
+  Pause,
   Pencil,
   Play,
   Repeat,
   Star,
   Trophy,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -65,6 +71,15 @@ function statusLabel(status: Status, lang: UiLang) {
   return journeyStatusLabel(status, lang);
 }
 
+/** The mark of each state of a run, in its select. */
+const STATUS_ICONS: Record<Status, LucideIcon> = {
+  PLANNED: CalendarClock,
+  PLAYING: Gamepad2,
+  ON_HOLD: Pause,
+  COMPLETED: CircleCheck,
+  DROPPED: CircleX,
+};
+
 /**
  * One fact about the run, a chip on the raised step under the byline: a
  * chip rather than a definition list, because most runs carry one or two of
@@ -92,7 +107,11 @@ function fieldsOf(overview: JourneyOverview | null): JourneyDetailsFields {
   };
 }
 
-/** The one select shape this file needs, so it is written once. */
+/**
+ * The one select shape this file needs, so it is written once. The run's
+ * states give each option its icon, shown in the trigger for the chosen one;
+ * the copies and the platforms carry none.
+ */
 function Picker({
   value,
   onChange,
@@ -102,7 +121,7 @@ function Picker({
   value: string;
   onChange: (next: string) => void;
   placeholder: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; icon?: LucideIcon }[];
 }) {
   const chosen = options.find((option) => option.value === value);
   return (
@@ -113,29 +132,20 @@ function Picker({
         })}
         data-ui
       >
+        <Select.ValueIcon />
         <Select.Value>{chosen?.label ?? placeholder}</Select.Value>
-        <Select.Icon>
-          <ChevronDown size={15} />
-        </Select.Icon>
+        <Select.Icon />
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className="editor-select-menu"
-          position="popper"
-          sideOffset={6}
-        >
+        <Select.Content>
           <Select.Viewport>
             {options.map((option) => (
-              <Select.Item
-                className="editor-select-option"
+              <Select.Option
                 key={option.value}
                 value={option.value}
-              >
-                <Select.ItemText>{option.label}</Select.ItemText>
-                <Select.ItemIndicator>
-                  <Check size={14} />
-                </Select.ItemIndicator>
-              </Select.Item>
+                label={option.label}
+                icon={option.icon && <option.icon size={14} aria-hidden />}
+              />
             ))}
           </Select.Viewport>
         </Select.Content>
@@ -502,10 +512,12 @@ export function JourneyDetails({
                             "Unset",
                             "Sin definir",
                           ),
+                          icon: CircleDashed,
                         },
                         ...STATUSES.map((one) => ({
                           value: one,
                           label: statusLabel(one, lang),
+                          icon: STATUS_ICONS[one],
                         })),
                       ]}
                     />

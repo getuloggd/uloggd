@@ -8,27 +8,6 @@
   min-width: 0;
   color: var(--screen-white);
 }
-.awards-select-menu {
-  max-width: min(var(--anchor-width), calc(100vw - 24px));
-  max-height: var(--available-height);
-  overflow-y: auto;
-}
-.awards-select-option {
-  grid-template-columns: minmax(0, 1fr) 18px;
-  min-height: 42px;
-  font-size: 0.875rem;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.awards-select-option-label {
-  grid-column: 1;
-  min-width: 0;
-}
-.awards-select-option-indicator {
-  grid-column: 2;
-  display: grid;
-  place-items: center;
-}
 .awards-button,
 .awards-icon-button {
   display: inline-flex;
@@ -410,11 +389,6 @@
     color-mix(in srgb, var(--danger-text) 28%, var(--shell-line));
   border-radius: 8px;
   background: color-mix(in srgb, var(--danger-text) 7%, var(--console-panel));
-}
-@media (max-width: 600px) {
-  .awards-select-menu {
-    max-width: calc(100vw - 24px);
-  }
 }
 
 /* An edition's facts, each after its mark. Its categories and its covers

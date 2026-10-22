@@ -1,4 +1,5 @@
 "use client";
+import { CalendarDays, Library, List, Medal, Telescope } from "lucide-react";
 import { AwardSelect } from "./award-select";
 import { AwardSourcePicker } from "./award-source-picker";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
@@ -61,9 +62,10 @@ export function AwardSettings({
           <AwardSelect
             label={tri(lang, "Objetivo", "Purpose", "Objetivo")}
             value={doc.mode}
-            options={["PERSONAL", "PREDICTIONS"].map((mode) => ({
+            options={(["PERSONAL", "PREDICTIONS"] as const).map((mode) => ({
               value: mode,
-              label: awardModeLabel(mode as AwardDocument["mode"], lang),
+              label: awardModeLabel(mode, lang),
+              icon: mode === "PREDICTIONS" ? Telescope : Medal,
             }))}
             onChange={(mode) =>
               onChange({ ...doc, mode: mode as AwardDocument["mode"] })
@@ -86,6 +88,7 @@ export function AwardSettings({
           options={[
             {
               value: "CATALOG",
+              icon: Library,
               label: tri(
                 lang,
                 "Todo o catálogo",
@@ -95,6 +98,7 @@ export function AwardSettings({
             },
             {
               value: "LIST",
+              icon: List,
               label: tri(
                 lang,
                 "Somente uma lista",
@@ -104,6 +108,7 @@ export function AwardSettings({
             },
             {
               value: "PLAYED_YEAR",
+              icon: CalendarDays,
               label: tri(
                 lang,
                 "Jogos que registrei no ano",

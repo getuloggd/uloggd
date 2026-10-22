@@ -8,7 +8,6 @@ import {
   ImageOff,
   ImagePlus,
   Images,
-  Layers3,
   LoaderCircle,
   Trash2,
   VideoOff,
@@ -886,15 +885,16 @@ export function ShotsGallery({
         lang={lang}
         state={{ game: gameFilter || "all", spoilers, order: sort, query }}
         games={[
-          { value: "all", label: t.all, icon: <Layers3 size={14} /> },
+          { value: "all", label: t.all },
           // Every game in the gallery, by name, with how many of its items
           // the reader can see as the menu's count badge; a game the
           // catalogue no longer knows is named from its slug rather than
-          // shown as one.
+          // shown as one. Games are data: no mark per row (the same picture
+          // icon on every game said nothing), the filter's own in the
+          // trigger.
           ...(gallery.payload?.games ?? []).map((game) => ({
             value: game.game_slug,
             ...shotGameOption(game, lang),
-            icon: <Images size={14} />,
           })),
         ]}
       />

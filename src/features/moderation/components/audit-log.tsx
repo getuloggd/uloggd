@@ -14,6 +14,7 @@ import {
   Flag,
   Gamepad2,
   KeyRound,
+  Layers3,
   MessageSquareOff,
   RotateCcw,
   Search,
@@ -183,12 +184,23 @@ export function AuditLog({
           <ConsoleSelect
             label={tri(lang, "Ação", "Action", "Acción")}
             value={filters.action ?? ALL}
+            // Each action with the mark and colour its lines below carry.
             options={[
-              { value: ALL, label: t.allFeminine },
-              ...AUDIT_ACTIONS.map((action) => ({
-                value: action,
-                label: moderationActionLabel(action, lang),
-              })),
+              {
+                value: ALL,
+                label: t.allFeminine,
+                icon: <Layers3 size={14} aria-hidden />,
+              },
+              ...AUDIT_ACTIONS.map((action) => {
+                const mark = ACTION_MARK[action];
+                return {
+                  value: action,
+                  label: moderationActionLabel(action, lang),
+                  icon: mark && (
+                    <mark.icon size={14} aria-hidden className={mark.tone} />
+                  ),
+                };
+              }),
             ]}
             onChange={(value) =>
               onFilter({

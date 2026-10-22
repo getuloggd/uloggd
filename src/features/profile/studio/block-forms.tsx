@@ -1,6 +1,21 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
+import {
+  ArrowUpRight,
+  CircleCheck,
+  Clock3,
+  Filter,
+  Gamepad2,
+  Gift,
+  Heart,
+  History,
+  Layers3,
+  LayoutGrid,
+  ListOrdered,
+  Pin,
+  Star,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import type { ComponentType } from "react";
 import { MarkdownEditor } from "@/components/shared/markdown/lazy-markdown-editor";
@@ -157,6 +172,18 @@ const METRIC_NAMES: Record<(typeof METRICS)[number], Tri> = {
   followers: ["Seguidores", "Followers", "Seguidores"],
   following: ["Seguindo", "Following", "Siguiendo"],
   ...shelfNames(),
+};
+
+/** The mark of each source, as the library's actions and filters draw it. */
+const SOURCE_ICONS: Record<(typeof GAME_SOURCES)[number], LucideIcon> = {
+  recent: History,
+  rated: Star,
+  playing: Gamepad2,
+  completed: CircleCheck,
+  backlog: Clock3,
+  wishlist: Gift,
+  liked: Heart,
+  selected: Pin,
 };
 
 const SOURCE_NAMES: Record<(typeof GAME_SOURCES)[number], Tri> = {
@@ -340,6 +367,7 @@ function GamesForm(props: FormProps<"games">) {
         options={GAME_SOURCES.map((value) => ({
           value,
           label: pick(lang, SOURCE_NAMES[value]),
+          icon: SOURCE_ICONS[value],
         }))}
         onChange={(source) =>
           update(
@@ -451,18 +479,22 @@ function ListsForm(props: FormProps<"lists">) {
         options={[
           {
             value: "ALL",
+            icon: Filter,
             label: tri(lang, "Todos os tipos", "Every kind", "Todos los tipos"),
           },
           {
             value: "COLLECTION",
+            icon: Layers3,
             label: tri(lang, "Coleções", "Collections", "Colecciones"),
           },
           {
             value: "RANKED",
+            icon: ListOrdered,
             label: tri(lang, "Rankings", "Rankings", "Rankings"),
           },
           {
             value: "TIERLIST",
+            icon: LayoutGrid,
             label: tri(lang, "Tier lists", "Tier lists", "Tier lists"),
           },
         ]}

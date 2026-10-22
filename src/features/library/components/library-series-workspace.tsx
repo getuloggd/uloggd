@@ -3,8 +3,9 @@
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Search, ChevronDown, Check } from "lucide-react";
+import { ArrowDownAZ, ChartNoAxesColumnIncreasing, Search } from "lucide-react";
 import * as Select from "@/components/ui/select";
+import { selectTriggerClass } from "@/components/ui/field";
 import { api, ApiError, isReadAccessFailure } from "@/shared/api/api-client";
 import { useIgnoredGames } from "@/features/series/hooks/use-ignored-games";
 import { Pagination } from "@/components/shared/pagination";
@@ -19,6 +20,12 @@ import {
 import { LibrarySeriesRowSkeleton } from "./library-series-row-skeleton";
 import { LibrarySeriesRow } from "./library-series-row";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+
+/** The mark of each order, in the select and its trigger. */
+const SORT_ICONS = {
+  progress: ChartNoAxesColumnIncreasing,
+  name: ArrowDownAZ,
+} as const;
 
 export function LibrarySeriesWorkspace({ lang }: { lang: UiLang }) {
   const params = useSearchParams();
@@ -268,6 +275,7 @@ export function LibrarySeriesWorkspace({ lang }: { lang: UiLang }) {
           />
           <SearchSubmit lang={lang} />
         </form>
+        {/* The search's height beside it, a row of its own on a phone. */}
         <Select.Root
           value={sort}
           onValueChange={(value) =>
@@ -275,34 +283,31 @@ export function LibrarySeriesWorkspace({ lang }: { lang: UiLang }) {
           }
         >
           <Select.Trigger
-            className="library-sort-trigger"
+            className={selectTriggerClass({
+              size: "lg",
+              className: "min-w-48.5 max-sm:w-full max-sm:min-w-0",
+            })}
             aria-label={sortLabel}
+            data-ui
           >
+            <Select.ValueIcon />
             <Select.Value />
-            <Select.Icon>
-              <ChevronDown size={14} />
-            </Select.Icon>
+            <Select.Icon />
           </Select.Trigger>
           <Select.Portal>
-            <Select.Content
-              className="library-sort-menu"
-              position="popper"
-              sideOffset={6}
-              collisionPadding={12}
-            >
+            <Select.Content>
               <Select.Viewport>
-                {(["progress", "name"] as const).map((value) => (
-                  <Select.Item
-                    key={value}
-                    value={value}
-                    className="library-sort-option"
-                  >
-                    <Select.ItemText>{sortNames[value]}</Select.ItemText>
-                    <Select.ItemIndicator>
-                      <Check size={13} />
-                    </Select.ItemIndicator>
-                  </Select.Item>
-                ))}
+                {(["progress", "name"] as const).map((value) => {
+                  const Mark = SORT_ICONS[value];
+                  return (
+                    <Select.Option
+                      key={value}
+                      value={value}
+                      label={sortNames[value]}
+                      icon={<Mark size={14} aria-hidden />}
+                    />
+                  );
+                })}
               </Select.Viewport>
             </Select.Content>
           </Select.Portal>

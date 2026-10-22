@@ -63,15 +63,16 @@ export const fieldLabelClass =
  * of them reads on a phone without a label above each. Each size states its
  * weight for the same reason as the field: a trigger is a button, which
  * takes its label's weight otherwise. The form's size reads as the field
- * beside it.
+ * beside it. The chosen option's icon (`Select.ValueIcon`) is muted, as the
+ * chevron is, so the words carry the choice.
  */
 const selectTriggerVariants = cva(
   [
-    "inline-flex min-w-0 cursor-pointer items-center gap-2 border border-field bg-(--field-fill) text-fg [&>svg]:flex-none",
+    "inline-flex min-w-0 cursor-pointer items-center gap-2 border border-field bg-(--field-fill) text-fg [&>svg]:flex-none [&>svg]:text-muted",
     "transition-[background-color,border-color,color] duration-(--motion-quick)",
     "hover:border-field-hover hover:bg-hover data-popup-open:border-brand-bright",
     "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-    "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60",
+    "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger",
   ],
   {
     variants: {

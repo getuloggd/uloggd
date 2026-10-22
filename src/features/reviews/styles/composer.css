@@ -284,32 +284,6 @@ never the tracking violet. */
   background: var(--quiet-hover);
   color: var(--screen-white);
 }
-.review-mode-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  /* A select like the others: the gold stays in its chevron and the box
-     around it. The gold edge it had was 1.4:1, too faint to find. */
-  border: 1px solid var(--field-border);
-  border-radius: 8px;
-  background: var(--field-fill);
-  color: var(--screen-white);
-  font-size: 0.6875rem;
-}
-.review-mode-trigger[data-popup-open] svg {
-  transform: rotate(180deg);
-}
-.review-mode-trigger svg {
-  color: var(--achievement-gold);
-  transition: transform var(--motion-quick) var(--ease-out);
-}
-.review-mode-menu {
-  min-width: var(--anchor-width);
-}
 .review-range-control {
   display: grid;
   grid-template-columns: 70px minmax(0, 1fr);
@@ -466,10 +440,6 @@ never the tracking violet. */
   font-size: 0.625rem;
   font-variant-numeric: tabular-nums;
 }
-.review-platform-menu {
-  min-width: var(--anchor-width);
-  max-height: min(280px, var(--available-height));
-}
 .review-aspects-empty {
   display: grid;
   justify-items: center;
@@ -617,43 +587,6 @@ never the tracking violet. */
 .review-studio-dialog .social-form-error,
 .review-studio-dialog .social-form-success {
   margin: 0 20px 12px;
-}
-.editor-select-menu {
-  min-width: var(--anchor-width);
-  padding: 5px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: var(--console-raised);
-  box-shadow: 0 16px 42px var(--shadow-raised);
-  transform-origin: var(--transform-origin);
-  animation: quick-menu-in var(--motion-quick) var(--ease-out);
-}
-.editor-select-menu[data-closed] {
-  animation: menu-out var(--motion-instant) var(--ease-in);
-}
-.editor-select-option {
-  display: grid;
-  grid-template-columns: 18px minmax(min-content, 1fr) 18px;
-  align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 0 8px;
-  border-radius: 5px;
-  outline: 0;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  cursor: pointer;
-  /* Options stay on one line; the menu grows to the widest label instead of
-     wrapping it, so an option without a leading icon can't collapse into the
-     icon column. */
-  white-space: nowrap;
-}
-.editor-select-option[data-highlighted] {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.editor-select-option[data-checked] {
-  color: var(--tonal-brand-text);
 }
 @media (max-width: 620px) {
   .activity-entry[data-kind="review"] {

@@ -107,18 +107,21 @@ test("a filter's count is a badge in the menu, and the trigger shows the name al
       onChange: () => {},
     }),
   );
-  assert.match(markup, /<span>Final Fantasy VII<\/span>/);
+  assert.match(markup, /<span class="[^"]*">Final Fantasy VII<\/span>/);
   assert.doesNotMatch(markup, /1\.204|Final Fantasy VII \(/);
   const source = await read("src/components/shared/filter-select.tsx");
   // The count after the option's text, outside it (the trigger's value is
-  // the text), drawn by the count badge every tab uses.
+  // the text, the option's `label`), drawn by the count badge every tab
+  // uses.
   assert.match(
     source,
-    /<\/Select\.ItemText>\s*\{option\.count != null && \(\s*<span\s+className=\{tabCountClass\(\{\s*count: option\.count,\s*className: "ml-auto",\s*\}\)\}\s*>\s*\{option\.count\}/,
+    /<Select\.Option\b[^>]*label=\{option\.label\}[^>]*>\s*\{option\.count != null && \(\s*<span\s+className=\{tabCountClass\(\{\s*count: option\.count,\s*className: "ml-auto",\s*\}\)\}\s*>\s*\{option\.count\}/,
   );
-  // The tick keeps its place beside a count, so the counts stand in a column.
-  assert.match(source, /keepMounted=\{option\.count != null\}/);
-  assert.match(source, /"invisible data-selected:visible"/);
+  // The tick keeps its place beside what follows the name, so the counts
+  // stand in a column: the shared option does it for every select.
+  const option = await read("src/components/ui/select.tsx");
+  assert.match(option, /keepMounted=\{trailing\}/);
+  assert.match(option, /"ml-0 invisible data-selected:visible"/);
 });
 
 test("the comments select reads as the visibility select beside it", async () => {
@@ -154,10 +157,10 @@ test("the comments select reads as the visibility select beside it", async () =>
     for (const one of shared)
       assert.ok(trigger.includes(one), `${one} is missing`);
     assert.match(markup, /\bdata-ui="true"/);
-    // The choice is the trigger's first child, at the start, then the chevron.
+    // The choice's mark and the choice at the start, then the chevron.
     assert.match(
       markup,
-      /<button[^>]*><span>[^<]+<\/span><span aria-hidden="true"/,
+      /<button[^>]*><svg[^>]*>[\s\S]*?<\/svg><span class="[^"]*">[^<]+<\/span><span aria-hidden="true"/,
     );
   }
   assert.doesNotMatch(comments, /create-list-select/);

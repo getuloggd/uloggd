@@ -16,17 +16,21 @@ import * as Select from "@/components/ui/select";
 import { selectTriggerClass } from "@/components/ui/field";
 import {
   BookOpen,
-  Check,
-  ChevronDown,
   CircleGauge,
   Gamepad2,
+  Hash,
   Heart,
   LoaderCircle,
   Map,
   Plus,
   RotateCcw,
+  Signal,
+  Star,
+  Target,
+  ThumbsUp,
   Trophy,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StarRating } from "@/features/library/components/star-rating";
@@ -695,12 +699,16 @@ function ratingLabel(rating: number, lang: UiLang) {
   );
 }
 
+// Each way to rate has its own mark, in the list and in the trigger: they
+// all wore the same gauge, which said nothing about any of them.
 const ratingModes: Array<{
   value: ReviewRatingMode;
+  icon: LucideIcon;
   label: (lang: UiLang) => string;
 }> = [
   {
     value: "stars_5",
+    icon: Star,
     label: (lang) =>
       tri(
         lang,
@@ -711,16 +719,19 @@ const ratingModes: Array<{
   },
   {
     value: "level_5",
+    icon: Signal,
     label: (lang) =>
       tri(lang, "Níveis · 1 a 5", "Levels · 1 to 5", "Niveles · 1 a 5"),
   },
   {
     value: "score_10",
+    icon: Hash,
     label: (lang) =>
       tri(lang, "Pontos · 0 a 10", "Score · 0 to 10", "Puntos · 0 a 10"),
   },
   {
     value: "score_100",
+    icon: Target,
     label: (lang) =>
       tri(
         lang,
@@ -731,6 +742,7 @@ const ratingModes: Array<{
   },
   {
     value: "recommend",
+    icon: ThumbsUp,
     label: (lang) =>
       tri(
         lang,
@@ -756,39 +768,29 @@ function RatingModeSelect({
       onValueChange={(next) => onChange(next as ReviewRatingMode)}
     >
       <Select.Trigger
-        className="review-mode-trigger"
+        className={selectTriggerClass({ className: "w-full" })}
         aria-label={tri(
           lang,
           "Forma de avaliar",
           "Rating method",
           "Forma de valorar",
         )}
+        data-ui
       >
+        <Select.ValueIcon />
         <Select.Value />
-        <Select.Icon>
-          <ChevronDown size={14} />
-        </Select.Icon>
+        <Select.Icon />
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className="editor-select-menu review-mode-menu"
-          position="popper"
-          sideOffset={6}
-          collisionPadding={12}
-        >
+        <Select.Content>
           <Select.Viewport>
             {ratingModes.map((mode) => (
-              <Select.Item
-                className="editor-select-option"
-                value={mode.value}
+              <Select.Option
                 key={mode.value}
-              >
-                <CircleGauge size={14} />
-                <Select.ItemText>{mode.label(lang)}</Select.ItemText>
-                <Select.ItemIndicator>
-                  <Check size={13} />
-                </Select.ItemIndicator>
-              </Select.Item>
+                value={mode.value}
+                label={mode.label(lang)}
+                icon={<mode.icon size={14} aria-hidden />}
+              />
             ))}
           </Select.Viewport>
         </Select.Content>
@@ -797,6 +799,7 @@ function RatingModeSelect({
   );
 }
 
+/** The platforms come from the game: no mark per row, the field's own in the trigger. */
 function PlatformSelect({
   value,
   onChange,
@@ -813,11 +816,11 @@ function PlatformSelect({
     <Select.Root value={value || undefined} onValueChange={onChange}>
       <Select.Trigger
         className={selectTriggerClass({
-          className:
-            "editor-select-trigger review-platform-trigger w-full justify-between",
+          className: "editor-select-trigger w-full justify-between",
         })}
         data-ui
       >
+        <Gamepad2 size={14} aria-hidden />
         <Select.Value
           placeholder={tri(
             lang,
@@ -826,30 +829,13 @@ function PlatformSelect({
             "Selecciona una plataforma",
           )}
         />
-        <Select.Icon>
-          <ChevronDown size={14} />
-        </Select.Icon>
+        <Select.Icon />
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className="editor-select-menu review-platform-menu"
-          position="popper"
-          sideOffset={6}
-          collisionPadding={12}
-        >
+        <Select.Content className="max-h-[min(60dvh,280px)]">
           <Select.Viewport>
             {options.map((option) => (
-              <Select.Item
-                className="editor-select-option"
-                value={option}
-                key={option}
-              >
-                <Gamepad2 size={14} />
-                <Select.ItemText>{option}</Select.ItemText>
-                <Select.ItemIndicator>
-                  <Check size={13} />
-                </Select.ItemIndicator>
-              </Select.Item>
+              <Select.Option key={option} value={option} label={option} />
             ))}
           </Select.Viewport>
         </Select.Content>
@@ -858,6 +844,7 @@ function PlatformSelect({
   );
 }
 
+/** The journeys are the reader's own: no mark per row, the field's in the trigger. */
 function JourneySelect({
   value,
   onChange,
@@ -876,45 +863,27 @@ function JourneySelect({
     >
       <Select.Trigger
         className={selectTriggerClass({
-          className:
-            "editor-select-trigger review-journey-trigger w-full justify-between",
+          className: "editor-select-trigger w-full justify-between",
         })}
         data-ui
       >
+        <Map size={14} aria-hidden />
         <Select.Value />
-        <Select.Icon>
-          <ChevronDown size={14} />
-        </Select.Icon>
+        <Select.Icon />
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content
-          className="editor-select-menu review-journey-menu"
-          position="popper"
-          sideOffset={6}
-          collisionPadding={12}
-        >
+        <Select.Content>
           <Select.Viewport>
-            <Select.Item className="editor-select-option" value="none">
-              <X size={14} />
-              <Select.ItemText>
-                {tri(lang, "Nenhuma", "None", "Ninguna")}
-              </Select.ItemText>
-              <Select.ItemIndicator>
-                <Check size={13} />
-              </Select.ItemIndicator>
-            </Select.Item>
+            <Select.Option
+              value="none"
+              label={tri(lang, "Nenhuma", "None", "Ninguna")}
+            />
             {options.map((option) => (
-              <Select.Item
-                className="editor-select-option"
-                value={option.id}
+              <Select.Option
                 key={option.id}
-              >
-                <Map size={14} />
-                <Select.ItemText>{option.title}</Select.ItemText>
-                <Select.ItemIndicator>
-                  <Check size={13} />
-                </Select.ItemIndicator>
-              </Select.Item>
+                value={option.id}
+                label={option.title}
+              />
             ))}
           </Select.Viewport>
         </Select.Content>

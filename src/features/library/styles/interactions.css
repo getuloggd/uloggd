@@ -1,73 +1,4 @@
-/* Library native-feeling controls and mutation motion. */
-.library-sort-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 194px;
-  min-height: 34px;
-  padding: 0 4px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--screen-dim);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.library-sort-trigger[data-popup-open] {
-  color: var(--screen-white);
-}
-
-.library-sort-trigger svg {
-  transition: transform var(--motion-quick) var(--ease-out);
-}
-
-.library-sort-trigger[data-popup-open] svg {
-  transform: rotate(180deg);
-}
-
-.library-sort-menu {
-  min-width: var(--anchor-width);
-  padding: 5px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: var(--console-raised);
-  box-shadow: 0 16px 38px var(--shadow-raised);
-  transform-origin: var(--transform-origin);
-}
-
-.library-sort-menu[data-open] {
-  animation: quick-menu-in var(--motion-quick) var(--ease-out);
-}
-
-.library-sort-menu[data-closed] {
-  animation: menu-out var(--motion-instant) var(--ease-in);
-}
-
-.library-sort-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 36px;
-  padding: 0 9px;
-  border-radius: 5px;
-  outline: 0;
-  color: var(--screen-dim);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.library-sort-option[data-highlighted] {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-
-.library-sort-option[data-checked] {
-  color: var(--tonal-brand-text);
-}
-
+/* Library mutation motion. */
 .quick-game-card[data-removing] {
   opacity: 0;
   transform: scale(0.96) translateY(6px);
@@ -80,17 +11,6 @@
 ::view-transition-group(*) {
   animation-duration: var(--motion-normal);
   animation-timing-function: var(--ease-out);
-}
-
-@media (max-width: 620px) {
-  .library-sort-trigger {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .library-sort-menu {
-    max-width: calc(100vw - 24px);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

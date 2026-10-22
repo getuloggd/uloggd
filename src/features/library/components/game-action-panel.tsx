@@ -225,7 +225,9 @@ export function GameActionPanel({
               >
                 <StatusDot status={status} />
                 {labels[status]}
-                {state?.status === status && <Check size={13} />}
+                {state?.status === status && (
+                  <Check size={14} aria-hidden className="text-brand-bright" />
+                )}
               </DropdownMenu.Item>
             ))}
             {menuStatus && (
