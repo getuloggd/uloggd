@@ -1,3 +1,4 @@
+import { primaryGameCompany } from "@/features/games/game-company";
 import type { Game } from "@/integrations/igdb/igdb";
 
 export type PublicGame = {
@@ -24,6 +25,13 @@ export type PublicGame = {
   platforms: string[];
   developers: string[];
   publishers: string[];
+  /**
+   * The company a card credits under the game's name, with the slug of its
+   * page (`/company/{slug}`): the first developer, else the first publisher.
+   * Null when the catalogue names nobody, or has no slug for the one it
+   * credits. Added on 2026-10-22; an older replica answers without it.
+   */
+  primary_company: { name: string; slug: string } | null;
 };
 
 export function publicGame(
@@ -45,7 +53,25 @@ export function publicGame(
     platforms: game.platforms,
     developers: game.developers,
     publishers: game.publishers,
+    primary_company: primaryCompany(game),
   };
+}
+
+/**
+ * The credit `primaryGameCompany` names, paired with that same company's
+ * slug. `Game.primaryCompany` is close but not the same rule: it skips a
+ * developer without a slug and falls back to any credited company, so it can
+ * name a studio the card does not print. Pairing by name means the answer
+ * never credits one company and links to another; when the credited one has
+ * no slug, there is no link to give, and the field is null.
+ */
+function primaryCompany(game: Game): PublicGame["primary_company"] {
+  const name = primaryGameCompany(game);
+  if (!name) return null;
+  const slug = game.companies.find(
+    (company) => company.name === name && company.slug,
+  )?.slug;
+  return slug ? { name, slug } : null;
 }
 
 export type Page = {

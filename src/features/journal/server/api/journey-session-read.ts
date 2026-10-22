@@ -130,6 +130,11 @@ export async function readSessionMoments(
       ...(item.kind === "clip" && typeof item.duration_ms === "number"
         ? { duration_ms: item.duration_ms }
         : {}),
+      // Already absolute (`withScreenshotKind` resolves the stored key), so
+      // a card can play the clip as a preview without asking for it again.
+      ...(item.kind === "clip" && typeof item.video_url === "string"
+        ? { video_url: item.video_url }
+        : {}),
     });
   }
   return { moments, counts };

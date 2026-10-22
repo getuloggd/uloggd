@@ -27,7 +27,12 @@ export type JourneyReaction = {
 
 /**
  * A shot or a clip a session claims through a SHOT event: its small picture
- * (the clip's poster for a clip), its marks, and a clip's length.
+ * (the clip's poster for a clip), its marks, and a clip's length and video.
+ *
+ * `video_url` is absolute, as `image_url` and `thumbnail_url` are in the
+ * answer, and only on a clip; the card plays it muted as a preview on hover
+ * (2026-10-22). Optional because a replica on the build before it answers a
+ * clip without one, and the card then shows the poster alone.
  */
 export type JourneyMoment = {
   public_id: string;
@@ -37,6 +42,7 @@ export type JourneyMoment = {
   sensitive: boolean;
   kind?: ScreenshotKind;
   duration_ms?: number;
+  video_url?: string;
 };
 
 /**
