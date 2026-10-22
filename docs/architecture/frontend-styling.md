@@ -260,11 +260,19 @@ call too:
 An icon button is square at the same heights, and grows under a finger (`sm`
 to 40px, `md` to 44px). Tones: `primary` (the accent fill, for the one
 action a view exists for), `neutral` (raised, the control edge, hovering to
-`border-line-strong` and the hover fill; one neutral hover everywhere, where
-Settings used to hover to the accent), `quiet` (no edge or fill until
-hovered: the partner of a pair, what only adjusts the view) and `danger` (a
-tinted fill, `bg-danger/10` hovering to `/20`, its ring in the danger
-colour). The moderation console keeps two tones of its own over these
+`border-dim`, the comment button's edge, and the hover fill; one neutral
+hover everywhere, where Settings used to hover to the accent. It hovered to
+`border-line-strong`, which is the control edge itself in every theme, so
+only the fill moved and the hover could hardly be seen; 2026-10-21,
+`settings-buttons.test.mts` holds the two edges apart), `quiet` (no edge or
+fill until hovered: the partner of a pair, what only adjusts the view; never
+in Settings, where every button keeps its edge and a remove action is the
+neutral button turning red under the pointer, `settingsRemoveButtonClass`)
+and `danger` (a tinted fill, `bg-danger/10` hovering to `/20`, its ring
+in the danger colour). A switch that is on hovers to the bright accent and a
+ticked checkbox likewise, so no state goes still under the pointer, and a
+checkbox answers its whole label row; a tab draws its focus ring inside
+itself, since a scrolling tab bar clips one drawn outside. The moderation console keeps two tones of its own over these
 (`consoleButtonClass`): a tinted accent step, and its danger as an outline,
 since there a removal is one decision among several and never the loudest.
 `settings*ButtonClass`, `consoleButtonClass`, `dialogActionClass`,
@@ -680,6 +688,51 @@ behind any save on its way, and the board asks for the tiers again once it
 has landed. The placeholder waits with the figures the page expects
 (`expectedStatTiles`), the contrarian pick left out.
 
+**A company's page** (2026-10-21; the owner: "deixar melhor ela pra matchar
+mais o visual das outras paginas do site, e melhorar no mobile tbm,
+tamanhos, graficos"). `/company/[slug]` is utilities, from
+`features/catalog/company-page-classes.ts`, read by the page and its
+placeholders (`publisher-skeleton.tsx`); `publisher.css` is gone, and the
+`.publisher-*` selectors still named in `controls.css` and
+`global-search.css` match nothing. The frame and the hero are the
+workspaces' (`workspacePageClass`, `heroFrameClass`, `heroContentClass`,
+`heroTitleClass`), as a journey's are: the art of a game the company
+developed (never one it only published) under the same scrims, the logo on
+a square tile at the cards' 12px (72px on a phone, 88px from 621px; the
+light plate only behind a logo, the raised step without one, where a white
+tile had been the brightest thing in the dark hero), the eyebrow
+("Publicadora" or "Desenvolvedora") with the status in `statusPillClass`,
+the name, one line of facts (country, founding year, the parent company as a
+`text-link`) and the description's first paragraph, and the frosted
+counters, beside the words from 1024px. It opens 20px under the header; the
+300 to 400px banner it replaces put the name 554px down at 1440px. The
+rail's "Ficha" went: its facts repeated the hero's line and its catalogue
+counts the counters (the third time). The rail holds "No uloggd", the
+genres and platforms as the list statistics' breakdown bars
+(`CompanyBreakdown`: the name a link to that slice of the search, a 10px
+bar in the accent, the count at its end), "Na web" (the websites and the
+IGDB source as small neutral buttons) and "Ver tudo no catálogo"; it no
+longer sticks, since its foot was out of reach on a short window. The
+shelves come first, so the sections that stream in after them (Em breve,
+the chart, trailers, events) never push them down. Each section lays out
+by its column (`@container/company`), which the rail beside it changes: a
+shelf is the profile's sliding strip of 104px covers on a phone and one
+row of 132px covers wider, the rest behind "Ver todos"; announced games
+slide on a phone (eight made 960px of page before any shelf); trailers
+never leave one alone on a row. "Lançamentos por ano" is drawn in the list
+statistics' chart style (`company-timeline.ts`, pure and unit-tested, and
+`CompanyReleasePlot`): four figure tiles, then solid bars in the accent
+(the 55% bars were about 2:1 against the panel) on a value axis of at most
+three hairlines, the average a dashed line named in the legend, each
+year's label under the middle of its own bar and thinned so none touch
+(fewer on a phone, both ends always: "1988" and "1990" had printed over
+each other), the busiest year's count over its bar (every count in a
+history of eight years or fewer), one tab stop walked with the arrows, a
+tooltip per year, and the numbers as a table behind "Ver como tabela",
+which is how a finger reads a count. The route's placeholder
+(`CompanyPageSkeleton`) draws the hero, both shelves, Em breve and the
+chart in the same classes, with a third counter for a reader signed in.
+
 **Tier labels** (2026-10-20; the owner, comparing a friend's anime ranking
 site: "algo tipo no tamanho dessa do meu amigo, claro que não tão grande,
 mas elegante"). A tier is drawn from one set of class strings,
@@ -723,6 +776,89 @@ name sized by the row's own height (`cqh`). The reader sends up to twelve
 covers a tier (`getTierlistPreviews`), more than the widest card's row
 holds, so each row is one line of covers cut at the frame's edge, about 20
 by 26px in a 266px card.
+
+**The wallet** (2026-10-21; the owner: "melhorar a pagina da carteira
+tambem /wallet e MUITO importante"). `/wallet/[username]` is utilities: the
+body's frames are class strings in `features/wallet/wallet-classes.ts`,
+read by the page and its placeholder (`WalletBodySkeleton` and
+`HistoryBodySkeleton`, `wallet-skeletons.tsx`), and what the history and
+the odds work out is `wallet-history.ts`, pure and unit-tested. Under the
+workspace hero, its counters unchanged, the body takes the whole width as
+the lists' does (the reviews' `reviews-workspace` column, 1600px at most,
+stopped it 73px short of the hero at 1920px): the collection, the history
+under it, and from 1024px a rail beside both (19rem, 21rem from 1280px, the
+journey's); below that one column, in the order collection, next draw,
+history. The collection is six cards at 12px, three to a row until its
+column is 768px wide (`@container`) and six from there, where six stacked
+cards took 500px of a phone: the mineral on its halo (48px, 64px from
+621px), the amount at 20px and then 24px, the name. A mineral not held yet
+is a dashed slot with the neutral silhouette. Every mineral is drawn by
+`MineralArt` (`mineral-art.tsx`), which in the light theme gives the picture
+a thin edge in the text colour, since the pale diamond vanished on white and
+on a grey tile. The rail's card is the next draw: the level's bar and
+sentence as before, then "Chance em cada sorteio", each mineral's chance
+from the database's weights drawn as the list statistics draw a breakdown
+(an accent bar from one baseline against the likeliest, never under 3%, the
+rows a subgrid so the bars line up in every language), the figure in the
+reader's language (`formatOdds`: "8,0%", where `toFixed` wrote "8.0%");
+the 11px chip on each card that said it is gone. The owner's history is
+grouped by month in the reader's zone (`historyMonths`, through
+`localFormatter`; it is read in the browser), each month a panel of rows of
+one height on two lines: what happened and when, then where it came from
+and what changed, in chips (`text-success` coming in, `text-dim` going out).
+A draw's tile is tinted with its mineral's colour; a transfer's row is the
+other account's link, whose `after` covers the row (a 70px target where the
+name was 17px). The filter over it (Tudo, Sorteios, Transferências) is
+toggle buttons, `aria-pressed` on the tab classes, since it filters one
+list rather than switching panels; an empty filter says so in its own words,
+and "Mostrar mais" is `buttonClass`. When the owner's visit claims what a
+level paid, the page is asked for again (`router.refresh()`), so the cards
+and the counters include it; they had waited for a reload. A signed-in
+visitor's "Enviar minérios" is the hero's call to action (`SendMinerals`
+with `variant="hero"`: the large primary button, the whole row on a phone),
+and the route's placeholder draws it for a reader signed in. The send
+dialog's body is utilities between the editors' two bars (the note a
+`fieldClass`, the steppers `iconButtonClass` in a control's edge, the
+answers `dialogFooterBarClass`), so the `.send-minerals-*` and dead
+`.mineral-wallet` rules left `profile.css`, and `stylesheet-order.test.mts`
+keeps either file from naming them again; `send-minerals-dialog` stays on
+the popup as the specs' hook. The profile's trigger keeps the profile's
+42px look, in utilities. The notice of what a level paid on the owner's
+profile (`ClaimLevelMinerals`), unstyled since its rules went with the old
+wallet, sits where the XP card does, on the toast layer. The header's
+wallet button, the wallet's only door, marks its page with `aria-current`
+and draws it as the sidebar marks its item, from inside the link
+(`WalletHeaderAnchor`), because `.header-wallet-link` is the header's
+unlayered shared rule.
+
+**Contato** (2026-10-21; the owner: "o Contact/Contato deveria ter uma
+pagina"). `/contact` is a form to the team, sent signed in or not, in the
+frame of the owner's two references: one standalone frame at 16px
+(`contactFrameClass`, in `features/contact/contact-classes.ts`, read by the
+page and its placeholder), the form on one side and a panel on the other
+from 1024px, stacked with the form first below that, 1180px at most and
+centred. The form's side opens with the in-app title (`pageHeadingClass`)
+and its lead; the subject is six choice tiles (the choice card's tokens,
+the icon over the name, two to a row on a phone and three from 621px, so
+none is alone on a row), then the name (optional) and the e-mail side by
+side from 621px, the message (a `fieldClass` textarea that grows from the
+base style, with its count), one primary button the frame's width, and the
+address for business under it. A hint or an error sits outside its label,
+so it describes the field without becoming its name. The form mirrors the
+database's rules (`contact-message.ts`, unit-tested against the migration's
+subjects and address pattern) and says what is wrong under each field from
+the first attempt to send, the first such field taking the focus; after a
+refusal it shows the field the database named (`fields_invalid`), the wait
+in minutes or hours (`rate_limited`), or the address to write to instead.
+Sent, it gives way to a thank-you that says where any reply will go, its
+title taking the focus. The panel is the accent's wash, as the about page's
+asides, with the about hero's feature tiles fading over its top from 1024px
+(the placeholder draws them too: they wait for nothing) and, at its foot,
+where a message goes and the two pages that already answer some questions
+(the safety centre and the API documentation). The footer's Contato and the
+about page's "Falar com a gente" lead here rather than to a `mailto:`; the
+other pages' addresses (safety reports, appeals, branding, the legal texts,
+the Arcade) keep theirs.
 
 ## When a stylesheet is still right
 
@@ -914,8 +1050,8 @@ profile name smaller, and the level dialog's title, a pending follow request
 and the minerals note field changed look. Each was fixed to what webpack
 showed, the reviewed look, by moving the property to a utility or deleting
 the losing declaration; `stylesheet-order.test.mts` keeps the two files from
-tying again. The route stylesheets (awards, catalog, publisher, developers,
-legal) are linked after both on every bundler, so a tie with them always
+tying again. The route stylesheets (awards, catalog, developers, legal) are
+linked after both on every bundler, so a tie with them always
 resolves the same way. Don't add a rule to `profile.css` for something a
 global sheet already styles; put the difference in the markup.
 
@@ -1077,6 +1213,30 @@ opens beside its trigger (`position="popper"`, the wrapper's
 default): Base UI's own default laid it over the trigger for a mouse and
 beside it for a finger. Before this, the report dialog's reasons and the
 copy dialog's stores ran past the bottom of the window.
+
+**Selects (2026-10-21,** the owner: "deveria ser tudo a mesma cor"**).**
+Every select is one skin, the primitive's (`components/ui/select.tsx`): the
+list is the menu's panel (`bg-overlay`, white in light, the control
+border, 10px corners, the menu's shadow, at least its trigger's width), a
+row is the menu's row with its icon at 14px and its name cut rather than
+wrapped, the highlight the menu's `bg-hover`, and the chosen row is marked
+only by the accent tick at its end and its name in `text-fg`, never by a
+fill. `Select.Option` draws a row whole (icon, name, what follows it such
+as a count, tick) and `Select.ValueIcon` puts the chosen option's icon in
+the trigger; every trigger is `selectTriggerClass` at its row's size, with
+`data-ui`. A caller gives a list its width or its cap, never a fill, a
+colour, a type size or a padding, and no stylesheet draws a list or a row:
+`composer.css`'s grey `editor-select-*` list (with a dark tick, since its
+`[data-checked]` rule never matched Base UI's `data-selected`), the
+library's `library-sort-*` and the awards' grid rows are gone. Icons: each
+option of a fixed set carries its own icon that says what it is (the ways
+to rate: `Star`, `Signal`, `Hash`, `Target`, `ThumbsUp`), shown in its row
+and, for the chosen one, in the trigger; options that come from data
+(games, platforms, journeys, copies, folders, staff, releases, stores)
+carry none, and their trigger keeps the setting's icon if it has one; a
+list of plain quantities (a count, an age, a speed, a zoom) is read by its
+numbers and carries none either. No select repeats one icon on every row
+(`select-skin.test.mts`).
 
 **Layers (2026-10-20,** the owner: "sempre que abrir um modal ... sempre
 tem que ficar em um nivel acima do outro"**).** Everything Base UI portals
@@ -1266,6 +1426,44 @@ switch to a recovery code. The rules that still named the old classes
 (`.mfa-challenge-card` in `settings/styles/preferences.css`,
 `.mfa-factor-picker` and `@keyframes mfa-card-in` in
 `styles/state-overrides.css`) were removed with the page.
+
+The sign-in pages without the shell (owner's decisions of 2026-10-21,
+"literalmente só ele", as Bluesky does): sign in (with creating an account,
+a forgotten password and the e-mail to confirm, all on `/login`), a new
+password, the code step and the username live in the `(access)` route group,
+whose layout draws no sidebar, header, footer, floating "+" or play bar.
+The URLs, metadata and redirects did not change; the callback and sign-out
+route handlers stay in `(platform)/auth`, since a handler draws no frame.
+The layout draws one frame around every step and keeps it between them
+(`accessPageClass`, `accessCardClass`, `accessColumnClass` in `auth-ui.ts`;
+`AccessBackdrop` and `AccessPanel` in `access-frame.tsx`): a card at 16px
+hanging from a fixed offset (so an error grows it downwards, as the code
+step's did), on the game's picture blurred and washed in the canvas; inside
+it the picture's panel, an 80px band over the form up to 1024px and the left
+half from there, with the mark, the game's name and a scrim, and the form's
+column, at most 26rem, which the skeletons' container queries measure. So
+`authCardClass` is now a step's content with no edge of its own, the routes'
+`loading.tsx` draw the column only, and the code step left its centred card
+and 24px title for the steps' left-aligned 30px one (its one-line title
+threshold, about 17.875rem, is worked out from the 24px measure, not
+measured again). The picture is one of the popular shelf's games with a
+picture (`getAccessArt`, one per request), streamed behind Suspense
+boundaries whose fallback is the accent's gradient, which is also what the
+end-to-end fixtures, with no artwork, show. The fields are 16px under a
+finger (`pointer-coarse:text-16`), where iPhone Safari zooms into anything
+smaller. The one exception to the site's rule of no back buttons is here, by
+the owner's request: these pages have no other way out, so the login page
+and the new password page carry "Voltar ao site" (`AccessExitLink`, top
+right of the panel), a plain link to `/${lang}`, never a step back through
+history; the code step and the username keep their "Sair" instead, since
+the proxy sends an account owing either back to them. A first visit's
+welcome (`WelcomeDialog`, `features/auth/welcome.ts`) is the shell's: on the
+dialog skin with the same picture, for somebody signed out, once per browser
+(`uloggd:welcome-seen` in localStorage, sessionStorage or the page load
+where storage is refused), never for a browser that has signed in or a
+crawler, 1.2s after hydration; the cookie notice waits while it is open
+(`holdCookieNotice`) and comes up as it closes. The browser specs keep it
+off unless a spec sets `uloggd:welcome-e2e` to "1" (`welcome-dialog.spec.ts`).
 
 Developer portal: one calm surface. The page sits on `bg-panel`, framed by
 the header and the sidebar on `bg-canvas` (no glass), each ruled off by a
