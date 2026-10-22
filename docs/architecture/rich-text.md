@@ -54,7 +54,7 @@ Status: planned 2026-10-22, owner decisions recorded below; phase 0 in progress.
 
 - Editor core: `@tiptap/core` 39 KB, prosemirror-view 31 KB, model 14 KB, transform 10 KB, state 4 KB, `@tiptap/react` 7 KB. With the extensions, expect about 130 KB.
 - Highlighting: highlight.js core 8.5 KB plus about 1–4 KB per language.
-- Emoji picker: emoji-mart about 35 KB; twitter data 93 KB; the generated Twemoji sheet about 1–2 MB.
+- Emoji picker: emoji-mart about 35 KB; twitter data 93 KB; the generated Twemoji sheet 1.2 MB at 32 px and 2.3 MB at 64 px (measured in phase 1; a screen loads one of the two).
 - All of this loads lazily (section 8).
 
 ## 2. Storage decision: keep Markdown, with our own codec
@@ -261,6 +261,20 @@ It would need a migration of every column, an API break, and a rewrite of excerp
   - Reserve the stored form `<:name:id>`. Today's renderer shows it as text, because `<:` is neither HTML nor an autolink.
   - The picker's `custom` categories and the `onEmojiSelect` branch (`src` means custom) feed a future `customEmoji` inline node.
 
+**Built in phase 1** (`src/components/shared/rich-text/emoji-button.tsx`, `emoji-picker.tsx`, `emoji-picker-options.ts`, `insert-at-caret.ts`, `extensions/twemoji-decorations.ts`, `scripts/maintenance/build-emoji-sheet.mjs`, `public/emoji/`). What the list above left open, or what changed when it was built:
+
+- **Use.** `<EmojiButton lang onEmojiSelect />` (optional `disabled`, `size`, `className`, `container` for full screen, `side`, `align`). `onEmojiSelect` receives the emoji as Unicode and writes it, which also puts focus back in the field: `editor.chain().focus().insertContent(emoji).run()` in an editor, `insertAtCaret(field, emoji)` in a textarea or input (the browser's own insertion, so undo and React's `onChange` see it). Focus left anywhere else returns to the button. Editors add `TwemojiDecorations` beside `extensionsFor(dialect)`; it is not part of the schema.
+- **Loading.** The picker's chunk and data start loading when the pointer or focus reaches the button; the sheet loads when it opens. The popover shows a placeholder of the picker's own size until the grid is drawn.
+- **`getImageURL` is set but the picker never calls it:** emoji-mart 5.6.0 draws its grid and its preview from the sheet (`spritesheet: true`); only a standalone `<em-emoji>` would use it.
+- **The sheet.** The art is the SVG the page draws (jsDelivr's copy of the v17.0.3 tag), downloaded four at a time into the git-ignored `.cache/`, rasterised at the cell size and placed 1 px inside cells of s+2 px. Lossy WebP was chosen per sheet by comparing crops at the size the picker draws: 1.2 MB at 32 px (quality 75) and 2.3 MB at 64 px (quality 55), against 2.8 and 5.8 MB lossless. That is above the 1–2 MB first estimated; a screen at 1x loads the first, any denser screen the second. Every emoji of data-15 has art.
+- **Two matcher fixes found by holding the picker's set to `findEmoji`** (`src/shared/text/emoji-match.ts`): @twemoji/api 17.0.3 also misses 🏋 🏌 🕴 🕵 🖐 (outside the first plane) before U+FE0F or a skin tone, so "🖐️" drew nothing and "🕵🏽" a bare swatch; and the eye in a speech bubble's file is named without its U+FE0F, so its image never loaded on the page.
+- **Theme.** It follows the `data-theme` attribute as well as `uloggd:theme-change`, because the system's own switch under the automatic theme changes the attribute without the event. The colours are the popup's surface (`--color-overlay`), the text, the bright accent (the search box's focus ring) and the field fill, computed to emoji-mart's "r, g, b"; its hover fill, font, type size and corner are set on its element.
+- **Motion.** emoji-mart follows the system's reduced-motion setting itself; the site's own switch cannot reach its shadow root, so a small rule is added there when the switch is on.
+- **Keyboard.** Under a fine pointer the search box takes focus when the picker opens; under a finger it does not, so the keyboard stays closed. Escape in an empty search box closes the popover (emoji-mart kept it to leave the box, which left the popover open).
+- **Size.** Nine emoji per row, fewer on a narrow phone (seven at 320 px), so the popup fits inside the window's 12 px margins; its height is at most emoji-mart's 435 px and at most the room Base UI measured.
+- **Content security policy:** nothing to add. The data and words are our own chunks, passed in whole so emoji-mart never fetches its CDN; the sheets are same-origin; its stylesheet is a `<style>` in its shadow root, and the policy names no `style-src`, `img-src` or `script-src` (`emoji-picker.test.mts` fails if one appears).
+- **Not built:** the optional `:smi` shortcode suggestions.
+
 ## 5. Mentions
 
 - **Suggestion source:**
@@ -326,7 +340,7 @@ It would need a migration of every column, an API break, and a rewrite of excerp
 
 - **Bundle and load time:**
   - All editor code is in lazy chunks; the compact shell is a server-rendered textarea, preloaded on idle or when visible.
-  - Emoji-mart, its data and the sheet load only when the picker opens.
+  - Emoji-mart and its data load only when the pointer or focus reaches the emoji button, and the sheet only when the picker opens.
   - lowlight loads only when a code block is present.
   - Set a budget per route and compare the build's `.next/static/chunks` against the base.
   - Risk: the first focus can come before the chunk arrives. The textarea simply keeps working until then.
