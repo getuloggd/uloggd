@@ -144,17 +144,25 @@ const SLIDER_OFF =
   "@min-[30rem]/company:m-0 @min-[30rem]/company:grid @min-[30rem]/company:overflow-visible @min-[30rem]/company:p-0";
 
 /**
- * A shelf of covers: on a phone the profile's sliding strip of 104px covers;
- * wider, one row of as many 132px covers (the profile's own size) as the
- * column holds, the rest behind "Ver todos". Five columns capped at 144px
- * left 513px empty beside the covers at 1920px, and on a phone the fourth
- * cover started past the screen's edge with nothing showing that the row
- * went on. The ranges are the grid's own: n columns of 132px and their 12px
- * gaps need n * 144 - 12 pixels.
+ * A shelf of covers: on a phone a sliding strip of covers sized by the
+ * column, so part of the next one always shows, saying the row goes on.
+ * The strip shows the column and its two 0.75rem gutters, its covers
+ * start 0.75rem in, 0.625rem apart: 3 covers, 3 gaps and a third of a
+ * cover fill it when a cover is 0.3 of the column less 1.125rem (the
+ * profile's 104px at 390px, 138px just under the grid's 480px). Under a
+ * 366px column that would go below 104px, the width a signed-in reader's
+ * card needs for its three buttons, so there 2 covers and a half show,
+ * 0.4 of the column less 0.5rem (115px at 320px). At a fixed 104px the
+ * next cover showed 2px at 470px. Wider, one row of as many 132px covers (the profile's own size)
+ * as the column holds, the rest behind "Ver todos". Five columns capped at
+ * 144px left 513px empty beside the covers at 1920px, and on a phone the
+ * fourth cover started past the screen's edge with nothing showing that
+ * the row went on. The ranges are the grid's own: n columns of 132px and
+ * their 12px gaps need n * 144 - 12 pixels.
  */
 export const companyShelfClass = cn(
   SLIDER,
-  "[&>*]:w-26 @min-[30rem]/company:gap-3 @min-[30rem]/company:[&>*]:w-auto",
+  "[&>*]:w-[calc((100%-1.125rem)*0.3)] @max-[22.875rem]/company:[&>*]:w-[calc((100%-0.5rem)*0.4)] @min-[30rem]/company:gap-3 @min-[30rem]/company:[&>*]:w-auto",
   "@min-[30rem]/company:grid-cols-3 @min-[30rem]/company:@max-[35.25rem]/company:[&>:nth-child(n+4)]:hidden",
   "@min-[35.25rem]/company:grid-cols-4 @min-[35.25rem]/company:@max-[44.25rem]/company:[&>:nth-child(n+5)]:hidden",
   "@min-[44.25rem]/company:grid-cols-5 @min-[44.25rem]/company:@max-[53.25rem]/company:[&>:nth-child(n+6)]:hidden",

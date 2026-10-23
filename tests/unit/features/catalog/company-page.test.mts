@@ -12,6 +12,7 @@ import {
   companyLayoutClass,
   companyMainClass,
   companyRailClass,
+  companyShelfClass,
 } from "@/features/catalog/company-page-classes.ts";
 
 /**
@@ -92,6 +93,69 @@ test("the section speaks the three languages and draws its figures", () => {
     );
     for (const words of expected[lang]) assert.match(markup, new RegExp(words));
     assert.doesNotMatch(markup, /\u2014/);
+  }
+});
+
+test("the average keeps its number and its unit on one line", () => {
+  // In a tile half a 320px phone wide, "média de 4,7 por ano" left "ano"
+  // alone on the second line (2026-10-23): no-break spaces join the number
+  // to its unit, so the line breaks before the number instead.
+  const chart = releaseChart(timeline)!;
+  const expected = {
+    "pt-BR": "média de 0,9\u00a0por\u00a0ano",
+    en: "0.9\u00a0a\u00a0year on average",
+    es: "promedio de 0,9\u00a0por\u00a0año",
+  } as const;
+  for (const lang of ["pt-BR", "en", "es"] as const) {
+    const markup = renderToStaticMarkup(
+      createElement(CompanyRhythm, { chart, counted: 40, companyId: 42, lang }),
+    );
+    assert.ok(markup.includes(expected[lang]), lang);
+  }
+});
+
+test("on a phone the shelf always shows part of its next cover, at a card's width", () => {
+  // At a fixed 104px a cover, the next one showed 2px at 470px and nothing
+  // said the row went on (2026-10-23). The strip shows the column and its
+  // two gutters; its covers start a gutter in, a gap apart. Wherever it
+  // slides (a column under 30rem, from a 320px phone's 296px), a third of
+  // the cover after the third shows, or under 22.875rem half the cover
+  // after the second; never a cover under 104px, the width a signed-in
+  // reader's card needs for its three buttons.
+  const tokens = companyShelfClass.split(/\s+/);
+  const share = (variant: string) => {
+    const found = tokens
+      .map((token) =>
+        token.startsWith(variant + "[&>*]:w-[calc(")
+          ? /\(\(100%-([\d.]+)rem\)\*([\d.]+)\)\]$/.exec(token)
+          : null,
+      )
+      .find(Boolean);
+    assert.ok(found, `the covers are a share of the column (${variant})`);
+    return (column: number) =>
+      (column - Number(found[1]) * 16) * Number(found[2]);
+  };
+  const [wide, narrow] = [share(""), share("@max-[22.875rem]/company:")];
+  /** A spacing token's length in px (`gap-2.5` is 10px). */
+  const px = (name: string) => {
+    const token = tokens.find((each) =>
+      new RegExp(String.raw`^${name}-[\d.]+$`).test(each),
+    );
+    assert.ok(token, name);
+    return Number(token.slice(name.length + 1)) * 4;
+  };
+  const [gutter, gap] = [px("px"), px("gap")];
+  assert.equal(px("-mx"), gutter);
+  for (let column = 296; column < 480; column++) {
+    const [cover, shown] =
+      column < 22.875 * 16 ? [narrow(column), 2.5] : [wide(column), 10 / 3];
+    const whole = Math.floor(shown);
+    const next = column + gutter - whole * (cover + gap);
+    assert.ok(
+      Math.abs(next - cover * (shown - whole)) < 0.5,
+      `${column}px: ${next.toFixed(1)}px of a ${cover.toFixed(1)}px cover`,
+    );
+    assert.ok(cover >= 104 && cover <= 144, `${column}px: ${cover}px`);
   }
 });
 

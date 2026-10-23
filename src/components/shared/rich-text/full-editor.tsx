@@ -33,6 +33,7 @@ import {
 import { cn } from "@/shared/utils/utils";
 import {
   fullEditableClass,
+  fullFootClass,
   fullFrameClass,
   fullTabsRowClass,
 } from "./editor-classes";
@@ -113,8 +114,9 @@ export type FullEditorProps = {
  * As the Markdown editor was: Write and Preview tabs, Side by side in full
  * screen from 1024px and wherever the editor itself is 960px wide (a
  * draggable split from 20 to 80%), the counter and its bar on the stored
- * text's length, full screen drawn beside the dialog it is in, and a
- * hidden input for `name`.
+ * text's length (at the foot here, where the Markdown editor had them by
+ * the tabs), full screen drawn beside the dialog it is in, and a hidden
+ * input for `name`.
  */
 export function FullEditor({
   value,
@@ -240,7 +242,7 @@ export function FullEditor({
     };
   }, []);
 
-  if (!editor) return <FullEditorLoading lang={lang} />;
+  if (!editor) return <FullEditorLoading lang={lang} lengthRow />;
 
   const exitLabel = tri(
     lang,
@@ -308,15 +310,6 @@ export function FullEditor({
                 </button>
               ))}
             </div>
-            {/* Centred on the row, level with the full screen icon. */}
-            <span
-              id={counterId}
-              className="ml-auto self-center text-10 text-muted tabular-nums data-warning:text-danger max-sm:hidden"
-              data-warning={percent > 90 || undefined}
-            >
-              {length.toLocaleString(lang)}
-              {limit ? `/${limit.toLocaleString(lang)}` : ""}
-            </span>
             <button
               ref={toggleRef}
               type="button"
@@ -341,15 +334,6 @@ export function FullEditor({
               )}
             </button>
           </div>
-          {limit ? (
-            <div className="h-0.5 flex-none bg-inset">
-              <span
-                className="block h-full bg-brand-bright/46 transition-[width] duration-(--motion-enter) data-warning:bg-danger"
-                data-warning={percent > 90 || undefined}
-                style={{ width: `${percent}%` }}
-              />
-            </div>
-          ) : null}
           {showEditor && (
             <FullEditorToolbar
               dialect={dialect}
@@ -361,13 +345,13 @@ export function FullEditor({
             ref={splitRef}
             className={cn(
               "flex flex-1 overflow-hidden",
-              fullscreen ? "min-h-0" : "min-h-62.5",
+              fullscreen ? "min-h-0" : "min-h-56",
             )}
           >
             <div
               className={cn(
                 "min-w-0",
-                fullscreen ? "min-h-0 overflow-y-auto" : "min-h-62.5",
+                fullscreen ? "min-h-0 overflow-y-auto" : "min-h-56",
               )}
               hidden={!showEditor}
               style={{
@@ -414,7 +398,7 @@ export function FullEditor({
               <div
                 className={cn(
                   "min-w-0 overflow-y-auto overscroll-contain bg-panel p-4",
-                  fullscreen ? "min-h-0" : "min-h-62.5",
+                  fullscreen ? "min-h-0" : "min-h-56",
                 )}
                 style={{
                   width:
@@ -440,12 +424,39 @@ export function FullEditor({
               </div>
             )}
           </div>
-          <div role="status" aria-live="polite">
-            {notice && (
-              <p className="m-0 border-t border-line bg-panel px-3 py-1.5 text-11 text-danger">
-                {noticeText(notice, lang)}
-              </p>
-            )}
+          {/* The length at the foot, at every width: under the tabs, its
+              bar read as a second tab underline, and on a phone, where the
+              counter had no room beside the tabs, the bar was all there
+              was. A short track beside the count, with the notice before
+              them. */}
+          <div className={fullFootClass}>
+            <div role="status" aria-live="polite" className="min-w-0 flex-1">
+              {notice && (
+                <p className="m-0 text-11 text-danger">
+                  {noticeText(notice, lang)}
+                </p>
+              )}
+            </div>
+            {limit ? (
+              <span
+                aria-hidden
+                className="h-1 w-12 flex-none overflow-hidden rounded-full bg-inset"
+              >
+                <span
+                  className="block h-full rounded-full bg-brand-bright transition-[width] duration-(--motion-enter) data-warning:bg-danger"
+                  data-warning={percent > 90 || undefined}
+                  style={{ width: `${percent}%` }}
+                />
+              </span>
+            ) : null}
+            <span
+              id={counterId}
+              className="flex-none text-10 text-muted tabular-nums data-warning:text-danger"
+              data-warning={percent > 90 || undefined}
+            >
+              {length.toLocaleString(lang)}
+              {limit ? `/${limit.toLocaleString(lang)}` : ""}
+            </span>
           </div>
           <MentionSuggestions
             editor={editor}

@@ -70,6 +70,17 @@ Tailwind's stock palette is switched off (`text-gray-400` does not exist), so a
 colour that ignores the themes cannot slip in. `white` and `black` remain for
 text and scrims over artwork, which keep their colour in every theme.
 
+The typefaces (`shared/constants/fonts.ts`: Inter, and the reading
+setting's Source Sans 3, Atkinson Hyperlegible Next and Source Serif 4) load
+their upright face only, variable over every weight. Italic is that face
+slanted by the browser (`font-synthesis: style` on the body in `base.css`);
+weight is never synthesised, since every bold is the face's own. Real
+italic faces were weighed and left out (2026-10-23): next/font preloads
+every style of a subset it is given, so they would add about 170 KB of
+preloaded fonts to every page for the emphasis in written text. With
+synthesis off (`none`, as it was) every `<em>` stood upright, the editor's
+Italic button seemingly doing nothing. `font-italics.test.mts` holds it.
+
 The three text steps (`text-fg`, `text-dim`, `text-muted`) each hold 4.5:1,
 WCAG AA for small text, on every surface they can sit on (`bg-page`,
 `bg-canvas`, `bg-panel`, `bg-raised`, `bg-inset`, `bg-hover`, `bg-overlay`)
@@ -781,12 +792,18 @@ longer sticks, since its foot was out of reach on a short window. The
 shelves come first, so the sections that stream in after them (Em breve,
 the chart, trailers, events) never push them down. Each section lays out
 by its column (`@container/company`), which the rail beside it changes: a
-shelf is the profile's sliding strip of 104px covers on a phone and one
-row of 132px covers wider, the rest behind "Ver todos"; announced games
+shelf is a sliding strip on a phone, its covers a share of the column so
+three and a third always show (the profile's 104px at 390px; at a fixed
+104px the next cover showed 2px at 470px, 2026-10-23), two and a half
+under a 366px column, where a third would leave a cover under the 104px
+a signed-in reader's card needs for its buttons, and one row of
+132px covers wider, the rest behind "Ver todos"; announced games
 slide on a phone (eight made 960px of page before any shelf); trailers
 never leave one alone on a row. "Lançamentos por ano" is drawn in the list
 statistics' chart style (`company-timeline.ts`, pure and unit-tested, and
-`CompanyReleasePlot`): four figure tiles, then solid bars in the accent
+`CompanyReleasePlot`): four figure tiles (the average's number and unit
+joined by no-break spaces, so a phone's tile never leaves "ano" alone on a
+line), then solid bars in the accent
 (the 55% bars were about 2:1 against the panel) on a value axis of at most
 three hairlines, the average a dashed line named in the legend, each
 year's label under the middle of its own bar and thinned so none touch
@@ -1113,22 +1130,29 @@ why it is named here, and it is allowed because it is not an entrance:
 - at rest (the still frame reduced motion leaves) no wave crosses a motif
   or a ring of the pad, and a motif is drawn only where it fits whole,
   through its whole loop: a ring cut by a panel's edge or the window's
-  read as an accident (2026-10-22).
+  read as an accident (2026-10-22). No motif passes under a control or the
+  mark through its loop either, and a wave's box clips it only across its
+  course, so the box's sway never shows the wave's end (2026-10-23).
 
 Its scenes: `page`, behind the sign-in card, its motifs placed from the
 card's edge, each shown from the width where it fits whole in the gutter
 (the pad from 1360px, the others from 1280px to 1730px) and hidden below
 it (waves and three motifs under the card's foot on a phone, fainter over
-the blurred picture);
+the blurred picture); on a window under about 920px tall the pad rises so
+its lowest ring keeps above 84% of the page, where the lower waves pass;
 `panel`, the card's picture half when there is no picture (a band of waves
-and four glyphs up to 1024px, above and below the row of the mark and the
-way out; from 1024px the large pad, waves and icons, under the scrim);
+and four glyphs up to 1024px, above and below the word and all between the
+mark and the way out, which is too tall on a touch screen for a drift over
+or under it; from 1024px the large pad, waves and icons, under the scrim);
 `dialog`, the first visit's welcome, over its scrim, around its column (a
 wave between the mark and the three lines, and from 621px two down the
 edges of its lower half) and clear of the close button, gone once the
-game's picture has streamed in (`data-access-art` on the picture);
+game's picture has streamed in (`data-access-art` on the picture); its
+corner pad, cut by the top and left edges on purpose, is sized in rem as
+the top wave's box is placed, its lowest ring always above the wave;
 `aside`, Contato's panel, in a box of the panel's own flow above its
-words. A game's
+words: the pad at the top right, half the room's height, the waves high on
+the left and passing under it on the right. A game's
 picture is never decorated: it is the panel's and the welcome's whole
 point. The ambient keyframes may be named by that component alone
 (`no-page-entrance-animation.test.mts`), and `ambient-backdrop.test.mts`

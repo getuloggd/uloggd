@@ -53,15 +53,29 @@ const lists = cn(
   "[&_li[data-checked=true]>div]:text-muted [&_li[data-checked=true]>div]:line-through",
 );
 
+/*
+ * Inline code's fill, in both editors: `bg-line`, not the page's inset.
+ * The page draws the chip in the inset well, a step darker than the card it
+ * sits on, but in the dark themes the inset well is the field's own fill
+ * (`--field-fill`), so in an editor the chip vanished and only its padding
+ * showed. The line tone is translucent, a step off whatever is under it:
+ * the field, the full screen's surface, white in light.
+ */
+
 /**
  * The full editor's text: the page's own Markdown look (`markdown-body`,
  * the class `MarkdownContent` draws in), so what is written looks as it
- * will be read, with the editor's additions.
+ * will be read, with the editor's additions. 224px at least, which with the
+ * length row under it is the Markdown editor's 250 and its 2px bar, so the
+ * frame keeps the loading shell's height.
  */
 export const fullEditableClass = cn(
-  "markdown-body min-h-62.5 px-4 py-4",
+  "markdown-body min-h-56 px-4 py-4",
   editableBase,
   lists,
+  // Inline code only, not a code block's. Important because
+  // `.markdown-body code` is unlayered, so a plain utility loses to it.
+  "[&_:not(pre)>code]:bg-line!",
 );
 
 /**
@@ -73,7 +87,7 @@ export const compactEditableClass = cn(
   editableBase,
   lists,
   "[&_strong]:font-semibold",
-  "[&_code]:rounded-5 [&_code]:bg-inset [&_code]:px-1.25 [&_code]:py-px [&_code]:text-11",
+  "[&_code]:rounded-5 [&_code]:bg-line [&_code]:px-1.25 [&_code]:py-px [&_code]:text-11",
   "[&_pre]:my-1 [&_pre]:overflow-x-auto [&_pre]:rounded-9 [&_pre]:border [&_pre]:border-edge [&_pre]:bg-inset [&_pre]:px-3 [&_pre]:py-2.5 [&_pre_code]:bg-transparent [&_pre_code]:p-0",
 );
 
@@ -105,9 +119,25 @@ export const fullFrameClass = cn(
 export const fullTabsRowClass =
   "flex min-h-10 flex-none items-stretch justify-between gap-2 border-b border-line bg-panel px-2";
 
-/** The formatting bar. */
+/**
+ * The formatting bar: the row of its groups (`fullToolbarRowClass`) and, in
+ * a showcase, the "+" after it, which stays put while the row scrolls.
+ */
 export const fullToolbarClass =
-  "flex flex-none items-center gap-0.5 overflow-x-auto border-b border-line bg-raised px-2 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+  "flex flex-none items-center border-b border-line bg-raised";
+
+/**
+ * The bar's groups, scrolling sideways on a phone with the scrollbar
+ * hidden. The edge with more beyond it fades (`useScrollFade`, as the site's
+ * other scrolling rows), and a button the keyboard reaches is scrolled 28px
+ * clear of that fade (`scroll-px-7`).
+ */
+export const fullToolbarRowClass =
+  "flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2 py-1.5 scroll-px-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+
+/** The full editor's foot: the length (and a notice) under the text. */
+export const fullFootClass =
+  "flex min-h-7 flex-none items-center gap-3 border-t border-line bg-panel px-3 py-1";
 
 /** A button on the formatting bar, 31px, its state on its fill. */
 export const toolbarButtonClass = cn(

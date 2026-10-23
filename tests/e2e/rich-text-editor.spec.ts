@@ -500,11 +500,8 @@ test("the counter measures the stored text and the limit holds", async ({
   await expect(
     review.getByText("Limite de caracteres atingido."),
   ).toBeVisible();
-  // The full editor's counter shows from 621px; a phone has its bar alone.
-  const counterText = review.getByText("5.000/5.000", { exact: true });
-  if (page.viewportSize()!.width >= 621)
-    await expect(counterText).toBeVisible();
-  else await expect(counterText).toBeHidden();
+  // The full editor's counter is at its foot, on a phone as on a desktop.
+  await expect(review.getByText("5.000/5.000", { exact: true })).toBeVisible();
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Backspace");
   await paste(text, { "text/plain": "longo demais" });

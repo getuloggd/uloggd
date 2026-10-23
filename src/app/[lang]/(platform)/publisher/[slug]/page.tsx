@@ -421,8 +421,9 @@ function GameShelf({
           </Link>
         )}
       </PublisherSectionHeading>
-      {/* The profile's shelf: a sliding strip of 104px covers on a phone,
-          one row of the profile's 132px covers wider (`companyShelfClass`). */}
+      {/* The profile's shelf: a sliding strip of covers sized by the column
+          on a phone, one row of the profile's 132px covers wider
+          (`companyShelfClass`). */}
       <div className={companyShelfClass}>
         {games.map((game) => (
           <QuickGameCard

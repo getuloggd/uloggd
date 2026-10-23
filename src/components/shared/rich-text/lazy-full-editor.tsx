@@ -12,5 +12,5 @@ import type { FullEditorProps } from "./full-editor";
  */
 export const FullEditor = dynamic<FullEditorProps>(
   () => import("./full-editor").then((module) => module.FullEditor),
-  { ssr: false, loading: () => <FullEditorLoading /> },
+  { ssr: false, loading: () => <FullEditorLoading lengthRow /> },
 );

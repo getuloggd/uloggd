@@ -55,7 +55,12 @@
       "kern" 1,
       "liga" 1,
       "calt" 0;
-    font-synthesis: none;
+    /* Italic is drawn by slanting the upright face: the four families load
+       no italic face (next/font preloads every style it is given, about
+       170 KB more on every page), and with synthesis off an <em> stood
+       upright everywhere (2026-10-23). Weight stays off: every family is
+       variable, so a bold is always its own. */
+    font-synthesis: style;
   }
   html[data-theme-changing="true"] body,
   html[data-theme-changing="true"] .platform-shell,

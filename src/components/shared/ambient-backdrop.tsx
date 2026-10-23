@@ -106,11 +106,14 @@ const SCENES: Record<AmbientScene, Scene> = {
     // fits whole between the card and the window's edge, its loop
     // included, so none is cut by the edge; the pad takes the gutter's
     // width, up to 15rem, and shows from 1360px, where that is 5.5rem.
+    // On a window under about 920px tall the pad rises, its lowest ring
+    // kept above 84% of the page, where the lower waves pass beside it
+    // (at 58% its rings crossed them at rest from 1600px wide).
     motifs: [
       {
         pad: true,
         className:
-          "top-[58%] right-[calc(50%+12rem)] w-60 opacity-35 max-sm:hidden lg:right-[calc(50%+36rem)] lg:w-[min(15rem,calc(50%-37rem))] lg:max-[1360px]:hidden animate-[ambient-sway_48s_ease-in-out_-30s_infinite]",
+          "top-[58%] right-[calc(50%+12rem)] w-60 opacity-35 max-sm:hidden lg:top-[min(58%,calc(84%-15rem))] lg:right-[calc(50%+36rem)] lg:w-[min(15rem,calc(50%-37rem))] lg:max-[1360px]:hidden animate-[ambient-sway_48s_ease-in-out_-30s_infinite]",
       },
       {
         icon: Gamepad2,
@@ -297,31 +300,35 @@ const SCENES: Record<AmbientScene, Scene> = {
         className:
           "top-[82%] left-[43%] opacity-50 max-lg:hidden animate-[ambient-float_26s_ease-in-out_-19s_infinite]",
       },
-      // The band up to 1024px: four glyphs above and below the row of the
-      // mark and the way out, each where its wave bends away from it.
+      // The band up to 1024px: four glyphs above and below the word, each
+      // where its wave bends away from it, and all of them between the
+      // mark and the way out through their whole loop. The way out is 44px
+      // tall on a touch screen, which leaves no room for a drift over or
+      // under it: placed beside it, the square slid under it (390px,
+      // 2026-10-23). At 320px the way out starts 122px in.
       {
         glyph: "triangle",
         size: 11,
         className:
-          "top-[12%] left-[21%] opacity-55 lg:hidden animate-[ambient-drift_24s_ease-in-out_-7s_infinite]",
+          "top-[11%] left-[22%] opacity-55 lg:hidden animate-[ambient-drift_24s_ease-in-out_-7s_infinite]",
       },
       {
         glyph: "circle",
         size: 10,
         className:
-          "top-[77%] left-[30%] opacity-55 lg:hidden animate-[ambient-drift_30s_ease-in-out_-21s_infinite]",
+          "top-[78%] left-[26%] opacity-55 lg:hidden animate-[ambient-drift_30s_ease-in-out_-21s_infinite]",
       },
       {
         glyph: "cross",
         size: 10,
         className:
-          "top-[10%] left-[78%] opacity-55 lg:hidden animate-[ambient-drift_28s_ease-in-out_-14s_infinite]",
+          "top-[10%] left-[33%] opacity-55 lg:hidden animate-[ambient-drift_28s_ease-in-out_-14s_infinite]",
       },
       {
         glyph: "square",
         size: 10,
         className:
-          "top-[75%] left-[66%] opacity-55 lg:hidden animate-[ambient-drift_26s_ease-in-out_-3s_infinite]",
+          "top-[79%] left-[35%] opacity-55 lg:hidden animate-[ambient-drift_26s_ease-in-out_-3s_infinite]",
       },
     ],
   },
@@ -363,12 +370,17 @@ const SCENES: Record<AmbientScene, Scene> = {
     },
     // Around the column (the mark, the three lines, the answers) and clear
     // of the close button at the top right; on a phone's sheet only the
-    // corner's pad, the top wave and the glyphs at the very edges.
+    // corner's pad, the top wave and the glyphs at the very edges. The
+    // corner's pad is cut by the top and left edges on purpose, and sized
+    // in rem as the top wave's box is placed, so its lowest ring (the
+    // cross's), sway included, always ends above the highest the wave
+    // goes (sized as a share of the sheet, it passed 3px under that ring
+    // at 1440px, 2026-10-23).
     motifs: [
       {
         pad: true,
         className:
-          "-top-[10%] -left-[6%] w-[28%] opacity-30 max-sm:-top-[7%] max-sm:w-[34%] animate-[ambient-sway_50s_ease-in-out_-8s_infinite]",
+          "-top-9 -left-6 w-33 opacity-30 sm:-top-11 sm:-left-8 sm:w-38 animate-[ambient-sway_50s_ease-in-out_-8s_infinite]",
       },
       {
         icon: Gamepad2,
@@ -426,38 +438,41 @@ const SCENES: Record<AmbientScene, Scene> = {
     waves: {
       className: "animate-[ambient-sway_48s_ease-in-out_-27s_infinite]",
       list: [
+        // High on the left and low on the right, where they pass under the
+        // pad.
         {
           axis: "x",
           strands: [
-            [50, 74, 54, 32],
-            [64, 88, 68, 46],
+            [48, 24, 48, 72],
+            [62, 38, 62, 86],
           ],
           className:
             "opacity-45 animate-[ambient-flow-x_44s_linear_-17s_infinite]",
         },
       ],
     },
+    // The pad at the top right, half the room's height: at 84% of it no
+    // strand could pass, and both ran through its rings at rest (2026-10-23).
     // The glyphs keep their loop inside the room (a 72px band on a phone)
-    // and, at rest, off the waves: under them on the right of a band, where
-    // they rise, and under their low left from 1024px, where the room is
-    // tall.
+    // and, at rest, off the waves: two over them and two under them
+    // (lower still from 1024px, where the room is tall).
     motifs: [
       {
         pad: true,
         className:
-          "top-[8%] right-[5%] h-[84%] opacity-50 animate-[ambient-sway_50s_ease-in-out_-14s_infinite]",
+          "top-[6%] right-[6%] h-[50%] opacity-50 animate-[ambient-sway_50s_ease-in-out_-14s_infinite]",
       },
       {
         glyph: "triangle",
         size: 13,
         className:
-          "top-[16%] left-[9%] opacity-50 animate-[ambient-drift_24s_ease-in-out_-10s_infinite]",
+          "top-[12%] left-[9%] opacity-50 animate-[ambient-drift_24s_ease-in-out_-10s_infinite]",
       },
       {
         glyph: "circle",
         size: 12,
         className:
-          "top-[66%] left-[66%] opacity-50 lg:top-[88%] lg:left-[27%] animate-[ambient-drift_32s_ease-in-out_-22s_infinite]",
+          "top-[66%] left-[30%] opacity-50 lg:top-[84%] lg:left-[27%] animate-[ambient-drift_32s_ease-in-out_-22s_infinite]",
       },
       {
         glyph: "cross",
@@ -469,7 +484,7 @@ const SCENES: Record<AmbientScene, Scene> = {
         glyph: "square",
         size: 12,
         className:
-          "top-[72%] left-[52%] opacity-50 lg:top-[86%] lg:left-[44%] animate-[ambient-drift_26s_ease-in-out_-16s_infinite]",
+          "top-[74%] left-[52%] opacity-50 lg:top-[86%] lg:left-[46%] animate-[ambient-drift_26s_ease-in-out_-16s_infinite]",
       },
     ],
   },
@@ -518,7 +533,10 @@ function strand(
  * One wave: two periods long, so that moving it one period on (half its
  * length, `ambient-flow-*`) lands on what it showed. It overhangs the
  * scene at both ends by more than the scene's own sway, so no end ever
- * shows.
+ * shows. A box across the scene clips its wave only up and down: it sways
+ * with the wave, and its clipped sides stopped the welcome's top wave
+ * short of the sheet's right edge (2026-10-23). A box down the scene
+ * starts where its wave fades in and ends past the scene's foot.
  */
 function WaveLines({ wave }: { wave: Wave }) {
   const across = wave.axis === "x";
@@ -543,7 +561,13 @@ function WaveLines({ wave }: { wave: Wave }) {
   );
   if (!wave.box) return svg;
   return (
-    <div className={cn("absolute inset-x-0 overflow-hidden", wave.box)}>
+    <div
+      className={cn(
+        "absolute inset-x-0",
+        across ? "overflow-y-clip" : "overflow-hidden",
+        wave.box,
+      )}
+    >
       {svg}
     </div>
   );

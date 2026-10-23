@@ -12,6 +12,12 @@ import {
  * renders outside every layout and so has to set up its own `<html>`. Declared
  * in each, the two could drift apart and the 404 would be the one page in a
  * different font.
+ *
+ * Each family loads its upright face only, variable over every weight. An
+ * italic face would be preloaded on every page with the upright one
+ * (next/font preloads each style of a subset it is given): about 170 KB
+ * more for the four, for the emphasis in written text. Italic is the
+ * upright face slanted instead (`font-synthesis: style` in base.css).
  */
 export const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 

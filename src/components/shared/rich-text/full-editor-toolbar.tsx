@@ -49,13 +49,18 @@ import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { menuPanelClass } from "@/components/ui/dropdown-menu";
 import * as Popover from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
+import { useScrollFade } from "@/shared/hooks/use-scroll-fade";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { DIALECTS, type DialectName } from "@/shared/text/markdown/dialects";
 import { cn } from "@/shared/utils/utils";
 import { insertBlocks, typeText } from "./editor-commands";
 import type { Holder } from "./holder";
 import { EmojiButton } from "./emoji-button";
-import { fullToolbarClass, toolbarButtonClass } from "./editor-classes";
+import {
+  fullToolbarClass,
+  fullToolbarRowClass,
+  toolbarButtonClass,
+} from "./editor-classes";
 import { GamePicker } from "./game-picker";
 import { slugsRawOf, type PickedGame } from "./game-slugs";
 import { linkAddress, MediaForm, type MediaValues } from "./media-form";
@@ -367,6 +372,7 @@ export function FullEditorToolbar({
   const t = uiText(lang);
   const toolbar = toolbarFor(dialect);
   const bar = useRef<HTMLDivElement>(null);
+  const { ref: row, fade } = useScrollFade<HTMLDivElement>();
   const plus = useRef<HTMLButtonElement>(null);
   const linkButton = useRef<HTMLButtonElement>(null);
   const answered = useRef(false);
@@ -485,78 +491,84 @@ export function FullEditorToolbar({
       ref={bar}
       role="toolbar"
       aria-label={tri(lang, "Formatação", "Formatting", "Formato")}
-      className={cn(
-        fullToolbarClass,
-        dialect === "review" && "px-1.5",
-        toolbar.insert && "pr-0",
-      )}
+      className={fullToolbarClass}
       onKeyDown={rove}
     >
-      {toolbar.heading && (
-        <DropdownMenu.Root>
-          <Tooltip label={headingLabel}>
-            <DropdownMenu.Trigger
-              // A menu button says its state through the menu's tick, not
-              // `aria-pressed`; the fill still shows a heading is on.
-              className={cn(
-                toolbarButtonClass,
-                "w-auto px-1.5 data-active:bg-brand-wash data-active:text-brand-bright",
-              )}
-              data-ui
-              data-active={state.heading > 0 || undefined}
-              aria-label={headingLabel}
-            >
-              <Heading size={16} aria-hidden />
-              <ChevronDown size={11} aria-hidden />
-            </DropdownMenu.Trigger>
-          </Tooltip>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content className="min-w-41.25" sideOffset={5}>
-              {[1, 2, 3, 4, 5, 6].map((level) => (
-                <DropdownMenu.Item
-                  key={level}
-                  onSelect={() =>
-                    editor
-                      .chain()
-                      .focus()
-                      .toggleHeading({
-                        level: level as 1 | 2 | 3 | 4 | 5 | 6,
-                      })
-                      .run()
-                  }
-                  className="items-baseline gap-2.25"
-                >
-                  <strong className="min-w-5.5 text-12">H{level}</strong>
-                  <span className="text-10 text-muted">{headingLabel}</span>
-                  {state.heading === level && (
-                    <Check size={13} aria-hidden className="self-center" />
-                  )}
-                </DropdownMenu.Item>
-              ))}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-      )}
-      {toolbar.groups.map((group, index) => (
-        <div
-          key={index}
-          className="flex gap-0.5 border-l border-line pl-1 first:border-l-0 first:pl-0"
-        >
-          {group.map(button)}
+      <div
+        ref={row}
+        className={cn(
+          fullToolbarRowClass,
+          dialect === "review" && "px-1.5",
+          toolbar.insert && "pr-0",
+          fade,
+        )}
+      >
+        {toolbar.heading && (
+          <DropdownMenu.Root>
+            <Tooltip label={headingLabel}>
+              <DropdownMenu.Trigger
+                // A menu button says its state through the menu's tick, not
+                // `aria-pressed`; the fill still shows a heading is on.
+                className={cn(
+                  toolbarButtonClass,
+                  "w-auto px-1.5 data-active:bg-brand-wash data-active:text-brand-bright",
+                )}
+                data-ui
+                data-active={state.heading > 0 || undefined}
+                aria-label={headingLabel}
+              >
+                <Heading size={16} aria-hidden />
+                <ChevronDown size={11} aria-hidden />
+              </DropdownMenu.Trigger>
+            </Tooltip>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="min-w-41.25" sideOffset={5}>
+                {[1, 2, 3, 4, 5, 6].map((level) => (
+                  <DropdownMenu.Item
+                    key={level}
+                    onSelect={() =>
+                      editor
+                        .chain()
+                        .focus()
+                        .toggleHeading({
+                          level: level as 1 | 2 | 3 | 4 | 5 | 6,
+                        })
+                        .run()
+                    }
+                    className="items-baseline gap-2.25"
+                  >
+                    <strong className="min-w-5.5 text-12">H{level}</strong>
+                    <span className="text-10 text-muted">{headingLabel}</span>
+                    {state.heading === level && (
+                      <Check size={13} aria-hidden className="self-center" />
+                    )}
+                  </DropdownMenu.Item>
+                ))}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        )}
+        {toolbar.groups.map((group, index) => (
+          <div
+            key={index}
+            className="flex gap-0.5 border-l border-line pl-1 first:border-l-0 first:pl-0"
+          >
+            {group.map(button)}
+          </div>
+        ))}
+        <div className="flex gap-0.5 border-l border-line pl-1">
+          <EmojiButton
+            lang={lang}
+            className={cn(toolbarButtonClass, "pointer-coarse:size-7.75")}
+            side="bottom"
+            onEmojiSelect={(emoji) => typeText(editor, emoji)}
+          />
         </div>
-      ))}
-      <div className="flex gap-0.5 border-l border-line pl-1">
-        <EmojiButton
-          lang={lang}
-          className={cn(toolbarButtonClass, "pointer-coarse:size-7.75")}
-          side="bottom"
-          onEmojiSelect={(emoji) => typeText(editor, emoji)}
-        />
       </div>
       {toolbar.insert && (
-        // The "+" stays at the bar's far end while the groups scroll under
-        // it, fading out before its edge.
-        <div className="sticky right-0 ml-auto flex bg-raised pr-2 pl-1.5 before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-4.5 before:bg-linear-to-r before:from-transparent before:to-raised before:content-['']">
+        // The "+" stays at the bar's far end, outside the row: the groups
+        // scroll and fade out before it.
+        <div className="flex flex-none pr-2 pl-1.5">
           <DropdownMenu.Root>
             <Tooltip label={t.insert}>
               <DropdownMenu.Trigger

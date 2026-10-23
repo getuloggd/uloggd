@@ -5,9 +5,11 @@ import { TabBarSkeleton } from "@/components/ui/tabs";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
+  fullFootClass,
   fullFrameClass,
   fullTabsRowClass,
   fullToolbarClass,
+  fullToolbarRowClass,
 } from "./editor-classes";
 
 /**
@@ -19,12 +21,20 @@ import {
  * from the route unless it is given.
  *
  * Moved from `lazy-markdown-editor.tsx`, which draws it too until the
- * Markdown editor goes (phase 6): both editors have the same frame. A file
- * of its own because the editor draws it as well, until TipTap has made
- * the editor, and the loader importing the editor that imports the loader
+ * Markdown editor goes (phase 6): both editors have the same frame, but
+ * the rich text editor shows its length at the foot (`lengthRow`), in the
+ * same height, where the Markdown editor has it by the tabs. A file of its
+ * own because the editor draws it as well, until TipTap has made the
+ * editor, and the loader importing the editor that imports the loader
  * would be a cycle.
  */
-export function FullEditorLoading({ lang }: { lang?: UiLang }) {
+export function FullEditorLoading({
+  lang,
+  lengthRow = false,
+}: {
+  lang?: UiLang;
+  lengthRow?: boolean;
+}) {
   const params = useParams<{ lang?: string }>();
   const route = params?.lang;
   const ui: UiLang =
@@ -43,21 +53,32 @@ export function FullEditorLoading({ lang }: { lang?: UiLang }) {
         <TabBarSkeleton count={2} className="self-stretch overflow-visible" />
       </div>
       <div className={fullToolbarClass} aria-hidden="true">
-        {Array.from({ length: 7 }, (_, index) => (
-          <span
-            className="skeleton-block size-7.25 flex-none rounded-6"
-            key={index}
-          />
-        ))}
+        <div className={fullToolbarRowClass}>
+          {Array.from({ length: 7 }, (_, index) => (
+            <span
+              className="skeleton-block size-7.25 flex-none rounded-6"
+              key={index}
+            />
+          ))}
+        </div>
       </div>
       <div
-        className="flex min-h-62.5 flex-col gap-3 px-4 py-4.5"
+        className={cn(
+          "flex flex-col gap-3 px-4 py-4.5",
+          lengthRow ? "min-h-56" : "min-h-62.5",
+        )}
         aria-hidden="true"
       >
         <span className="skeleton-block h-2.25 w-[min(72%,440px)] rounded-full" />
         <span className="skeleton-block h-2.25 w-[min(55%,330px)] rounded-full" />
         <span className="skeleton-block h-2.25 w-[min(64%,380px)] rounded-full" />
       </div>
+      {lengthRow && (
+        <div className={cn(fullFootClass, "justify-end")} aria-hidden="true">
+          <span className="skeleton-block h-1 w-12 rounded-full" />
+          <span className="skeleton-block h-2 w-14 rounded-full" />
+        </div>
+      )}
     </div>
   );
 }

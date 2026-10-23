@@ -62,11 +62,13 @@ export function CompanyRhythm({
     {
       label: tri(lang, "Em atividade", "Active for", "En actividad"),
       value: yearSpan(chart.span, lang),
+      // The number and its unit never part: at 320px "ano" went down to a
+      // line of its own. No-break spaces, so the line breaks before them.
       note: tri(
         lang,
-        `média de ${averageLabel(chart.average, lang)} por ano`,
-        `${averageLabel(chart.average, lang)} a year on average`,
-        `promedio de ${averageLabel(chart.average, lang)} por año`,
+        `média de ${averageLabel(chart.average, lang)}\u00a0por\u00a0ano`,
+        `${averageLabel(chart.average, lang)}\u00a0a\u00a0year on average`,
+        `promedio de ${averageLabel(chart.average, lang)}\u00a0por\u00a0año`,
       ),
     },
     {
