@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { RESOURCES, type Text } from "@/features/docs/api-reference.ts";
 import { COMMENT_MAX_CHARACTERS } from "@/features/comments/comments.ts";
 import { notificationTitle } from "@/features/notifications/notification-title.ts";
@@ -152,4 +152,80 @@ test("the notifications docs say which titles are a comment's plain words", asyn
     notificationTitle(item.kind, item.target_title),
     item.target_title,
   );
+});
+
+/** The body of a SQL function as the latest migration that defines it. */
+async function latestFunction(name: string) {
+  const files = (await readdir(new URL("db/migrations/", root)))
+    .filter((file) => file.endsWith(".sql"))
+    .sort();
+  const pattern = new RegExp(
+    `CREATE OR REPLACE FUNCTION ${name.replace(".", "\\.")}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`,
+  );
+  let body: string | undefined;
+  for (const file of files)
+    body = pattern.exec(await read(`db/migrations/${file}`))?.[1] ?? body;
+  assert.ok(body, `${name} is defined in db/migrations`);
+  return body;
+}
+
+/** What says a reply's title is withheld, as each language words it. */
+const WITHHELD: Record<string, Text> = {
+  mark: ["marcado como spoiler", "marked as a spoiler", "marcado como spoiler"],
+  author: ["autor", "author", "autor"],
+  staff: ["moderação", "moderation", "moderación"],
+  later: ["depois", "later", "después"],
+  backtick: ["crase", "backtick", "comilla invertida"],
+  pipes: ["||", "||", "||"],
+};
+const KEPT: Text = [
+  "mantêm o título",
+  "keep their title",
+  "conservan su título",
+];
+
+test("the notifications docs say when a reply's title is withheld", async () => {
+  const kinds = await commentTitledKinds();
+  // The database gives a reply no title when it is marked (0134) or holds
+  // a backtick and two pipes, where its code decides its spoilers (0139).
+  const title = await latestFunction("private.comment_notification_title");
+  assert.match(title, /when spoilers then null/);
+  assert.match(
+    title,
+    /when strpos\(body, '`'\) > 0 and strpos\(body, '\|\|'\) > 0 then null/,
+  );
+  // A mark set later takes the title off these kinds only; a like notifies
+  // the comment's author, who wrote the words.
+  const forget = await latestFunction("private.forget_comment_title");
+  const listed = /kind in \(([^)]*)\)/.exec(forget)?.[1];
+  assert.ok(listed, "forget_comment_title names its kinds");
+  const withheld = [...listed.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+  assert.deepEqual(
+    [...withheld].sort(),
+    kinds.filter((kind) => !kind.endsWith("_like")).sort(),
+  );
+
+  const where = (file: string, text: string, lang: number) => {
+    const flat = text.replace(/\s+/g, " ");
+    const sentence = flat
+      .split(/(?<=\.) /)
+      .find((part) => part.includes(WITHHELD.mark[lang]));
+    assert.ok(sentence, `the withheld title in ${file}`);
+    for (const [what, words] of Object.entries(WITHHELD))
+      assert.ok(sentence.includes(words[lang]), `${what} in ${file}`);
+    assert.match(sentence, /\bnull\b/, file);
+    for (const kind of kinds)
+      if (withheld.includes(kind))
+        assert.match(
+          sentence,
+          new RegExp(`\\b${kind}\\b`),
+          `${kind} in ${file}`,
+        );
+      else assert.doesNotMatch(sentence, new RegExp(`\\b${kind}\\b`), file);
+    assert.ok(flat.includes(KEPT[lang]), `the likes keep theirs in ${file}`);
+  };
+  const inbox = endpoint("notifications", "GET", "/api/v1/notifications");
+  inbox.summary.forEach((text, lang) => where(`summary [${lang}]`, text, lang));
+  for (const [file, lang] of pages("notifications"))
+    where(file, await read(file), lang);
 });

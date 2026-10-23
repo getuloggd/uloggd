@@ -26,4 +26,12 @@ os blocos de código deixados de fora. Vem `null` quando nada legível
 sobra, como num comentário que é só um bloco de código, e aí a frase
 fica sem o título.
 
+Em `profile_comment`, `screenshot_comment` e `post_comment`, que avisam
+de um comentário ou de uma resposta, vem `null` também quando o
+comentário está marcado como spoiler, pelo autor ou pela moderação
+(uma marca posta depois tira o título das notificações já escritas), e
+quando o texto tem uma crase e duas barras verticais seguidas (`||`),
+porque aí é o código que decide o que é spoiler. As três curtidas vão
+para quem escreveu o comentário e mantêm o título.
+
 <Resource slug="notifications" />
