@@ -1,6 +1,6 @@
 # Rich text: one TipTap editor for everything people write
 
-Status: planned 2026-10-22, owner decisions recorded below; phase 0 in progress. The product decision is `docs/product/backlog.md` section 9. This plan was written by a design pass (with a Codex second opinion) and is the reference for every phase.
+Status: planned 2026-10-22, owner decisions recorded below; phase 0 done, phase 1 (the foundation, no surface yet) built and accepted on its gated page (section 7). The product decision is `docs/product/backlog.md` section 9. This plan was written by a design pass (with a Codex second opinion) and is the reference for every phase.
 
 ## Owner decisions (2026-10-22)
 
@@ -275,8 +275,9 @@ It would need a migration of every column, an API break, and a rewrite of excerp
   - The emoji button sits in the frame's last corner, over room the frame leaves, outside the frame's own element, so the frame's ring (`has-[:focus-visible]`) follows the text alone. The server draws it disabled; it comes alive with the page.
   - The textarea follows the same Enter decision where it can (Mod+Enter, and Enter on a fine pointer in a comment).
   - Enter is `enterAction` (pure, tested) through `CompactKeymap`, a plugin ahead of the kit's keymaps that reads the key event itself (`isComposing`, 229). With the people list open, Enter is the list's. Shift+Enter in a code block adds a line to it, where the kit would leave the block.
+  - Mod+Enter is also read from the DOM's keydown, before ProseMirror's own handler (`compactKeymapPlugin`, `handleDOMEvents`): on Chrome for Android ProseMirror drops every Enter keydown and reads Enter back from the change it makes to the page, as a plain Enter, so Mod+Enter, which changes nothing there, never reached `handleKeyDown`. The e2e on the phone project (an Android browser with a mouse and a keyboard) found it.
 - **A trap in the unit tests:** `tsx` loads the `.ts` modules as CommonJS and the `.mts` tests as ES modules, so a test holds two copies of `prosemirror-model`, and a node or a slice built with one copy's classes from the other's schema throws ("multiple versions of prosemirror-model were loaded"). Code the tests reach builds through the schema and the document instead (`schema.nodeFromJSON`, `doc.slice`), never `Node.fromJSON` or `new Slice`. The browser has one copy.
-- **Not built here:** the wiring into surfaces (phases 2 to 5), the gated test page with its e2e and axe checks, and a popover on a link itself (a link is changed by putting the caret in it and pressing Ctrl+K or the button).
+- **Not built here:** the wiring into surfaces (phases 2 to 5) and a popover on a link itself (a link is changed by putting the caret in it and pressing Ctrl+K or the button). The gated test page and its e2e are phase 1's acceptance (section 7).
 - **For phase 2:** the comment forms' unlayered rules (`.profile-comment-composer textarea`, `label`, `footer`, `small` and `.profile-comment-inline-form textarea` in `profile.css`, and the invalid ring in `base.css`'s gray rule) would draw over `CompactField`'s utilities inside those forms; they go when the forms move to it (`css-audit.mjs --for src/features/comments`).
 
 ## 4. Emoji
@@ -343,6 +344,7 @@ It would need a migration of every column, an API break, and a rewrite of excerp
   - `aria-expanded` is left out: a textbox cannot carry it (axe's `aria-allowed-attr`), and the editable is a textbox. It takes `aria-autocomplete`, `aria-controls` and `aria-activedescendant`.
   - While the next query's people load, the last ones stay listed (no flicker per letter), and Enter and Tab are taken without inserting, so neither a person found for a shorter name nor a send goes through. A person is inserted with a space after it. Leaving the text, or a press outside both the text and the list, closes the list for that `@`.
   - The list is a suggestion list, not a select (`select-skin.test.mts` names it beside the game search).
+  - The e2e's axe scan with the list open leaves out Base UI's focus guards (`[data-base-ui-focus-guard]`) and nothing else: the empty spans every open Base UI popup is bracketed by, hidden from screen readers and focusable so that Tab into or out of the popup lands on them and is moved on. axe reads them as `aria-hidden-focus`. They are the library's, on every popup of the site, and the list itself takes no focus.
 
 ## 6. Rendering the compact surfaces
 
@@ -389,13 +391,23 @@ It would need a migration of every column, an API break, and a rewrite of excerp
 
 **Total:** about 42–54 days (phase 7 included).
 
+**Phase 1 acceptance, as built:**
+
+- **The gated page** is `/[lang]/harness/rich-text` (`src/app/[lang]/(platform)/harness/rich-text/`): the full editor for a review, sent by a form reading `FormData`, and in a dialog for the showcase (4000, `saveRef`); the compact field for a comment (`saveRef` and `onSubmit`), a bio and a thought (forms reading `FormData`). Each section shows the text it last sent, exactly as stored (`data-no-twemoji`). A query parameter named after a field is its starting text (`?review=...`).
+- **Only under `ULOGGD_E2E=1`.** The proxy lists `harness` among the known segments only under the flag (`harnessSegments` in `src/proxy.ts`). It has to be listed: `route-registration.test.mts` holds that every top-level route under `app/[lang]` is declared in the proxy, and a signed-in request under the harness would otherwise be answered 404. Without the flag the segment is unknown, so the proxy answers its real 404 before any page runs, and the page calls `notFound()` itself as a second lock (`e2e-harness-pages.test.mts`). The build served without the flag answered 404 there.
+- **The e2e** (`tests/e2e/rich-text-editor.spec.ts`, on `desktop-chromium` and `mobile-chromium`): the shortcuts and the stored Markdown they give, the `@` list by keyboard (people answered with `page.route`), an emoji from the picker in a compact field and in the full editor, paste of Markdown text and of a web page's HTML, the counter on the stored text and the limit, full screen over the page and over a dialog with its menus, tooltip and people list on top, the Enter policy under a mouse and under a finger, "Editar código" on a source block, a checklist's box beside its words, and axe with the people list open and closed.
+- **The budget** is `node scripts/maintenance/check-editor-first-load.mjs` after a build. It reads each route's First Load JS as Next lists it (`.next/diagnostics/route-bundle-stats.json`) and looks in those chunks for a string only each library's code holds (TipTap core and React, the four ProseMirror packages, lowlight, highlight.js, emoji-mart, and the codec's save message). A production chunk names its modules by number, so a fingerprint is the readable test; each must be found somewhere in the build, or the check fails as proving nothing (`check-editor-first-load.test.mts` holds them against the installed packages and the source). Measured on `work/editor`: none of 71 routes holds any of them, the harness included (1,359.7 KB, 442.4 KB gzip, against 1,314.1 KB and 426.3 KB for `/about`); TipTap, ProseMirror, lowlight, highlight.js and the codec are one lazy chunk of 589.5 KB (185.2 KB gzip), emoji-mart another of 77.6 KB (27.5 KB gzip). Unlike the risk list's "compare against the base", it needs no second build, and it says nothing about growth from code that is not the editor's.
+- **Found by it, and fixed:** Mod+Enter on Chrome for Android (section 3); a task item's box on a line of its own above its words (the selectors read `data-type`, which TipTap's view of a task item does not draw); the full screen's scrim not reaching the strip the root keeps for a classic scrollbar (`rootVeilClass("scrim")`, as every modal does, and the frame's own surface below 621px, where the frame touches that edge); the people list's long names overflowing it (the list is a grid, whose column grew to the longest name).
+- **Found, not fixed:** ProseMirror learns of a caret the browser moved itself (End, Home, Shift+Home, Ctrl+End) from `selectionchange`. At the e2e's typing speed, with eight browsers at once, the next key sometimes came first, or a redraw put the editor's older caret back, so an Enter after End replaced a selected text and a Ctrl+K after Shift+Home linked nothing. Nobody types that fast, so the spec presses such a key until the editor holds the caret it should (`moveCaret`); if slow phones show it, a keydown handler that reads the page's selection first is the fix.
+- **Not covered:** IME composition and the soft keyboards of Android and iOS (the device checklist in section 8), screen readers, and the gray and onyx themes (the page was looked at in dark and light, at 390 and 1440).
+
 ## 8. Risks and mitigations
 
 - **Bundle and load time:**
   - All editor code is in lazy chunks; the compact shell is a server-rendered textarea, preloaded on idle or when visible.
   - Emoji-mart and its data load only when the pointer or focus reaches the emoji button, and the sheet only when the picker opens.
-  - lowlight loads only when a code block is present.
-  - Set a budget per route and compare the build's `.next/static/chunks` against the base.
+  - lowlight loads only when a code block is present. As built in phase 1 it does not: the code block extension holds it, so lowlight and its languages are in the editor's own lazy chunk, loaded with any editor (section 7, phase 1 acceptance).
+  - Set a budget per route and compare the build's `.next/static/chunks` against the base. Built in phase 1 as a stricter check that needs no second build: no route's First Load JS may hold any of the editor's libraries at all (`scripts/maintenance/check-editor-first-load.mjs`, section 7).
   - Risk: the first focus can come before the chunk arrives. The textarea simply keeps working until then.
 - **IME, Android and mobile keyboards:**
   - ProseMirror composition can be broken by input rules, the suggestion list, Enter (`keyCode 229`) and autocorrect running across atoms.

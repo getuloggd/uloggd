@@ -1,0 +1,739 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+/**
+ * The rich text editors on their test page (docs/architecture/rich-text.md,
+ * phase 1): `/harness/rich-text`, which only the harness serves. The full
+ * editor holds a review and, in a dialog, the showcase; the compact field a
+ * comment, a bio and a thought. Each section shows what its form sent, so
+ * these read the stored Markdown rather than the editor's markup.
+ *
+ * The `@` people are answered here (`page.route`), so nothing depends on
+ * who is in the test database.
+ */
+
+const PAGE = "/pt-BR/harness/rich-text";
+
+async function openHarness(page: Page, start: Record<string, string> = {}) {
+  const query = new URLSearchParams(start).toString();
+  await page.goto(query ? `${PAGE}?${query}` : PAGE);
+  await page
+    .getByRole("button", { name: "Continuar com necessários" })
+    .click({ timeout: 5_000 })
+    .catch(() => {});
+}
+
+const region = (page: Page, name: string) =>
+  page.getByRole("region", { name, exact: true });
+
+const sentText = (section: Locator) =>
+  section.getByRole("status", { name: "Texto enviado" });
+
+/** The full editor's text, once TipTap has made it. */
+async function fullEditor(section: Locator, name: string) {
+  const text = section.getByRole("textbox", { name, exact: true });
+  await expect(text).toHaveAttribute("contenteditable", "true", {
+    timeout: 15_000,
+  });
+  return text;
+}
+
+/** A compact field's editor, once it has taken the plain field's place. */
+async function compactEditor(section: Locator) {
+  const text = section.locator('[contenteditable="true"][role="textbox"]');
+  await expect(text).toBeVisible({ timeout: 15_000 });
+  await expect(section.locator("textarea, input[type=text]")).toHaveCount(0);
+  return text;
+}
+
+/**
+ * Presses a key that moves the caret natively (End, Shift+Home, Ctrl+End)
+ * until the editor holds the caret it should: its end, the end of its line,
+ * or the words given selected. ProseMirror reads such a move from
+ * `selectionchange`, and at a test's typing speed on a loaded machine the
+ * next key can come first, or a redraw can put the editor's older caret
+ * back; a person is never that fast. The keys are idempotent, so pressing
+ * again is safe. TipTap leaves its editor on the editable
+ * (`element.editor`).
+ */
+async function moveCaret(
+  page: Page,
+  text: Locator,
+  key: string,
+  want: "line end" | "text end" | { selected: string },
+) {
+  await expect(async () => {
+    await page.keyboard.press(key);
+    const held = await text.evaluate((element, want) => {
+      type Resolved = {
+        parentOffset: number;
+        parent: { content: { size: number } };
+      };
+      type State = {
+        doc: {
+          content: { size: number };
+          textBetween(a: number, b: number): string;
+        };
+        selection: {
+          from: number;
+          to: number;
+          empty: boolean;
+          $head: Resolved;
+        };
+      };
+      const { state } = (element as HTMLElement & { editor: { state: State } })
+        .editor;
+      const { selection, doc } = state;
+      if (typeof want === "object")
+        return doc.textBetween(selection.from, selection.to) === want.selected;
+      const lineEnd =
+        selection.empty &&
+        selection.$head.parentOffset === selection.$head.parent.content.size;
+      if (want === "line end") return lineEnd;
+      // The last text block's end: nothing but closing tokens after it.
+      return (
+        lineEnd && doc.textBetween(selection.to, doc.content.size).length === 0
+      );
+    }, want);
+    expect(held).toBe(true);
+  }).toPass({ timeout: 10_000 });
+}
+
+/** What was sent last, after the `count`th send. */
+async function expectSent(section: Locator, count: number, text: string) {
+  const output = sentText(section);
+  await expect(output).toHaveAttribute("data-count", String(count));
+  await expect(output).toHaveAttribute("data-state", "sent");
+  expect(await output.textContent()).toBe(text);
+}
+
+async function sent(section: Locator) {
+  return (await sentText(section).textContent()) ?? "";
+}
+
+/** A paste as the browser delivers it, with the clipboard's types. */
+async function paste(target: Locator, data: Record<string, string>) {
+  await target.evaluate((element, entries) => {
+    const transfer = new DataTransfer();
+    for (const [type, value] of Object.entries(entries))
+      transfer.setData(type, value);
+    element.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: transfer,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }, data);
+}
+
+/** Whether the element drawn at the middle of `target` belongs to it. */
+async function onTop(target: Locator) {
+  return target.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    );
+    return Boolean(hit && element.contains(hit));
+  });
+}
+
+/**
+ * Whether the window's top left and bottom right corners, as far as a fixed
+ * layer reaches, are drawn by the full screen frame `text` is in (the layer
+ * under the body it was put in). A fixed layer ends before the strip the
+ * root keeps for a classic scrollbar (`scrollbar-gutter: stable`), where
+ * nothing can be drawn or hit and `clientWidth` still counts it; that strip
+ * is `scrollbarStripVeiled`'s.
+ */
+async function coveredByFullScreen(text: Locator) {
+  return text.evaluate((element) => {
+    let layer: Element = element;
+    while (layer.parentElement && layer.parentElement !== document.body)
+      layer = layer.parentElement;
+    const reach = document.createElement("div");
+    reach.style.cssText =
+      "position: fixed; inset: 0; visibility: hidden; pointer-events: none";
+    document.body.append(reach);
+    const { right, bottom } = reach.getBoundingClientRect();
+    reach.remove();
+    return [
+      [4, 4],
+      [right - 4, bottom - 4],
+    ].map(([x, y]) => {
+      const hit = document.elementFromPoint(x, y);
+      return Boolean(hit && layer.contains(hit));
+    });
+  });
+}
+
+/**
+ * Whether the root shows what the strip a classic scrollbar's room leaves at
+ * the right edge should show beside the full screen, as under every modal
+ * (`rootVeilClass`): the page's canvas under the scrim
+ * (`--overlay-scrim-root`), or below 621px, where the frame fills the
+ * window, the frame's own surface (`bg-overlay`).
+ */
+async function scrollbarStripVeiled(page: Page) {
+  return page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.backgroundColor = matchMedia("(width < 621px)").matches
+      ? "var(--color-overlay)"
+      : "var(--overlay-scrim-root)";
+    document.body.append(probe);
+    const veiled = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return (
+      getComputedStyle(document.documentElement).backgroundColor === veiled
+    );
+  });
+}
+
+const PEOPLE = [
+  {
+    id: "00000000-0000-4000-8000-00000000a001",
+    username: "ana",
+    displayName: "Ana Lima",
+    avatarUrl: null,
+    verified: false,
+  },
+  {
+    id: "00000000-0000-4000-8000-00000000a002",
+    username: "andre",
+    // Longer than the list is wide: it is cut, inside the list.
+    displayName: "André Souza de Albuquerque Cavalcanti Montenegro",
+    avatarUrl: null,
+    verified: true,
+  },
+];
+
+async function answerPeople(page: Page) {
+  await page.route(/\/api\/people\/suggest\?/, (route) =>
+    route.fulfill({ json: { data: PEOPLE } }),
+  );
+}
+
+test("the shortcuts format the review and its form sends the stored Markdown", async ({
+  page,
+}) => {
+  await openHarness(page);
+  const review = region(page, "Resenha");
+  const text = await fullEditor(review, "Resenha");
+  const bold = review.getByRole("button", { name: "Negrito (Ctrl+B)" });
+
+  await text.click();
+  await page.keyboard.type("negrito");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect(text.locator("strong")).toHaveText("negrito");
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+
+  await moveCaret(page, text, "End", "line end");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect(bold).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("ControlOrMeta+i");
+  await page.keyboard.type("itálico");
+  await page.keyboard.press("ControlOrMeta+i");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+x");
+  await page.keyboard.type("riscado");
+  await page.keyboard.press("ControlOrMeta+Shift+x");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+e");
+  await page.keyboard.type("código");
+  await page.keyboard.press("ControlOrMeta+e");
+  await page.keyboard.press("Enter");
+
+  // Ctrl+K asks for the address of the words selected.
+  await page.keyboard.type("site");
+  await moveCaret(page, text, "Shift+Home", { selected: "site" });
+  await page.keyboard.press("ControlOrMeta+k");
+  const linkForm = page.getByRole("dialog", { name: "Link (Ctrl+K)" });
+  await expect(linkForm).toBeVisible();
+  await linkForm.getByLabel("Endereço do link").fill("example.com");
+  await linkForm.getByRole("button", { name: "Inserir" }).click();
+  await expect(linkForm).toBeHidden();
+  await expect(text.locator("a")).toHaveText("site");
+  await expect(text).toBeFocused();
+
+  await moveCaret(page, text, "End", "line end");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+l");
+  await page.keyboard.type("item");
+  await expect(text.locator("ul > li")).toHaveText("item");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+o");
+  await page.keyboard.type("primeiro");
+  await expect(text.locator("ol > li")).toHaveText("primeiro");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+c");
+  await page.keyboard.type("x = 1");
+  await expect(text.locator("pre")).toHaveText("x = 1");
+
+  await review.getByRole("button", { name: "Enviar" }).click();
+  await expect(sentText(review)).toHaveAttribute("data-count", "1");
+  expect(await sent(review)).toBe(
+    [
+      "**negrito**",
+      "*itálico*",
+      "~~riscado~~",
+      "`código`",
+      "[site](https://example.com)",
+      "- item",
+      "1. primeiro",
+      "```\nx = 1\n```",
+    ].join("\n\n"),
+  );
+});
+
+test("the @ list is worked by the keyboard and puts the person in the comment", async ({
+  page,
+}) => {
+  await answerPeople(page);
+  await openHarness(page);
+  const comment = region(page, "Comentário");
+  const text = await compactEditor(comment);
+
+  await text.click();
+  await page.keyboard.type("Oi @an");
+  const list = page.getByRole("listbox", { name: "Pessoas para mencionar" });
+  await expect(list).toBeVisible();
+  await expect(list).not.toHaveAttribute("aria-busy", "true");
+  const options = list.getByRole("option");
+  await expect(options).toHaveCount(2);
+  await expect(options.first()).toHaveAttribute("aria-selected", "true");
+  await expect(
+    comment.getByRole("status").filter({ hasText: "pessoas encontradas" }),
+  ).toHaveText("2 pessoas encontradas");
+  expect(await onTop(list)).toBe(true);
+  expect(
+    await list.evaluate((element) => {
+      const edge = element.getBoundingClientRect().right;
+      return [...element.querySelectorAll("[role=option] *")].every(
+        (part) => part.getBoundingClientRect().right <= edge + 0.5,
+      );
+    }),
+  ).toBe(true);
+  // The text says which person is highlighted, as a combobox's input does.
+  await expect(text).toHaveAttribute("aria-autocomplete", "list");
+  await expect(text).toHaveAttribute(
+    "aria-activedescendant",
+    (await options.first().getAttribute("id"))!,
+  );
+
+  await page.keyboard.press("ArrowDown");
+  await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(text).toHaveAttribute(
+    "aria-activedescendant",
+    (await options.nth(1).getAttribute("id"))!,
+  );
+  // Enter picks the person; it does not send the comment.
+  await page.keyboard.press("Enter");
+  await expect(list).toBeHidden();
+  await expect(text.locator(".md-mention")).toHaveText("@andre");
+  await expect(text).not.toHaveAttribute("aria-activedescendant");
+
+  // Escape dismisses the list for that @, and it stays dismissed.
+  await page.keyboard.type("e @a");
+  await expect(list).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await page.keyboard.type("n");
+  await expect(list).toBeHidden();
+
+  await expect(sentText(comment)).toHaveAttribute("data-count", "0");
+  await comment.getByRole("button", { name: "Enviar" }).click();
+  await expectSent(comment, 1, "Oi @andre e @an");
+});
+
+test("an emoji from the picker lands at the caret, in a comment and in the review", async ({
+  page,
+}) => {
+  await openHarness(page);
+  const comment = region(page, "Comentário");
+  const text = await compactEditor(comment);
+  await text.click();
+  await page.keyboard.type("Olá ");
+
+  const picker = page.locator("em-emoji-picker");
+  async function pick() {
+    await expect(picker).toBeVisible({ timeout: 15_000 });
+    await picker.locator("input").fill("grinning");
+    await picker
+      .getByRole("button", { name: "😀", exact: true })
+      .first()
+      .click();
+    await expect(picker).toBeHidden();
+  }
+
+  await comment.getByRole("button", { name: "Inserir emoji" }).click();
+  await pick();
+  // Back in the text, after the emoji, drawn as Twemoji over the glyph.
+  await expect(text).toBeFocused();
+  await expect(text.locator("[data-twemoji]")).toHaveText("😀");
+  await page.keyboard.type("!");
+  await comment.getByRole("button", { name: "Enviar" }).click();
+  await expectSent(comment, 1, "Olá 😀!");
+
+  const review = region(page, "Resenha");
+  const full = await fullEditor(review, "Resenha");
+  await full.click();
+  await page.keyboard.type("Bom jogo ");
+  await review.getByRole("button", { name: "Inserir emoji" }).click();
+  await pick();
+  await expect(full).toBeFocused();
+  await review.getByRole("button", { name: "Enviar" }).click();
+  await expectSent(review, 1, "Bom jogo 😀");
+});
+
+test("a paste reads Markdown text through the codec and HTML through the schema", async ({
+  page,
+}) => {
+  await openHarness(page);
+  const review = region(page, "Resenha");
+  const text = await fullEditor(review, "Resenha");
+  await text.click();
+
+  await paste(text, { "text/plain": "**forte** e _leve_\n\n- um\n- dois" });
+  await expect(text.locator("strong")).toHaveText("forte");
+  await expect(text.locator("em")).toHaveText("leve");
+  await expect(text.locator("ul > li")).toHaveText(["um", "dois"]);
+
+  // A web page's HTML: its formatting stays, what the review has no place
+  // for goes, and a picture over plain http is dropped.
+  await moveCaret(page, text, "ControlOrMeta+End", "text end");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await paste(text, {
+    "text/html":
+      '<p><b>negrito</b> <i>torto</i> <font color="red">cor</font><img src="http://example.com/a.png" alt="a"></p>',
+    "text/plain": "negrito torto cor",
+  });
+  await expect(text.locator("strong").last()).toHaveText("negrito");
+  await expect(text.locator("em").last()).toHaveText("torto");
+  await expect(text.locator("img")).toHaveCount(0);
+  await expect(text.locator("font")).toHaveCount(0);
+
+  await review.getByRole("button", { name: "Enviar" }).click();
+  await expect(sentText(review)).toHaveAttribute("data-count", "1");
+  expect(await sent(review)).toBe(
+    "**forte** e *leve*\n\n- um\n- dois\n\n**negrito** *torto* cor",
+  );
+
+  // A one-line field takes the lines as spaces.
+  const thought = region(page, "Pensamento");
+  const line = await compactEditor(thought);
+  await line.click();
+  await paste(line, { "text/plain": "linha um\nlinha dois" });
+  await expect(line).toHaveText("linha um linha dois");
+  await thought.getByRole("button", { name: "Salvar" }).click();
+  await expectSent(thought, 1, "linha um linha dois");
+});
+
+test("the counter measures the stored text and the limit holds", async ({
+  page,
+}) => {
+  await openHarness(page, { review: "a".repeat(4995) });
+
+  // A thought counts its Markdown: bold is four characters more.
+  const thought = region(page, "Pensamento");
+  const line = await compactEditor(thought);
+  const counter = thought.locator("footer small");
+  // The same two letters, plain and then bold. Typed with the bold on rather
+  // than selected and made bold: a phone's keyboard has no End to leave a
+  // selection with.
+  await line.click();
+  await page.keyboard.type("oi");
+  await expect(counter).toHaveText("2/100");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(counter).toHaveText("0/100");
+  await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.type("oi");
+  await expect(line.locator("strong")).toHaveText("oi");
+  await expect(counter).toHaveText("6/100");
+  // Bold off again, then past the limit.
+  await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.type(" " + "b".repeat(100));
+  await expect(counter).toHaveText("100/100");
+  await expect(counter).toHaveAttribute("data-warning", "");
+  await expect(
+    thought.getByText("Limite de caracteres atingido."),
+  ).toBeVisible();
+  await thought.getByRole("button", { name: "Salvar" }).click();
+  await expectSent(thought, 1, `**oi** ${"b".repeat(93)}`);
+
+  // The review starts 5 short of its 5000: typing stops at the limit, and a
+  // paste that would pass it is refused whole.
+  const review = region(page, "Resenha");
+  const text = await fullEditor(review, "Resenha");
+  await text.click();
+  await moveCaret(page, text, "ControlOrMeta+End", "text end");
+  await page.keyboard.type("bcdefgh");
+  await expect(
+    review.getByText("Limite de caracteres atingido."),
+  ).toBeVisible();
+  // The full editor's counter shows from 621px; a phone has its bar alone.
+  const counterText = review.getByText("5.000/5.000", { exact: true });
+  if (page.viewportSize()!.width >= 621)
+    await expect(counterText).toBeVisible();
+  else await expect(counterText).toBeHidden();
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await paste(text, { "text/plain": "longo demais" });
+  await review.getByRole("button", { name: "Enviar" }).click();
+  await expectSent(review, 1, `${"a".repeat(4995)}bcd`);
+});
+
+test("full screen covers the page, and its menus and tooltips open over it", async ({
+  page,
+}) => {
+  await answerPeople(page);
+  await openHarness(page);
+  const review = region(page, "Resenha");
+  await fullEditor(review, "Resenha");
+
+  await review.getByRole("button", { name: "Tela cheia", exact: true }).click();
+  const exit = page
+    .getByRole("button", { name: "Sair da tela cheia" })
+    .filter({ has: page.locator("svg") });
+  await expect(exit).toBeFocused();
+  const text = page.getByRole("textbox", { name: "Resenha", exact: true });
+  await expect(text).toBeVisible();
+  expect(await onTop(text)).toBe(true);
+  // Nothing of the page shows through: the window's corners, the one the
+  // phone's floating button sits in too, are the full screen's, and the
+  // scrollbar's strip is veiled with it (it fades in with the root).
+  expect(await coveredByFullScreen(text)).toEqual([true, true]);
+  await expect.poll(() => scrollbarStripVeiled(page)).toBe(true);
+
+  await page.getByRole("button", { name: "Título" }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  expect(await onTop(menu.getByRole("menuitem").first())).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+
+  // A tooltip belongs to a pointer that hovers; a finger has none.
+  if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
+    await page.getByRole("button", { name: "Negrito (Ctrl+B)" }).hover();
+    const tip = page.locator(".app-tooltip[data-open]");
+    await expect(tip).toHaveText("Negrito (Ctrl+B)");
+    expect(await onTop(tip)).toBe(true);
+  }
+
+  await exit.click();
+  await expect(
+    review.getByRole("button", { name: "Tela cheia", exact: true }),
+  ).toBeFocused();
+
+  // In a dialog: the full screen is drawn in the dialog's portal, so the "+"
+  // menu and the @ list still open over it.
+  const showcase = region(page, "Vitrine");
+  await showcase.getByRole("button", { name: "Editar a vitrine" }).click();
+  const dialog = page.getByRole("dialog", { name: "Vitrine" });
+  await expect(dialog).toBeVisible();
+  await fullEditor(dialog, "Vitrine");
+  await dialog.getByRole("button", { name: "Tela cheia", exact: true }).click();
+  // Drawn again beside the dialog's popup, in its portal.
+  const canvas = page.getByRole("textbox", { name: "Vitrine", exact: true });
+  await expect(canvas).toBeVisible();
+  expect(await onTop(canvas)).toBe(true);
+  expect(await coveredByFullScreen(canvas)).toEqual([true, true]);
+  await page.getByRole("button", { name: "Inserir", exact: true }).click();
+  const insert = page.getByRole("menu");
+  await expect(insert).toBeVisible();
+  expect(
+    await onTop(insert.getByRole("menuitem", { name: "Card de jogo" })),
+  ).toBe(true);
+  await page.keyboard.press("Escape");
+  await canvas.click();
+  await page.keyboard.type("Feito por @an");
+  const list = page.getByRole("listbox", { name: "Pessoas para mencionar" });
+  await expect(list).toBeVisible();
+  expect(await onTop(list.getByRole("option").first())).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect(canvas.locator(".md-mention")).toHaveText("@ana");
+  await page.keyboard.type("obrigado");
+  await page
+    .getByRole("button", { name: "Sair da tela cheia" })
+    .filter({ has: page.locator("svg") })
+    .click();
+  await dialog.getByRole("button", { name: "Salvar" }).click();
+  await expect(dialog).toBeHidden();
+  await expectSent(showcase, 1, "Feito por @ana obrigado");
+});
+
+test.describe("Enter under a mouse", () => {
+  test.use({
+    isMobile: false,
+    hasTouch: false,
+    viewport: { width: 1280, height: 800 },
+  });
+
+  test("sends a comment, while Shift+Enter, a list and the @ list keep it", async ({
+    page,
+  }) => {
+    await answerPeople(page);
+    await openHarness(page);
+    expect(
+      await page.evaluate(() => matchMedia("(pointer: fine)").matches),
+    ).toBe(true);
+    const comment = region(page, "Comentário");
+    const text = await compactEditor(comment);
+    await text.click();
+    await page.keyboard.type("primeira");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("segunda");
+    await expect(sentText(comment)).toHaveAttribute("data-count", "0");
+    await page.keyboard.press("Enter");
+    await expectSent(comment, 1, "primeira\nsegunda");
+
+    // In a list, Enter adds an item.
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("- um");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("dois");
+    await expect(text.locator("li")).toHaveText(["um", "dois"]);
+    await expect(sentText(comment)).toHaveAttribute("data-count", "1");
+    // Mod+Enter sends from anywhere.
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expectSent(comment, 2, "- um\n- dois");
+
+    // The thought, one line: Enter submits its form.
+    const thought = region(page, "Pensamento");
+    const line = await compactEditor(thought);
+    await line.click();
+    await page.keyboard.type("jogando agora");
+    await page.keyboard.press("Enter");
+    await expectSent(thought, 1, "jogando agora");
+  });
+});
+
+test.describe("Enter under a finger", () => {
+  test.use({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+
+  test("breaks the line, and the send button sends", async ({ page }) => {
+    await openHarness(page);
+    expect(
+      await page.evaluate(() => matchMedia("(pointer: fine)").matches),
+    ).toBe(false);
+    const comment = region(page, "Comentário");
+    const text = await compactEditor(comment);
+    await text.tap();
+    await page.keyboard.type("linha um");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("linha dois");
+    await expect(text.locator("br")).toHaveCount(1);
+    await expect(sentText(comment)).toHaveAttribute("data-count", "0");
+    await comment.getByRole("button", { name: "Enviar" }).tap();
+    await expectSent(comment, 1, "linha um\nlinha dois");
+  });
+});
+
+test("Editar código reads a source block again", async ({ page }) => {
+  await openHarness(page, { review: "<div>oi</div>\n\nantes" });
+  const review = region(page, "Resenha");
+  const text = await fullEditor(review, "Resenha");
+  await expect(text.getByText("Bloco em Markdown")).toBeVisible();
+  await expect(text.getByText("<div>oi</div>")).toBeVisible();
+
+  // Still outside the review's dialect: it stays a source block.
+  await text.getByRole("button", { name: "Editar código" }).click();
+  const code = text.getByLabel("Código", { exact: true });
+  await expect(code).toHaveValue("<div>oi</div>");
+  await code.fill("<div>tchau</div>");
+  await text.getByRole("button", { name: "Aplicar" }).click();
+  await expect(text.getByText("<div>tchau</div>")).toBeVisible();
+
+  // Now it fits: it becomes the review's own text.
+  await text.getByRole("button", { name: "Editar código" }).click();
+  await text.getByLabel("Código", { exact: true }).fill("**oi**");
+  await text.getByRole("button", { name: "Aplicar" }).click();
+  await expect(text.getByText("Bloco em Markdown")).toHaveCount(0);
+  await expect(text.locator("strong")).toHaveText("oi");
+
+  await review.getByRole("button", { name: "Enviar" }).click();
+  await expectSent(review, 1, "**oi**\n\nantes");
+});
+
+test("a checklist's box sits beside its words, and ticking it is saved", async ({
+  page,
+}) => {
+  await openHarness(page, { showcase: "- [ ] Zerar\n- [x] Platinar" });
+  const showcase = region(page, "Vitrine");
+  await showcase.getByRole("button", { name: "Editar a vitrine" }).click();
+  const dialog = page.getByRole("dialog", { name: "Vitrine" });
+  const text = await fullEditor(dialog, "Vitrine");
+  const items = text.locator("li[data-checked]");
+  await expect(items).toHaveCount(2);
+  for (const item of await items.all()) {
+    const box = (await item.getByRole("checkbox").boundingBox())!;
+    const words = (await item.locator(":scope > div").boundingBox())!;
+    // On the words' first line, before them.
+    expect(box.x + box.width).toBeLessThanOrEqual(words.x);
+    expect(Math.abs(box.y + box.height / 2 - (words.y + 10))).toBeLessThan(8);
+  }
+  await items.first().getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Salvar" }).click();
+  await expectSent(showcase, 1, "- [x] Zerar\n- [x] Platinar");
+});
+
+test.describe("accessibility", () => {
+  // Motion off, as in accessibility.spec.ts: axe reads colours mid-fade.
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("the editors have no serious accessibility failures", async ({
+    page,
+  }) => {
+    await answerPeople(page);
+    await openHarness(page, { review: "Uma **resenha** com `código`." });
+    await fullEditor(region(page, "Resenha"), "Resenha");
+    for (const name of ["Comentário", "Bio", "Pensamento"])
+      await compactEditor(region(page, name));
+
+    // Base UI's focus guards are left out, and nothing else: the empty spans
+    // every open Base UI popup (a popover, a menu, a select) is bracketed
+    // by, hidden from screen readers and focusable so that Tab into or out
+    // of the popup lands on them and is moved on at once. axe reads that as
+    // a hidden element taking focus (`aria-hidden-focus`). They are the
+    // library's, the same on every popup of the site, and the people list
+    // takes no focus at all: the text keeps it.
+    const scan = async () => {
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .exclude("[data-base-ui-focus-guard]")
+        .analyze();
+      const serious = results.violations.filter(
+        (violation) =>
+          violation.impact === "serious" || violation.impact === "critical",
+      );
+      const summary = serious
+        .map(
+          (violation) =>
+            `${violation.id} (${violation.impact}, ${violation.nodes.length}x): ${violation.help}\n    ${violation.nodes[0]?.target.join(" ")}`,
+        )
+        .join("\n  ");
+      expect(serious, `\n  ${summary}`).toEqual([]);
+    };
+    await scan();
+
+    // With the @ list open over the comment.
+    const comment = region(page, "Comentário");
+    await (await compactEditor(comment)).click();
+    await page.keyboard.type("@an");
+    await expect(
+      page.getByRole("listbox", { name: "Pessoas para mencionar" }),
+    ).toBeVisible();
+    await scan();
+  });
+});
