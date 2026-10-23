@@ -28,7 +28,8 @@ import { cn } from "@/shared/utils/utils";
  *   numbers in the text colour beside them. The average a year is a dashed
  *   line across the bars, named in the legend under them.
  * - Each year's label sits under the middle of its own bar, thinned so no
- *   two touch (`yearTicks`): fewer on a phone, both ends always.
+ *   two touch (`yearTicks`): fewer on a phone, always the busiest year, and
+ *   both ends unless one is too close to it.
  * - The busiest year carries its count over its bar; a history of eight
  *   years or fewer carries every count, where three bars in a wide panel
  *   read as an empty chart.

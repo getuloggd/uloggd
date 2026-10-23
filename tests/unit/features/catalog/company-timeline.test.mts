@@ -93,6 +93,63 @@ test("1988 to 2026 reads as a period on a phone instead of '19988880'", () => {
   assert.deepEqual(yearTicks(2022, 2024, AXIS_PHONE), [2022, 2023, 2024]);
 });
 
+test("the busiest year is always named, and no label touches it", () => {
+  const minimum = 32;
+  for (const width of [AXIS_PHONE, AXIS_WIDE, 800]) {
+    for (const [first, last] of [
+      [1988, 2026],
+      [1999, 2000],
+      [2015, 2027],
+      [2015, 2022],
+      [1971, 2025],
+      [1950, 2026],
+    ]) {
+      const perYear = width / (last - first + 1);
+      for (let peak = first; peak <= last; peak += 1) {
+        const where = `${first}-${last}, busiest ${peak}, at ${width}px`;
+        const years = yearTicks(first, last, width, peak);
+        assert.ok(years.includes(peak), where);
+        for (let index = 1; index < years.length; index += 1) {
+          const gap = (years[index] - years[index - 1]) * perYear;
+          assert.ok(gap >= minimum, `${where}: ${years.join(", ")}`);
+        }
+        // An end goes only where the busiest year has taken its room.
+        for (const end of [first, last]) {
+          if (!years.includes(end))
+            assert.ok(Math.abs(end - peak) * perYear < minimum, where);
+        }
+      }
+    }
+  }
+});
+
+test("2015 to 2027 names 2025, its tallest bar, at every width", () => {
+  // The fixture company's history (`igdb-e2e.ts`): the ends and the even
+  // years left 2025 and its "6" with no year under them.
+  assert.deepEqual(
+    yearTicks(2015, 2027, AXIS_WIDE, 2025),
+    [2015, 2016, 2018, 2020, 2022, 2024, 2025, 2026, 2027],
+  );
+  assert.deepEqual(
+    yearTicks(2015, 2027, AXIS_PHONE, 2025),
+    [2015, 2020, 2025, 2027],
+  );
+  // Beside the last year on a phone, the busiest takes the end's room.
+  assert.deepEqual(
+    yearTicks(1988, 2026, AXIS_PHONE, 2025),
+    [1988, 2000, 2010, 2025],
+  );
+  const chart = releaseChart([
+    ...span(2015, 2024, 5),
+    { year: 2025, count: 6 },
+    { year: 2026, count: 4 },
+    { year: 2027, count: 1 },
+  ])!;
+  assert.deepEqual(chart.busiest, { year: 2025, count: 6 });
+  const busiest = chart.axis.find((tick) => tick.year === 2025);
+  assert.deepEqual(busiest, { year: 2025, index: 10, wide: true, phone: true });
+});
+
 test("a label sits under the middle of its own bar", () => {
   assert.equal(slotCentre(0, 3), "16.6667%");
   assert.equal(slotCentre(1, 3), "50.0000%");

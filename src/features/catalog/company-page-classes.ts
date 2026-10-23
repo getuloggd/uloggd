@@ -64,10 +64,17 @@ export const companyStatLabelClass =
 /**
  * The page under the hero: the catalogue, and from 1024px the rail beside it
  * at the journey's widths. Without a rail the catalogue takes the row.
+ *
+ * Every grid here names its column as `minmax(0, 1fr)`. A grid with no
+ * template has one `auto` column, and an `auto` column is at least as wide as
+ * its widest item's content: a shelf's sliding strip of ten covers that do not
+ * wrap laid the catalogue out 1130px wide in a 366px phone column, "Ver
+ * todos", two of the figures and most of the chart off screen and the strip
+ * itself too wide to scroll.
  */
 export function companyLayoutClass(rail: boolean) {
   return cn(
-    "grid min-w-0 items-start gap-8",
+    "grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-8",
     rail &&
       "lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_21rem]",
   );
@@ -76,10 +83,11 @@ export function companyLayoutClass(rail: boolean) {
 /**
  * The catalogue's column. A container, so its shelves, cards and figures
  * lay out by the room they have, which the rail beside them changes, rather
- * than by the window.
+ * than by the window. Its sections are as wide as the column, never as wide
+ * as their content, so a shelf slides inside it.
  */
 export const companyMainClass =
-  "@container/company grid min-w-0 content-start gap-9";
+  "@container/company grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-9";
 
 /**
  * The rail: one column on a phone, two from 768px while it sits under the
@@ -87,7 +95,7 @@ export const companyMainClass =
  * the top, its foot stayed out of reach on a short window.
  */
 export const companyRailClass =
-  "grid min-w-0 content-start items-start gap-3 empty:hidden md:grid-cols-2 lg:grid-cols-1";
+  "grid min-w-0 grid-cols-1 content-start items-start gap-3 empty:hidden md:grid-cols-2 lg:grid-cols-1";
 
 /** A card in the rail, at the journey's rail cards' 12px and padding. */
 export const companyRailCardClass =
@@ -161,12 +169,15 @@ export const companyShelfClass = cn(
 /**
  * Announced games: a sliding strip on a phone (eight of them made 960px of
  * page before any shelf), and wider, cards at least 240px that share the
- * row, so a few never leave its end empty.
+ * row, so a few never leave its end empty. A game alone is no wider than a
+ * card of the rail beside it (21rem): stretched across the row, it was a
+ * 735px frame at 1440px with its cover and words in the left 170px.
  */
 export const companyUpcomingClass = cn(
   "m-0 list-none",
   SLIDER,
   "[&>*]:w-[min(17rem,82%)] @min-[30rem]/company:gap-2.5 @min-[30rem]/company:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] @min-[30rem]/company:[&>*]:w-auto",
+  "[&>:only-child]:max-w-84",
   SLIDER_OFF,
 );
 

@@ -301,8 +301,9 @@ export function CompanyPageSkeleton({
       <div className={workspaceBodyClass}>
         <div className={companyLayoutClass(true)}>
           <div className={companyMainClass}>
+            {/* Both shelves say their order under the title. */}
             <PublisherSectionSkeleton kind="covers" lead="short" />
-            <PublisherSectionSkeleton kind="covers" />
+            <PublisherSectionSkeleton kind="covers" lead="short" />
             <PublisherSectionSkeleton kind="upcoming" />
             <PublisherSectionSkeleton kind="rhythm" lead="long" />
           </div>

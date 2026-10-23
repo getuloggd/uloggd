@@ -117,31 +117,49 @@ const STEPS = [1, 2, 5, 10, 20, 25, 50, 100];
 
 /**
  * The years labelled under the bars, for a track `width` pixels wide: the
- * first and the last, and the round years between them a step apart that
- * leaves room for each. A round year too close to an end gives way to the
- * end, which says where the bars start and stop. Each label sits under the
- * middle of its own bar (`slotCentre`).
+ * first and the last, the busiest (`peak`), and the round years between them
+ * a step apart that leaves room for each. A round year too close to one of
+ * those gives way to it. Each label sits under the middle of its own bar
+ * (`slotCentre`).
+ *
+ * The busiest bar carries its count, so it carries its year too: 2015 to
+ * 2027 printed the ends and the even years, and the tallest bar, 2025 with
+ * its "6", stood over nothing. An end too close to it is the one that gives
+ * way, a bar or two from a label that still says where the bars stop, as the
+ * figures over the chart do ("de 2015 a 2027").
  *
  * The old axis printed every decade and both ends with no spacing at all,
  * so 1988 and 1990 printed over each other as "19988880", and placed them
  * by `index / (n - 1)` while the bars were centred at `(i + 0.5) / n`, up to
  * 195px from the bar they named on a wide screen.
  */
-export function yearTicks(first: number, last: number, width: number) {
+export function yearTicks(
+  first: number,
+  last: number,
+  width: number,
+  peak?: number,
+) {
   const span = last - first + 1;
   const perYear = width / span;
   const step =
     STEPS.find((candidate) => candidate * perYear >= LABEL_GAP) ??
     Math.ceil(LABEL_GAP / perYear / 100) * 100;
   const closest = END_GAP / perYear;
-  const ends = first === last ? [first] : [first, last];
+  const near = (one: number, other: number) => Math.abs(one - other) < closest;
+  const busiest =
+    peak !== undefined && peak >= first && peak <= last ? peak : null;
+  const ends = (first === last ? [first] : [first, last]).filter(
+    (end) => busiest === null || end === busiest || !near(end, busiest),
+  );
+  const fixed =
+    busiest === null || ends.includes(busiest) ? ends : [...ends, busiest];
   const round: number[] = [];
   for (let year = Math.ceil(first / step) * step; year <= last; year += step) {
-    if (ends.includes(year)) continue;
-    if (ends.some((end) => Math.abs(year - end) < closest)) continue;
+    if (fixed.includes(year)) continue;
+    if (fixed.some((one) => near(year, one))) continue;
     round.push(year);
   }
-  return [...ends, ...round].sort((a, b) => a - b);
+  return [...fixed, ...round].sort((a, b) => a - b);
 }
 
 /** Where the middle of a bar is along the track, as a CSS length. */
@@ -182,8 +200,8 @@ export function releaseChart(timeline: ReleaseYear[]): ReleaseChart | null {
   const [start, count] = [...perDecade.entries()].reduce((best, one) =>
     one[1] > best[1] ? one : best,
   );
-  const wide = new Set(yearTicks(first, last, AXIS_WIDE));
-  const phone = new Set(yearTicks(first, last, AXIS_PHONE));
+  const wide = new Set(yearTicks(first, last, AXIS_WIDE, busiest.year));
+  const phone = new Set(yearTicks(first, last, AXIS_PHONE, busiest.year));
   const axis = [...new Set([...wide, ...phone])]
     .sort((a, b) => a - b)
     .map((year) => ({

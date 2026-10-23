@@ -267,6 +267,102 @@ test("a company page opens on its hero and fits a phone", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test("a company page's catalogue stays inside a phone's column, its shelf sliding", async ({
+  page,
+}, testInfo) => {
+  test.skip(!testInfo.project.name.startsWith("mobile"));
+  // The catalogue's grid had one `auto` column, as wide as the shelf's
+  // strip of ten covers (`companyMainClass`): at 390px it was laid out
+  // 1130px wide, "Ver todos (61)", two of the figures and most of the chart
+  // out of reach, and the strip too wide to slide. The page clips it, so
+  // no sideways scroll gave it away: each part is measured against the
+  // window instead.
+  for (const width of [320, 390, 470]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/pt-BR/company/uloggd-e2e");
+    const shelf = page.locator('[data-company-shelf="company-developed"]');
+    await expect(
+      shelf.getByRole("link", { name: "Ver todos (61)", exact: true }),
+    ).toBeVisible();
+    // The sections that stream in after the shelves.
+    await expect(page.locator("[data-company-chart]")).toBeVisible();
+    await expect(page.locator("[data-company-upcoming] li")).toHaveCount(1);
+    const measured = await page.evaluate(() => {
+      const edges = (selector: string) =>
+        [...document.querySelectorAll<HTMLElement>(selector)].map((element) => {
+          const box = element.getBoundingClientRect();
+          return { left: box.left, right: box.right };
+        });
+      const shelf = '[data-company-shelf="company-developed"]';
+      const strip = document.querySelector<HTMLElement>(
+        `${shelf} > header + div`,
+      );
+      return {
+        viewport: document.documentElement.clientWidth,
+        parts: {
+          seeAll: edges(`${shelf} > header a`),
+          strip: edges(`${shelf} > header + div`),
+          figures: edges("[data-company-rhythm] dl > div"),
+          chart: edges("[data-company-chart]"),
+          bars: edges("[data-company-bars]"),
+          upcoming: edges("[data-company-upcoming] li"),
+          rail: edges("[data-company-page] aside > *"),
+        },
+        strip: strip && {
+          scrollWidth: strip.scrollWidth,
+          clientWidth: strip.clientWidth,
+        },
+      };
+    });
+    const { rail, ...counted } = Object.fromEntries(
+      Object.entries(measured.parts).map(([name, boxes]) => [
+        name,
+        boxes.length,
+      ]),
+    );
+    expect(counted, `at ${width}px`).toEqual({
+      seeAll: 1,
+      strip: 1,
+      figures: 4,
+      chart: 1,
+      bars: 1,
+      upcoming: 1,
+    });
+    expect(rail, `the rail at ${width}px`).toBeGreaterThan(0);
+    for (const [name, boxes] of Object.entries(measured.parts)) {
+      for (const box of boxes) {
+        expect(box.left, `${name} at ${width}px`).toBeGreaterThanOrEqual(-1);
+        expect(box.right, `${name} at ${width}px`).toBeLessThanOrEqual(
+          measured.viewport + 1,
+        );
+      }
+    }
+    // The strip is the window's width and slides: its covers run past it.
+    expect(measured.strip, `at ${width}px`).not.toBeNull();
+    expect(
+      measured.strip!.scrollWidth,
+      `the shelf's strip at ${width}px`,
+    ).toBeGreaterThan(measured.strip!.clientWidth);
+  }
+});
+
+test("an announced game alone keeps a card's width on a wide screen", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name.startsWith("mobile"));
+  // The fixture company has one announced game (game 60). Stretched across
+  // the row it was a 735px frame at 1440px, its cover and words in the left
+  // 170px; alone, it is no wider than a card of the rail (21rem).
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/pt-BR/company/uloggd-e2e");
+  const card = page.locator("[data-company-upcoming] li");
+  await expect(card).toHaveCount(1);
+  const box = await card.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThanOrEqual(240);
+  expect(box!.width).toBeLessThanOrEqual(337);
+});
+
 test("a company with nothing to shelve leads to its games in the search", async ({
   page,
 }) => {

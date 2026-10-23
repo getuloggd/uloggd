@@ -137,6 +137,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+// Both shelves are in one order (`companyShelf`), so both say it: the
+// developer's said nothing, and a company with only that shelf left the
+// order unexplained.
+const shelfLead = (lang: UiLang) =>
+  tri(
+    lang,
+    "Mais registrados primeiro",
+    "Most logged first",
+    "Más registrados primero",
+  );
 const upcomingTitle = (lang: UiLang) =>
   tri(lang, "Em breve", "Coming soon", "Próximamente");
 const trailersTitle = (lang: UiLang) =>
@@ -881,12 +891,7 @@ export default async function CompanyPage({ params }: Props) {
             <GameShelf
               id="company-published"
               title={t.published}
-              description={tri(
-                lang,
-                "Mais registrados primeiro",
-                "Most logged first",
-                "Más registrados primero",
-              )}
+              description={shelfLead(lang)}
               games={company.published}
               total={company.publishedCount}
               href={`${searchHref}&role=publisher`}
@@ -897,6 +902,7 @@ export default async function CompanyPage({ params }: Props) {
             <GameShelf
               id="company-developed"
               title={t.developed}
+              description={shelfLead(lang)}
               games={company.developed}
               total={company.developedCount}
               href={`${searchHref}&role=developer`}

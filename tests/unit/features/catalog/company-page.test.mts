@@ -8,6 +8,11 @@ import { releaseChart } from "@/features/catalog/company-timeline.ts";
 import { CompanyRhythm } from "@/features/catalog/components/company-rhythm.tsx";
 import { CompanyReleasePlot } from "@/features/catalog/components/company-release-plot.tsx";
 import { CompanyPageSkeleton } from "@/features/catalog/components/publisher-skeleton.tsx";
+import {
+  companyLayoutClass,
+  companyMainClass,
+  companyRailClass,
+} from "@/features/catalog/company-page-classes.ts";
 
 /**
  * A company's page after its redesign of 2026-10-21: the workspaces' hero,
@@ -120,6 +125,39 @@ test("the page and its placeholder read one class module, and no legacy sheet", 
     (html.match(/skeleton-block h-5\.5 w-9/g) ?? []).length;
   assert.equal(counters(visitor), 2);
   assert.equal(counters(reader), 3);
+});
+
+test("the catalogue's column is the room it is given, never its shelf's width", async () => {
+  // A grid without a template has one `auto` column, at least as wide as its
+  // widest item's content: the shelf's strip of ten covers laid the column
+  // out 1130px wide on a 390px phone. The columns are named `minmax(0, 1fr)`
+  // (`grid-cols-1` is the same track), in the page and in its placeholder.
+  const zeroMinimum = /(?:^|\s)grid-cols-(?:1|\[minmax\(0,1fr\)\])(?:\s|$)/;
+  for (const classes of [
+    companyMainClass,
+    companyLayoutClass(false),
+    companyLayoutClass(true),
+    companyRailClass,
+  ])
+    assert.match(classes, zeroMinimum);
+  const page = await read(PAGE);
+  assert.match(page, /className=\{companyMainClass\}/);
+  const placeholder = renderToStaticMarkup(createElement(CompanyPageSkeleton));
+  assert.ok(placeholder.includes(`class="${companyMainClass}"`));
+  // Both shelves say their order, and wait with that line.
+  assert.equal(
+    (page.match(/description=\{shelfLead\(lang\)\}/g) ?? []).length,
+    2,
+  );
+  assert.equal(
+    (placeholder.match(/data-company-loading="covers"/g) ?? []).length,
+    2,
+  );
+  assert.equal(
+    (placeholder.match(/class="skeleton-block h-2\.5 rounded-4 w-36"/g) ?? [])
+      .length,
+    2,
+  );
 });
 
 test("nothing on the page is drawn in the stock palette or at a text size off the scale", async () => {
