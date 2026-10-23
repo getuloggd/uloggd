@@ -68,3 +68,12 @@ Exported shell variables win over both files. With Redis empty, the Redis-backed
 To exercise a provider for real, give the run its own credential here, never production's (that is refused). Real uploads, for instance, need a test bucket's `SQUARE_BLOB_ACCESS_KEY_ID` and `SQUARE_BLOB_SECRET_ACCESS_KEY` (with `SQUARE_BLOB_ENDPOINT` and `SQUARE_BLOB_BUCKET` if they differ); its images are served from the `NEXT_PUBLIC_MEDIA_BASE_URL` the build inlined, so they show broken unless that build used the test bucket's address.
 
 `npm run e2e:clean` is test tooling and is guarded like the rest: it cannot clean production. Removing leftover fixture accounts from production would be a deliberate operation, not a test command.
+
+## A local copy of production for an audit
+
+Some checks need production's real texts, never production itself: the rich text audit and round trip (`docs/architecture/rich-text.md`). They run against a local copy, made in two steps:
+
+1. `npm run db:portable:export` reads production (only when the owner asks for it) into `.migration-artifacts/` (git-ignored; `PORTABLE_DATABASE_DIR` names a folder of its own). The script prefers `SOURCE_DATABASE_URL` over `DIRECT_URL`, and `.env.local` still sets it to the provider production left in 2026 (it fails with "tenant/user ... not found"), so run it with `SOURCE_DATABASE_URL=` set empty to read the current `DIRECT_URL`.
+2. `npm run db:portable:restore` with `TARGET_DATABASE_URL` naming an empty local database whose name passes the guard (`uloggd_rehearsal` on 127.0.0.1:5549). It ends with "Restored schema integrity differs" when the local PostgreSQL differs from production's; the rows are all there (their counts are checked first), and the copy stays local and read-only for the audit.
+
+Then run the audit with `DIRECT_URL` pointing at that copy and `ULOGGD_ALLOW_TEST_DATABASE=1`. Delete the export folder and the database when done with them: they hold every account's data.
