@@ -39,9 +39,11 @@ test("a comment marked as a spoiler waits behind the spoiler cover", () => {
   const covered = render({ spoiler: true });
   // The same SpoilerCover the review and session pages use: a closed
   // details whose summary says what is covered, before the words.
+  // The words are the comment's rich text (`RichText`), its paragraphs
+  // inside the element the context menu copies.
   assert.match(
     covered,
-    /<details[^>]*data-cover="spoiler"[^>]*><summary[^>]*>[\s\S]*Este comentário contém spoilers[\s\S]*<\/summary><p[^>]*data-context-text="true"[^>]*>O chefe final/,
+    /<details[^>]*data-cover="spoiler"[^>]*><summary[^>]*>[\s\S]*Este comentário contém spoilers[\s\S]*<\/summary><div[^>]*data-context-text="true"[^>]*><p>O chefe final/,
   );
   assert.doesNotMatch(covered, /<details[^>]*\bopen\b/);
   // The hint for the pointer in hand: both written, CSS shows one.
@@ -75,7 +77,7 @@ test("inline ||texto|| in a comment is the shared spoiler mark, mentions inside 
   // pipes gone and the words inside it.
   assert.match(
     html,
-    /<span role="button" tabindex="0" data-ui="true" data-spoiler="hidden" aria-label="Revelar spoiler"[^>]*>o chefe é<span> <a class="user-mention" href="\/pt-BR\/u\/bruna">@bruna<\/a><\/span><\/span> e o resto/,
+    /<span role="button" tabindex="0" data-ui="true" data-spoiler="hidden" aria-label="Revelar spoiler"[^>]*>o chefe é <a class="user-mention" href="\/pt-BR\/u\/bruna">@bruna<\/a><\/span> e o resto/,
   );
   assert.doesNotMatch(html, /\|\|/);
   assert.match(html, /e o resto fica\./);
@@ -113,7 +115,7 @@ test("the comment forms carry the author's own spoiler switch", () => {
   assert.ok(label, "the switch is not named by its label");
   assert.ok(off.includes(`id="${label}"`), "the switch's label is missing");
   assert.match(off, /id="[^"]+"[^>]*>Contém spoilers</);
-  assert.match(off, /<footer[^>]*>[\s\S]*role="switch"[\s\S]*<small>/);
+  assert.match(off, /<footer[^>]*>[\s\S]*role="switch"[\s\S]*<small\b/);
   assert.match(form(true), /role="switch" aria-checked="true"/);
   assert.match(form(false, "en"), />Contains spoilers</);
   assert.match(form(false, "es"), />Contiene spoilers</);
@@ -202,7 +204,7 @@ test("an edit's switch starts from the author's own mark, and says when staff's 
     const id = note.exec(html)?.[1];
     assert.ok(id, `the staff note is missing in ${lang}`);
     // Under the switch's row, and read with the switch.
-    assert.match(html, new RegExp(`</footer>\\s*<span id="${id}"`));
+    assert.match(html, new RegExp(`</footer>(?:</div>)*\\s*<span id="${id}"`));
     const control = /<button([^>]*role="switch"[^>]*)>/.exec(html)?.[1] ?? "";
     assert.match(control, new RegExp(`aria-describedby="${id}"`));
   }

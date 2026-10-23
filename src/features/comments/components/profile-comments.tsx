@@ -51,10 +51,12 @@ import {
   CommentInlineForm,
   CommentLike,
   commentSubmitClass,
+  commentSave,
   commentToolsClass,
-  CommunityTextArea,
   PendingComment,
+  useCommentSave,
 } from "./comment-parts";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -143,6 +145,7 @@ export function ProfileComments({
   );
   const [error, setError] = useState<string | null>(null);
   const [errorTarget, setErrorTarget] = useState<string | null>(null);
+  const bodySave = useCommentSave();
   const [reporting, setReporting] = useState<ProfileComment | null>(null);
   const [removedReplyNotice, setRemovedReplyNotice] = useState(false);
   const [copiedComment, setCopiedComment] = useState<string | null>(null);
@@ -270,8 +273,8 @@ export function ProfileComments({
     }
   }
 
-  async function updateComment(commentId: string) {
-    const clean = normalizeCommentBody(editBody);
+  async function updateComment(commentId: string, text: string) {
+    const clean = normalizeCommentBody(text);
     const pendingKey = `edit-${commentId}`;
     if (!clean || pending) return;
     if (!isValidCommentBody(clean)) {
@@ -527,7 +530,7 @@ export function ProfileComments({
                   clearTargetedError(`edit-${comment.id}`);
                   setEditing(null);
                 }}
-                onSubmit={() => void updateComment(comment.id)}
+                onSubmit={(text) => void updateComment(comment.id, text)}
                 error={
                   errorTarget === `edit-${comment.id}`
                     ? (error ?? undefined)
@@ -736,8 +739,8 @@ export function ProfileComments({
               clearTargetedError(`reply-${comment.id}`);
               setReplyTo(null);
             }}
-            onSubmit={() =>
-              void createComment(replyBody, comment.id, replySpoilers)
+            onSubmit={(text) =>
+              void createComment(text, comment.id, replySpoilers)
             }
             error={
               errorTarget === `reply-${comment.id}`
@@ -798,14 +801,18 @@ export function ProfileComments({
           className="profile-comment-composer"
           onSubmit={(event) => {
             event.preventDefault();
-            void createComment(body, null, bodySpoilers);
+            const result = commentSave(bodySave, body);
+            if (result.ok) void createComment(result.text, null, bodySpoilers);
           }}
         >
-          <CommunityTextArea
+          <CompactField
             id="profile-comment-body"
+            dialect="comment"
+            lang={lang}
             value={body}
-            maxLength={500}
             rows={2}
+            saveRef={bodySave}
+            onSubmit={(text) => void createComment(text, null, bodySpoilers)}
             label={tri(
               lang,
               "Inicie uma conversa",
@@ -822,7 +829,6 @@ export function ProfileComments({
               setBody(value);
               clearTargetedError("create");
             }}
-            countCodePoints
             error={errorTarget === "create" ? (error ?? undefined) : undefined}
             start={
               <SpoilerFlagField

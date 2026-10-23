@@ -5,16 +5,17 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
-import { MentionText } from "@/features/comments/components/mention-text";
+import { RichText } from "@/components/shared/rich-text/rich-text";
 import { RICH_TEXT_CORPUS } from "./corpus.mts";
 
 /**
  * The corpus drawn as the site draws it, against the drawing kept in
  * `corpus-render.snapshot.json`. Every text goes through both variants of
- * `MarkdownContent`, and a comment also through `MentionText`, the way its
- * surface shows it today. Moving the renderer's pipeline (phase 0 of
- * docs/architecture/rich-text.md) had to leave every one of them as it was;
- * the later phases keep the page the same for the same stored text.
+ * `MarkdownContent`, and a comment also through `RichText`, the way its
+ * thread shows it (phase 2 of docs/architecture/rich-text.md; `MentionText`
+ * drew it before). Moving the renderer's pipeline (phase 0) had to leave
+ * every one of them as it was; the later phases keep the page the same for
+ * the same stored text.
  *
  * A change that is meant goes into the kept drawing on purpose:
  * `UPDATE_CORPUS_SNAPSHOT=1 node --import tsx --test <this file>`, and the
@@ -31,7 +32,7 @@ const SNAPSHOT = fileURLToPath(
 function draw(surface: Surface, text: string) {
   return renderToStaticMarkup(
     surface === "comment"
-      ? createElement(MentionText, { text, lang: "pt-BR", spoilers: true })
+      ? createElement(RichText, { text, dialect: "comment", lang: "pt-BR" })
       : createElement(MarkdownContent, {
           content: text,
           lang: "pt-BR",

@@ -7,6 +7,7 @@ import {
   signIn,
   type TestAccount,
 } from "./fixtures/account";
+import { fillRichText } from "./fixtures/rich-text";
 
 /**
  * What a signed-in person can actually do.
@@ -48,13 +49,14 @@ test.describe("signed in", () => {
     await page.goto(`/pt-BR/u/${owner.username}`);
     // While the profile streams in, React holds a hidden copy of the
     // composer beside the one on screen; only the visible one can be typed in.
+    // The rich text editor takes the textarea's place under the same label.
     const composer = page
-      .getByPlaceholder("Adicione algo à conversa…")
+      .getByRole("textbox", { name: "Inicie uma conversa" })
       .filter({ visible: true });
     await expect(composer).toBeVisible();
 
     const first = `first comment ${Date.now()}`;
-    await composer.fill(first);
+    await fillRichText(composer, first);
     await page
       .getByRole("button", { name: /coment/i })
       .first()

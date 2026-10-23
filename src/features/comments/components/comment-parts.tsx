@@ -2,22 +2,24 @@
 
 import { Heart } from "lucide-react";
 import Link from "next/link";
-import { useId, type ReactElement, type ReactNode } from "react";
+import { useId, useRef, type ReactElement, type ReactNode } from "react";
 import { Avatar } from "@/components/shared/avatar";
 import { Tooltip } from "@/components/ui/tooltip";
 import { RelativeTime } from "@/components/shared/relative-time";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
+import type { SaveRef } from "@/components/shared/rich-text/notices";
+import { RichText } from "@/components/shared/rich-text/rich-text";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { ApiError } from "@/shared/api/api-client";
 import {
-  COMMENT_MAX_CHARACTERS,
   commentCharacterCount,
   isValidCommentBody,
   limitCommentInput,
 } from "@/features/comments/comments";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
 import { cn } from "@/shared/utils/utils";
-import { MentionText } from "./mention-text";
 import { motion } from "motion/react";
 import { useStill } from "@/shared/hooks/use-still";
 import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
@@ -221,31 +223,32 @@ export function CommentArticle({
   spoiler?: boolean;
 }) {
   const still = useStill();
-  const text = (
-    <p
-      data-deleted={deleted || undefined}
-      data-context-text={!deleted || undefined}
-    >
-      {deleted ? (
-        removedByStaff ? (
-          tri(
+  // The words in the comment dialect (bold, italic, code, lists, spoilers,
+  // mentions), in the thread's 13px dim; the tombstone a smaller muted line.
+  const text = deleted ? (
+    <p data-deleted className="m-0 text-11 leading-[1.6] text-muted italic">
+      {removedByStaff
+        ? tri(
             lang,
             "Removido pela moderação",
             "Removed by moderation",
             "Eliminado por moderación",
           )
-        ) : (
-          tri(
+        : tri(
             lang,
             "Comentário excluído",
             "Comment deleted",
             "Comentario eliminado",
-          )
-        )
-      ) : (
-        <MentionText text={body} lang={lang} spoilers />
-      )}
+          )}
     </p>
+  ) : (
+    <RichText
+      data-context-text
+      text={body}
+      dialect="comment"
+      lang={lang}
+      className="mt-1.75 text-13 leading-[1.6] text-dim"
+    />
   );
   return (
     // Motion rather than a CSS transition because a comment has to animate on
@@ -323,6 +326,21 @@ export type CommentSpoilerMark = {
   onCheckedChange: (checked: boolean) => void;
 };
 
+/**
+ * What a comment form sends: the editor's checked save (the text exactly as
+ * the page will draw it, or a refusal it has already explained under the
+ * field), or, while the field is still the server's textarea, its text as
+ * typed.
+ */
+export function commentSave(save: SaveRef, typed: string): SaveResult {
+  return save.current ? save.current() : { ok: true, text: typed };
+}
+
+/** The ref a comment form's field puts its checked save in. */
+export function useCommentSave(): SaveRef {
+  return useRef<(() => SaveResult) | null>(null);
+}
+
 export function CommentInlineForm({
   label,
   value,
@@ -348,77 +366,82 @@ export function CommentInlineForm({
   spoiler?: CommentSpoilerMark;
   onChange: (value: string) => void;
   onCancel: () => void;
-  onSubmit: () => void;
+  /** Receives the checked text, from the button or from Enter. */
+  onSubmit: (text: string) => void;
 }) {
   const t = uiText(lang);
-  const characterCount = commentCharacterCount(value);
-  const errorId = useId();
+  const fieldId = useId();
   const staffNoteId = useId();
+  const save = useCommentSave();
   const staffNote = spoiler?.staff === true;
   return (
     <form
       className="profile-comment-inline-form profile-reply-form"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        const result = commentSave(save, value);
+        if (result.ok) onSubmit(result.text);
       }}
     >
-      {label && <label>{label}</label>}
-      <textarea
+      <CompactField
+        id={fieldId}
+        dialect="comment"
+        lang={lang}
         autoFocus
-        value={value}
         rows={2}
+        value={value}
         placeholder={placeholder}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        onChange={(event) => onChange(limitCommentInput(event.target.value))}
+        // A reply says whom it answers, in the accent, as it always has.
+        label={
+          label && <span className="text-10 text-brand-bright">{label}</span>
+        }
+        error={error}
+        saveRef={save}
+        onChange={onChange}
+        onSubmit={onSubmit}
+        start={
+          spoiler && (
+            <SpoilerFlagField
+              lang={lang}
+              kind="comment"
+              compact
+              checked={spoiler.checked}
+              onCheckedChange={spoiler.onCheckedChange}
+              disabled={pending}
+              describedBy={staffNote ? staffNoteId : undefined}
+            />
+          )
+        }
+        action={
+          <span className="inline-flex items-center gap-1.75">
+            <button
+              type="button"
+              data-ui
+              onClick={onCancel}
+              className={cn(
+                inlineButtonClass,
+                "min-h-7.5 px-2.25 text-dim hover:bg-hover hover:text-fg",
+              )}
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="submit"
+              data-ui
+              disabled={!isValidCommentBody(value) || pending}
+              className={cn(
+                inlineButtonClass,
+                "min-h-9.5 bg-brand px-3 text-white hover:not-disabled:bg-brand-bright",
+              )}
+            >
+              {submitIcon}
+              {submitLabel}
+            </button>
+          </span>
+        }
       />
-      {error && (
-        <p id={errorId} className="profile-comment-form-error" role="alert">
-          {error}
-        </p>
-      )}
-      <footer className="flex-wrap">
-        {spoiler && (
-          <SpoilerFlagField
-            lang={lang}
-            kind="comment"
-            compact
-            checked={spoiler.checked}
-            onCheckedChange={spoiler.onCheckedChange}
-            disabled={pending}
-            describedBy={staffNote ? staffNoteId : undefined}
-          />
-        )}
-        <small>
-          {characterCount}/{COMMENT_MAX_CHARACTERS}
-        </small>
-        <button
-          type="button"
-          data-ui
-          onClick={onCancel}
-          className={cn(
-            inlineButtonClass,
-            "min-h-7.5 px-2.25 text-dim hover:bg-hover hover:text-fg",
-          )}
-        >
-          {t.cancel}
-        </button>
-        <button
-          type="submit"
-          data-ui
-          disabled={!isValidCommentBody(value) || pending}
-          className={cn(
-            inlineButtonClass,
-            "min-h-9.5 bg-brand px-3 text-white hover:not-disabled:bg-brand-bright",
-          )}
-        >
-          {submitIcon}
-          {submitLabel}
-        </button>
-      </footer>
-      {/* A span, not a paragraph: the thread's unlayered `article p` rule
-          would draw it as a comment's text. */}
+      {/* A span, as it was while the thread's unlayered `article p` rule
+          drew every paragraph in a comment as the comment's text. */}
       {staffNote && (
         <span id={staffNoteId} className="text-11 leading-snug text-muted">
           {tri(

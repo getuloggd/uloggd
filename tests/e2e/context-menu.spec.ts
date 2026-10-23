@@ -6,6 +6,7 @@ import {
   signIn,
   makeStaff,
 } from "./fixtures/account";
+import { fillRichText } from "./fixtures/rich-text";
 
 const menu = (page: import("@playwright/test").Page) =>
   page.getByRole("menu", { name: "Menu de contexto", exact: true });
@@ -600,7 +601,10 @@ test("comment context menu copies the comment and keeps author actions private",
       .click({ timeout: 5_000 })
       .catch(() => {});
     const body = `context comment ${Date.now()}`;
-    await page.getByPlaceholder("Adicione algo à conversa…").fill(body);
+    await fillRichText(
+      page.getByRole("textbox", { name: "Inicie uma conversa" }),
+      body,
+    );
     const published = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/v1/comments") &&

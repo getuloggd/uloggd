@@ -38,10 +38,12 @@ function mentions(text: string, lang: UiLang, keyPrefix = "") {
 }
 
 /**
- * Plain text with its @mentions as links. With `spoilers` (comments), the
- * Markdown pages' inline `||texto||` too, through the same mark: comments
- * are not Markdown, so this is the one piece of it they read. Mentions inside
- * a spoiler stay links, usable once it is revealed.
+ * Plain text with its @mentions as links: a shot's description and a
+ * review's aspect note, until they move to `RichText` (phase 3 of
+ * docs/architecture/rich-text.md; comments moved in phase 2). With
+ * `spoilers`, the Markdown pages' inline `||texto||` too, through the same
+ * mark, as comments read it before they were Markdown. Mentions inside a
+ * spoiler stay links, usable once it is revealed.
  */
 export function MentionText({
   text,
