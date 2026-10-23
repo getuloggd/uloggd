@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
+import { COMMENTS_ANCHOR } from "@/features/comments/comment-anchors";
 import type { UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { LikeButton, type LikeTarget } from "./like-button";
@@ -15,8 +16,11 @@ import {
   type ReactionSubject,
 } from "./reaction-labels";
 
-/** Where a thread starts on an item's page (`ContentComments`). */
-export const COMMENTS_ANCHOR = "content-comments-title";
+/**
+ * Where a thread starts on an item's page (`ContentComments`). Landing there
+ * after the page has streamed in is `CommentAnchor`'s job.
+ */
+export { COMMENTS_ANCHOR };
 
 /**
  * The site's comment button, the like's partner (`reaction-classes.ts`): the

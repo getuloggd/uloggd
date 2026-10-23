@@ -776,7 +776,9 @@ export function ProfileComments({
     >
       <header>
         <div>
-          <h2 id="profile-comments-title">
+          {/* A link to the wall lands here (`PROFILE_COMMENTS_ANCHOR`,
+              `CommentAnchor`), clear of the sticky header. */}
+          <h2 id="profile-comments-title" className="scroll-mt-24">
             <MessageCircle size={16} /> {t.comments}
           </h2>
           <p>

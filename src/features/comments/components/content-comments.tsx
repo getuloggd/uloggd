@@ -640,7 +640,9 @@ export function ContentComments({
     >
       <header>
         <div>
-          <h2 id="content-comments-title">
+          {/* Every card's comment button lands here (`COMMENTS_ANCHOR`,
+              `CommentAnchor`), clear of the sticky header. */}
+          <h2 id="content-comments-title" className="scroll-mt-24">
             <MessageCircle size={16} /> {t.comments}
           </h2>
           <p>

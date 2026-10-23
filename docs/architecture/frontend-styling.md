@@ -583,7 +583,15 @@ likes ("Curtir a lista Congresso Games", `reaction-labels.ts`, in the three
 languages) and stays when pressed, `aria-pressed` saying which; the count is
 its description. The comment leads to the item's page at its thread
 (`#content-comments-title`) or, given `onClick`, opens a thread already on
-the page; a post's says "Comentar" until somebody has replied and the count
+the page. Landing there is `CommentAnchor`'s (root layout), not the
+router's: following the link, the route's skeleton is drawn first and the
+router drops a hash it cannot find in it, and a page loaded directly
+streams parts in above the thread after the browser has jumped. So it
+waits for the heading (or `#comment-<id>`) to be drawn, puts it under the
+sticky header (`scroll-mt-24` on the heading) and holds it until nothing
+above it is a skeleton or the reader takes over; a back or forward step is
+left to the browser (`comments-anchor.spec.ts`). A post's says "Comentar"
+until somebody has replied and the count
 after, a card's shows the count. Signed out, the like is a link to sign in
 that comes back to the page. Who is reading comes from `canLike` where the
 page knows it, and otherwise from the site's frame (`useStaff`), so a card
@@ -593,6 +601,30 @@ name both. The buttons go where the database has the reaction: likes on
 reviews, sessions, lists, shots and clips and published editions of
 awards; comments on the same, a session only once it has a page. Nothing
 else gets them.
+
+**Reporting and moderating from a card** (decided 2026-10-22; the owner:
+"esse botão Moderar que aparece ao dar hover em alguns cards, poderia
+seguir o mesmo padrão dos cards de review [...] só os icones"). The
+moderation control lives in a card's row of buttons, never over its
+picture, in the feed's review card's order: the like, the comment, the
+report flag, then the staff's shield. Under a post in the feed the flag is
+an icon and the shield keeps its word ("Moderar"); on a preview card (a
+list's, a review's, a Galeria tile) both are icons at the card size, 24px
+with 6px corners like the pair beside them, so the facts' line stays the
+buttons' 24px and the placeholders stay true: `ReportAction` with `card`
+(the pair's look and neutral hover, named and hinted by the dialog's title,
+"Denunciar lista") and `StaffRemove` with `icon` (red from the start,
+named and hinted "Moderar", its confirmation unchanged). `CardFacts` takes
+them as `tools` and draws them after the pair, 4px apart; each decides for
+itself whether to appear (the flag for a signed-in reader who is not the
+author, the shield for staff). Four buttons are about 138px, so on a row
+under 11rem that holds the shield the facts step aside entirely, gap and
+all (two shots to a row at 320px are 143px wide); beside the flag, a list
+card's word for who sees it gives way 28px sooner (268px, its mark 196px),
+so the count is still never cut. Neither carries
+`data-reaction`, which the specs count the pair by. The hover pill over a
+linked card (`StaffOverlay`) and the Galeria's pill over its tiles are
+gone; the owner's own removal of a shot stays over the tile's corner.
 
 **The feed's columns** (decided 2026-10-21; the owner: "cada um ter seu
 tamanho e as coisas irem encaixando perfeitamente", a session of one line
@@ -758,8 +790,11 @@ statistics' chart style (`company-timeline.ts`, pure and unit-tested, and
 (the 55% bars were about 2:1 against the panel) on a value axis of at most
 three hairlines, the average a dashed line named in the legend, each
 year's label under the middle of its own bar and thinned so none touch
-(fewer on a phone, both ends always: "1988" and "1990" had printed over
-each other), the busiest year's count over its bar (every count in a
+(fewer on a phone: "1988" and "1990" had printed over each other); the
+busiest year always has its label, and both ends do unless one is within
+32px of it, where the busiest takes its room (2026-10-22: the tallest bar
+of 2015 to 2027 stood over no year). The busiest year's count is over its
+bar (every count in a
 history of eight years or fewer), one tab stop walked with the arrows, a
 tooltip per year, and the numbers as a table behind "Ver como tabela",
 which is how a finger reads a count. The route's placeholder
@@ -1074,11 +1109,17 @@ why it is named here, and it is allowed because it is not an entrance:
   period a loop (half its own length), so its loop has no seam;
 - it is decoration only: `aria-hidden`, `pointer-events-none`, no text,
   behind the content of the box that holds it, and kept out from under
-  form fields and body text.
+  form fields and body text;
+- at rest (the still frame reduced motion leaves) no wave crosses a motif
+  or a ring of the pad, and a motif is drawn only where it fits whole,
+  through its whole loop: a ring cut by a panel's edge or the window's
+  read as an accident (2026-10-22).
 
 Its scenes: `page`, behind the sign-in card, its motifs placed from the
-card's edge so they keep beside it at any width (waves and three motifs
-under the card's foot on a phone, fainter over the blurred picture);
+card's edge, each shown from the width where it fits whole in the gutter
+(the pad from 1360px, the others from 1280px to 1730px) and hidden below
+it (waves and three motifs under the card's foot on a phone, fainter over
+the blurred picture);
 `panel`, the card's picture half when there is no picture (a band of waves
 and four glyphs up to 1024px, above and below the row of the mark and the
 way out; from 1024px the large pad, waves and icons, under the scrim);
@@ -1507,8 +1548,9 @@ under a coarse
 pointer (`pointer-coarse:`). The shared `SensitiveCover` says "Clique para
 mostrar" on a fine pointer and "Toque para mostrar" otherwise
 (`pointer-fine:`). `StaffRemove` is utilities
-(`staffRemoveClass({ compact, overlay })`, with an over-a-picture corner
-variant); `.staff-remove-action` and `data-armed` remain only as hooks for the
+(`staffRemoveClass({ compact, icon })`, the icon a card's 24px shield in the
+card's row since 2026-10-22, see "Reporting and moderating from a card");
+`.staff-remove-action` and `data-armed` remain only as hooks for the
 e2e specs.
 
 Sign-in and sign-up (2026-10-16): every step wears the login page's look.

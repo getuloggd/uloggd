@@ -397,12 +397,13 @@ test("the comment leads to the conversation, or opens it where it is", async () 
   const button = reaction(inline, "comment");
   assert.equal(button.element, "button");
   assert.equal(attribute(button.tag, "aria-expanded"), "false");
-  // The anchor is the thread's heading.
+  // The anchor is the thread's heading (which also carries the room it
+  // keeps under the sticky header, comment-anchor.test.mts).
   const thread = await readFile(
     path.join(ROOT, "src/features/comments/components/content-comments.tsx"),
     "utf8",
   );
-  assert.match(thread, new RegExp(`<h2 id="${COMMENTS_ANCHOR}">`));
+  assert.match(thread, new RegExp(`<h2 id="${COMMENTS_ANCHOR}"[ >]`));
 });
 
 test("one look, two sizes: the review row's and a card's", () => {
@@ -510,13 +511,74 @@ test("a list card and an award card gain the buttons beside their link, never in
     attribute(reaction(list, "comment").tag, "href"),
     "/pt-BR/lists/List123456#content-comments-title",
   );
-  // Keyboard order: the card's link, its author, its like, its comment.
+  // Keyboard order: the card's link, its author, its like, its comment,
+  // then the report flag a reader who is not the owner gets (2026-10-22:
+  // the review card's row, icons on a card). Staff's shield follows it; the
+  // staff flag is resolved in the browser, so it is pinned by its source in
+  // staff-remove-style.test.mts.
   const order = [...list.matchAll(/<(?:a|button)\b[^>]*>/g)].map(
     ([tag]) =>
       attribute(tag, "data-reaction") ??
+      attribute(tag, "data-context-action") ??
       (/list-preview-owner/.test(tag) ? "author" : "card"),
   );
-  assert.deepEqual(order, ["card", "author", "like", "comment"]);
+  assert.deepEqual(order, ["card", "author", "like", "comment", "report"]);
+  const report = /<button\b[^>]*data-context-action="report"[^>]*>/.exec(
+    list,
+  )?.[0];
+  assert.ok(report, "the report flag");
+  assert.equal(attribute(report, "aria-label"), "Denunciar lista");
+  assert.equal(attribute(report, "aria-haspopup"), "dialog");
+  // At the card buttons' size and in their group, without being one of the
+  // pair the specs count by `data-reaction`.
+  for (const utility of ["h-6", "w-6", "rounded-6", "z-2"])
+    assert.ok(
+      attribute(report, "class")?.split(/\s+/).includes(utility),
+      utility,
+    );
+  assert.doesNotMatch(report, /data-reaction=/);
+  assert.doesNotMatch(report, /\stitle=/);
+  // The flag takes 28px of the facts' line, so who sees the list gives way
+  // 28px sooner beside it, and the count is still never cut.
+  assert.match(list, /class="[^"]*\bgroup\/facts\b[^"]*"/);
+  assert.match(
+    list,
+    /@max-\[16\.75rem\]\/facts:group-has-\[\[data-context-action=report\]\]\/facts:sr-only/,
+  );
+  assert.match(
+    list,
+    /@max-\[12\.25rem\]\/facts:group-has-\[\[data-context-action=report\]\]\/facts:sr-only/,
+  );
+  // A listing of one person's lists has no byline: the card is told whose
+  // they are. Nobody is offered a report about their own list, nor a
+  // signed-out reader one at all.
+  for (const [viewer, offered] of [
+    [READER, true],
+    ["o", false],
+    [null, false],
+  ] as const)
+    assert.equal(
+      /data-context-action="report"/.test(
+        html(
+          createElement(ListPreviewCard, {
+            list: {
+              id: "22222222-2222-4222-8222-222222222222",
+              name: "Congresso Games",
+              description: null,
+              visibility: "PUBLIC",
+              count: 12,
+              ownerId: "o",
+              ownerUsername: "ana",
+            },
+            covers: [],
+            lang: "pt-BR",
+          }),
+          viewer,
+        ),
+      ),
+      offered,
+      String(viewer),
+    );
   // A tierlist is liked as one.
   const tier = html(
     createElement(ListPreviewCard, {
