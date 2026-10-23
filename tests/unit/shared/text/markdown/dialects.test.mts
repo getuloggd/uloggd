@@ -165,15 +165,31 @@ test("the limits are the ones their owners enforce", async () => {
       route,
       String.raw`optionalText\(body, "content", ${written(dialectLimit("review"))}\)`,
     );
-  // A play session's note, as its route refuses it.
+  // A journal entry's note, as the table's column and check hold it, and a
+  // play session's: `close_play_session` writes it into that same column.
+  for (const field of ["entry", "session"]) {
+    const limit = written(dialectLimit("note", field));
+    await holds(
+      "db/baseline/0200_postgresql_baseline.sql",
+      String.raw`CREATE TABLE public\.diary_entries \([^;]*\n    note character varying\(${limit}\),`,
+    );
+    await holds(
+      "db/baseline/0200_postgresql_baseline.sql",
+      String.raw`diary_entries_note_check CHECK \(\(\(note IS NULL\) OR \(char_length\(\(note\)::text\) <= ${limit}\)\)\)`,
+    );
+  }
+  for (const path of [
+    "db/baseline/0200_postgresql_baseline.sql",
+    "db/migrations/0102_domain_authorization.sql",
+  ])
+    await holds(
+      path,
+      String.raw`FUNCTION public\.close_play_session\([^)]*session_note text[\s\S]*?update public\.diary_entries[\s\S]*?note = coalesce\(nullif\(trim\(coalesce\(session_note, ''\)\), ''\), note\)`,
+    );
+  // And as the session's route refuses it.
   await holds(
     "src/app/api/v1/journal/sessions/[id]/route.ts",
     String.raw`optionalText\(body, "note", ${written(dialectLimit("note", "session"))}\)`,
-  );
-  // A journal entry's note, as the table's check and the form hold it.
-  await holds(
-    "db/baseline/0200_postgresql_baseline.sql",
-    String.raw`diary_entries_note_check CHECK \(\(\(note IS NULL\) OR \(char_length\(\(note\)::text\) <= ${written(dialectLimit("note", "entry"))}\)\)\)`,
   );
   await holds(
     "src/features/journal/components/journey-day-editor.tsx",

@@ -232,8 +232,18 @@ export function writeFreshDocument(
     out += written.text;
   });
   out += edgeSpacers(spacers, dialect);
-  return { text: out, ok };
+  return { text: withOpeningMark(out), ok };
 }
+
+/** A byte order mark (U+FEFF). */
+export const OPENING_MARK = String.fromCharCode(0xfeff);
+
+/**
+ * micromark drops a byte order mark that opens a text: a written text that
+ * opens with one (a source atom's) takes one more, for the reader to drop.
+ */
+export const withOpeningMark = (text: string) =>
+  text.startsWith(OPENING_MARK) ? OPENING_MARK + text : text;
 
 /**
  * Spacers before the first block or after the last: a run of n + 2 line

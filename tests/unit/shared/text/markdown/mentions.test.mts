@@ -90,6 +90,21 @@ test("an emoji right before the @ stays whole in a comment", () => {
   }
 });
 
+test("an emoji ending in a variation selector or a keycap still leaves a mention", () => {
+  // Both are combining marks, which otherwise join the `@` to a word.
+  const heart = `${String.fromCodePoint(0x2764, 0xfe0f)}@ana`;
+  const keycap = `1${String.fromCodePoint(0xfe0f, 0x20e3)}@ana`;
+  const text = `${String.fromCodePoint(0x2764, 0xfe0e)}@ana`;
+  for (const one of [heart, keycap, text]) {
+    assert.deepEqual(names(one), ["ana"], JSON.stringify(one));
+    assert.deepEqual(links(page(one)), ["/pt-BR/u/ana @ana"]);
+    assert.deepEqual(links(comment(one)), ["/pt-BR/u/ana @ana"]);
+    assert.ok(MENTION_QUERY.test(one));
+  }
+  // Any other mark still makes it part of a word.
+  assert.deepEqual(names(`e${String.fromCodePoint(0x301)}@ana`), []);
+});
+
 test("a name of 25 to 32 characters is linked whole", () => {
   for (const name of [
     "abcdefghij_klmnopqrstu_vw", // 25

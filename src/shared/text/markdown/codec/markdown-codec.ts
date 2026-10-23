@@ -1,4 +1,9 @@
-import { measureText, type DialectName } from "../dialects";
+import {
+  DIALECT_NAMES,
+  dialectHas,
+  measureText,
+  type DialectName,
+} from "../dialects";
 import {
   toJSON,
   view,
@@ -10,7 +15,13 @@ import { writeFreshDocument } from "./fresh";
 import { meaningKey, sourcesOf } from "./meaning";
 import { normalizeDocument } from "./normalize";
 import { parseText } from "./parse";
-import { readsAs, serializeDocument, type Reuse } from "./serialize";
+import { reportCodecFailure } from "./report";
+import {
+  parsedOriginal,
+  readsAs,
+  serializeDocument,
+  type Reuse,
+} from "./serialize";
 
 /**
  * The rich text codec (docs/architecture/rich-text.md, section 2): stored
@@ -58,8 +69,11 @@ export function parseMarkdown(
   dialect: DialectName,
   { ids = true }: ParseMarkdownOptions = {},
 ): RichDoc {
+  // A stored text is the original the editor's changes are written against:
+  // parsed through that cache, the first `serializeMarkdown` does not parse
+  // it again. A copy, so a caller's change never reaches the cache.
+  if (ids) return structuredClone(parsedOriginal(text, dialect).doc);
   const { doc } = parseText(text, dialect, { validate: true });
-  if (ids) return doc;
   return {
     type: "doc",
     content: doc.content.map((block) => {
@@ -139,13 +153,30 @@ export function saveMarkdown(
   return { ok: false, text, blocks };
 }
 
+/** The dialects whose code blocks take the spoiler mark. */
+const COVERED_CODE_DIALECTS = DIALECT_NAMES.filter(
+  (name) => dialectHas(name, "codeBlock") && dialectHas(name, "spoiler"),
+);
+
 /**
- * A blocked save, as an error event the client error reporter sends on
- * (`ClientErrorReporter`): the dialect and the block types, never the text.
+ * Whether a code block, with the spoiler marks on its text, can be saved in
+ * every dialect that lets a spoiler cover code. Inside code a spoiler is
+ * bare `||` in a tilde fence (`write.ts`), which the page reads before
+ * Markdown and does not shield: code holding `||`, a bar or a line break
+ * against the edge of a covered run, or a blank line, reads back as other
+ * spoilers or other code. The spoiler command asks first, so it never
+ * leaves a text that cannot be saved.
  */
+export function coveredCodeSaves(block: DocumentNode) {
+  const doc: RichDoc = { type: "doc", content: [toJSON(block)] };
+  return COVERED_CODE_DIALECTS.every(
+    (dialect) => saveMarkdown(doc, dialect, undefined, { report: false }).ok,
+  );
+}
+
+/** A blocked save, reported with the dialect and the block types. */
 function reportBlockedSave(dialect: DialectName, blocks: readonly string[]) {
-  if (typeof window === "undefined" || typeof ErrorEvent === "undefined")
-    return;
-  const message = `Rich text save blocked (${dialect}): the written text does not read back as the document. Blocks: ${blocks.slice(0, 40).join(", ")}`;
-  window.dispatchEvent(new ErrorEvent("error", { message }));
+  reportCodecFailure(
+    `Rich text save blocked (${dialect}): the written text does not read back as the document. Blocks: ${blocks.slice(0, 40).join(", ")}`,
+  );
 }

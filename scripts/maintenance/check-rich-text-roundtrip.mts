@@ -5,16 +5,19 @@ import type { DialectName } from "../../src/shared/text/markdown/dialects";
 import { canonical } from "../../src/shared/text/markdown/codec/canonical";
 import {
   parseMarkdown,
+  saveMarkdown,
   serializeMarkdown,
 } from "../../src/shared/text/markdown/codec/markdown-codec";
 import { drawnKey } from "../../src/shared/text/markdown/codec/piece";
+import { parsedOriginal } from "../../src/shared/text/markdown/codec/serialize";
 import { FIELDS as COMPACT_FIELDS, localDatabase } from "./audit-rich-text.mts";
 
 /**
  * The rich text codec over every stored text of a local copy
  * (docs/architecture/rich-text.md, section 2, "Tests", item 7): each text
- * must come back byte for byte from its parse (1), and written fresh it must
- * draw as it did, parse as it did, and write again the same (2). It also
+ * must come back byte for byte from its parse (1), its untouched document
+ * must save as the text itself, and written fresh it must draw as it did,
+ * parse as it did, and write again the same (2). It also
  * counts the texts the editor would show with source atoms, the parts it
  * cannot show as nodes.
  *
@@ -65,6 +68,8 @@ export const FIELDS: readonly Field[] = [
 export type Result = {
   /** `serialize(parse(x))` reusing the original is not `x`. */
   lossless: boolean;
+  /** The untouched document's save is refused, or is not `x`. */
+  saved: boolean;
   /** Written fresh, the text draws differently. */
   drawn: boolean;
   /** Written fresh, the text parses differently. */
@@ -75,15 +80,23 @@ export type Result = {
   sources: number;
 };
 
-/** Checks (1) and (2) on one text; true where something is wrong. */
+/**
+ * Checks (1) and (2) on one text; true where something is wrong. Throws
+ * where the parse itself failed (the editor would show the whole text as
+ * one source atom), which the run counts as an error.
+ */
 export function checkText(text: string, dialect: DialectName): Result {
   const doc = parseMarkdown(text, dialect);
+  if (parsedOriginal(text, dialect).failed)
+    throw new Error("the parse failed and kept the whole text as source");
   const lossless =
     serializeMarkdown(doc, dialect, text, { reuse: "blocks" }) !== text;
+  const save = saveMarkdown(doc, dialect, text, { report: false });
   const fresh = serializeMarkdown(doc, dialect, undefined, { reuse: "none" });
   const again = parseMarkdown(fresh, dialect);
   return {
     lossless,
+    saved: !save.ok || save.text !== text,
     drawn: drawnKey(fresh, dialect) !== drawnKey(text, dialect),
     parsed:
       canonical(again.content, "renumber") !==
@@ -97,6 +110,7 @@ export function checkText(text: string, dialect: DialectName): Result {
 type Tally = {
   rows: number;
   lossless: number;
+  saved: number;
   drawn: number;
   parsed: number;
   stable: number;
@@ -124,6 +138,7 @@ async function main() {
       const tally: Tally = {
         rows: 0,
         lossless: 0,
+        saved: 0,
         drawn: 0,
         parsed: 0,
         stable: 0,
@@ -146,6 +161,7 @@ async function main() {
             try {
               const result = checkText(written, field.dialect);
               if (result.lossless) tally.lossless++;
+              if (result.saved) tally.saved++;
               if (result.drawn) tally.drawn++;
               if (result.parsed) tally.parsed++;
               if (result.stable) tally.stable++;
@@ -185,15 +201,20 @@ async function main() {
       continue;
     }
     failures +=
-      tally.lossless + tally.drawn + tally.parsed + tally.stable + tally.errors;
+      tally.lossless +
+      tally.saved +
+      tally.drawn +
+      tally.parsed +
+      tally.stable +
+      tally.errors;
     console.log(
-      `${label} rows ${String(tally.rows).padStart(7)}  lossless ${tally.lossless}  drawn ${tally.drawn}  parsed ${tally.parsed}  stable ${tally.stable}  errors ${tally.errors}  with source atoms ${tally.withSources} (${tally.sources} atoms)`,
+      `${label} rows ${String(tally.rows).padStart(7)}  lossless ${tally.lossless}  saved ${tally.saved}  drawn ${tally.drawn}  parsed ${tally.parsed}  stable ${tally.stable}  errors ${tally.errors}  with source atoms ${tally.withSources} (${tally.sources} atoms)`,
     );
   }
   console.log(
     failures
       ? `\n${failures} failed checks: the codec must not ship over these texts.`
-      : "\nEvery text passes (1) and (2).",
+      : "\nEvery text passes (1), its untouched save and (2).",
   );
   if (failures) process.exitCode = 1;
 }

@@ -261,10 +261,11 @@ const NOTE: Dialect = {
   gfm: true,
   renderer: "review",
   enter: "break",
-  // A journal entry's note (the database's 1000, the form's `maxLength`)
-  // and a play session's (`PATCH /api/v1/journal/sessions/[id]`, 5000).
+  // A journal entry's note and a play session's: `close_play_session`
+  // writes the session's into the entry's column, `diary_entries.note`
+  // (varchar(1000), checked at 1000 code points), so both hold 1000.
   limit: {
-    max: { entry: 1_000, session: 5_000 },
+    max: { entry: 1_000, session: 1_000 },
     unit: "utf16",
     measured: "asIs",
   },

@@ -1588,5 +1588,225 @@
     "surface": "comment",
     "text": "😀@ana",
     "html": "<span>😀<a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>"
+  },
+  {
+    "surface": "review",
+    "text": "❤️@ana",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><div><img class=\"twemoji\" src=\"https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/2764.svg\" alt=\"❤️\" draggable=\"false\" loading=\"lazy\" decoding=\"async\"/><a class=\"md-mention\" href=\"/pt-BR/u/ana\">@ana</a></div></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "❤️@ana",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><div><img class=\"twemoji\" src=\"https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/2764.svg\" alt=\"❤️\" draggable=\"false\" loading=\"lazy\" decoding=\"async\"/><a class=\"md-mention\" href=\"/pt-BR/u/ana\">@ana</a></div></div>"
+  },
+  {
+    "surface": "comment",
+    "text": "❤️@ana",
+    "html": "❤<span>️<a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>"
+  },
+  {
+    "surface": "review",
+    "text": "1️⃣@ana",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><div><img class=\"twemoji\" src=\"https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/31-20e3.svg\" alt=\"1️⃣\" draggable=\"false\" loading=\"lazy\" decoding=\"async\"/><a class=\"md-mention\" href=\"/pt-BR/u/ana\">@ana</a></div></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "1️⃣@ana",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><div><img class=\"twemoji\" src=\"https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/31-20e3.svg\" alt=\"1️⃣\" draggable=\"false\" loading=\"lazy\" decoding=\"async\"/><a class=\"md-mention\" href=\"/pt-BR/u/ana\">@ana</a></div></div>"
+  },
+  {
+    "surface": "comment",
+    "text": "1️⃣@ana",
+    "html": "1️<span>⃣<a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>"
+  },
+  {
+    "surface": "review",
+    "text": "|| ||",
+    "html": ""
+  },
+  {
+    "surface": "showcase",
+    "text": "|| ||",
+    "html": ""
+  },
+  {
+    "surface": "review",
+    "text": "||\n||",
+    "html": ""
+  },
+  {
+    "surface": "showcase",
+    "text": "||\n||",
+    "html": ""
+  },
+  {
+    "surface": "review",
+    "text": " \n\na",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p>a</p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": " \n\na",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p>a</p></div>"
+  },
+  {
+    "surface": "review",
+    "text": "a\n\n ",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p>a</p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "a\n\n ",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p>a</p></div>"
+  },
+  {
+    "surface": "review",
+    "text": " \n\na",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p>a</p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": " \n\na",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p>a</p></div>"
+  },
+  {
+    "surface": "review",
+    "text": "a\n\n ",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p>a</p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "a\n\n ",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p>a</p></div>"
+  },
+  {
+    "surface": "review",
+    "text": "<!--",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "<!--",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"></div>"
+  },
+  {
+    "surface": "review",
+    "text": "<!DOCTYPE html>",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "<!DOCTYPE html>",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"></div>"
+  },
+  {
+    "surface": "review",
+    "text": "<?php x",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "<?php x",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"></div>"
+  },
+  {
+    "surface": "review",
+    "text": "<![CDATA[x",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "<![CDATA[x",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"></div>"
+  },
+  {
+    "surface": "review",
+    "text": "﻿ab\n\ncd",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p>ab</p>\n<p>cd</p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "﻿ab\n\ncd",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p>ab</p>\n<p>cd</p></div>"
+  },
+  {
+    "surface": "review",
+    "text": "﻿a",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p>a</p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "﻿a",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p>a</p></div>"
+  },
+  {
+    "surface": "review",
+    "text": "﻿﻿a",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p>﻿a</p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "﻿﻿a",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p>﻿a</p></div>"
+  },
+  {
+    "surface": "review",
+    "text": "﻿um\n\ndois\n\ntrês.",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p>um</p>\n<p>dois</p>\n<p>três.</p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "﻿um\n\ndois\n\ntrês.",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p>um</p>\n<p>dois</p>\n<p>três.</p></div>"
+  },
+  {
+    "surface": "review",
+    "text": "﻿\n\n\n# Título\n\n- um\n- dois",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><br/>\n<h1>Título</h1>\n<ul class=\"grid gap-1 pl-5 marker:text-dim list-disc\">\n<li>um</li>\n<li>dois</li>\n</ul></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "﻿\n\n\n# Título\n\n- um\n- dois",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><br/>\n<h1>Título</h1>\n<ul class=\"grid gap-1 pl-5 marker:text-dim list-disc\">\n<li>um</li>\n<li>dois</li>\n</ul></div>"
+  },
+  {
+    "surface": "comment",
+    "text": "|| ||",
+    "html": "<span role=\"button\" tabindex=\"0\" data-ui=\"true\" data-spoiler=\"hidden\" aria-label=\"Revelar spoiler\" class=\"rounded-5 px-1 box-decoration-clone focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] [&amp;_*]:invisible\"> </span>"
+  },
+  {
+    "surface": "comment",
+    "text": "||\n||",
+    "html": "<span role=\"button\" tabindex=\"0\" data-ui=\"true\" data-spoiler=\"hidden\" aria-label=\"Revelar spoiler\" class=\"rounded-5 px-1 box-decoration-clone focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] [&amp;_*]:invisible\">\n</span>"
+  },
+  {
+    "surface": "review",
+    "text": "﻿a\n\n\nb",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p>a</p>\n<br/>\n<p>b</p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "﻿a\n\n\nb",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p>a</p>\n<br/>\n<p>b</p></div>"
+  },
+  {
+    "surface": "comment",
+    "text": "﻿a\n\n\nb",
+    "html": "﻿a\n\n\nb"
+  },
+  {
+    "surface": "review",
+    "text": "﻿`<b>` e <i>",
+    "html": "<div class=\"markdown-body\" data-variant=\"review\"><p><code>&lt;b&gt;</code> e </p></div>"
+  },
+  {
+    "surface": "showcase",
+    "text": "﻿`<b>` e <i>",
+    "html": "<div class=\"markdown-body\" data-variant=\"showcase\"><p><code>&lt;b&gt;</code> e <i></i></p></div>"
+  },
+  {
+    "surface": "comment",
+    "text": "﻿`<b>` e <i>",
+    "html": "﻿`&lt;b&gt;` e &lt;i&gt;"
   }
 ]

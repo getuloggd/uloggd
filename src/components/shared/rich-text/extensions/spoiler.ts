@@ -1,9 +1,13 @@
 import {
+  isMarkActive,
   Mark,
   markInputRule,
   mergeAttributes,
   type InputRuleMatch,
 } from "@tiptap/core";
+import type { MarkType } from "@tiptap/pm/model";
+import type { EditorState } from "@tiptap/pm/state";
+import { coveredCodeSaves } from "@/shared/text/markdown/codec/markdown-codec";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -28,6 +32,28 @@ export function spoilerInputMatch(text: string): InputRuleMatch | null {
   const match = /(?<!\|)\|\|([^|]+(?:\|[^|]+)*)\|\|$/.exec(text);
   if (!match || !match[1].trim()) return null;
   return { index: match.index, text: match[0], replaceWith: match[1] };
+}
+
+/**
+ * Whether covering the selection would leave a code block that could never
+ * be saved (`coveredCodeSaves`: code holding `||` is the common case,
+ * `if (a || b)`). Tried on a scratch transaction: the selection covered,
+ * or, when it is empty inside code, one letter typed covered.
+ */
+export function spoilerBarred(state: EditorState, type: MarkType) {
+  const { from, to, empty, $from } = state.selection;
+  if (empty && !$from.parent.type.spec.code) return false;
+  const tr = state.tr;
+  if (empty) tr.insert(from, type.schema.text("x", [type.create()]));
+  else tr.addMark(from, to, type.create());
+  let barred = false;
+  tr.doc.nodesBetween(from, empty ? from + 1 : to, (node) => {
+    if (barred) return false;
+    if (!node.type.spec.code) return true;
+    barred = !coveredCodeSaves(node);
+    return false;
+  });
+  return barred;
 }
 
 /**
@@ -68,14 +94,18 @@ export const Spoiler = Mark.create({
 
   addCommands() {
     return {
+      // Over code it could never be saved in, a spoiler is refused with no
+      // change, rather than leaving the author with a blocked text.
       setSpoiler:
         () =>
-        ({ commands }) =>
-          commands.setMark(this.name),
+        ({ state, commands }) =>
+          !spoilerBarred(state, this.type) && commands.setMark(this.name),
       toggleSpoiler:
         () =>
-        ({ commands }) =>
-          commands.toggleMark(this.name),
+        ({ state, commands }) =>
+          isMarkActive(state, this.type)
+            ? commands.unsetMark(this.name)
+            : !spoilerBarred(state, this.type) && commands.setMark(this.name),
       unsetSpoiler:
         () =>
         ({ commands }) =>

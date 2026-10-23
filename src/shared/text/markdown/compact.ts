@@ -41,6 +41,13 @@ type UnistNode = {
 // A `<` the author typed and did not escape (`\<` is already text).
 const AUTHOR_LT = /(?<!(?:^|[^\\])(?:\\\\)*\\)</g;
 
+/**
+ * micromark drops a byte order mark (U+FEFF) that opens the text and counts
+ * its offsets without it: what to add to an offset to point into the text.
+ */
+export const markOffset = (text: string) =>
+  text.charCodeAt(0) === 0xfeff ? 1 : 0;
+
 const codeFinders = new Map<DialectName, Processor>();
 
 /**
@@ -57,11 +64,13 @@ function codeRanges(text: string, dialect: DialectName) {
     codeFinders.set(dialect, finder);
   }
   const ranges: Array<[number, number]> = [];
+  const shift = markOffset(text);
   visit(finder.parse(text) as never, (node: UnistNode) => {
     if (node.type !== "code" && node.type !== "inlineCode") return;
     const from = node.position?.start?.offset;
     const to = node.position?.end?.offset;
-    if (from !== undefined && to !== undefined) ranges.push([from, to]);
+    if (from !== undefined && to !== undefined)
+      ranges.push([from + shift, to + shift]);
   });
   return ranges;
 }
@@ -110,6 +119,7 @@ function remarkCompactSyntax(this: { data(): object }, dialect: DialectName) {
 function remarkSpacers() {
   return (tree: UnistNode, file: { value: unknown }) => {
     const source = String(file.value ?? "");
+    const shift = markOffset(source);
     const children = tree.children ?? [];
     const spaced: UnistNode[] = [];
     children.forEach((child, index) => {
@@ -118,7 +128,7 @@ function remarkSpacers() {
       const to = child.position?.start?.offset;
       if (previous && from !== undefined && to !== undefined)
         for (
-          let count = blankLineSpacers(source.slice(from, to));
+          let count = blankLineSpacers(source.slice(from + shift, to + shift));
           count;
           count--
         )

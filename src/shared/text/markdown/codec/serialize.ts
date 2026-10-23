@@ -11,6 +11,8 @@ import {
 import {
   edgeSpacers,
   gap,
+  OPENING_MARK,
+  withOpeningMark,
   writeFreshDocument,
   writeUnit,
   type Level,
@@ -259,6 +261,7 @@ function writeWithReuse(
 
   let ok = true;
   let out = "";
+  let reusedLeading = false;
   let at = 0;
   while (at < contents.length) {
     const { entry, before } = contents[at];
@@ -288,14 +291,15 @@ function writeWithReuse(
       ok &&= written.ok;
       text = written.text;
     }
-    if (at === 0)
-      out +=
+    if (at === 0) {
+      reusedLeading =
         entry.kind === "piece" &&
         entry.index === 0 &&
-        before === parsed!.leadingSpacers
-          ? parsed!.leading
-          : edgeSpacers(compact ? 0 : before, dialect);
-    else {
+        before === parsed!.leadingSpacers;
+      out += reusedLeading
+        ? parsed!.leading
+        : edgeSpacers(compact ? 0 : before, dialect);
+    } else {
       const previous = contents[at - 1].entry;
       out += original(previous, entry, before)
         ? parsed!.gaps[(previous as { index: number }).index]
@@ -312,6 +316,12 @@ function writeWithReuse(
     spacers === parsed.trailingSpacers
       ? parsed.trailing
       : edgeSpacers(compact ? 0 : spacers, dialect);
+  // A byte order mark that opened the original still does, though the page
+  // never draws it, and one the written text opens with takes one more
+  // (`withOpeningMark`): an edit leaves every character where it was.
+  if (!reusedLeading && parsed?.leading.startsWith(OPENING_MARK))
+    out = OPENING_MARK + out;
+  else if (!reusedLeading) out = withOpeningMark(out);
   return { text: out, ok };
 }
 

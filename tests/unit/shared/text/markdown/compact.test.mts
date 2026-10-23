@@ -91,6 +91,21 @@ test("blank lines between blocks are spacers, counted as the full renderer count
   assert.equal(blankLineSpacers("\r\n\r\n\r\n"), 1);
 });
 
+test("a byte order mark at the start moves no offset", () => {
+  // micromark drops it and counts without it; the spacers and the code
+  // ranges count it back in.
+  const bom = String.fromCharCode(0xfeff);
+  assert.equal(
+    outline(`${bom}a\n\n\n\nb`, "comment"),
+    outline("a\n\n\n\nb", "comment"),
+  );
+  // The `<` right before the code is the author's, not the code's.
+  assert.equal(
+    processCompactContent(`${bom}<\`b\` e \`<i>\``, "comment"),
+    `${bom}&lt;\`b\` e \`<i>\``,
+  );
+});
+
 test("inline HTML is read only where a spoiler's tags need it", () => {
   assert.ok(!compactDisabledConstructs("comment").includes("htmlText"));
   for (const dialect of ["caption", "bio", "thought"] as const)

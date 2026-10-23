@@ -1,11 +1,12 @@
-import { blankLineSpacers } from "../compact";
+import { blankLineSpacers, markOffset } from "../compact";
 import { DIALECTS, type DialectName } from "../dialects";
 import { CODE_PATTERN, spoilerRanges } from "../spoiler-syntax";
 import type { RichDoc, RichNode } from "./document";
-import { writeFreshDocument } from "./fresh";
+import { OPENING_MARK, writeFreshDocument } from "./fresh";
 import { normalizeDocument } from "./normalize";
 import { drawnKey, readPiece, type Piece } from "./piece";
 import { blockParser, rendererOf, treeKey, type HastNode } from "./reading";
+import { reportCodecFailure } from "./report";
 import { writtenMarker } from "./write";
 
 /**
@@ -72,6 +73,8 @@ export type ParsedText = {
   /** Between piece i and i + 1. */
   gaps: string[];
   gapSpacers: number[];
+  /** The steps threw: the whole text is one source atom (`parseText`). */
+  failed?: true;
 };
 
 const REFERENCES = new Set([
@@ -89,10 +92,15 @@ function walk(node: MdNode, visit: (node: MdNode) => void) {
 
 function blockRanges(text: string, dialect: DialectName): Range[] {
   const tree = blockParser(dialect).parse(text) as MdNode;
+  // A byte order mark that opens the text is not in micromark's offsets:
+  // counted back in, it stays in the leading text and every slice is whole.
+  const shift = markOffset(text);
   return (tree.children ?? []).flatMap((child) => {
-    const from = child.position?.start?.offset;
-    const to = child.position?.end?.offset;
-    if (from === undefined || to === undefined) return [];
+    const start = child.position?.start?.offset;
+    const end = child.position?.end?.offset;
+    if (start === undefined || end === undefined) return [];
+    const from = start + shift;
+    const to = end + shift;
     let refs = false;
     const html: string[] = [];
     walk(child, (node) => {
@@ -283,7 +291,15 @@ const pieceText = (text: string, draft: Draft) =>
   text.slice(draft.from, draft.to);
 
 function read(text: string, draft: Draft, dialect: DialectName, index: number) {
-  draft.piece ??= readPiece(pieceText(text, draft), dialect, `${index}.`);
+  // Read alone, a piece would lose a byte order mark that opens it (micromark
+  // drops one at the start); one more in front keeps it, as the whole text
+  // reads it. Such a piece stays source (step 3).
+  const source = pieceText(text, draft);
+  draft.piece ??= readPiece(
+    source.startsWith(OPENING_MARK) ? OPENING_MARK + source : source,
+    dialect,
+    `${index}.`,
+  );
   return draft.piece;
 }
 
@@ -299,8 +315,61 @@ export type ParseOptions = {
   keep?: ReadonlySet<string>;
 };
 
-/** A text parsed into the editor's document, with what serializing needs. */
+/**
+ * A text parsed into the editor's document, with what serializing needs.
+ *
+ * Should the steps throw on a text no test has met, the whole text is one
+ * source atom (reported without the text, and marked `failed` for the
+ * tests and the data check): the editor still opens it, and an untouched
+ * save is the text as it was.
+ */
 export function parseText(
+  text: string,
+  dialect: DialectName,
+  options: ParseOptions,
+): ParsedText {
+  try {
+    return parsePieces(text, dialect, options);
+  } catch (error) {
+    reportCodecFailure(
+      `Rich text parse failed (${dialect}), kept as source: ${error instanceof Error ? error.name : typeof error}`,
+    );
+    return wholeSource(text, dialect);
+  }
+}
+
+/** The whole text as one source atom. */
+function wholeSource(text: string, dialect: DialectName): ParsedText {
+  const block: RichNode = {
+    type: "sourceBlock",
+    attrs: { source: text, srcId: "0.0" },
+  };
+  return {
+    text,
+    dialect,
+    doc: { type: "doc", content: text ? [block] : [{ type: "paragraph" }] },
+    pieces: text
+      ? [
+          {
+            from: 0,
+            to: text.length,
+            blocks: [block],
+            firstMarker: null,
+            lastMarker: null,
+          },
+        ]
+      : [],
+    leading: "",
+    trailing: "",
+    leadingSpacers: 0,
+    trailingSpacers: 0,
+    gaps: [],
+    gapSpacers: [],
+    failed: true,
+  };
+}
+
+function parsePieces(
   text: string,
   dialect: DialectName,
   { validate, keep }: ParseOptions,
@@ -334,9 +403,15 @@ export function parseText(
   // Step 3: map.
   const mapped = drafts.map((draft, index) => {
     const piece = read(text, draft, dialect, index);
-    let blocks =
-      draft.refs || keep?.has(pieceText(text, draft)) ? null : piece.blocks;
+    const source = pieceText(text, draft);
+    let blocks = draft.refs || keep?.has(source) ? null : piece.blocks;
     if (blocks && !DIALECTS[dialect].multiline && blocks.length !== 1)
+      blocks = null;
+    // A piece that draws nothing (`|| ||`, a lone no-break space, an
+    // unclosed `<!--`, a `<!DOCTYPE>`) has no block to show, and one that
+    // opens with a byte order mark loses it when read alone: as source,
+    // both keep their exact text.
+    if (blocks && (!blocks.length || source.startsWith(OPENING_MARK)))
       blocks = null;
     return blocks;
   });

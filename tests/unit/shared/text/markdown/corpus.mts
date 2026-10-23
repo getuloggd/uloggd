@@ -387,8 +387,44 @@ const MENTION_BOUNDARIES = entries(
     "__@ana__",
     "josé@example.com",
     "😀@ana",
+    // A variation selector or a keycap ends the emoji, not a word.
+    "\u2764\ufe0f@ana",
+    "1\ufe0f\u20e3@ana",
   ],
 );
+
+/**
+ * What the codec's first review found it could not open or edit
+ * (docs/architecture/rich-text.md, section 2): pieces that draw nothing (a
+ * pair of bars around nothing, a line of no-break or em spaces at either
+ * end, an HTML comment, declaration, processing instruction or CDATA left
+ * open) and a byte order mark that opens the text, which micromark drops.
+ */
+const CODEC_EDGES = [
+  ...entries("tests/unit/shared/text/markdown/codec.test.mts", "review", [
+    "|| ||",
+    "||\n||",
+    "\u00a0\n\na",
+    "a\n\n\u00a0",
+    "\u2003\n\na",
+    "a\n\n\u2003",
+    "<!--",
+    "<!DOCTYPE html>",
+    "<?php x",
+    "<![CDATA[x",
+    "\ufeffab\n\ncd",
+    "\ufeffa",
+    "\ufeff\ufeffa",
+    "\ufeffum\n\ndois\n\ntrês.",
+    "\ufeff\n\n\n# Título\n\n- um\n- dois",
+  ]),
+  ...entries("tests/unit/shared/text/markdown/codec.test.mts", "comment", [
+    "|| ||",
+    "||\n||",
+    "\ufeffa\n\n\nb",
+    "\ufeff`<b>` e <i>",
+  ]),
+];
 
 /** The corpus, in the order above. A text listed twice is kept once. */
 export const RICH_TEXT_CORPUS: readonly CorpusEntry[] = [
@@ -402,6 +438,7 @@ export const RICH_TEXT_CORPUS: readonly CorpusEntry[] = [
   ...SHOWCASE_SEEDS,
   ...LONG_SHOWCASE,
   ...MENTION_BOUNDARIES,
+  ...CODEC_EDGES,
 ].filter(
   (entry, index, all) =>
     all.findIndex(

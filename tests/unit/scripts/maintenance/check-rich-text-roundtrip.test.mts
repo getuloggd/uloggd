@@ -36,6 +36,7 @@ test("the corpus passes every check", () => {
       { ...checkText(entry.text, entry.dialect), sources: 0 },
       {
         lossless: false,
+        saved: false,
         drawn: false,
         parsed: false,
         stable: false,

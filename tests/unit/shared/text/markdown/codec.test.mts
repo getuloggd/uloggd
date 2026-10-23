@@ -4,6 +4,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getSchema } from "@tiptap/core";
 import { Node, type Schema } from "@tiptap/pm/model";
+import { EditorState, TextSelection } from "@tiptap/pm/state";
+import { spoilerBarred } from "@/components/shared/rich-text/extensions/spoiler";
 import { extensionsFor } from "@/components/shared/rich-text/extensions-for";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
 import {
@@ -22,7 +24,9 @@ import {
   type RichDoc,
   type RichNode,
 } from "@/shared/text/markdown/codec/markdown-codec";
+import { parseText } from "@/shared/text/markdown/codec/parse";
 import { drawnKey } from "@/shared/text/markdown/codec/piece";
+import { parsedOriginal } from "@/shared/text/markdown/codec/serialize";
 import {
   readText,
   sanitized,
@@ -51,7 +55,14 @@ const parses = new Map<string, RichDoc>();
 function parsed(text: string, dialect: DialectName) {
   const key = `${dialect}\u0000${text}`;
   let doc = parses.get(key);
-  if (!doc) parses.set(key, (doc = parseMarkdown(text, dialect)));
+  if (!doc) {
+    parses.set(key, (doc = parseMarkdown(text, dialect)));
+    // Read by the codec's steps, not kept whole by its fallback.
+    assert.ok(
+      !parsedOriginal(text, dialect).failed,
+      `${dialect}: ${JSON.stringify(text)}`,
+    );
+  }
   return doc;
 }
 
@@ -435,5 +446,157 @@ test("a save the codec cannot write is refused and reported without the text", (
   } finally {
     delete globals.window;
     delete globals.ErrorEvent;
+  }
+});
+
+const BOM = String.fromCharCode(0xfeff);
+const NBSP = String.fromCharCode(0xa0);
+
+test("a piece that draws nothing is a source atom holding it", () => {
+  for (const text of [
+    "|| ||",
+    "||\n||",
+    "<!--",
+    "<!DOCTYPE html>",
+    "<?php x",
+    "<![CDATA[x",
+  ])
+    for (const dialect of ["review", "showcase", "note"] as const)
+      assert.deepEqual(
+        sourcesOf(parseMarkdown(text, dialect)),
+        [text],
+        `${dialect}: ${JSON.stringify(text)}`,
+      );
+  assert.deepEqual(sourcesOf(parseMarkdown("|| ||", "comment")), ["|| ||"]);
+  // A line of no-break spaces at either end draws nothing there.
+  assert.deepEqual(sourcesOf(parseMarkdown(`a\n\n${NBSP}`, "review")), [NBSP]);
+  assert.deepEqual(sourcesOf(parseMarkdown(`${NBSP}\n\na`, "review")), [NBSP]);
+});
+
+test("a byte order mark that opens a text stays, and an edit loses no character", () => {
+  const text = `${BOM}um\n\ndois\n\ntrês.`;
+  for (const dialect of DIALECT_NAMES.filter(
+    (name) => DIALECTS[name].multiline,
+  )) {
+    const doc = parseMarkdown(text, dialect);
+    assert.deepEqual(
+      doc.content.map((block) => block.content?.[0]?.text),
+      ["um", "dois", "três."],
+      dialect,
+    );
+    const added = structuredClone(doc);
+    added.content.push({
+      type: "paragraph",
+      content: [{ type: "text", text: "novo" }],
+    });
+    assert.deepEqual(
+      saveMarkdown(added, dialect, text, { report: false }),
+      { ok: true, text: `${text}\n\nnovo` },
+      dialect,
+    );
+    const first = structuredClone(doc);
+    first.content[0].content![0].text = "UM";
+    assert.deepEqual(
+      saveMarkdown(first, dialect, text, { report: false }),
+      { ok: true, text: `${BOM}UM\n\ndois\n\ntrês.` },
+      dialect,
+    );
+  }
+  // A second one is the text's own: read alone it would be lost, so the
+  // piece it opens stays as source, and a block after it still saves.
+  const twice = `${BOM}${BOM}a`;
+  const doc = parseMarkdown(twice, "review");
+  assert.deepEqual(sourcesOf(doc), [`${BOM}a`]);
+  doc.content.push({
+    type: "paragraph",
+    content: [{ type: "text", text: "novo" }],
+  });
+  assert.deepEqual(saveMarkdown(doc, "review", twice, { report: false }), {
+    ok: true,
+    text: `${twice}\n\nnovo`,
+  });
+});
+
+test("a parse that fails keeps the whole text as one source atom, reported without it", () => {
+  const events: Array<{ message: string }> = [];
+  const globals = globalThis as Record<string, unknown>;
+  globals.window = {
+    dispatchEvent: (event: { message: string }) => events.push(event),
+  };
+  globals.ErrorEvent = class {
+    message: string;
+    constructor(_type: string, init: { message: string }) {
+      this.message = init.message;
+    }
+  };
+  try {
+    // A dialect the steps cannot read stands in for a text they fail on
+    // (the corpus has none: `parsed` checks every one of them).
+    const result = parseText("um <b>segredo</b>", "nenhum" as DialectName, {
+      validate: true,
+    });
+    assert.equal(result.failed, true);
+    assert.deepEqual(result.doc.content, [
+      {
+        type: "sourceBlock",
+        attrs: { source: "um <b>segredo</b>", srcId: "0.0" },
+      },
+    ]);
+    assert.equal(events.length, 1);
+    assert.match(events[0].message, /parse failed \(nenhum\)/);
+    assert.doesNotMatch(events[0].message, /segredo/);
+  } finally {
+    delete globals.window;
+    delete globals.ErrorEvent;
+  }
+});
+
+test("the document parseMarkdown gives is the caller's to change", () => {
+  // It comes from the cache the first serialize reads: a copy, so a change
+  // to it never reaches the original's parse.
+  const text = "Um **texto**.\n\nOutro.";
+  const doc = parseMarkdown(text, "review");
+  doc.content[0].content![0].text = "Mudado ";
+  assert.equal(
+    parseMarkdown(text, "review").content[0].content![0].text,
+    "Um ",
+  );
+  assert.equal(
+    serializeMarkdown(parseMarkdown(text, "review"), "review", text),
+    text,
+  );
+});
+
+test("a spoiler is refused over code it could never be saved in", () => {
+  for (const dialect of ["review", "comment"] as const) {
+    const schema = schemaOf(dialect);
+    const barred = (text: string, from: number, to: number, type: string) => {
+      const doc = schema.nodeFromJSON({
+        type: "doc",
+        content: [{ type, content: [{ type: "text", text }] }],
+      });
+      const selection = TextSelection.create(doc, 1 + from, 1 + to);
+      return spoilerBarred(
+        EditorState.create({ schema, doc, selection }),
+        schema.marks.spoiler,
+      );
+    };
+    const label = (text: string) => `${dialect}: ${JSON.stringify(text)}`;
+    // The page would read the code's own bars, or the bars against a line
+    // break, as other spoilers: the save could never pass.
+    for (const [text, from, to] of [
+      ["if (a || b) {}", 0, 14],
+      ["if (a || b) {}", 10, 14],
+      ["a\n", 0, 2],
+    ] as const)
+      assert.equal(barred(text, from, to, "codeBlock"), true, label(text));
+    // Other code and every paragraph can be covered.
+    for (const [text, from, to] of [
+      ["a | b", 0, 5],
+      ["ls | grep x", 0, 11],
+      ["boss = Aerith", 7, 13],
+    ] as const)
+      assert.equal(barred(text, from, to, "codeBlock"), false, label(text));
+    assert.equal(barred("a || b", 0, 6, "paragraph"), false, dialect);
   }
 });

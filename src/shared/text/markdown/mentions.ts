@@ -14,14 +14,17 @@ import { shieldCode } from "./spoiler-syntax";
  * part of something else (an address, a URL), not a mention:
  * `ana@example.com` linked "example.com". Letters are any script's, so
  * `josé@example.com` is an address too, and a name followed by one (`@anaé`)
- * is a longer word, not a mention.
+ * is a longer word, not a mention. A variation selector and an enclosing
+ * mark (the keycap's) end an emoji rather than a word, so `❤️@ana` and
+ * `1️⃣@ana` mention ana as `😀@ana` does.
  *
  * Read without regard to case, written out as `A-Z` rather than with the `i`
  * flag: under `iu` an ASCII class also matches the Kelvin sign and the long
  * s, which no username holds. The link is lower-cased, as usernames are.
  */
 const WORD = String.raw`\p{L}\p{N}\p{M}_`;
-const NOT_AFTER = String.raw`(?<![${WORD}@/.])`;
+// The lookahead inside the look-behind leaves those emoji marks out.
+const NOT_AFTER = String.raw`(?<!(?![\p{Variation_Selector}\p{Me}])[${WORD}@/.])`;
 const NOT_BEFORE = String.raw`(?![${WORD}])`;
 const NAME = String.raw`[a-zA-Z0-9](?:[a-zA-Z0-9]|_(?!_)){1,30}[a-zA-Z0-9]`;
 
