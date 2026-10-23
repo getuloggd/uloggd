@@ -227,6 +227,16 @@ test("every rail panel header centres its icon on its two lines", async () => {
   );
 });
 
+test("the page orders the rail's ratings on the boards' short names", async () => {
+  const page = await readFile(PAGE, "utf8");
+  // On `organization` (the full name) only ClassInd ever moved up.
+  assert.match(
+    page,
+    /orderAgeRatings\(\s*game\.ageRatings\.map\(\(rating\) => ageRatingView\(rating, lang\)\),\s*lang,\s*\)/,
+  );
+  assert.doesNotMatch(page, /rank\(a\.organization\)/);
+});
+
 test("each rating in the rail is a button that says what it means", () => {
   const ratings = [
     rating("ESRB", "E10"),

@@ -10,6 +10,7 @@ import {
   AGE_RATING_MEANINGS,
   AGE_RATING_REGIONS,
   ageRatingView,
+  orderAgeRatings,
 } from "@/features/age/age-rating-meanings";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
@@ -127,4 +128,32 @@ test("the board's own words pass through as IGDB has them", () => {
   );
   assert.deepEqual(view.descriptors, ["Violence", "Mild Language"]);
   assert.equal(view.synopsis, "A synopsis.");
+});
+
+test("the rail leads with the boards a reader of the page's language knows", () => {
+  // As the catalogue stores them: the full name, never "ESRB" or "PEGI".
+  const views = (lang: UiLang) =>
+    [
+      ["USK", "6"],
+      ["PEGI", "3"],
+      ["CLASS_IND", "L"],
+      ["ESRB", "E10"],
+      ["CERO", "A"],
+    ].map(([organization, rating]) => {
+      const resolved = resolveAgeRating(organization, rating);
+      assert.ok(resolved);
+      return ageRatingView(
+        { ...resolved, descriptors: [], synopsis: null },
+        lang,
+      );
+    });
+  const order = (lang: UiLang) =>
+    orderAgeRatings(views(lang), lang).map((view) => view.board);
+  // The rest keep IGDB's order behind the three.
+  assert.deepEqual(order("pt-BR"), ["ClassInd", "ESRB", "PEGI", "USK", "CERO"]);
+  assert.deepEqual(order("en"), ["ESRB", "PEGI", "ClassInd", "USK", "CERO"]);
+  assert.deepEqual(order("es"), ["PEGI", "ESRB", "ClassInd", "USK", "CERO"]);
+  const given = views("en");
+  orderAgeRatings(given, "en");
+  assert.equal(given[0]?.board, "USK", "the game's own list is left as it was");
 });

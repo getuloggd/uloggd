@@ -1864,8 +1864,13 @@ the board's full name and region, what the rating means in a sentence or
 two, IGDB's content descriptors and synopsis in the board's own words when
 the catalogue has them (field policy 5, `catalog-and-community.md`), and
 the board's site. Focus starts on the open rating's tab and returns to the
-button that opened it. The rail lists three; with more, a quiet "Ver as N
-classificações" opens the dialog on the fourth. What a rating means is
+button that opened it (`tests/e2e/game-rail.spec.ts` walks it on E2E Game
+04, at 320px too). The rail lists three; with more, a quiet "Ver as N
+classificações" opens the dialog on the fourth. Which three is
+`orderAgeRatings`: the boards a reader of the page's language knows first
+(ClassInd, ESRB, PEGI in pt-BR; ESRB, PEGI, ClassInd in English; PEGI,
+ESRB, ClassInd in Spanish), matched on the board's short name, then IGDB's
+order. What a rating means is
 uloggd's text (`features/age/age-rating-meanings.ts`), for every rating
 `age-ratings.ts` has a badge for, in the three languages
 (`age-rating-meanings.test.mts` holds both); the page passes the client

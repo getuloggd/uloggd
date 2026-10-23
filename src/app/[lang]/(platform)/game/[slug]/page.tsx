@@ -63,7 +63,10 @@ import {
 import { GameRailHeader } from "@/features/games/components/game-rail-header";
 import { GameAgeRatings } from "@/features/games/components/game-age-ratings";
 import { GameTimeToBeat } from "@/features/games/components/game-time-to-beat";
-import { ageRatingView } from "@/features/age/age-rating-meanings";
+import {
+  ageRatingView,
+  orderAgeRatings,
+} from "@/features/age/age-rating-meanings";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { sectionTitleClass } from "@/components/shared/page-sections";
 import { ShareButton } from "@/components/shared/share-button";
@@ -359,21 +362,10 @@ export default async function GamePage({ params, searchParams }: Props) {
     steamAppId: game.steamAppId,
     lang,
   });
-  const ageRatings = [...game.ageRatings].sort((a, b) => {
-    const preferred =
-      lang === "pt-BR"
-        ? ["ClassInd", "Classificação Indicativa", "ESRB", "PEGI"]
-        : lang === "es"
-          ? ["PEGI", "ESRB", "ClassInd"]
-          : ["ESRB", "PEGI", "ClassInd"];
-    const rank = (name: string) => {
-      const index = preferred.findIndex((item) =>
-        name.toLowerCase().includes(item.toLowerCase()),
-      );
-      return index === -1 ? preferred.length : index;
-    };
-    return rank(a.organization) - rank(b.organization);
-  });
+  const ageRatings = orderAgeRatings(
+    game.ageRatings.map((rating) => ageRatingView(rating, lang)),
+    lang,
+  );
   return (
     <main
       className="game-page"
@@ -803,9 +795,7 @@ export default async function GamePage({ params, searchParams }: Props) {
                     )}
                   />
                   <GameAgeRatings
-                    ratings={ageRatings.map((rating) =>
-                      ageRatingView(rating, lang),
-                    )}
+                    ratings={ageRatings}
                     gameName={game.name}
                     lang={lang}
                   />

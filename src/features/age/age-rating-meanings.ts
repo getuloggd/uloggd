@@ -448,3 +448,31 @@ export function ageRatingView(rating: RatedInput, lang: UiLang): AgeRatingView {
     synopsis: rating.synopsis,
   };
 }
+
+/**
+ * The boards a reader of each language most likely knows, first. The rail
+ * lists the first three (`RAIL_RATINGS`) and the rest wait behind "Ver as
+ * N", so this decides which ratings show without a click. Ranked on the
+ * short name: the catalogue stores the full one ("Entertainment Software
+ * Rating Board"), which never contains "ESRB", and the page once matched
+ * on that and left every board but ClassInd in IGDB's order.
+ */
+const PREFERRED_BOARDS: Record<UiLang, readonly string[]> = {
+  "pt-BR": ["ClassInd", "ESRB", "PEGI"],
+  en: ["ESRB", "PEGI", "ClassInd"],
+  es: ["PEGI", "ESRB", "ClassInd"],
+};
+
+/** A game's ratings in the order the rail and the dialog show them. */
+export function orderAgeRatings(
+  ratings: readonly AgeRatingView[],
+  lang: UiLang,
+): AgeRatingView[] {
+  const preferred = PREFERRED_BOARDS[lang];
+  const rank = (board: string) => {
+    const index = preferred.indexOf(board);
+    return index === -1 ? preferred.length : index;
+  };
+  // A stable sort: boards outside the list keep IGDB's order.
+  return [...ratings].sort((a, b) => rank(a.board) - rank(b.board));
+}
