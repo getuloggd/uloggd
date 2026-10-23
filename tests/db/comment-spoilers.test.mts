@@ -525,6 +525,14 @@ test(
       // Cut first, the span would end open and its start would show.
       const long = await reply(`${"a".repeat(76)}||the end||`, false);
       const plain = await reply("just a nice review", false);
+      // Pipes inside code open no spoiler on the page (0139): the thread
+      // covers "the boss dies" here, which 0134's pattern quoted. Code with
+      // no pipes, or pipes with no code, is quoted as before.
+      const codeAndSpoiler = await reply(
+        "use `||` for a spoiler: ||the boss dies||",
+        false,
+      );
+      const codeOnly = await reply("run `npm test` first", false);
 
       // A reply to a reply notifies the comment's author the same way.
       await tx.become("authenticated", stranger);
@@ -568,6 +576,8 @@ test(
       assert.equal(await title(owner, lines), "one … four");
       assert.equal(await title(owner, long), `${"a".repeat(76)}…`);
       assert.equal(await title(owner, plain), "just a nice review");
+      assert.equal(await title(owner, codeAndSpoiler), null);
+      assert.equal(await title(owner, codeOnly), "run `npm test` first");
       assert.equal(await title(author, answer.id), null);
       assert.equal(await title(owner, wall.id), null);
       assert.equal(await title(owner, wallInline.id), "the … was easy");
@@ -585,6 +595,7 @@ test(
             marked,
             inline,
             long,
+            codeAndSpoiler,
             answer.id,
             wall.id,
             wallInline.id,

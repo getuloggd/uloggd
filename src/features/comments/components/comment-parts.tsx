@@ -225,6 +225,9 @@ export function CommentArticle({
   const still = useStill();
   // The words in the comment dialect (bold, italic, code, lists, spoilers,
   // mentions), in the thread's 13px dim; the tombstone a smaller muted line.
+  // `data-context-text` holds the text as written, which the context menu's
+  // "Copiar texto" copies: the drawing's `textContent` loses each emoji (a
+  // picture) and a numbered list's numbers.
   const text = deleted ? (
     <p data-deleted className="m-0 text-11 leading-[1.6] text-muted italic">
       {removedByStaff
@@ -243,7 +246,7 @@ export function CommentArticle({
     </p>
   ) : (
     <RichText
-      data-context-text
+      data-context-text={body}
       text={body}
       dialect="comment"
       lang={lang}
@@ -343,6 +346,7 @@ export function useCommentSave(): SaveRef {
 
 export function CommentInlineForm({
   label,
+  hiddenLabel,
   value,
   lang,
   pending,
@@ -355,7 +359,10 @@ export function CommentInlineForm({
   onCancel,
   onSubmit,
 }: {
+  /** Shown over the field, in the accent: whom a reply answers. */
   label?: string;
+  /** The field's name where no label shows (an edit, in place). */
+  hiddenLabel?: string;
   value: string;
   lang: UiLang;
   pending: boolean;
@@ -371,6 +378,7 @@ export function CommentInlineForm({
 }) {
   const t = uiText(lang);
   const fieldId = useId();
+  const hiddenLabelId = useId();
   const staffNoteId = useId();
   const save = useCommentSave();
   const staffNote = spoiler?.staff === true;
@@ -383,6 +391,11 @@ export function CommentInlineForm({
         if (result.ok) onSubmit(result.text);
       }}
     >
+      {!label && hiddenLabel && (
+        <span id={hiddenLabelId} hidden>
+          {hiddenLabel}
+        </span>
+      )}
       <CompactField
         id={fieldId}
         dialect="comment"
@@ -395,6 +408,7 @@ export function CommentInlineForm({
         label={
           label && <span className="text-10 text-brand-bright">{label}</span>
         }
+        labelledBy={!label && hiddenLabel ? hiddenLabelId : undefined}
         error={error}
         saveRef={save}
         onChange={onChange}

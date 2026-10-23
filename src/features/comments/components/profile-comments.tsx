@@ -513,6 +513,12 @@ export function ProfileComments({
           editor={
             editing === comment.id ? (
               <CommentInlineForm
+                hiddenLabel={tri(
+                  lang,
+                  "Editar comentário",
+                  "Edit comment",
+                  "Editar comentario",
+                )}
                 value={editBody}
                 lang={lang}
                 pending={Boolean(pending)}

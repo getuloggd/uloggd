@@ -825,12 +825,14 @@ function AccountCard({
                 <Icon size={13} aria-hidden />
                 <div className="grid min-w-0 gap-0.5">
                   {/* A comment as its thread draws it, Markdown read and
-                      spoilers marked for the moderator to reveal. */}
+                      its spoilers shown with their mark: the console labels
+                      what was covered rather than hiding it. */}
                   {item.body.trim() && COMMENT_KINDS.has(item.kind) ? (
                     <RichText
                       text={item.body}
                       dialect="comment"
                       lang={lang}
+                      showSpoilers
                       className={cn(
                         "line-clamp-2 text-13 leading-normal text-dim",
                         gone && "line-through",

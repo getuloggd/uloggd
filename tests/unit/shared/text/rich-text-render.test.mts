@@ -115,6 +115,36 @@ test("one spoiler over two paragraphs is revealed as one", () => {
   assert.match(html, /<p><span[^>]*>dois<\/span> depois<\/p>/);
 });
 
+test("the moderation console shows a spoiler with its mark", async () => {
+  // Evidence is labelled rather than hidden: the covered words can be what
+  // was reported, so they are drawn revealed, the trace still on them.
+  const html = renderToStaticMarkup(
+    createElement(RichText, {
+      text: "o fim: ||o chefe\n\nmorre|| mesmo",
+      dialect: "comment",
+      lang: "pt-BR",
+      showSpoilers: true,
+    }),
+  );
+  assert.match(html, /<span[^>]*data-spoiler="revealed"[^>]*>o chefe<\/span>/);
+  assert.match(html, /<span[^>]*data-spoiler="revealed"[^>]*>morre<\/span>/);
+  assert.doesNotMatch(html, /role="button"|data-spoiler="hidden"|Revelar/);
+  // Everywhere else a spoiler waits behind its cover.
+  assert.match(draw("||x||"), /data-spoiler="hidden"/);
+  // Every comment the console draws is drawn that way.
+  for (const file of [
+    "src/features/moderation/components/account-panel.tsx",
+    "src/features/moderation/components/moderation-dialogs.tsx",
+    "src/features/moderation/components/report-target.tsx",
+  ]) {
+    const source = await readFile(path.join(process.cwd(), file), "utf8");
+    const drawn = [...source.matchAll(/<RichText\b[^>]*?\/>/gs)];
+    assert.ok(drawn.length > 0, file);
+    for (const [element] of drawn)
+      assert.match(element, /\bshowSpoilers\b/, `${file}: ${element}`);
+  }
+});
+
 test("never more than the dialect: everything else comes back as its text", () => {
   // One line each: the paragraph holds the text exactly.
   const lines = [

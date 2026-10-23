@@ -22,16 +22,16 @@ function lastOpenMarker(text: string) {
 /**
  * A comment's words as one line of plain text, for what cannot draw it: a
  * notification's title in the inbox and on a lock screen, a moderation
- * case's title, the comment a reported reply answered. The comment dialect
- * read as the thread draws it (`markdownPlainText`), so `**x**` is its
- * words, each spoiler an ellipsis and a code block left out
- * (docs/architecture/rich-text.md, section 6).
+ * case's title. The comment dialect read as the thread draws it
+ * (`markdownPlainText`), so `**x**` is its words, each spoiler an ellipsis
+ * and a code block left out (docs/architecture/rich-text.md, section 6).
+ * The console's evidence is drawn instead (`RichText` with `showSpoilers`),
+ * since an ellipsis would hide covered words that can be what was reported.
  *
  * `cut` is the length the database cut the text to before it came here
- * (`left(body, 80)` for a notification, 280 for the comment a reply
- * answered). A bold, code or a spoiler that the cut left open is read as
- * its marker and its words, so the line ends before the marker instead,
- * with an ellipsis.
+ * (`left(body, 80)` for a notification). A bold, code or a spoiler that the
+ * cut left open is read as its marker and its words, so the line ends
+ * before the marker instead, with an ellipsis.
  */
 export function commentPlainText(
   text: string | null | undefined,

@@ -762,7 +762,8 @@ function RemovalContext({
   lang: UiLang;
 }) {
   const text = (context.target.body ?? context.target.excerpt ?? "").trim();
-  // A comment as its thread draws it, Markdown read and spoilers marked.
+  // A comment as its thread draws it, Markdown read and its spoilers shown
+  // with their mark.
   const comment = /^(?:PROFILE|CONTENT)_COMMENT$/.test(context.target.kind);
   return (
     <div className="grid min-w-0 gap-2">
@@ -778,6 +779,7 @@ function RemovalContext({
               text={text}
               dialect="comment"
               lang={lang}
+              showSpoilers
               // Inline code on the line tone: the quote is the inset well.
               className="[&_code]:bg-line"
             />

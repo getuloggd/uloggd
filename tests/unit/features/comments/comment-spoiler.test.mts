@@ -40,10 +40,11 @@ test("a comment marked as a spoiler waits behind the spoiler cover", () => {
   // The same SpoilerCover the review and session pages use: a closed
   // details whose summary says what is covered, before the words.
   // The words are the comment's rich text (`RichText`), its paragraphs
-  // inside the element the context menu copies.
+  // inside the element that holds the text as written, which the context
+  // menu copies.
   assert.match(
     covered,
-    /<details[^>]*data-cover="spoiler"[^>]*><summary[^>]*>[\s\S]*Este comentário contém spoilers[\s\S]*<\/summary><div[^>]*data-context-text="true"[^>]*><p>O chefe final/,
+    /<details[^>]*data-cover="spoiler"[^>]*><summary[^>]*>[\s\S]*Este comentário contém spoilers[\s\S]*<\/summary><div[^>]*data-context-text="O chefe final é o irmão dela\."[^>]*><p>O chefe final/,
   );
   assert.doesNotMatch(covered, /<details[^>]*\bopen\b/);
   // The hint for the pointer in hand: both written, CSS shows one.
@@ -79,7 +80,8 @@ test("inline ||texto|| in a comment is the shared spoiler mark, mentions inside 
     html,
     /<span role="button" tabindex="0" data-ui="true" data-spoiler="hidden" aria-label="Revelar spoiler"[^>]*>o chefe é <a class="user-mention" href="\/pt-BR\/u\/bruna">@bruna<\/a><\/span> e o resto/,
   );
-  assert.doesNotMatch(html, /\|\|/);
+  // Only the text as written, which the context menu copies, keeps them.
+  assert.doesNotMatch(html.replace(/ data-context-text="[^"]*"/, ""), /\|\|/);
   assert.match(html, /e o resto fica\./);
   assert.match(
     render({ body: "||x||", lang: "en" }),
@@ -263,4 +265,57 @@ test("the console's preview of a removed comment says who removed it", () => {
   // The author's or the post owner's delete, in the thread's own words.
   assert.match(preview(false), /Comentário excluído/);
   assert.doesNotMatch(preview(false), /moderação/);
+});
+
+test("the context menu copies a comment as its author wrote it", async () => {
+  // Drawn, an emoji is a picture and a numbered list's numbers come from
+  // CSS, so the drawing's text loses both; the element holds the text.
+  const body = "jogo 🎮 legal\n\n1. um\n2. dois";
+  const html = render({ body });
+  assert.ok(html.includes(`data-context-text="${body}"`), html);
+  assert.match(html, /<img[^>]*alt="🎮"/);
+  const menu = await readFile(
+    path.join(
+      process.cwd(),
+      "src/features/context-menu/components/site-context-menu.tsx",
+    ),
+    "utf8",
+  );
+  assert.match(
+    menu,
+    /querySelector<HTMLElement>\("\[data-context-text\]"\)\s*\?\.dataset\.contextText/,
+  );
+});
+
+test("an edit's field is named for what it does", async () => {
+  const html = renderToStaticMarkup(
+    createElement(CommentInlineForm, {
+      hiddenLabel: "Editar comentário",
+      value: "Texto de antes",
+      lang: "pt-BR",
+      pending: false,
+      submitLabel: "Salvar",
+      onChange: () => {},
+      onCancel: () => {},
+      onSubmit: () => {},
+    }),
+  );
+  const named = /<textarea[^>]*aria-labelledby="([^"]+)"/.exec(html)?.[1];
+  assert.ok(named, html);
+  assert.ok(
+    html.includes(`<span id="${named}" hidden="">Editar comentário</span>`),
+  );
+  assert.doesNotMatch(html, /aria-label="Texto"/);
+  // Both lists name their edit field in the three languages.
+  for (const file of ["content-comments.tsx", "profile-comments.tsx"]) {
+    const source = await readFile(
+      path.join(process.cwd(), "src/features/comments/components", file),
+      "utf8",
+    );
+    assert.match(
+      source,
+      /hiddenLabel=\{tri\(\s*lang,\s*"Editar comentário",\s*"Edit comment",\s*"Editar comentario",?\s*\)\}\s*value=\{editBody\}/,
+      file,
+    );
+  }
 });

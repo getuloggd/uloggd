@@ -33,8 +33,10 @@ function draw(nodes: readonly (Root | RootContent)[]): ReactNode[] {
  * 6). The server draws the code as plain monospace; on the page, a block
  * whose fence names a language loads the shared highlighter
  * (`shared/text/markdown/highlight.ts`) and colours it, as the editor does
- * while it is written. A block with no language, or one the highlighter does
- * not know, stays plain and never loads it.
+ * while it is written. A block with no language stays plain and never loads
+ * it. One whose name the highlighter does not know (a fence of `foo`) loads
+ * it all the same, since only the highlighter knows its languages, and then
+ * stays plain.
  */
 export function CodeBlock({
   code,

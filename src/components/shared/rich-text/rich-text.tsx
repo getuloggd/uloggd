@@ -44,7 +44,7 @@ const textOf = (node: HastElement | ElementContent): string =>
       ? node.children.map(textOf).join("")
       : "";
 
-function components(lang: UiLang) {
+function components(lang: UiLang, showSpoilers: boolean) {
   return {
     mention: ({ children }: { children?: ReactNode }) => {
       const username = String(children ?? "").trim();
@@ -65,7 +65,7 @@ function components(lang: UiLang) {
       children?: ReactNode;
       group?: string;
     }) => (
-      <SpoilerMark lang={lang} group={group}>
+      <SpoilerMark lang={lang} group={group} shown={showSpoilers}>
         {children}
       </SpoilerMark>
     ),
@@ -109,17 +109,23 @@ function components(lang: UiLang) {
  * holds. Mentions are `.user-mention` links, spoilers the shared
  * `SpoilerMark` (one spoiler over several paragraphs reveals as one), emoji
  * the site's Twemoji.
+ *
+ * `showSpoilers` draws every spoiler revealed, its trace still marking the
+ * words: the moderation console's evidence, which labels what the author
+ * covered rather than hiding it behind a click.
  */
 export function RichText({
   text,
   dialect,
   lang,
+  showSpoilers = false,
   className,
   ...props
 }: {
   text: string;
   dialect: CompactDialectName;
   lang: UiLang;
+  showSpoilers?: boolean;
 } & Omit<ComponentProps<"div">, "children">) {
   if (!text.trim()) return null;
   return (
@@ -128,7 +134,7 @@ export function RichText({
         <Markdown
           remarkPlugins={compactRemarkPlugins(dialect)}
           rehypePlugins={compactRehypePlugins}
-          components={components(lang)}
+          components={components(lang, showSpoilers)}
         >
           {processCompactContent(text, dialect)}
         </Markdown>

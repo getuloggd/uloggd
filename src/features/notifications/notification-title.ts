@@ -3,7 +3,8 @@ import { commentPlainText } from "@/features/comments/comment-text";
 /**
  * The kinds whose title is the start of a comment's words: a comment or a
  * reply to the person (`private.comment_notification_title`, the comment's
- * first 80 characters with each spoiler an ellipsis) and a like on their
+ * first 80 characters with each spoiler an ellipsis, or none when code can
+ * decide what a spoiler is: a backtick and two pipes) and a like on their
  * comment (the comment's first 80).
  */
 const COMMENT_TITLED = new Set([

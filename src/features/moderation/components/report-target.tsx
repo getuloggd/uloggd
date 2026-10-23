@@ -27,7 +27,6 @@ import { targetMedia } from "@/features/moderation/moderation";
 import { getMediaUrl } from "@/features/media/media-url";
 import { clipContainer } from "@/components/shared/video-player/video-player-model";
 import { formatVerdict } from "@/features/reviews/review-rating";
-import { commentPlainText } from "@/features/comments/comment-text";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { calendarDate } from "@/shared/utils/dates";
 import { slugTitle } from "@/shared/utils/slug-title";
@@ -189,8 +188,9 @@ function parentLabel(ref: ModerationPostRef, lang: UiLang) {
  * is the thing being judged; it used to be an excerpt in the same small grey
  * as the metadata around it.
  *
- * A comment is drawn as its thread draws it (`RichText`): its Markdown read,
- * and each spoiler a mark the moderator reveals, since the covered words can
+ * A comment is drawn as its thread draws it (`RichText`), its Markdown read.
+ * Its spoilers are shown with their mark rather than covered, as the whole
+ * comment's flag above is a label over visible words: the covered words can
  * be what was reported.
  */
 function Quote({
@@ -235,7 +235,7 @@ function Quote({
       )}
       {clean && comment ? (
         <div className={cn(!full && "line-clamp-6")}>
-          <RichText text={clean} dialect="comment" lang={lang} />
+          <RichText text={clean} dialect="comment" lang={lang} showSpoilers />
         </div>
       ) : clean ? (
         <span className={cn("whitespace-pre-line", !full && "line-clamp-6")}>
@@ -249,12 +249,6 @@ function Quote({
     </blockquote>
   );
 }
-
-/**
- * How much of the comment a reported reply answered the case reads
- * (`left(parent.body, 280)` in `private.moderation_report_target`).
- */
-const ANSWERED_CUT = 280;
 
 /** Small facts above the content: the game, the score, the date. */
 function Meta({ items }: { items: (string | null | undefined | false)[] }) {
@@ -656,16 +650,28 @@ export function ReportTarget({
                   )}
                 </span>
               </span>
-              <span className="line-clamp-3 whitespace-pre-line [overflow-wrap:anywhere]">
-                {answered.deleted
-                  ? tri(
-                      lang,
-                      "Comentário excluído",
-                      "Comment deleted",
-                      "Comentario eliminado",
-                    )
-                  : commentPlainText(answered.excerpt, ANSWERED_CUT)}
-              </span>
+              {answered.deleted ? (
+                <span>
+                  {tri(
+                    lang,
+                    "Comentário excluído",
+                    "Comment deleted",
+                    "Comentario eliminado",
+                  )}
+                </span>
+              ) : (
+                // Drawn as the reported comment is, its spoilers shown with
+                // their mark. The database sends its first 280 characters
+                // (`private.moderation_report_target`); a bold or a spoiler
+                // the cut leaves open is drawn as its text, words included.
+                <RichText
+                  text={answered.excerpt ?? ""}
+                  dialect="comment"
+                  lang={lang}
+                  showSpoilers
+                  className="line-clamp-3"
+                />
+              )}
             </div>
           )}
           <Quote

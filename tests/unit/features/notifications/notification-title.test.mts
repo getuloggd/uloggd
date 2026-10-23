@@ -103,6 +103,7 @@ test("the inbox and the push read the title through it", async () => {
   // The cut is the database's own.
   for (const file of [
     "db/migrations/0134_comment_author_spoilers.sql",
+    "db/migrations/0139_comment_title_code.sql",
     "db/baseline/0200_postgresql_baseline.sql",
   ])
     assert.match(
