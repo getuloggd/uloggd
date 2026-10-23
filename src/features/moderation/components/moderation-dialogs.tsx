@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
+import { RichText } from "@/components/shared/rich-text/rich-text";
 import * as Select from "@/components/ui/select";
 import {
   dialogActionClass,
@@ -761,11 +762,28 @@ function RemovalContext({
   lang: UiLang;
 }) {
   const text = (context.target.body ?? context.target.excerpt ?? "").trim();
+  // A comment as its thread draws it, Markdown read and spoilers marked.
+  const comment = /^(?:PROFILE|CONTENT)_COMMENT$/.test(context.target.kind);
   return (
     <div className="grid min-w-0 gap-2">
       {text && (
-        <blockquote className="m-0 line-clamp-4 rounded-r-8 border-l-2 border-line-strong bg-inset px-3 py-2.5 text-13 leading-relaxed whitespace-pre-line text-fg [overflow-wrap:anywhere]">
-          {text}
+        <blockquote
+          className={cn(
+            "m-0 line-clamp-4 rounded-r-8 border-l-2 border-line-strong bg-inset px-3 py-2.5 text-13 leading-relaxed text-fg [overflow-wrap:anywhere]",
+            !comment && "whitespace-pre-line",
+          )}
+        >
+          {comment ? (
+            <RichText
+              text={text}
+              dialect="comment"
+              lang={lang}
+              // Inline code on the line tone: the quote is the inset well.
+              className="[&_code]:bg-line"
+            />
+          ) : (
+            text
+          )}
         </blockquote>
       )}
       {context.reasons.length > 0 && (

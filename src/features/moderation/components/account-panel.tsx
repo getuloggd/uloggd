@@ -22,6 +22,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Avatar } from "@/components/shared/avatar";
+import { RichText } from "@/components/shared/rich-text/rich-text";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { LoadError } from "@/components/ui/load-error";
 import { writtenContext } from "@/features/moderation/accounts";
@@ -59,6 +60,12 @@ import {
 } from "./moderation-dialogs";
 import { moderate } from "./moderation-request";
 import { ModerationTime } from "./moderation-time";
+
+/** The kinds whose words are a comment's, drawn as its thread draws them. */
+const COMMENT_KINDS = new Set<ModerationWrittenKind>([
+  "PROFILE_COMMENT",
+  "CONTENT_COMMENT",
+]);
 
 /** What each kind of post is, and the icon that says so at a glance. */
 const WRITTEN: Record<
@@ -817,15 +824,29 @@ function AccountCard({
               >
                 <Icon size={13} aria-hidden />
                 <div className="grid min-w-0 gap-0.5">
-                  <p
-                    className={cn(
-                      "m-0 line-clamp-2 text-13 leading-normal text-dim",
-                      gone && "line-through",
-                    )}
-                  >
-                    {item.body.trim() ||
-                      tri(lang, "Sem texto", "No text", "Sin texto")}
-                  </p>
+                  {/* A comment as its thread draws it, Markdown read and
+                      spoilers marked for the moderator to reveal. */}
+                  {item.body.trim() && COMMENT_KINDS.has(item.kind) ? (
+                    <RichText
+                      text={item.body}
+                      dialect="comment"
+                      lang={lang}
+                      className={cn(
+                        "line-clamp-2 text-13 leading-normal text-dim",
+                        gone && "line-through",
+                      )}
+                    />
+                  ) : (
+                    <p
+                      className={cn(
+                        "m-0 line-clamp-2 text-13 leading-normal text-dim",
+                        gone && "line-through",
+                      )}
+                    >
+                      {item.body.trim() ||
+                        tri(lang, "Sem texto", "No text", "Sin texto")}
+                    </p>
+                  )}
                   {/* Kind and where it sits may be cut; the time never is. */}
                   <span className="flex min-w-0 items-baseline gap-1.5 text-11">
                     <span className="min-w-0 truncate">

@@ -2,6 +2,7 @@
 
 import { ExternalLink, Gamepad2, ImageOff } from "lucide-react";
 import { Avatar } from "@/components/shared/avatar";
+import { RichText } from "@/components/shared/rich-text/rich-text";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import Image from "next/image";
 import Link from "next/link";
@@ -26,6 +27,7 @@ import { targetMedia } from "@/features/moderation/moderation";
 import { getMediaUrl } from "@/features/media/media-url";
 import { clipContainer } from "@/components/shared/video-player/video-player-model";
 import { formatVerdict } from "@/features/reviews/review-rating";
+import { commentPlainText } from "@/features/comments/comment-text";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { calendarDate } from "@/shared/utils/dates";
 import { slugTitle } from "@/shared/utils/slug-title";
@@ -186,17 +188,23 @@ function parentLabel(ref: ModerationPostRef, lang: UiLang) {
  * The reported text. In a case it is the whole text at reading size, since it
  * is the thing being judged; it used to be an excerpt in the same small grey
  * as the metadata around it.
+ *
+ * A comment is drawn as its thread draws it (`RichText`): its Markdown read,
+ * and each spoiler a mark the moderator reveals, since the covered words can
+ * be what was reported.
  */
 function Quote({
   text,
   lang,
   spoiler,
   full,
+  comment = false,
 }: {
   text: string | null | undefined;
   lang: UiLang;
   spoiler?: boolean;
   full?: boolean;
+  comment?: boolean;
 }) {
   const clean = text?.trim();
   return (
@@ -225,7 +233,11 @@ function Quote({
           )}
         </span>
       )}
-      {clean ? (
+      {clean && comment ? (
+        <div className={cn(!full && "line-clamp-6")}>
+          <RichText text={clean} dialect="comment" lang={lang} />
+        </div>
+      ) : clean ? (
         <span className={cn("whitespace-pre-line", !full && "line-clamp-6")}>
           {clean}
         </span>
@@ -237,6 +249,12 @@ function Quote({
     </blockquote>
   );
 }
+
+/**
+ * How much of the comment a reported reply answered the case reads
+ * (`left(parent.body, 280)` in `private.moderation_report_target`).
+ */
+const ANSWERED_CUT = 280;
 
 /** Small facts above the content: the game, the score, the date. */
 function Meta({ items }: { items: (string | null | undefined | false)[] }) {
@@ -646,7 +664,7 @@ export function ReportTarget({
                       "Comment deleted",
                       "Comentario eliminado",
                     )
-                  : answered.excerpt}
+                  : commentPlainText(answered.excerpt, ANSWERED_CUT)}
               </span>
             </div>
           )}
@@ -655,6 +673,7 @@ export function ReportTarget({
             lang={lang}
             spoiler={target.contains_spoilers}
             full={full}
+            comment
           />
           {parent && (
             <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-1.5 text-12 text-muted">
