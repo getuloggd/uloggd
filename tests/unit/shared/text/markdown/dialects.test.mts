@@ -191,9 +191,19 @@ test("the limits are the ones their owners enforce", async () => {
     "src/app/api/v1/journal/sessions/[id]/route.ts",
     String.raw`optionalText\(body, "note", ${written(dialectLimit("note", "session"))}\)`,
   );
+  // And every form that writes one: the journey's day, an entry's edit
+  // (PATCH journal/entries) and a session's close (PATCH journal/sessions).
   await holds(
     "src/features/journal/components/journey-day-editor.tsx",
     String.raw`id="diary-note"[\s\S]{0,200}maxLength=\{${written(dialectLimit("note", "entry"))}\}`,
+  );
+  await holds(
+    "src/features/activity/components/activity-entry-actions.tsx",
+    String.raw`name="note"\s+maxLength=\{${written(dialectLimit("note", "entry"))}\}`,
+  );
+  await holds(
+    "src/features/play/components/play-session-bar.tsx",
+    String.raw`value=\{note\}\s+maxLength=\{${written(dialectLimit("note", "session"))}\}`,
   );
   // Each caption field brings its own.
   assert.equal(dialectLimit("caption"), null);

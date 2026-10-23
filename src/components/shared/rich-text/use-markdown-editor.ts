@@ -1,6 +1,6 @@
 "use client";
 
-import type { AnyExtension } from "@tiptap/core";
+import type { AnyExtension, Mark } from "@tiptap/core";
 import { useEditor } from "@tiptap/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/shared/text/markdown/codec/markdown-codec";
 import type { DialectName } from "@/shared/text/markdown/dialects";
 import { LENGTH_LIMIT_SKIP, LengthLimit } from "./extensions/length-limit";
+import type { SpoilerOptions } from "./extensions/spoiler";
 import { createHolder } from "./holder";
 import type { RichNotice, SaveRef } from "./notices";
 
@@ -24,7 +25,8 @@ import type { RichNotice, SaveRef } from "./notices";
  * - a `value` that is not what the editor last handed out (a form reset,
  *   a draft restored) is loaded again, outside the undo history and the
  *   limit;
- * - the limit refuses a change past it, with a short notice;
+ * - the limit refuses a change past it, with a short notice, and so does
+ *   the spoiler command over code it could never be saved in;
  * - `save()` is the whole-document check (`saveMarkdown`): the text a save
  *   must use, or a refusal with its notice. A form around the editor's
  *   hidden input runs it on submit, so what it sends is checked, and a
@@ -74,8 +76,10 @@ export function useMarkdownEditor({
     () => setShown((now) => (now?.notice === "blocked" ? null : now)),
     [],
   );
+  // A refused change or spoiler goes by itself; a blocked save stays until
+  // the next change.
   useEffect(() => {
-    if (shown?.notice !== "limit") return;
+    if (!shown || shown.notice === "blocked") return;
     const timer = window.setTimeout(() => setShown(null), 2600);
     return () => window.clearTimeout(timer);
   }, [shown]);
@@ -83,7 +87,13 @@ export function useMarkdownEditor({
   const [setup] = useState(() => ({
     content: parseMarkdown(value, dialect),
     extensions: [
-      ...extensions,
+      ...extensions.map((extension) =>
+        extension.name === "spoiler"
+          ? (extension as Mark<SpoilerOptions>).configure({
+              onRefuse: () => show("spoiler"),
+            })
+          : extension,
+      ),
       LengthLimit.configure({
         dialect,
         max: () => held.latest.get().maxLength,

@@ -61,6 +61,45 @@ test("each fingerprint is in its library's installed code", async () => {
   }
 });
 
+test("every build that is checked or ships is held to the budget", async () => {
+  const CHECK = "node scripts/maintenance/check-editor-first-load.mjs";
+  const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
+  // The check comes after the build and before the step after it, if any.
+  const checked = async (file: string, build: RegExp, next: string | null) => {
+    const text = await read(file);
+    const builtAt = text.search(build);
+    assert.ok(builtAt >= 0, `${file} no longer builds as ${build}`);
+    const checkAt = text.indexOf(CHECK, builtAt);
+    const nextAt = next ? text.indexOf(next, builtAt) : text.length;
+    assert.ok(
+      checkAt > builtAt && nextAt > checkAt,
+      `${file} does not check its build before ${next ?? "its end"}`,
+    );
+  };
+  // The build that ships: deploy:local runs ci.ps1 without its build, and
+  // both deploys package through this script.
+  await checked(
+    "scripts/deploy/package-square.sh",
+    /^npm run build\r?$/m,
+    "turbopack-externals.mjs rename",
+  );
+  for (const file of [
+    "scripts/local/deploy.ps1",
+    ".github/workflows/deploy.yml",
+  ])
+    assert.match(await read(file), /scripts\/deploy\/package-square\.sh/, file);
+  await checked(
+    "scripts/local/ci.ps1",
+    /Invoke-Step "build" \{ npm run build \}/,
+    '$Skip -notcontains "qirvox"',
+  );
+  await checked(
+    ".github/workflows/checks.yml",
+    /- run: npm run build\r?$/m,
+    null,
+  );
+});
+
 test("no fingerprint is written in the site's own code outside the codec", async () => {
   const codec = path.join(ROOT, "src/shared/text/markdown/codec");
   for (const file of await files(path.join(ROOT, "src"))) {

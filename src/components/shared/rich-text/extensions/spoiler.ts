@@ -7,6 +7,7 @@ import {
 } from "@tiptap/core";
 import type { MarkType } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
+import { Transform } from "@tiptap/pm/transform";
 import { coveredCodeSaves } from "@/shared/text/markdown/codec/markdown-codec";
 
 declare module "@tiptap/core" {
@@ -37,13 +38,16 @@ export function spoilerInputMatch(text: string): InputRuleMatch | null {
 /**
  * Whether covering the selection would leave a code block that could never
  * be saved (`coveredCodeSaves`: code holding `||` is the common case,
- * `if (a || b)`). Tried on a scratch transaction: the selection covered,
- * or, when it is empty inside code, one letter typed covered.
+ * `if (a || b)`). Tried on a scratch transform of the document: the
+ * selection covered, or, when it is empty inside code, one letter typed
+ * covered. Not on `state.tr`: inside a command that is the command's own
+ * transaction, which TipTap dispatches even when the command answers false,
+ * so the refused cover went on anyway.
  */
 export function spoilerBarred(state: EditorState, type: MarkType) {
   const { from, to, empty, $from } = state.selection;
   if (empty && !$from.parent.type.spec.code) return false;
-  const tr = state.tr;
+  const tr = new Transform(state.doc);
   if (empty) tr.insert(from, type.schema.text("x", [type.create()]));
   else tr.addMark(from, to, type.create());
   let barred = false;
@@ -56,6 +60,11 @@ export function spoilerBarred(state: EditorState, type: MarkType) {
   return barred;
 }
 
+export type SpoilerOptions = {
+  /** Called when covering is refused (`spoilerBarred`), for the editor's short notice. */
+  onRefuse: () => void;
+};
+
 /**
  * Inline `||texto||` (docs/architecture/rich-text.md, section 2). `group`
  * names the spoiler a covered piece belongs to: one `||...||` across a list
@@ -64,10 +73,14 @@ export function spoilerBarred(state: EditorState, type: MarkType) {
  *
  * Not inclusive: what is typed right after a spoiler is not covered.
  */
-export const Spoiler = Mark.create({
+export const Spoiler = Mark.create<SpoilerOptions>({
   name: "spoiler",
 
   inclusive: false,
+
+  addOptions() {
+    return { onRefuse: () => {} };
+  },
 
   addAttributes() {
     return {
@@ -93,19 +106,26 @@ export const Spoiler = Mark.create({
   },
 
   addCommands() {
+    // Over code it could never be saved in, a spoiler is refused with no
+    // change, rather than leaving the author with a blocked text, and the
+    // editor says why. A dry run (`editor.can()`) has no dispatch and says
+    // nothing.
+    const refused = (state: EditorState, dispatch: unknown) => {
+      if (!spoilerBarred(state, this.type)) return false;
+      if (dispatch) this.options.onRefuse();
+      return true;
+    };
     return {
-      // Over code it could never be saved in, a spoiler is refused with no
-      // change, rather than leaving the author with a blocked text.
       setSpoiler:
         () =>
-        ({ state, commands }) =>
-          !spoilerBarred(state, this.type) && commands.setMark(this.name),
+        ({ state, dispatch, commands }) =>
+          !refused(state, dispatch) && commands.setMark(this.name),
       toggleSpoiler:
         () =>
-        ({ state, commands }) =>
+        ({ state, dispatch, commands }) =>
           isMarkActive(state, this.type)
             ? commands.unsetMark(this.name)
-            : !spoilerBarred(state, this.type) && commands.setMark(this.name),
+            : !refused(state, dispatch) && commands.setMark(this.name),
       unsetSpoiler:
         () =>
         ({ commands }) =>

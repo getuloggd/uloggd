@@ -162,10 +162,10 @@ const COVERED_CODE_DIALECTS = DIALECT_NAMES.filter(
  * Whether a code block, with the spoiler marks on its text, can be saved in
  * every dialect that lets a spoiler cover code. Inside code a spoiler is
  * bare `||` in a tilde fence (`write.ts`), which the page reads before
- * Markdown and does not shield: code holding `||`, a bar or a line break
- * against the edge of a covered run, or a blank line, reads back as other
- * spoilers or other code. The spoiler command asks first, so it never
- * leaves a text that cannot be saved.
+ * Markdown and does not shield: code holding `||`, or a bar or a line break
+ * against the edge of a covered run, reads back as other spoilers or other
+ * code (a blank line inside the run saves). The spoiler command asks first,
+ * so it never leaves a text that cannot be saved.
  */
 export function coveredCodeSaves(block: DocumentNode) {
   const doc: RichDoc = { type: "doc", content: [toJSON(block)] };

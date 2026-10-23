@@ -50,3 +50,6 @@ jobs:
           "$ARCADE_EXAMPLES_PYTHON" -m pip install -r packages/arcade-sdk/examples/python/requirements.txt
           npm run arcade-sdk:examples -- --only=python --require=python
       - run: npm run build
+      # No route's first load holds the rich text editors (as ci.ps1 and
+      # package-square.sh check it).
+      - run: node scripts/maintenance/check-editor-first-load.mjs

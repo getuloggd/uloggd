@@ -590,11 +590,13 @@ test("a spoiler is refused over code it could never be saved in", () => {
       ["a\n", 0, 2],
     ] as const)
       assert.equal(barred(text, from, to, "codeBlock"), true, label(text));
-    // Other code and every paragraph can be covered.
+    // Other code and every paragraph can be covered, a blank line inside
+    // the covered run included (`~~~\n||a\n\nb||\n~~~`).
     for (const [text, from, to] of [
       ["a | b", 0, 5],
       ["ls | grep x", 0, 11],
       ["boss = Aerith", 7, 13],
+      ["a\n\nb", 0, 4],
     ] as const)
       assert.equal(barred(text, from, to, "codeBlock"), false, label(text));
     assert.equal(barred("a || b", 0, 6, "paragraph"), false, dialect);
