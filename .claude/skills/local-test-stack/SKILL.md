@@ -115,6 +115,7 @@ harness starts, and game 61 on 2025-06-15. Their covers are numbered
 gradients served by `/api/e2e/cover/<igdbId>` (`e2eCoverSvg`), which answers
 404 outside the harness. No game has a hero picture, so the sign-in pages'
 art stays the gradient fallback. The fixture companies are:
+
 - `uloggd-e2e`, the developer of all 61;
 - `e2e-publisher`, which publishes all 61;
 - `e2e-archive`, defunct, with no shelf, for the company page's empty state.
