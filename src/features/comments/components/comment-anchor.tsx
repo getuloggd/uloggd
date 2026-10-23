@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { commentAnchorTarget } from "@/features/comments/comment-anchors";
 
 /** Fired when a link already pointing at the current hash is clicked again. */
@@ -78,26 +78,17 @@ function loadingAbove(target: HTMLElement) {
  * holds it there while the page above it fills in: until nothing above it
  * is a placeholder and the layout has stayed still for a beat, or the
  * reader scrolls or types. The reader scrolling while it still waits for the
- * target ends the wait as well. A back or forward step, or a reload, is
- * left alone: the browser puts the reader back where they were.
+ * target ends the wait as well.
+ *
+ * A back or forward step, or a reload, goes to the conversation too. Left
+ * to the browser, a streamed page came back wherever its height allowed
+ * when the position was restored, before the parts above had arrived: a
+ * tier list read 2873px down came back at 903, neither the reader's place
+ * nor the thread (2026-10-23). The address names the conversation, so that
+ * is where the reader returns.
  */
 export function CommentAnchor() {
   const pathname = usePathname();
-  // The address a back or forward step, or a reload, arrived at. Its hash is
-  // where the reader once went, not a request to go there again.
-  const traversedTo = useRef<string | null>(null);
-
-  useEffect(() => {
-    const [entry] = performance.getEntriesByType("navigation");
-    const type = (entry as PerformanceNavigationTiming | undefined)?.type;
-    if (type === "back_forward" || type === "reload")
-      traversedTo.current = window.location.href;
-    const remember = () => {
-      traversedTo.current = window.location.href;
-    };
-    window.addEventListener("popstate", remember);
-    return () => window.removeEventListener("popstate", remember);
-  }, []);
 
   useEffect(() => {
     const disposers: (() => void)[] = [];
@@ -179,14 +170,8 @@ export function CommentAnchor() {
       disposers.push(release);
     }
 
-    function run(event?: Event) {
+    function run() {
       dispose();
-      const href = window.location.href;
-      // A notification pressed again asks for its comment whatever brought
-      // the reader to this address.
-      if (event?.type !== COMMENT_REVEAL_EVENT && href === traversedTo.current)
-        return;
-      traversedTo.current = null;
       const target = commentAnchorTarget(window.location.hash);
       if (!target) return;
       const existing = findDrawn(target.id);

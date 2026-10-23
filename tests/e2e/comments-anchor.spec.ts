@@ -116,22 +116,18 @@ async function reachesThread(
   });
   await expectOnThread(page, ready);
 
-  // Read on past the heading, leave, and come back: the reader's own place
-  // is restored, not the heading's.
+  // Read on past the heading, leave, and come back: back on the
+  // conversation, where the address points. The browser's own restoring
+  // put a streamed tier list at 903px, read at 2873px, its thread at 2477.
   const atHeading = await page.evaluate(() => window.scrollY);
   await page.keyboard.press("PageDown");
   await expect
     .poll(() => page.evaluate(() => window.scrollY))
     .toBeGreaterThan(atHeading + 100);
-  const left = await page.evaluate(() => window.scrollY);
   await page.goto(shelf);
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`${path}#${ANCHOR}$`));
-  await expect(thread(page)).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(2_000);
-  expect(
-    Math.abs((await page.evaluate(() => window.scrollY)) - left),
-  ).toBeLessThanOrEqual(24);
+  await expectOnThread(page, ready);
 }
 
 test.describe("a link to a conversation lands on it", () => {
@@ -274,7 +270,8 @@ test.describe("a link to a conversation lands on it", () => {
     const page = await context.newPage();
     await reachesThread(page, {
       path: `/pt-BR/review/${review.public_id}`,
-      ready: page.locator(".review-page-content"),
+      // The one shown: the streamed copy is briefly in the page as well.
+      ready: page.locator(".review-page-content:visible"),
       shelf: `/pt-BR/reviews/${owner.username}`,
       card: page.locator('[data-kind="review"]').first(),
     });

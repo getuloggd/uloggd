@@ -81,10 +81,11 @@ test("the anchor runs on every page, and the scroll reset leaves it the hash", a
   );
   // It reads both kinds of target, not only a comment's.
   assert.match(anchor, /commentAnchorTarget\(window\.location\.hash\)/);
-  // A back or forward step, or a reload, is the browser's to restore.
-  assert.match(anchor, /"popstate"/);
-  assert.match(anchor, /"back_forward"/);
-  assert.match(anchor, /"reload"/);
+  // A back or forward step, or a reload, goes to the conversation as well:
+  // left to the browser, a streamed page came back wherever its height
+  // allowed at the time, neither the reader's place nor the thread.
+  assert.doesNotMatch(anchor, /"back_forward"|"popstate"/);
+  assert.match(anchor, /window\.addEventListener\("hashchange", run\)/);
   // The reader scrolling ends the wait and the hold; a tap does not (a
   // cookie notice dismissed while the page loads is not taking over).
   assert.match(anchor, /\["wheel", "touchmove", "keydown"\]/);

@@ -284,8 +284,11 @@ test("a company page's catalogue stays inside a phone's column, its shelf slidin
     await expect(
       shelf.getByRole("link", { name: "Ver todos (61)", exact: true }),
     ).toBeVisible();
-    // The sections that stream in after the shelves.
-    await expect(page.locator("[data-company-chart]")).toBeVisible();
+    // The sections that stream in after the shelves, each briefly in the
+    // document twice while React moves the streamed copy into place: the
+    // one shown, then only it.
+    await expect(page.locator("[data-company-chart]:visible")).toBeVisible();
+    await expect(page.locator("[data-company-chart]")).toHaveCount(1);
     await expect(page.locator("[data-company-upcoming] li")).toHaveCount(1);
     const measured = await page.evaluate(() => {
       const edges = (selector: string) =>
