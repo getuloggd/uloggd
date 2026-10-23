@@ -9,7 +9,9 @@ import test from "node:test";
  * editor is wanted (docs/architecture/rich-text.md, section 8): the full
  * editor loads through `next/dynamic` with `ssr: false`, and the compact
  * field draws a plain textarea, loading the editor's chunk by `import()`.
- * What either entry imports statically, followed through the site's own
+ * The compact renderer (`RichText`, on every comment thread) loads the
+ * highlighter only for a code block that names a language. What any of
+ * these entries imports statically, followed through the site's own
  * modules, must reach none of them.
  */
 
@@ -18,6 +20,7 @@ const RICH = "src/components/shared/rich-text";
 const HEAVY = [/^@tiptap\//, /^prosemirror-/, /^lowlight$/, /^highlight\.js/];
 const HEAVY_LOCAL = [
   "src/shared/text/markdown/codec/",
+  "src/shared/text/markdown/highlight.ts",
   `${RICH}/extensions/`,
   `${RICH}/use-markdown-editor.ts`,
   `${RICH}/full-editor.tsx`,
@@ -87,6 +90,7 @@ test("the import reader sees what it is for", async () => {
 for (const entry of [
   `${RICH}/lazy-full-editor.tsx`,
   `${RICH}/compact-field.tsx`,
+  `${RICH}/rich-text.tsx`,
 ]) {
   test(`${entry} keeps the editor behind its chunk`, async () => {
     const { files, packages } = await staticGraph(entry);

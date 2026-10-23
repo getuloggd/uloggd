@@ -39,8 +39,11 @@ const editableBase = cn(
   codeHighlightClass,
 );
 
-/** Lists, with the page's markers for each depth (`MarkdownList`). */
-const lists = cn(
+/**
+ * Lists, with the page's markers for each depth (`MarkdownList`): the
+ * editors' and the compact texts' (`RichText`).
+ */
+export const listClass = cn(
   "[&_ul]:grid [&_ul]:gap-1 [&_ul]:pl-5 [&_ul]:list-disc [&_ul_ul]:list-[circle] [&_ul_ul_ul]:list-[square]",
   "[&_ol]:grid [&_ol]:gap-1 [&_ol]:pl-5 [&_ol]:list-decimal [&_ol_ol]:list-[lower-alpha] [&_ol_ol_ol]:list-[lower-roman]",
   "[&_li]:marker:text-dim",
@@ -72,7 +75,7 @@ const lists = cn(
 export const fullEditableClass = cn(
   "markdown-body min-h-56 px-4 py-4",
   editableBase,
-  lists,
+  listClass,
   // Inline code only, not a code block's. Important because
   // `.markdown-body code` is unlayered, so a plain utility loses to it.
   "[&_:not(pre)>code]:bg-line!",
@@ -85,7 +88,7 @@ export const fullEditableClass = cn(
 export const compactEditableClass = cn(
   "max-h-[min(40dvh,320px)] min-w-0 overflow-y-auto px-3 py-2.75 text-12 leading-[1.55] text-fg [overflow-wrap:anywhere]",
   editableBase,
-  lists,
+  listClass,
   "[&_strong]:font-semibold",
   "[&_code]:rounded-5 [&_code]:bg-line [&_code]:px-1.25 [&_code]:py-px [&_code]:text-11",
   "[&_pre]:my-1 [&_pre]:overflow-x-auto [&_pre]:rounded-9 [&_pre]:border [&_pre]:border-edge [&_pre]:bg-inset [&_pre]:px-3 [&_pre]:py-2.5 [&_pre_code]:bg-transparent [&_pre_code]:p-0",
