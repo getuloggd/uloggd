@@ -1,7 +1,11 @@
 type RatingOrganization = {
   slug: "esrb" | "pegi" | "cero" | "usk" | "grac" | "class_ind" | "acb";
   name: string;
+  /** The name the board signs its badges with ("ClassInd", "PEGI"). */
+  short: string;
   region: string;
+  /** The board's own site, where it explains its ratings. */
+  url: string;
 };
 
 const MINIMUM_AGES: Record<
@@ -21,37 +25,51 @@ const ORGANIZATIONS: Record<RatingOrganization["slug"], RatingOrganization> = {
   esrb: {
     slug: "esrb",
     name: "Entertainment Software Rating Board",
+    short: "ESRB",
     region: "US/CA",
+    url: "https://www.esrb.org/",
   },
   pegi: {
     slug: "pegi",
     name: "Pan European Game Information",
+    short: "PEGI",
     region: "EU",
+    url: "https://pegi.info/",
   },
   cero: {
     slug: "cero",
     name: "Computer Entertainment Rating Organization",
+    short: "CERO",
     region: "JP",
+    url: "https://www.cero.gr.jp/",
   },
   usk: {
     slug: "usk",
     name: "Unterhaltungssoftware Selbstkontrolle",
+    short: "USK",
     region: "DE",
+    url: "https://usk.de/",
   },
   grac: {
     slug: "grac",
     name: "Game Rating and Administration Committee",
+    short: "GRAC",
     region: "KR",
+    url: "https://www.grac.or.kr/",
   },
   class_ind: {
     slug: "class_ind",
     name: "Classificação Indicativa",
+    short: "ClassInd",
     region: "BR",
+    url: "https://www.gov.br/mj/pt-br/assuntos/seus-direitos/classificacao-1",
   },
   acb: {
     slug: "acb",
     name: "Australian Classification Board",
+    short: "ACB",
     region: "AU",
+    url: "https://www.classification.gov.au/",
   },
 };
 
@@ -213,4 +231,44 @@ export function resolveAgeRating(organizationName: string, ratingName: string) {
     minimumAge: rating ? MINIMUM_AGES[slug][rating] : null,
     imageUrl: rating ? `/age-ratings/${slug}/${slug}_${rating}.png` : null,
   };
+}
+
+/**
+ * Every rating of a board that uloggd has a badge for: its scale, and the
+ * three that are not on one (ESRB's pending, GRAC's testing and ACB's
+ * refused classification). The ratings dialog explains each of them
+ * (`age-rating-meanings.ts`).
+ */
+export function ageRatingValues(board: AgeRatingBoard) {
+  return [...AVAILABLE_RATINGS[board]];
+}
+
+/**
+ * The board and the step of a rating as IGDB names them ("PEGI", "12"), the
+ * step null when the name is not one uloggd knows.
+ */
+export function ageRatingIdentity(
+  organizationName: string,
+  ratingName: string,
+) {
+  const board = organizationSlug(organizationName);
+  if (!board) return null;
+  return { board, step: ratingSlug(board, ratingName) };
+}
+
+/** A board's full and short names, where it rates and its own site. */
+export function ageRatingBoard(board: AgeRatingBoard) {
+  const { name, short, region, url } = ORGANIZATIONS[board];
+  return { name, short, region, url };
+}
+
+const STEP_LABELS: Partial<Record<AgeRatingBoard, Record<string, string>>> = {
+  esrb: { e10: "E10+" },
+  grac: { testing: "Testing" },
+  acb: { ma_15: "MA15+", r_18: "R18+" },
+};
+
+/** A step as its badge writes it: "E10+", "MA15+", "12", "L". */
+export function ageRatingLabel(board: AgeRatingBoard, step: string) {
+  return STEP_LABELS[board]?.[step] ?? step.toUpperCase();
 }

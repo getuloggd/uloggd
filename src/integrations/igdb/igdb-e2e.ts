@@ -788,7 +788,19 @@ export function e2eGameBySlug(slug: string): GameDetail | null {
     languages: [],
     related:
       game.id === 900_039 ? [{ kind: "similar", games: [allGames[1]] }] : [],
-    timeToBeat: null,
+    // Game 4's rail draws the whole time-to-beat chart: three bars on one
+    // scale and a count, its main story the 14 hours its filter facts say
+    // (`e2eFacts`). The rest keep the empty state.
+    timeToBeat:
+      game.id === 900_004
+        ? {
+            source: "igdb",
+            hastily: 14 * 3600,
+            normally: 21 * 3600 + 20 * 60,
+            completely: 38 * 3600 + 40 * 60,
+            count: 1234,
+          }
+        : null,
   };
 }
 

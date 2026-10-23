@@ -1,4 +1,3 @@
-import { getMediaUrl } from "@/features/media/media-url";
 import type { ComposerDraft } from "@/features/drafts/drafts";
 import { contentKey } from "@/shared/utils/public-id";
 import {
@@ -21,7 +20,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
-import { Clock3, Gauge, Play, ShieldCheck, Star, Trophy } from "lucide-react";
+import { Play, ShieldCheck, Star } from "lucide-react";
 import { GameExtendedContent } from "@/features/games/components/game-extended-content";
 import { RecordView } from "@/features/games/components/record-view";
 import { GameAgeGate } from "@/features/games/components/game-age-gate";
@@ -59,7 +58,12 @@ import { SpawndLogo } from "@/features/games/components/spawnd-logo";
 import {
   gameGutterClass,
   gamePanelRowClass,
+  gameRailNoteClass,
 } from "@/features/games/components/game-ui";
+import { GameRailHeader } from "@/features/games/components/game-rail-header";
+import { GameAgeRatings } from "@/features/games/components/game-age-ratings";
+import { GameTimeToBeat } from "@/features/games/components/game-time-to-beat";
+import { ageRatingView } from "@/features/age/age-rating-meanings";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { sectionTitleClass } from "@/components/shared/page-sections";
 import { ShareButton } from "@/components/shared/share-button";
@@ -350,12 +354,6 @@ export default async function GamePage({ params, searchParams }: Props) {
         "Date to be confirmed",
         "Fecha por confirmar",
       );
-  const duration = (seconds: number | null) => {
-    if (!seconds) return "-";
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.round((seconds % 3600) / 60);
-    return `${hours}h${minutes ? ` ${minutes}m` : ""}`;
-  };
   const spawnd = await getSpawndGame({
     igdbId: game.id,
     steamAppId: game.steamAppId,
@@ -783,53 +781,35 @@ export default async function GamePage({ params, searchParams }: Props) {
             </div>
             <aside className="game-context-rail">
               {ageRatings.length > 0 && (
-                <section className="game-age-panel game-surface">
-                  <header>
-                    <ShieldCheck size={16} aria-hidden />
-                    <div>
-                      <span>
-                        {tri(
-                          lang,
-                          "CLASSIFICAÇÃO",
-                          "AGE RATING",
-                          "CLASIFICACIÓN",
-                        )}
-                      </span>
-                      <h2>
-                        {tri(
-                          lang,
-                          "Faixa etária",
-                          "Content rating",
-                          "Clasificación por edad",
-                        )}
-                      </h2>
-                    </div>
-                  </header>
-                  <div className="game-age-ratings">
-                    {ageRatings.slice(0, 3).map((rating) => (
-                      <div key={`${rating.organization}-${rating.rating}`}>
-                        <span className="game-age-rating-mark">
-                          {rating.imageUrl ? (
-                            <Image
-                              src={getMediaUrl(rating.imageUrl)}
-                              alt={`${rating.organization}: ${rating.rating}`}
-                              width={72}
-                              height={72}
-                            />
-                          ) : (
-                            <strong>{rating.rating}</strong>
-                          )}
-                        </span>
-                        <span>
-                          <strong>{rating.rating}</strong>
-                          <small>
-                            {rating.organization} · {rating.region}
-                          </small>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <p>
+                <section
+                  className="game-surface"
+                  aria-labelledby="game-age-title"
+                  data-game-rail="age"
+                >
+                  <GameRailHeader
+                    id="game-age-title"
+                    icon={ShieldCheck}
+                    eyebrow={tri(
+                      lang,
+                      "Classificação",
+                      "Age rating",
+                      "Clasificación",
+                    )}
+                    title={tri(
+                      lang,
+                      "Faixa etária",
+                      "Content rating",
+                      "Clasificación por edad",
+                    )}
+                  />
+                  <GameAgeRatings
+                    ratings={ageRatings.map((rating) =>
+                      ageRatingView(rating, lang),
+                    )}
+                    gameName={game.name}
+                    lang={lang}
+                  />
+                  <p className={gameRailNoteClass}>
                     {tri(
                       lang,
                       "Classificações informadas pela IGDB.",
@@ -839,65 +819,7 @@ export default async function GamePage({ params, searchParams }: Props) {
                   </p>
                 </section>
               )}
-              <section className="game-time-panel game-surface">
-                <header>
-                  <Clock3 size={16} />
-                  <div>
-                    <span>{tri(lang, "DURAÇÃO", "PLAYTIME", "DURACIÓN")}</span>
-                    <h2>
-                      {tri(
-                        lang,
-                        "Tempo para zerar",
-                        "Time to beat",
-                        "Tiempo para completarlo",
-                      )}
-                    </h2>
-                  </div>
-                </header>
-                <dl>
-                  <div>
-                    <dt>
-                      <Gauge size={13} />
-                      {tri(lang, "Campanha", "Main story", "Campaña")}
-                    </dt>
-                    <dd>{duration(game.timeToBeat?.hastily ?? null)}</dd>
-                  </div>
-                  <div>
-                    <dt>
-                      <Play size={13} />
-                      {tri(lang, "Com extras", "With extras", "Con extras")}
-                    </dt>
-                    <dd>{duration(game.timeToBeat?.normally ?? null)}</dd>
-                  </div>
-                  <div>
-                    <dt>
-                      <Trophy size={13} />
-                      100%
-                    </dt>
-                    <dd>{duration(game.timeToBeat?.completely ?? null)}</dd>
-                  </div>
-                </dl>
-                {game.timeToBeat && game.timeToBeat.count > 0 ? (
-                  <p>
-                    {game.timeToBeat.count.toLocaleString(lang)}{" "}
-                    {tri(
-                      lang,
-                      "registros no IGDB",
-                      "IGDB submissions",
-                      "registros en IGDB",
-                    )}
-                  </p>
-                ) : (
-                  <p>
-                    {tri(
-                      lang,
-                      "Duração ainda não disponível na IGDB.",
-                      "Playtime is not available on IGDB yet.",
-                      "La duración todavía no está disponible en IGDB.",
-                    )}
-                  </p>
-                )}
-              </section>
+              <GameTimeToBeat time={game.timeToBeat} lang={lang} />
               {similarGames.length > 0 && (
                 <section className="game-similar-rail game-surface">
                   <header>

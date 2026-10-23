@@ -1850,6 +1850,38 @@ and in four across from 621px it wrapped too); its old
 gone. `.page-links` leaves the space above it to the caller's `className`,
 and each link sits at its own end of the row.
 
+The game page's rail (2026-10-23; the owner: "nas classificações
+indicativas ter mais detalhes, ser clicável e abrir um modal com infos",
+and of the time to beat, "talvez usando gráficos"). Its panels open on one
+header, `GameRailHeader` (`features/games/components/game-rail-header.tsx`,
+its classes in `game-ui.ts`): the icon centred on the small capitals and
+the title together. Duração's clock had been pinned to the top of its pair
+while Classificação's shield sat in the middle of it. Each age rating is a
+button (the badge, what it means at a glance, then the board, the rating
+and the region) opening a dialog on the skin (`GameAgeRatings`) with every
+rating of the game, one tab each, walked with the arrows: the badge large,
+the board's full name and region, what the rating means in a sentence or
+two, IGDB's content descriptors and synopsis in the board's own words when
+the catalogue has them (field policy 5, `catalog-and-community.md`), and
+the board's site. Focus starts on the open rating's tab and returns to the
+button that opened it. The rail lists three; with more, a quiet "Ver as N
+classificações" opens the dialog on the fourth. What a rating means is
+uloggd's text (`features/age/age-rating-meanings.ts`), for every rating
+`age-ratings.ts` has a badge for, in the three languages
+(`age-rating-meanings.test.mts` holds both); the page passes the client
+only its own game's. "Tempo para zerar" (`GameTimeToBeat`) is drawn as the
+breakdown bars are: a row per time IGDB has, on one scale (the longest the
+full width, none under 3%), 8px accent bars from one baseline with a 4px
+end, the time at each row's end in the text colour, the rows a subgrid so
+the bars start on one line in every language, and no animation. A time
+keeps its minutes under ten hours (`playtime`, "2h 15min") and is whole
+hours from ten (`playtimeHours`, rounded, "32h"), since IGDB's are
+averages. The line under it says the times are IGDB's and how many people
+sent them; a game without any shows the inline empty state where three
+dashes were. The `.game-age-*` and `.game-time-panel*` rules are gone, and
+the similar games' own 18px padding with them, so the rail's panels share
+the frame's 20px (16px on a phone).
+
 Next: the rest of the layout (header, footer, page frame), then feature by
 feature: global search,
 lists and tierlists, profile, journal, library, game and catalogue,

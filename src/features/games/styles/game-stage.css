@@ -347,7 +347,6 @@ catalog modules second. */
 }
 
 .game-page .game-title-meta,
-.game-page .game-time-panel header span,
 .game-page .game-similar-rail > header span {
   color: var(--screen-muted);
   font-family: var(--interface-font-family);
@@ -592,10 +591,6 @@ catalog modules second. */
   margin-top: 4px;
 }
 
-.game-body-layout .game-similar-rail {
-  padding: 18px;
-}
-
 .game-body-layout .game-similar-rail > header h2 {
   margin-bottom: 8px;
 }
@@ -777,85 +772,6 @@ catalog modules second. */
 
 .spawnd-panel-primary > div > .spawnd-logo-full {
   margin-bottom: 8px;
-}
-
-.game-age-panel {
-  padding: 18px;
-}
-.game-age-panel > header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.game-age-panel > header > svg {
-  color: var(--screen-dim);
-}
-.game-age-panel header span {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-.game-age-panel h2 {
-  margin: 3px 0 0;
-  font-size: 0.875rem;
-  font-weight: 620;
-  letter-spacing: -0.02em;
-}
-.game-age-ratings {
-  display: grid;
-  gap: 8px;
-  margin-top: 16px;
-}
-.game-age-ratings > div {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-}
-.game-age-rating-mark {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  overflow: hidden;
-  border: 1px solid var(--control-border);
-  border-radius: 6px;
-  background: var(--console-inset);
-}
-.game-age-rating-mark img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.game-age-rating-mark > strong {
-  color: var(--screen-white);
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1;
-  text-align: center;
-}
-.game-age-ratings > div > span:last-child {
-  display: grid;
-  gap: 5px;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-}
-.game-age-ratings > div > span:last-child strong {
-  color: var(--screen-white);
-  font-size: 0.75rem;
-  font-weight: 620;
-}
-.game-age-ratings > div > span:last-child small {
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.35;
-}
-.game-age-panel > p {
-  margin: 14px 0 0;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  line-height: 1.5;
 }
 
 .spawnd-panel h2,

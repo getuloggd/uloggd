@@ -2,6 +2,7 @@ import {
   sectionLinkClass,
   sectionRowClass,
 } from "@/components/shared/page-sections";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -44,3 +45,22 @@ export const gameSectionLinkClass = cn(sectionLinkClass, "-my-2");
  * phone).
  */
 export const gameGutterClass = "px-3 sm:px-6 lg:px-8";
+
+/**
+ * A rail panel's header (Classificação, Duração): its icon, then a small
+ * label in capitals over the title. The icon is centred on the two lines
+ * together, on every panel: Duração's clock was pinned to the top of the
+ * pair (`align-items: flex-start` and a 2px nudge) while Classificação's
+ * shield sat in the middle of it, so the two headers side by side did not
+ * line up (the owner, 2026-10-23).
+ */
+export const gameRailHeaderClass =
+  "flex min-w-0 items-center gap-2.5 [&>svg]:flex-none [&>svg]:text-dim";
+
+export const gameRailEyebrowClass = cn(eyebrowClass, "block leading-normal");
+
+export const gameRailTitleClass =
+  "m-0 mt-0.5 text-14 leading-tight font-[620] tracking-[-0.02em] text-fg";
+
+/** The line under a rail panel's content: where its figures come from. */
+export const gameRailNoteClass = "m-0 mt-3.5 text-11 leading-normal text-muted";

@@ -213,6 +213,8 @@ test.describe("no page scrolls sideways", () => {
       "/pt-BR/search?q=e2e",
       "/pt-BR/search?q=e2e&scope=people",
       "/pt-BR/game/e2e-game-1",
+      // The rail's full ratings panel and time-to-beat chart.
+      "/pt-BR/game/e2e-game-4",
       "/pt-BR/company/uloggd-e2e",
       `/pt-BR/u/${u}`,
       `/pt-BR/u/${u}/stats`,
