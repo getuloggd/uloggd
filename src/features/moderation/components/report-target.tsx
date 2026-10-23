@@ -2,6 +2,7 @@
 
 import { ExternalLink, Gamepad2, ImageOff } from "lucide-react";
 import { Avatar } from "@/components/shared/avatar";
+import { RichText } from "@/components/shared/rich-text/rich-text";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import Image from "next/image";
 import Link from "next/link";
@@ -186,17 +187,24 @@ function parentLabel(ref: ModerationPostRef, lang: UiLang) {
  * The reported text. In a case it is the whole text at reading size, since it
  * is the thing being judged; it used to be an excerpt in the same small grey
  * as the metadata around it.
+ *
+ * A comment is drawn as its thread draws it (`RichText`), its Markdown read.
+ * Its spoilers are shown with their mark rather than covered, as the whole
+ * comment's flag above is a label over visible words: the covered words can
+ * be what was reported.
  */
 function Quote({
   text,
   lang,
   spoiler,
   full,
+  comment = false,
 }: {
   text: string | null | undefined;
   lang: UiLang;
   spoiler?: boolean;
   full?: boolean;
+  comment?: boolean;
 }) {
   const clean = text?.trim();
   return (
@@ -225,7 +233,11 @@ function Quote({
           )}
         </span>
       )}
-      {clean ? (
+      {clean && comment ? (
+        <div className={cn(!full && "line-clamp-6")}>
+          <RichText text={clean} dialect="comment" lang={lang} showSpoilers />
+        </div>
+      ) : clean ? (
         <span className={cn("whitespace-pre-line", !full && "line-clamp-6")}>
           {clean}
         </span>
@@ -638,16 +650,28 @@ export function ReportTarget({
                   )}
                 </span>
               </span>
-              <span className="line-clamp-3 whitespace-pre-line [overflow-wrap:anywhere]">
-                {answered.deleted
-                  ? tri(
-                      lang,
-                      "Comentário excluído",
-                      "Comment deleted",
-                      "Comentario eliminado",
-                    )
-                  : answered.excerpt}
-              </span>
+              {answered.deleted ? (
+                <span>
+                  {tri(
+                    lang,
+                    "Comentário excluído",
+                    "Comment deleted",
+                    "Comentario eliminado",
+                  )}
+                </span>
+              ) : (
+                // Drawn as the reported comment is, its spoilers shown with
+                // their mark. The database sends its first 280 characters
+                // (`private.moderation_report_target`); a bold or a spoiler
+                // the cut leaves open is drawn as its text, words included.
+                <RichText
+                  text={answered.excerpt ?? ""}
+                  dialect="comment"
+                  lang={lang}
+                  showSpoilers
+                  className="line-clamp-3"
+                />
+              )}
             </div>
           )}
           <Quote
@@ -655,6 +679,7 @@ export function ReportTarget({
             lang={lang}
             spoiler={target.contains_spoilers}
             full={full}
+            comment
           />
           {parent && (
             <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-1.5 text-12 text-muted">

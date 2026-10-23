@@ -8,6 +8,7 @@ import {
   giveLibrary,
   type TestAccount,
 } from "./fixtures/account";
+import { fillRichText } from "./fixtures/rich-text";
 import type { AwardAnswer } from "@/features/awards/awards";
 
 test.describe("custom game awards", () => {
@@ -305,8 +306,10 @@ test.describe("custom game awards", () => {
         like.click(),
       ]);
       await expect(like).toContainText("1");
-      const composer = page.getByPlaceholder("Adicione algo à conversa…");
-      await composer.fill("Que lista boa de vencedores");
+      await fillRichText(
+        page.getByRole("textbox", { name: "Inicie uma conversa" }),
+        "Que lista boa de vencedores",
+      );
       await Promise.all([
         page.waitForResponse(
           (response) =>

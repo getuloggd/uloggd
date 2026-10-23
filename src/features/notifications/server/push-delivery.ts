@@ -13,6 +13,7 @@ import {
   isSystemPushKind,
   pushMessage,
 } from "../push-copy";
+import { notificationTitle } from "../notification-title";
 import {
   pushRecipientUsername,
   pushTargetGameId,
@@ -127,7 +128,8 @@ export async function dispatchClaimedPush(
   const copy = pushMessage(
     notification.kind,
     actor?.display_name || (actor?.username ? `@${actor.username}` : null),
-    gameName ?? notification.target_title,
+    // A comment's start, which the lock screen shows as words.
+    gameName ?? notificationTitle(notification.kind, notification.target_title),
     lang,
     // A browser can hold several accounts and keeps pushing for the one that
     // turned notifications on there, so each push says whose it is.

@@ -1150,51 +1150,12 @@ header[data-context-actions] .profile-secondary-actions {
   padding: 16px 0;
   border-bottom: 1px solid var(--shell-line);
 }
-.profile-comment-composer label {
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-.profile-comment-composer textarea {
-  width: 100%;
-  border: 1px solid var(--field-border);
-  border-radius: 8px;
-  outline: 0;
-  background: var(--field-fill);
-  color: var(--screen-white);
-  font: 0.75rem/1.55 var(--interface-font-family);
-}
-.profile-comment-composer textarea {
-  min-height: 52px;
-  padding: 11px 12px;
-}
-.profile-comment-composer textarea:focus {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
-}
-.profile-comment-composer textarea[aria-invalid="true"],
-.profile-comment-inline-form textarea[aria-invalid="true"] {
-  border-color: var(--danger-text);
-  outline: 3px solid color-mix(in srgb, var(--danger-text) 14%, transparent);
-  outline-offset: -1px;
-}
 .profile-comment-form-error {
   margin: 0;
   color: var(--danger-text);
   font-size: 0.625rem;
   font-weight: 560;
   line-height: 1.45;
-}
-.profile-comment-composer footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.profile-comment-composer small {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-variant-numeric: tabular-nums;
 }
 .profile-comments-notice,
 .profile-comments-error {
@@ -1314,10 +1275,6 @@ header[data-context-actions] .profile-secondary-actions {
   grid-template-columns: minmax(0, 1fr);
   padding-block: 9px;
 }
-.profile-comment-thread > article[data-deleted] p {
-  margin: 0;
-  font-size: 0.6875rem;
-}
 .profile-comment-list article > div {
   min-width: 0;
 }
@@ -1374,21 +1331,6 @@ header[data-context-actions] .profile-secondary-actions {
   flex: none;
   color: var(--screen-muted);
   font-size: 0.625rem;
-}
-.profile-comment-list article p {
-  min-width: 0;
-  max-width: 100%;
-  margin-top: 7px;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  color: var(--screen-dim);
-  font-size: 0.8125rem;
-  line-height: 1.6;
-  white-space: pre-wrap;
-}
-.profile-comment-list article p[data-deleted] {
-  color: var(--screen-muted);
-  font-style: italic;
 }
 .profile-comment-actions {
   display: flex;
@@ -1496,40 +1438,6 @@ header[data-context-actions] .profile-secondary-actions {
   display: grid;
   gap: 7px;
   margin-top: 9px;
-}
-.profile-comment-inline-form > label {
-  color: var(--brand-blurple-bright);
-  font-size: 0.625rem;
-  font-weight: 600;
-}
-.profile-comment-inline-form textarea {
-  width: 100%;
-  min-height: 46px;
-  padding: 9px 10px;
-  border: 1px solid var(--field-border);
-  border-radius: 8px;
-  outline: 0;
-  background: var(--field-fill);
-  color: var(--screen-white);
-  font: 0.75rem/1.5 var(--interface-font-family);
-}
-.profile-comment-inline-form textarea:focus {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
-}
-.profile-comment-inline-form > footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 7px;
-  margin-top: 0;
-}
-.profile-comment-inline-form > footer small {
-  margin-right: auto;
-  color: var(--screen-muted);
-  font-size: 0.5625rem;
-  font-variant-numeric: tabular-nums;
 }
 .profile-comments-empty {
   display: flex;

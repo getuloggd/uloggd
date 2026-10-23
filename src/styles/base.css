@@ -167,8 +167,6 @@
     ):not(
       [class*="outline-danger"],
       [class*="outline-warning"],
-      .profile-comment-composer textarea[aria-invalid="true"],
-      .profile-comment-inline-form textarea[aria-invalid="true"],
       .game-spawnd-cta
     ) {
     outline-color: var(--brand-blurple-bright) !important;

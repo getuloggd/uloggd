@@ -16,4 +16,20 @@ The system's own notices, moderation's and Arcade's, arrive with
 `path` comes without the language prefix (that belongs to the reader),
 and comes back `null` when there is nowhere left to go.
 
+On the six kinds whose `target_title` is the start of a comment
+(`profile_comment`, `screenshot_comment`, `post_comment`,
+`profile_comment_like`, `screenshot_comment_like` and
+`post_comment_like`), it is plain text: the comment's words without
+the Markdown markers, each spoiler an ellipsis and code blocks left
+out. It is `null` when nothing readable is left, as for a comment that
+is only a code block, and the sentence then stands without a title.
+
+On `profile_comment`, `screenshot_comment` and `post_comment`, which
+tell of a comment or a reply, it is also `null` when the comment is
+marked as a spoiler, by its author or by moderation (a mark set later
+takes the title off the notifications already written), and when its
+text holds a backtick and two pipes in a row (`||`), because its code
+then decides what a spoiler is. The three likes go to the comment's
+author and keep their title.
+
 <Resource slug="notifications" />

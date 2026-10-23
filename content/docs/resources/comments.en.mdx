@@ -25,4 +25,17 @@ set when replying or rewriting (`author_spoilers`), and moderation's
 (`staff_spoilers`), which the author cannot undo. A rewrite that does
 not send `contains_spoilers` leaves the author's mark as it is.
 
+`body` is Markdown, limited to what a comment has: bold, italic,
+inline code, fenced code blocks, bullet and numbered lists,
+`||spoilers||`, which cover only the words between the bars
+(`contains_spoilers` covers the whole reply), and `@mentions`.
+Everything else, HTML included, is shown as literal text: a reply that
+writes `<b>` or `# title` shows exactly that. Draw it the same way, or
+show it as plain text. The same goes for the profile conversation in
+`GET /api/v1/profiles/{username}/social`.
+
+The text is stored as it came, with its line breaks as `\n` and the
+spaces, tabs and line breaks at either end trimmed, and it holds 1 to
+500 characters counted as code points: a family emoji is seven.
+
 <Resource slug="comments" />

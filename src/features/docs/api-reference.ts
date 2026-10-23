@@ -14,6 +14,7 @@ import {
   CONTACT_MESSAGE_MIN,
   CONTACT_NAME_MAX,
 } from "@/features/contact/contact-message";
+import { COMMENT_MAX_CHARACTERS } from "@/features/comments/comments";
 
 /** Order is [pt-BR, en, es], the same as everywhere else here. */
 export type Text = readonly [string, string, string];
@@ -121,6 +122,25 @@ const JOURNAL_NOTE: Text = [
   "Markdown, até 1000 caracteres.",
   "Markdown, up to 1000 characters.",
   "Markdown, hasta 1000 caracteres.",
+];
+
+// A comment's body is Markdown in the comment dialect since phase 2 of
+// docs/architecture/rich-text.md: the stored text did not change, how it is
+// read did. Said wherever a body is answered or sent, because a reader lands
+// on one of them.
+const COMMENT_MARKDOWN: Text = [
+  "body é Markdown, só com o que um comentário tem: negrito, itálico, código em linha, blocos de código delimitados, listas com marcadores e numeradas, ||spoilers||, que cobrem só o trecho entre as barras, e @menções. Todo o resto, HTML incluído, aparece como texto literal. Mostre-o da mesma forma, ou como texto simples.",
+  "body is Markdown, limited to what a comment has: bold, italic, inline code, fenced code blocks, bullet and numbered lists, ||spoilers||, which cover only the words between the bars, and @mentions. Everything else, HTML included, is shown as literal text. Draw it the same way, or show it as plain text.",
+  "body es Markdown, solo con lo que tiene un comentario: negrita, cursiva, código en línea, bloques de código delimitados, listas con viñetas y numeradas, ||spoilers||, que cubren solo el tramo entre las barras, y @menciones. Todo lo demás, HTML incluido, se muestra como texto literal. Muéstralo de la misma forma, o como texto plano.",
+];
+
+// The routes read at most 2000 UTF-16 units and leave the rest to
+// normalize_comment_body, which keeps 1 to COMMENT_MAX_CHARACTERS code points
+// after trimming (tests/unit/features/comments/comment-limit.test.mts).
+const COMMENT_BODY: Text = [
+  `Markdown, só com o que um comentário tem (veja o GET). De 1 a ${COMMENT_MAX_CHARACTERS} caracteres, contados como pontos de código depois de tirados os espaços, tabulações e quebras de linha das pontas, e sem caracteres de controle além da tabulação e da quebra de linha; fora disso, a resposta é 400 invalid_request, como também para mais de 2000 unidades UTF-16 enviadas. Guarda-se o texto assim aparado, com as quebras de linha como \\n.`,
+  `Markdown, limited to what a comment has (see the GET). 1 to ${COMMENT_MAX_CHARACTERS} characters, counted as code points once the spaces, tabs and line breaks at either end are trimmed, with no control characters other than tab and line break; anything else answers 400 invalid_request, as do more than 2000 UTF-16 units sent. The text is stored trimmed that way, with its line breaks as \\n.`,
+  `Markdown, solo con lo que tiene un comentario (ver el GET). De 1 a ${COMMENT_MAX_CHARACTERS} caracteres, contados como puntos de código después de quitar los espacios, tabulaciones y saltos de línea de los extremos, y sin caracteres de control aparte de la tabulación y el salto de línea; fuera de eso, la respuesta es 400 invalid_request, como también para más de 2000 unidades UTF-16 enviadas. Se guarda el texto así recortado, con los saltos de línea como \\n.`,
 ];
 
 // Every Arcade route that reads or changes somebody's games refuses keys in
@@ -3287,9 +3307,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. actor vem null nos avisos do próprio sistema, os da moderação e os do Arcade: eles nunca dizem qual pessoa da equipe agiu.",
-          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. actor is null on the system's own notices, moderation's and Arcade's: they never say which member of staff acted.",
-          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. actor viene null en los avisos del propio sistema, los de moderación y los de Arcade: nunca dicen qué persona del equipo actuó.",
+          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. actor vem null nos avisos do próprio sistema, os da moderação e os do Arcade: eles nunca dizem qual pessoa da equipe agiu. Nos seis tipos cujo target_title é o começo de um comentário (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like e post_comment_like), ele vem como texto simples: as palavras do comentário sem as marcas do Markdown, cada spoiler como reticências e os blocos de código deixados de fora. Vem null quando nada legível sobra, como num comentário que é só um bloco de código. Em profile_comment, screenshot_comment e post_comment, que avisam de um comentário ou de uma resposta, vem null também quando o comentário está marcado como spoiler, pelo autor ou pela moderação (uma marca posta depois tira o título das notificações já escritas), e quando o texto tem uma crase e duas barras verticais seguidas (||), porque aí é o código que decide o que é spoiler. As três curtidas vão para quem escreveu o comentário e mantêm o título.",
+          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. actor is null on the system's own notices, moderation's and Arcade's: they never say which member of staff acted. On the six kinds whose target_title is the start of a comment (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like and post_comment_like), it is plain text: the comment's words without the Markdown markers, each spoiler an ellipsis and code blocks left out. It is null when nothing readable is left, as for a comment that is only a code block. On profile_comment, screenshot_comment and post_comment, which tell of a comment or a reply, it is also null when the comment is marked as a spoiler, by its author or by moderation (a mark set later takes the title off the notifications already written), and when its text holds a backtick and two pipes in a row (||), because its code then decides what a spoiler is. The three likes go to the comment's author and keep their title.",
+          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. actor viene null en los avisos del propio sistema, los de moderación y los de Arcade: nunca dicen qué persona del equipo actuó. En los seis tipos cuyo target_title es el comienzo de un comentario (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like y post_comment_like), viene como texto plano: las palabras del comentario sin las marcas de Markdown, cada spoiler como puntos suspensivos y los bloques de código fuera. Viene null cuando no queda nada legible, como en un comentario que es solo un bloque de código. En profile_comment, screenshot_comment y post_comment, que avisan de un comentario o una respuesta, viene null también cuando el comentario está marcado como spoiler, por su autor o por moderación (una marca puesta después quita el título de las notificaciones ya escritas), y cuando su texto tiene una comilla invertida y dos barras verticales seguidas (||), porque entonces es el código el que decide qué es spoiler. Los tres me gusta van a quien escribió el comentario y conservan su título.",
         ],
         query: [
           {
@@ -3309,7 +3329,7 @@ curl {{siteUrl}}/api/v1/screenshots \\
       "kind": "post_comment",
       "created_at": "2026-09-05T18:00:00.000Z",
       "read_at": null,
-      "target_title": "Hollow Knight",
+      "target_title": "That ending, when … shows up again",
       "actor": { "username": "ada", "display_name": "Ada", "avatar_url": null },
       "path": "review/aB3xY#comment-9kQ2",
       "is_reply": true
@@ -3505,9 +3525,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Relações, conversa do perfil e membros da organização. A carteira do visitante vem apenas com sua própria sessão ou chave.",
-          "Relationships and the profile conversation. The visitor wallet is returned only for its own session or key.",
-          "Relaciones, conversación del perfil y miembros de la organización. La cartera del visitante requiere su propia sesión o llave.",
+          "Relações, conversa do perfil e membros da organização. A carteira do visitante vem apenas com sua própria sessão ou chave. Em comments, a conversa do perfil, body é o mesmo Markdown das respostas de GET /api/v1/comments: mostre-o da mesma forma, ou como texto simples.",
+          "Relationships and the profile conversation. The visitor wallet is returned only for its own session or key. In comments, the profile conversation, body is the same Markdown as in the replies of GET /api/v1/comments: draw it the same way, or show it as plain text.",
+          "Relaciones, conversación del perfil y miembros de la organización. La cartera del visitante requiere su propia sesión o llave. En comments, la conversación del perfil, body es el mismo Markdown de las respuestas de GET /api/v1/comments: muéstralo de la misma forma, o como texto plano.",
         ],
       },
       {
@@ -3946,11 +3966,14 @@ curl {{siteUrl}}/api/v1/screenshots \\
         path: "/api/v1/comments",
         scope: "comments.read",
         bucket: "read",
-        summary: [
-          "As respostas em algo, das mais antigas para as mais novas, com o autor de cada uma e a contagem de curtidas. Uma resposta removida continua no lugar, com body vazio e deleted_at preenchido, para que as respostas a ela não percam a conversa; removed_by_staff diz se foi a moderação que a removeu, e não o autor ou o dono do que ela comenta. contains_spoilers diz que a resposta revela algo, para perguntar antes de mostrar: é verdadeiro quando o autor ou a moderação a marcou como spoiler. As duas marcas vêm também separadas, author_spoilers a do autor e staff_spoilers a da moderação, que o autor não desfaz.",
-          "The replies on something, oldest first, with each one's author and its like count. A removed reply stays in its place, with an empty body and deleted_at set, so the replies to it keep their thread; removed_by_staff says whether moderation removed it, rather than its author or the owner of what it sits under. contains_spoilers says the reply gives something away, to ask before showing it: it is true when its author or moderation marked it as a spoiler. The two marks also come apart, author_spoilers the author's and staff_spoilers moderation's, which the author cannot undo.",
-          "Las respuestas en algo, de las más antiguas a las más nuevas, con el autor de cada una y su cuenta de me gusta. Una respuesta eliminada sigue en su lugar, con body vacío y deleted_at lleno, para que las respuestas a ella no pierdan el hilo; removed_by_staff dice si la eliminó moderación, y no su autor o el dueño de lo que comenta. contains_spoilers dice que la respuesta revela algo, para preguntar antes de mostrarla: es verdadero cuando su autor o moderación la marcó como spoiler. Las dos marcas vienen también por separado, author_spoilers la del autor y staff_spoilers la de moderación, que el autor no puede deshacer.",
-        ],
+        summary: join(
+          [
+            "As respostas em algo, das mais antigas para as mais novas, com o autor de cada uma e a contagem de curtidas. Uma resposta removida continua no lugar, com body vazio e deleted_at preenchido, para que as respostas a ela não percam a conversa; removed_by_staff diz se foi a moderação que a removeu, e não o autor ou o dono do que ela comenta. contains_spoilers diz que a resposta revela algo, para perguntar antes de mostrar: é verdadeiro quando o autor ou a moderação a marcou como spoiler. As duas marcas vêm também separadas, author_spoilers a do autor e staff_spoilers a da moderação, que o autor não desfaz.",
+            "The replies on something, oldest first, with each one's author and its like count. A removed reply stays in its place, with an empty body and deleted_at set, so the replies to it keep their thread; removed_by_staff says whether moderation removed it, rather than its author or the owner of what it sits under. contains_spoilers says the reply gives something away, to ask before showing it: it is true when its author or moderation marked it as a spoiler. The two marks also come apart, author_spoilers the author's and staff_spoilers moderation's, which the author cannot undo.",
+            "Las respuestas en algo, de las más antiguas a las más nuevas, con el autor de cada una y su cuenta de me gusta. Una respuesta eliminada sigue en su lugar, con body vacío y deleted_at lleno, para que las respuestas a ella no pierdan el hilo; removed_by_staff dice si la eliminó moderación, y no su autor o el dueño de lo que comenta. contains_spoilers dice que la respuesta revela algo, para preguntar antes de mostrarla: es verdadero cuando su autor o moderación la marcó como spoiler. Las dos marcas vienen también por separado, author_spoilers la del autor y staff_spoilers la de moderación, que el autor no puede deshacer.",
+          ],
+          COMMENT_MARKDOWN,
+        ),
         query: [
           {
             name: "on",
@@ -4005,7 +4028,7 @@ curl {{siteUrl}}/api/v1/screenshots \\
               "El mismo del GET.",
             ],
           },
-          { name: "body", type: "string", required: true, note: upTo(2000) },
+          { name: "body", type: "string", required: true, note: COMMENT_BODY },
           {
             name: "parent_id",
             type: "string",
@@ -4037,7 +4060,7 @@ curl {{siteUrl}}/api/v1/screenshots \\
           "Reescribe una respuesta tuya. El id basta: ambas tablas sacan sus ids del mismo generador, así que no hace falta decir de cuál es.",
         ],
         body: [
-          { name: "body", type: "string", required: true, note: upTo(2000) },
+          { name: "body", type: "string", required: true, note: COMMENT_BODY },
           {
             name: "contains_spoilers",
             type: "boolean",

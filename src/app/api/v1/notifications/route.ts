@@ -3,6 +3,7 @@ import { apiRoute } from "@/server/api/route";
 import { series } from "@/features/series/server/api/series";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import { isSystemPushKind } from "@/features/notifications/push-copy";
+import { notificationTitle } from "@/features/notifications/notification-title";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -236,8 +237,10 @@ export const GET = apiRoute({
           kind: row.kind,
           created_at: row.created_at,
           read_at: row.read_at,
+          // A comment's start is stored as written, in Markdown: its words.
           target_title:
-            names.get(Number(row.target_igdb_id)) ?? row.target_title,
+            names.get(Number(row.target_igdb_id)) ??
+            notificationTitle(row.kind, row.target_title),
           // A notice from moderation or from Arcade is about the account's
           // own things, and its sentence stands alone: whoever decided it is
           // never named or pictured, even where the row still records them

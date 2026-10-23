@@ -216,6 +216,19 @@ test("a case is titled by the thing it is about", () => {
     },
   });
   assert.equal(caseTitle(comment, "pt-BR"), "“primeira linha”");
+  // A comment is Markdown: its words, never its markers, and a spoiler an
+  // ellipsis.
+  const said = (excerpt: string) =>
+    caseTitle(
+      item({
+        content_type: "CONTENT_COMMENT",
+        target: { kind: "CONTENT_COMMENT", id: ID, exists: true, excerpt },
+      }),
+      "pt-BR",
+    );
+  assert.equal(said("**primeira** `linha`\nsegunda"), "“primeira linha”");
+  assert.equal(said("o fim é ||o pai||"), "“o fim é …”");
+  assert.equal(said("um **negrito\nem duas linhas**"), "“um …”");
   const profile = item({
     content_type: "PROFILE",
     target: {

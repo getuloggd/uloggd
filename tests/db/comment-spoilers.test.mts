@@ -1,5 +1,6 @@
 import "../../scripts/testing/require-test-database";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { hasDatabase, makeProfile, withRollback, type Tx } from "./harness.mts";
 
@@ -525,6 +526,14 @@ test(
       // Cut first, the span would end open and its start would show.
       const long = await reply(`${"a".repeat(76)}||the end||`, false);
       const plain = await reply("just a nice review", false);
+      // Pipes inside code open no spoiler on the page (0139): the thread
+      // covers "the boss dies" here, which 0134's pattern quoted. Code with
+      // no pipes, or pipes with no code, is quoted as before.
+      const codeAndSpoiler = await reply(
+        "use `||` for a spoiler: ||the boss dies||",
+        false,
+      );
+      const codeOnly = await reply("run `npm test` first", false);
 
       // A reply to a reply notifies the comment's author the same way.
       await tx.become("authenticated", stranger);
@@ -548,6 +557,12 @@ test(
         `select id from public.create_profile_comment($1, 'the ||last boss|| was easy', null)`,
         [owner],
       );
+      // A wall reads code the same way: 0134's pattern quoted "the boss
+      // falls" here, which the wall covers.
+      const [wallCode] = await tx.query<{ id: string }>(
+        `select id from public.create_profile_comment($1, $2, null)`,
+        [owner, "on a wall `||` works too: ||the boss falls||"],
+      );
       await tx.become("authenticated", stranger);
       const [wallAnswer] = await tx.query<{ id: string }>(
         `select id from public.create_profile_comment($1, 'it was ||his brother||', $2, true)`,
@@ -568,9 +583,12 @@ test(
       assert.equal(await title(owner, lines), "one … four");
       assert.equal(await title(owner, long), `${"a".repeat(76)}…`);
       assert.equal(await title(owner, plain), "just a nice review");
+      assert.equal(await title(owner, codeAndSpoiler), null);
+      assert.equal(await title(owner, codeOnly), "run `npm test` first");
       assert.equal(await title(author, answer.id), null);
       assert.equal(await title(owner, wall.id), null);
       assert.equal(await title(owner, wallInline.id), "the … was easy");
+      assert.equal(await title(owner, wallCode.id), null);
       assert.equal(await title(author, wallAnswer.id), null);
 
       // The push reads the same title from the notification it delivers.
@@ -585,14 +603,97 @@ test(
             marked,
             inline,
             long,
+            codeAndSpoiler,
             answer.id,
             wall.id,
             wallInline.id,
+            wallCode.id,
             wallAnswer.id,
           ],
         ],
       );
       assert.equal(quoted.n, "0");
+    });
+  },
+);
+
+const TITLE_CODE = new URL(
+  "../../db/migrations/0139_comment_title_code.sql",
+  import.meta.url,
+);
+
+test(
+  "0139 takes code-dependent spoilers out of the titles already written",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      // Replies 0134 titled, before 0139 withheld a title from a body with a
+      // backtick and two pipes. The file is replayed whole, as the runner
+      // applies it, inside this test's rolled-back transaction.
+      const { author, owner } = await people(tx);
+      const post = await review(tx, owner);
+      await tx.become("authenticated", author);
+      const reply = async (body: string) =>
+        (
+          await tx.query<{ id: string }>(
+            `select id from public.create_content_comment('review', $1, $2, null)`,
+            [post, body],
+          )
+        )[0].id;
+      const onWall = async (body: string) =>
+        (
+          await tx.query<{ id: string }>(
+            `select id from public.create_profile_comment($1, $2, null)`,
+            [owner, body],
+          )
+        )[0].id;
+      const codeBody = "use `||` for a spoiler: ||the boss dies||";
+      const codeReply = await reply(codeBody);
+      const codeWall = await onWall("on a wall `||` too: ||the boss falls||");
+      const plain = await reply("just a nice review");
+      const codeOnly = await reply("run `npm test` first");
+      const pipesOnly = await onWall("the ||last boss|| was easy");
+
+      // The owner liked the reply with code: that notification goes to its
+      // author and keeps the words.
+      await asSuperuser(tx);
+      await tx.query(
+        `insert into public.content_likes (profile_id, content_type, content_id)
+         values ($1, 'content_comment', $2)`,
+        [owner, codeReply],
+      );
+      // What 0134's pattern wrote: the pipes in the code taken for a span's
+      // start and the spoiler's opening for its end.
+      const titled = async (comment: string, title: string) =>
+        tx.query(
+          `update public.notifications set target_title = $2
+            where target_id = $1 and recipient_id = $3`,
+          [comment, title, owner],
+        );
+      await titled(codeReply, "use `…the boss dies||");
+      await titled(codeWall, "on a wall `…the boss falls||");
+      const liked = [{ kind: "post_comment_like", target_title: codeBody }];
+      assert.deepEqual(await notices(tx, author, codeReply), liked);
+
+      await asSuperuser(tx);
+      await tx.query(await readFile(TITLE_CODE, "utf8"));
+
+      assert.deepEqual(await notices(tx, owner, codeReply), [
+        { kind: "post_comment", target_title: null },
+      ]);
+      assert.deepEqual(await notices(tx, owner, codeWall), [
+        { kind: "profile_comment", target_title: null },
+      ]);
+      assert.deepEqual(await notices(tx, owner, plain), [
+        { kind: "post_comment", target_title: "just a nice review" },
+      ]);
+      assert.deepEqual(await notices(tx, owner, codeOnly), [
+        { kind: "post_comment", target_title: "run `npm test` first" },
+      ]);
+      assert.deepEqual(await notices(tx, owner, pipesOnly), [
+        { kind: "profile_comment", target_title: "the … was easy" },
+      ]);
+      assert.deepEqual(await notices(tx, author, codeReply), liked);
     });
   },
 );

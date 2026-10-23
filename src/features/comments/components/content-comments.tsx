@@ -41,10 +41,12 @@ import {
   CommentInlineForm,
   CommentLike,
   commentSubmitClass,
+  commentSave,
   commentToolsClass,
-  CommunityTextArea,
   PendingComment,
+  useCommentSave,
 } from "./comment-parts";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 
 export type ContentComment = {
@@ -124,6 +126,7 @@ export function ContentComments({
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errorTarget, setErrorTarget] = useState<string | null>(null);
+  const bodySave = useCommentSave();
 
   const fetchRows = useCallback(async () => {
     const query = new URLSearchParams({ on: contentType, id: contentId });
@@ -209,8 +212,8 @@ export function ContentComments({
     setPending(null);
   }
 
-  async function update(id: string) {
-    const clean = normalizeCommentBody(editBody);
+  async function update(id: string, text: string) {
+    const clean = normalizeCommentBody(text);
     const pendingKey = `edit-${id}`;
     if (!clean || pending) return;
     if (!isValidCommentBody(clean)) {
@@ -379,6 +382,12 @@ export function ContentComments({
           editor={
             editing === comment.id ? (
               <CommentInlineForm
+                hiddenLabel={tri(
+                  lang,
+                  "Editar comentário",
+                  "Edit comment",
+                  "Editar comentario",
+                )}
                 value={editBody}
                 lang={lang}
                 pending={Boolean(pending)}
@@ -396,7 +405,7 @@ export function ContentComments({
                   clearTargetedError(`edit-${comment.id}`);
                   setEditing(null);
                 }}
-                onSubmit={() => void update(comment.id)}
+                onSubmit={(text) => void update(comment.id, text)}
                 error={
                   errorTarget === `edit-${comment.id}`
                     ? (error ?? undefined)
@@ -602,7 +611,7 @@ export function ContentComments({
               clearTargetedError(`reply-${comment.id}`);
               setReplyTo(null);
             }}
-            onSubmit={() => void submit(replyBody, comment.id, replySpoilers)}
+            onSubmit={(text) => void submit(text, comment.id, replySpoilers)}
             error={
               errorTarget === `reply-${comment.id}`
                 ? (error ?? undefined)
@@ -697,14 +706,18 @@ export function ContentComments({
           className="profile-comment-composer"
           onSubmit={(event) => {
             event.preventDefault();
-            void submit(body, null, bodySpoilers);
+            const result = commentSave(bodySave, body);
+            if (result.ok) void submit(result.text, null, bodySpoilers);
           }}
         >
-          <CommunityTextArea
+          <CompactField
             id="content-comment-body"
+            dialect="comment"
+            lang={lang}
             value={body}
-            maxLength={500}
             rows={2}
+            saveRef={bodySave}
+            onSubmit={(text) => void submit(text, null, bodySpoilers)}
             label={tri(
               lang,
               "Inicie uma conversa",
@@ -721,7 +734,6 @@ export function ContentComments({
               setBody(value);
               clearTargetedError("create");
             }}
-            countCodePoints
             error={errorTarget === "create" ? (error ?? undefined) : undefined}
             start={
               <SpoilerFlagField

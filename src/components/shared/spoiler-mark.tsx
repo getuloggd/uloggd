@@ -69,20 +69,26 @@ export function SpoilerGroupScope({ children }: { children: ReactNode }) {
  *
  * With a `group` inside a `SpoilerGroupScope`, the mark is one line of a
  * longer spoiler and is revealed with the rest of it.
+ *
+ * `shown` draws it revealed from the start, the trace marking the words:
+ * the moderation console's evidence, which labels what an author covered
+ * rather than hiding it, since the covered words can be what was reported.
  */
 export function SpoilerMark({
   lang,
   group,
+  shown = false,
   children,
 }: {
   lang: UiLang;
   group?: string;
+  shown?: boolean;
   children?: ReactNode;
 }) {
   const scope = useContext(SpoilerGroupContext);
   const [own, setOwn] = useState(false);
   const grouped = group !== undefined && scope !== null;
-  const revealed = grouped ? scope.revealed.has(group) : own;
+  const revealed = shown || (grouped ? scope.revealed.has(group) : own);
   const reveal = () => (grouped ? scope.reveal(group) : setOwn(true));
   if (revealed)
     return (

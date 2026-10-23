@@ -572,7 +572,7 @@
   {
     "surface": "comment",
     "text": "Antes ||um <div>segredo</div> `oculto|| depois.",
-    "html": "Antes <span role=\"button\" tabindex=\"0\" data-ui=\"true\" data-spoiler=\"hidden\" aria-label=\"Revelar spoiler\" class=\"rounded-5 px-1 box-decoration-clone focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] [&amp;_*]:invisible\">um &lt;div&gt;segredo&lt;/div&gt; `oculto</span> depois."
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>Antes <span role=\"button\" tabindex=\"0\" data-ui=\"true\" data-spoiler=\"hidden\" aria-label=\"Revelar spoiler\" data-spoiler-group=\"0\" class=\"rounded-5 px-1 box-decoration-clone focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] [&amp;_*]:invisible\">um &lt;div&gt;segredo&lt;/div&gt; `oculto</span> depois.</p></div>"
   },
   {
     "surface": "review",
@@ -1237,7 +1237,7 @@
   {
     "surface": "comment",
     "text": "O chefe final é o irmão dela.",
-    "html": "O chefe final é o irmão dela."
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>O chefe final é o irmão dela.</p></div>"
   },
   {
     "surface": "review",
@@ -1252,12 +1252,12 @@
   {
     "surface": "comment",
     "text": "Spoiler: ||o chefe é @bruna|| e o resto fica.",
-    "html": "Spoiler: <span role=\"button\" tabindex=\"0\" data-ui=\"true\" data-spoiler=\"hidden\" aria-label=\"Revelar spoiler\" class=\"rounded-5 px-1 box-decoration-clone focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] [&amp;_*]:invisible\">o chefe é<span> <a class=\"user-mention\" href=\"/pt-BR/u/bruna\">@bruna</a></span></span> e o resto fica."
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>Spoiler: <span role=\"button\" tabindex=\"0\" data-ui=\"true\" data-spoiler=\"hidden\" aria-label=\"Revelar spoiler\" data-spoiler-group=\"0\" class=\"rounded-5 px-1 box-decoration-clone focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] [&amp;_*]:invisible\">o chefe é <a class=\"user-mention\" href=\"/pt-BR/u/bruna\">@bruna</a></span> e o resto fica.</p></div>"
   },
   {
     "surface": "comment",
     "text": "||x||",
-    "html": "<span role=\"button\" tabindex=\"0\" data-ui=\"true\" data-spoiler=\"hidden\" aria-label=\"Revelar spoiler\" class=\"rounded-5 px-1 box-decoration-clone focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] [&amp;_*]:invisible\">x</span>"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p><span role=\"button\" tabindex=\"0\" data-ui=\"true\" data-spoiler=\"hidden\" aria-label=\"Revelar spoiler\" data-spoiler-group=\"0\" class=\"rounded-5 px-1 box-decoration-clone focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] [&amp;_*]:invisible\">x</span></p></div>"
   },
   {
     "surface": "review",
@@ -1392,7 +1392,7 @@
   {
     "surface": "comment",
     "text": "Escreva para ana@example.com ou fale com @ana.",
-    "html": "Escreva para ana@example.com ou fale com<span> <a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>."
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>Escreva para ana@example.com ou fale com <a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a>.</p></div>"
   },
   {
     "surface": "review",
@@ -1407,7 +1407,7 @@
   {
     "surface": "comment",
     "text": "Valeu @abcdefghij_klmnopqrstu_vw pela dica",
-    "html": "Valeu<span> <a class=\"user-mention\" href=\"/pt-BR/u/abcdefghij_klmnopqrstu_vw\">@abcdefghij_klmnopqrstu_vw</a></span> pela dica"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>Valeu <a class=\"user-mention\" href=\"/pt-BR/u/abcdefghij_klmnopqrstu_vw\">@abcdefghij_klmnopqrstu_vw</a> pela dica</p></div>"
   },
   {
     "surface": "review",
@@ -1422,7 +1422,7 @@
   {
     "surface": "comment",
     "text": "Valeu @player_one_with_a_long_handle_32 pela dica",
-    "html": "Valeu<span> <a class=\"user-mention\" href=\"/pt-BR/u/player_one_with_a_long_handle_32\">@player_one_with_a_long_handle_32</a></span> pela dica"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>Valeu <a class=\"user-mention\" href=\"/pt-BR/u/player_one_with_a_long_handle_32\">@player_one_with_a_long_handle_32</a> pela dica</p></div>"
   },
   {
     "surface": "review",
@@ -1437,7 +1437,7 @@
   {
     "surface": "comment",
     "text": "Grande demais: @player_one_with_a_long_handle_333",
-    "html": "Grande demais: @player_one_with_a_long_handle_333"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>Grande demais: @player_one_with_a_long_handle_333</p></div>"
   },
   {
     "surface": "review",
@@ -1452,7 +1452,7 @@
   {
     "surface": "comment",
     "text": "Oi @Ana_Silva, tudo bem?",
-    "html": "Oi<span> <a class=\"user-mention\" href=\"/pt-BR/u/ana_silva\">@Ana_Silva</a></span>, tudo bem?"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>Oi <a class=\"user-mention\" href=\"/pt-BR/u/ana_silva\">@Ana_Silva</a>, tudo bem?</p></div>"
   },
   {
     "surface": "review",
@@ -1467,7 +1467,7 @@
   {
     "surface": "comment",
     "text": "Perfil em https://twitter.com/@ana e [aqui](https://x.com/@ana).",
-    "html": "Perfil em https://twitter.com/@ana e [aqui](https://x.com/@ana)."
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>Perfil em https://twitter.com/@ana e [aqui](https://x.com/@ana).</p></div>"
   },
   {
     "surface": "review",
@@ -1482,7 +1482,7 @@
   {
     "surface": "comment",
     "text": "@ab é curto e @abc não é",
-    "html": "@ab é curto e<span> <a class=\"user-mention\" href=\"/pt-BR/u/abc\">@abc</a></span> não é"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>@ab é curto e <a class=\"user-mention\" href=\"/pt-BR/u/abc\">@abc</a> não é</p></div>"
   },
   {
     "surface": "review",
@@ -1497,7 +1497,7 @@
   {
     "surface": "comment",
     "text": "@ana__bob e @ana_ não são nomes",
-    "html": "@ana__bob e @ana_ não são nomes"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>@ana__bob e @ana_ não são nomes</p></div>"
   },
   {
     "surface": "review",
@@ -1512,7 +1512,7 @@
   {
     "surface": "comment",
     "text": "x.@ana, (@ana) e @ana's",
-    "html": "x.@ana, <span>(<a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>) e<span> <a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>&#x27;s"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>x.@ana, (<a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a>) e <a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a>&#x27;s</p></div>"
   },
   {
     "surface": "review",
@@ -1527,7 +1527,7 @@
   {
     "surface": "comment",
     "text": "`@ana` em código fica código",
-    "html": "<span>`<a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>` em código fica código"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p><code>@ana</code> em código fica código</p></div>"
   },
   {
     "surface": "review",
@@ -1542,7 +1542,7 @@
   {
     "surface": "comment",
     "text": "_obrigado @ana_",
-    "html": "_obrigado @ana_"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p><em>obrigado <a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></em></p></div>"
   },
   {
     "surface": "review",
@@ -1557,7 +1557,7 @@
   {
     "surface": "comment",
     "text": "__@ana__",
-    "html": "__@ana__"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p><strong><a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></strong></p></div>"
   },
   {
     "surface": "review",
@@ -1572,7 +1572,7 @@
   {
     "surface": "comment",
     "text": "josé@example.com",
-    "html": "josé@example.com"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>josé@example.com</p></div>"
   },
   {
     "surface": "review",
@@ -1587,7 +1587,7 @@
   {
     "surface": "comment",
     "text": "😀@ana",
-    "html": "<span>😀<a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p><img class=\"twemoji\" src=\"https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/1f600.svg\" alt=\"😀\" draggable=\"false\" loading=\"lazy\" decoding=\"async\"/><a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></p></div>"
   },
   {
     "surface": "review",
@@ -1602,7 +1602,7 @@
   {
     "surface": "comment",
     "text": "❤️@ana",
-    "html": "❤<span>️<a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p><img class=\"twemoji\" src=\"https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/2764.svg\" alt=\"❤️\" draggable=\"false\" loading=\"lazy\" decoding=\"async\"/><a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></p></div>"
   },
   {
     "surface": "review",
@@ -1617,7 +1617,7 @@
   {
     "surface": "comment",
     "text": "1️⃣@ana",
-    "html": "1️<span>⃣<a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></span>"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p><img class=\"twemoji\" src=\"https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.3/assets/svg/31-20e3.svg\" alt=\"1️⃣\" draggable=\"false\" loading=\"lazy\" decoding=\"async\"/><a class=\"user-mention\" href=\"/pt-BR/u/ana\">@ana</a></p></div>"
   },
   {
     "surface": "review",
@@ -1772,12 +1772,12 @@
   {
     "surface": "comment",
     "text": "|| ||",
-    "html": "<span role=\"button\" tabindex=\"0\" data-ui=\"true\" data-spoiler=\"hidden\" aria-label=\"Revelar spoiler\" class=\"rounded-5 px-1 box-decoration-clone focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] [&amp;_*]:invisible\"> </span>"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"></div>"
   },
   {
     "surface": "comment",
     "text": "||\n||",
-    "html": "<span role=\"button\" tabindex=\"0\" data-ui=\"true\" data-spoiler=\"hidden\" aria-label=\"Revelar spoiler\" class=\"rounded-5 px-1 box-decoration-clone focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright cursor-pointer bg-raised bg-[repeating-linear-gradient(135deg,var(--spoiler-hatch)_0_1px,transparent_1px_5px)] text-transparent transition-colors duration-(--motion-quick) select-none [--spoiler-hatch:var(--field-border)] hover:bg-hover hover:[--spoiler-hatch:var(--field-border-hover)] [&amp;_*]:invisible\">\n</span>"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"></div>"
   },
   {
     "surface": "review",
@@ -1792,7 +1792,7 @@
   {
     "surface": "comment",
     "text": "﻿a\n\n\nb",
-    "html": "﻿a\n\n\nb"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p>a</p>\n<br/>\n<p>b</p></div>"
   },
   {
     "surface": "review",
@@ -1807,6 +1807,6 @@
   {
     "surface": "comment",
     "text": "﻿`<b>` e <i>",
-    "html": "﻿`&lt;b&gt;` e &lt;i&gt;"
+    "html": "<div class=\"min-w-0 [overflow-wrap:anywhere] [&amp;&gt;:not(br):not(:first-child)]:mt-[1lh] [&amp;_strong]:font-semibold [&amp;_strong]:text-fg [&amp;_code]:rounded-5 [&amp;_code]:bg-inset [&amp;_code]:px-1.25 [&amp;_code]:py-px [&amp;_code]:text-12 [&amp;_code]:text-fg [&amp;_pre_code]:rounded-none [&amp;_pre_code]:bg-transparent [&amp;_pre_code]:p-0 [&amp;_ul]:grid [&amp;_ul]:gap-1 [&amp;_ul]:pl-5 [&amp;_ul]:list-disc [&amp;_ul_ul]:list-[circle] [&amp;_ul_ul_ul]:list-[square] [&amp;_ol]:grid [&amp;_ol]:gap-1 [&amp;_ol]:pl-5 [&amp;_ol]:list-decimal [&amp;_ol_ol]:list-[lower-alpha] [&amp;_ol_ol_ol]:list-[lower-roman] [&amp;_li]:marker:text-dim [&amp;_ul[data-type=taskList]]:list-none [&amp;_ul[data-type=taskList]]:pl-0 [&amp;_li[data-checked]]:flex [&amp;_li[data-checked]]:items-start [&amp;_li[data-checked]]:gap-2 [&amp;_li[data-checked]&gt;label]:mt-0.75 [&amp;_li[data-checked]&gt;label]:flex-none [&amp;_li[data-checked]&gt;div]:min-w-0 [&amp;_li[data-checked]&gt;div]:flex-1 [&amp;_li[data-checked=true]&gt;div]:text-muted [&amp;_li[data-checked=true]&gt;div]:line-through\"><p><code>&lt;b&gt;</code> e &lt;i&gt;</p></div>"
   }
 ]

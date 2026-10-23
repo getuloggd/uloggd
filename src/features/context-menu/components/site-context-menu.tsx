@@ -349,15 +349,12 @@ export function SiteContextMenu({
           icon: <Copy />,
           run: () => copy(selection),
         });
-      const commentBody = scope?.querySelector<HTMLElement>(
-        "[data-context-text]",
-      );
-      if (
-        !selection &&
-        scope?.id.startsWith("comment-") &&
-        commentBody?.textContent
-      ) {
-        const body = commentBody.textContent;
+      // A comment's text as its author wrote it, as the editors copy it:
+      // the drawing's `textContent` loses each emoji (a picture) and a
+      // numbered list's numbers.
+      const body = scope?.querySelector<HTMLElement>("[data-context-text]")
+        ?.dataset.contextText;
+      if (!selection && scope?.id.startsWith("comment-") && body?.trim()) {
         actions.push({
           id: "copy-text",
           label: text("Copiar texto", "Copy text", "Copiar texto"),
