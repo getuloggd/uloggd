@@ -331,10 +331,11 @@ ellipsis, removed before the cut to 80 characters
 (`private.comment_notification_title`). Since 0139 a body holding both a
 backtick and two pipes gets no title either: the thread reads pipes inside
 code as code, which that pattern cannot tell, so it could quote words the
-thread covers. Marking a comment later, by its author or by staff, clears
-the title of the reply notifications already written about it
-(`forget_spoiler_title`). A like on a comment notifies its author, who wrote
-the words, so that notification keeps them.
+thread covers; 0139 also cleared the title of the reply notifications
+already written about such a body. Marking a comment later, by its author
+or by staff, clears the title of the reply notifications already written
+about it (`forget_spoiler_title`). A like on a comment notifies its author,
+who wrote the words, so that notification keeps them.
 
 A removal or a mark that changes nothing (the comment or the screenshot was
 already removed, the flag already set) still answers the open report it names:

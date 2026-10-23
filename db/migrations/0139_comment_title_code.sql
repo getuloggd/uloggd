@@ -27,9 +27,24 @@
 -- one of the two is quoted as before: without a backtick both readings
 -- agree, and without two pipes there is no spoiler.
 --
--- Titles already written stay: they were quoted while the thread read
--- comments with the same pattern, and the audit before phase 2 found no
--- comment that reads differently as Markdown (0 of 173).
+-- The reply notifications already written about such a comment lose their
+-- title too, as 0134 did for the comments staff had marked. They were
+-- quoted while the thread read comments with the same pattern, so the two
+-- agreed, but the build this file comes before reads the same words as
+-- Markdown. The audit before phase 2 found no comment that reads
+-- differently (0 of 173); the comments written since are why this runs.
+-- Only the three reply kinds lose it (post_comment, screenshot_comment,
+-- profile_comment): a like notifies the comment's author, who wrote the
+-- words, so the likes keep theirs, as forget_comment_title leaves them.
+-- A title is written when its comment is, and a comment is read here as it
+-- is now: one edited since to hold both loses a title it may not have
+-- needed to lose, which costs only the quote.
+--
+-- Locks: the two comment tables are read, and in public.notifications only
+-- the rows cleared are updated, under their row locks.
+--
+-- Safe to run twice: the function is replaced, and the titles cleared are
+-- those still set.
 --
 -- Forward only.
 
@@ -45,3 +60,18 @@ AS $$
     else left(regexp_replace(body, '\|\|.+?\|\|', '…', 'g'), 80) end
 $$;
 REVOKE ALL ON FUNCTION private.comment_notification_title(text, boolean) FROM PUBLIC;
+
+-- The notifications already written, reached as 0134 reached them: each
+-- reply kind names the comment itself in target_id (both triggers insert
+-- new.id), read from the few comments with both, through the
+-- notifications' target index.
+UPDATE public.notifications
+   SET target_title = NULL
+ WHERE target_id IN (
+         SELECT id FROM public.content_comments
+          WHERE strpos(body, '`') > 0 AND strpos(body, '||') > 0
+         UNION ALL
+         SELECT id FROM public.profile_comments
+          WHERE strpos(body, '`') > 0 AND strpos(body, '||') > 0)
+   AND kind IN ('post_comment', 'screenshot_comment', 'profile_comment')
+   AND target_title IS NOT NULL;
