@@ -199,6 +199,30 @@ So after redeploying this build over a rollback, run
 the checkpoint says), then `npm run embeds:discover`, then check
 `catalog:status` as in step 5.
 
+### Field policy 5 (age rating descriptors)
+
+Policy 5 also asks IGDB for each age rating's content descriptors and synopsis,
+which the game page's ratings dialog shows
+([Field policy](../architecture/catalog-and-community.md#field-policy)). They
+live in the stored payload: no migration, and nothing breaks before step 2.
+
+1. Deploy. A game stored under an older policy keeps showing its ratings,
+   without descriptors or synopsis. From then on webhooks, reconciliation and
+   repairs write the games they fetch under policy 5, so a game IGDB changes
+   gains them on its own. A replica still on the previous build during the
+   rollout cannot replace a game already written under 5: that write is
+   skipped, and the game keeps its document until IGDB changes it again or
+   step 2 runs.
+2. Optional, the owner's call: `npm run catalog:bootstrap -- --only=games`
+   walks every game again so every stored rating carries them.
+   `catalog:backfill` cannot: the text exists only in IGDB's answer. Expected,
+   not measured: the cost of the policy 4 re-walk above (about 760 IGDB
+   requests through the shared gate, about 40 minutes, a dead tuple per game
+   until autovacuum, so room for about another copy of `catalog.games` first).
+   No index rebuild; tiers, scores and filter columns do not change.
+3. `npm run catalog:status`: complete counts, room under the ceiling, recent
+   jobs.
+
 ## Rules
 
 - Never `DROP` or `TRUNCATE` `catalog.games`, recreate the schema, or run

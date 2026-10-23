@@ -40,6 +40,7 @@ const cards = new Map([
 const games = await getGamesByIds([1, 2, 3, 4]);
 const expansion = e2eGameBySlug("e2e-game-45");
 const main = e2eGameBySlug("e2e-game-1");
+const rated = e2eGameBySlug("e2e-game-4");
 // What the "Jogos" tab counts against what the search finds, for the whole
 // fixture catalogue and for words that reach its last game.
 const [expansions, everything, sixties] = await Promise.all(
@@ -64,6 +65,10 @@ console.log(
         parent: expansion.parent,
       },
       main: main && { type: main.type, parent: main.parent },
+      ageRatings: {
+        main: main?.ageRatings,
+        rated: rated?.ageRatings,
+      },
       expansionsFound: expansions.games.map((game) => game.slug),
       counted: {
         everything: e2eCountGames("", 1000),

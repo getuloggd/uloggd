@@ -7,7 +7,10 @@ import {
   type Series,
 } from "@/features/series/series-policy";
 import { publicCatalogue } from "@/features/catalog/server/catalog-runtime";
-import { resolveAgeRating } from "@/features/age/age-ratings";
+import {
+  ageRatingsOf,
+  type GameAgeRating,
+} from "@/integrations/igdb/catalog-age-ratings";
 import {
   CATALOG_PAGE_SIZE,
   CATALOG_MAX_PAGE,
@@ -85,6 +88,9 @@ type IgdbGameResponse = {
   age_ratings?: {
     organization?: { name: string };
     rating_category?: { rating: string };
+    // Field policy 5; absent from documents stored before it.
+    rating_content_descriptions?: { description?: string }[];
+    synopsis?: string;
   }[];
   websites?: { url: string }[];
   external_games?: { uid?: string; external_game_source?: number }[];
@@ -935,13 +941,7 @@ export type GameDetail = Game & {
     developers: { id: number; name: string; slug?: string }[];
     publishers: { id: number; name: string; slug?: string }[];
   };
-  ageRatings: {
-    organization: string;
-    region: string;
-    rating: string;
-    minimumAge: number | null;
-    imageUrl: string | null;
-  }[];
+  ageRatings: GameAgeRating[];
   alternativeCovers: {
     url: string;
     source: "default" | "localized" | "edition";
@@ -1167,19 +1167,7 @@ export const getGameBySlug = cache(async function getGameBySlug(
           ?.filter((item) => item.publisher && item.company)
           .map((item) => item.company!) ?? [],
     },
-    ageRatings: (raw.age_ratings ?? [])
-      .filter(
-        (
-          item,
-        ): item is {
-          organization: { name: string };
-          rating_category: { rating: string };
-        } => Boolean(item.organization?.name && item.rating_category?.rating),
-      )
-      .map((item) =>
-        resolveAgeRating(item.organization.name, item.rating_category.rating),
-      )
-      .filter((item): item is NonNullable<typeof item> => item !== null),
+    ageRatings: ageRatingsOf(raw.age_ratings),
     alternativeCovers: [...coverOptions.values()].slice(0, 24),
     gallery,
     // The last six. IGDB lists a game's videos in the order they were added,

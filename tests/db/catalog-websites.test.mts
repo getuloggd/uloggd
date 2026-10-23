@@ -627,7 +627,8 @@ test(
         "select field_policy_version as policy from catalog.games where id = $1",
         [BASE + 1],
       );
-      assert.equal(Number(rows[0].policy), 4);
+      // The newer build's write stands, under whatever policy it writes.
+      assert.equal(Number(rows[0].policy), repo.fieldPolicy);
     }),
 );
 

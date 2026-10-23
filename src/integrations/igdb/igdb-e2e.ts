@@ -11,6 +11,7 @@ import type {
 } from "@/features/catalog/server/game-websites";
 import type { CatalogFilterKey } from "@/features/catalog/catalog-filter-definitions";
 import { ageRatingCodesUpTo } from "@/features/age/age-ratings";
+import { ageRatingsOf } from "./catalog-age-ratings";
 import type {
   CatalogGame,
   CatalogOption,
@@ -705,6 +706,42 @@ export function e2eGamesBySlugs(slugs: string[]): Game[] {
   return allGames.filter((game) => wanted.has(game.slug));
 }
 
+/**
+ * E2E Game 04's age ratings as IGDB sends them under field policy 5, read by
+ * the same mapping as a stored document: more boards than the page's rail
+ * shows, one with descriptors and a synopsis (ESRB), one with descriptors
+ * only (ClassInd, in Portuguese as the board writes them) and two with
+ * neither, so the ratings dialog has every case to draw. ClassInd L keeps
+ * the page out of the age check. Its filter facts (`e2eFacts`) carry the
+ * same codes.
+ */
+const E2E_AGE_RATINGS = [
+  {
+    organization: { name: "ESRB" },
+    rating_category: { rating: "E10" },
+    rating_content_descriptions: [
+      { description: "Fantasy Violence" },
+      { description: "Mild Blood" },
+    ],
+    synopsis:
+      "This is an adventure game in which players explore a fixture kingdom and help its inhabitants. Players use swords and magic to defeat fantastical creatures in melee combat; some enemies emit small splashes of red blood when struck.",
+  },
+  {
+    organization: { name: "PEGI" },
+    rating_category: { rating: "3" },
+  },
+  {
+    organization: { name: "CLASS_IND" },
+    rating_category: { rating: "L" },
+    rating_content_descriptions: [{ description: "Violência Fantasiosa" }],
+  },
+  {
+    organization: { name: "USK" },
+    rating_category: { rating: "6" },
+    rating_content_descriptions: [],
+  },
+];
+
 export function e2eGameBySlug(slug: string): GameDetail | null {
   const game = allGames.find((item) => item.slug === slug);
   if (!game) return null;
@@ -716,7 +753,7 @@ export function e2eGameBySlug(slug: string): GameDetail | null {
     ...game,
     parent: base ? { name: base.name, slug: base.slug } : null,
     series: e2eSeriesOf([game.id]).get(game.id) ?? null,
-    ageRatings: [],
+    ageRatings: game.id === 900_004 ? ageRatingsOf(E2E_AGE_RATINGS) : [],
     alternativeCovers:
       game.id === 900_002
         ? [
@@ -759,9 +796,10 @@ export function e2eGameBySlug(slug: string): GameDetail | null {
  * What the fixture games say about the newer filters, derived from the
  * fixture number so every run sees the same catalogue: every third game has
  * a Portuguese interface, every even one Portuguese subtitles, every fourth
- * a ClassInd L and every fourth after that a ClassInd 14, a main story of
- * 2 to 29 hours except every seventh (unknown), every ninth is in early
- * access, and the library count runs 0 to 4.
+ * a ClassInd L (game 4 also the ESRB and USK ratings its page shows) and
+ * every fourth after that a ClassInd 14, a main story of 2 to 29 hours
+ * except every seventh (unknown), every ninth is in early access, and the
+ * library count runs 0 to 4.
  */
 function e2eFacts(game: CatalogGame) {
   const number = game.id - 900_000;
@@ -772,11 +810,13 @@ function e2eFacts(game: CatalogGame) {
     subtitles:
       number % 2 === 0 ? ["en", "en-US", "pt", "pt-BR"] : ["en", "en-US"],
     ageRatings:
-      number % 4 === 0
-        ? ["CLASS_IND:L", "PEGI:3"]
-        : number % 4 === 1
-          ? ["CLASS_IND:14"]
-          : [],
+      number === 4
+        ? ["CLASS_IND:L", "ESRB:E10", "PEGI:3", "USK:6"]
+        : number % 4 === 0
+          ? ["CLASS_IND:L", "PEGI:3"]
+          : number % 4 === 1
+            ? ["CLASS_IND:14"]
+            : [],
     hours: number % 7 === 0 ? null : (number % 10) * 3 + 2,
     status: number % 9 === 0 ? ("early_access" as const) : null,
     libraries: number % 5,
