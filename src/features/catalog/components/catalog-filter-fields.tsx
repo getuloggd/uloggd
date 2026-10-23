@@ -17,6 +17,7 @@ import {
   CATALOG_FILTER_GROUPS,
   CATALOG_IGDB_ESTIMATE_NOTE,
   activeFilterCount,
+  filterNumberText,
   type CatalogFilterGroup,
   type CatalogFilterKey,
   type CatalogSearchFilters,
@@ -638,16 +639,18 @@ function RangeFields({
           className="m-0 text-11 leading-normal text-danger"
           role="alert"
         >
-          {reversed ? reversedText : boundsText(lang, min, max)}
+          {reversed ? reversedText : boundsText(lang, from)}
         </p>
       )}
     </div>
   );
 }
 
-function boundsText(lang: UiLang, min: number, max: number) {
-  const low = min.toLocaleString(lang);
-  const high = max.toLocaleString(lang);
+/** "Use a whole number from 1950 to 2100.", a year written as a year. */
+function boundsText(lang: UiLang, key: NumberKey) {
+  const { min, max } = definition(key);
+  const low = filterNumberText(key, min, lang);
+  const high = filterNumberText(key, max, lang);
   return tri(
     lang,
     `Use um número inteiro de ${low} a ${high}.`,
@@ -697,7 +700,7 @@ function NumberBox({
           className="m-0 text-11 leading-normal text-danger"
           role="alert"
         >
-          {boundsText(lang, min, max)}
+          {boundsText(lang, field)}
         </p>
       )}
     </div>

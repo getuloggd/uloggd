@@ -34,6 +34,7 @@ import {
   CATALOG_SORT_LABELS,
   activeFilterCount,
   filterCompanionMissing,
+  filterNumberText,
   isDefaultFilterValue,
   usesViewerFilters,
   type CatalogFilterKey,
@@ -275,7 +276,7 @@ function filterChips(
         ];
       }
       case "number": {
-        const number = (value as number).toLocaleString(lang);
+        const number = filterNumberText(definition.key, value as number, lang);
         switch (definition.key) {
           case "yearFrom":
           case "yearTo":

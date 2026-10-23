@@ -920,6 +920,27 @@ export function boundedNumber(
     : null;
 }
 
+/** The number filters whose values are years. */
+const YEAR_FILTERS: ReadonlySet<CatalogFilterKey> = new Set([
+  "yearFrom",
+  "yearTo",
+]);
+
+/**
+ * A number filter's value as the interface writes it: a chip, the bounds of
+ * a field. A year is written as a year, "2014", never grouped as a quantity
+ * is: Portuguese grouped it "2.014" and English "2,014", which is how the
+ * chips read "Lançado a partir de 2.014" (2026-10-23). Hours and counts keep
+ * their grouping ("10.000 h").
+ */
+export function filterNumberText(
+  key: CatalogFilterKey,
+  value: number,
+  lang: UiLang,
+) {
+  return YEAR_FILTERS.has(key) ? String(value) : value.toLocaleString(lang);
+}
+
 /** `class_ind-12` in an address, `CLASS_IND:12` in the filters. */
 function readAge(value: string | null) {
   const match = /^([a-z_]{3,9})-([a-z0-9_]{1,6})$/.exec(
