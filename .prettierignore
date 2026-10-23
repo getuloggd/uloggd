@@ -35,3 +35,9 @@ qirvox/eval/cases.json
 packages/arcade-sdk/dist/
 packages/arcade-sdk/template/node_modules/
 packages/arcade-sdk/template/dist/
+# The owner's locally installed agent skills, kept out of the repository
+# (.git/info/exclude) and out of the format check.
+.agents/
+.claude/skills/create-pr/
+.claude/skills/tiptap/
+skills-lock.json

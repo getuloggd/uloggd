@@ -11,7 +11,8 @@ import {
   type ScreeningFrame,
 } from "./server-image-views";
 import { createHash } from "node:crypto";
-import { join, sep } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join, sep } from "node:path";
 
 const MAX_PIXELS = 40_000_000;
 export const PROFILE_SCREENING_VERSION =
@@ -68,6 +69,24 @@ async function verifiedVerdict(
   return analysis;
 }
 
+/**
+ * The folder holding the wasm backend's binaries: beside the package as Node
+ * resolves it from the server's directory, wherever the dependencies are.
+ *
+ * It used to be `process.cwd()/node_modules/...`, the standalone tree's own
+ * copy. On 2026-10-23 the replicas came back from a restart without that copy
+ * and with the dependencies installed at the app's root: every module still
+ * loaded, since Node looks up the tree, but this one joined path did not
+ * exist, so every avatar, banner and shot was refused as "processing
+ * unavailable".
+ */
+export function wasmBackendDirectory(from = process.cwd()) {
+  const entry = createRequire(join(from, "package.json")).resolve(
+    "@tensorflow/tfjs-backend-wasm",
+  );
+  return dirname(entry) + sep;
+}
+
 async function loadModel() {
   if (!modelPromise)
     modelPromise = (async () => {
@@ -75,18 +94,15 @@ async function loadModel() {
       if (process.env.NODE_ENV === "production") tf.enableProdMode();
       // SIMD inference avoids the slow JavaScript CPU backend and native addons.
       const wasm = await import("@tensorflow/tfjs-backend-wasm");
-      wasm.setWasmPaths(
-        join(
-          process.cwd(),
-          "node_modules",
-          "@tensorflow",
-          "tfjs-backend-wasm",
-          "dist",
-        ) + sep,
-      );
+      wasm.setWasmPaths(wasmBackendDirectory());
       wasm.setThreadsCount(2);
-      if (!(await tf.setBackend("wasm")))
-        throw new Error("image screening backend unavailable");
+      // Without the wasm binaries the JavaScript CPU backend still screens,
+      // seconds slower per image, rather than refusing every upload.
+      if (!(await tf.setBackend("wasm").catch(() => false))) {
+        console.error("media.screening.backend", { fallback: "cpu" });
+        if (!(await tf.setBackend("cpu")))
+          throw new Error("image screening backend unavailable");
+      }
       await tf.ready();
       const nsfw = await import("nsfwjs");
       return nsfw.load("MobileNetV2");
