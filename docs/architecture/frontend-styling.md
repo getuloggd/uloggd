@@ -1034,7 +1034,9 @@ of them instead of drawing a sixth look.
   drawn uncovered. Code spans are read as Markdown reads them, across a line
   break but not a blank line, so a span that opens before a `||` and closes
   after it makes those pipes code, in the editor and on the page alike.
-  Comments are plain text: their `||` marks hold words only. The editor
+  Comments are the compact Markdown of `RichText` (bold, italic, code,
+  lists, mentions): a spoiler there covers them the same way, line by line
+  in one group, and HTML the author types is always text. The editor
   highlights exactly what the renderer covers (`shared/text/markdown/spoiler-syntax.ts`).
 - **The veil** is black and white over artwork (a scrim and a pill), never the
   theme's tokens, whose "white" is near-black in light. On a shot's own
