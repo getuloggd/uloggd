@@ -184,6 +184,9 @@ export function useMarkdownEditor({
     const form = hiddenInput.current?.form;
     if (!form) return;
     const flush = (event: SubmitEvent) => {
+      // A form drawn inside the editor ("Editar código") submits through
+      // this one in the capture phase; only this form's own submit saves.
+      if (event.target !== form) return;
       // Only a checked text goes out: a throw stops the submit too.
       let result: SaveResult;
       try {

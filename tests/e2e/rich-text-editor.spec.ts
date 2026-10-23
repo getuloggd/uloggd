@@ -47,20 +47,47 @@ async function compactEditor(section: Locator) {
 }
 
 /**
- * Presses a key that moves the caret natively (End, Shift+Home, Ctrl+End)
- * until the editor holds the caret it should: its end, the end of its line,
- * or the words given selected. ProseMirror reads such a move from
- * `selectionchange`, and at a test's typing speed on a loaded machine the
- * next key can come first, or a redraw can put the editor's older caret
- * back; a person is never that fast. The keys are idempotent, so pressing
- * again is safe. TipTap leaves its editor on the editable
- * (`element.editor`).
+ * Presses `keys` with the page's `selectionchange` held back: a key that
+ * moves the caret natively (End, Shift+Home, Ctrl+End), then the key that
+ * acts on that caret. It is the moment a busy phone or a quick hand meets,
+ * where the next key comes before the browser reports the move, made
+ * certain: the editor knows the caret only by reading the page's selection
+ * on keydown (`SelectionOnKeydown`). Without that read, Enter after Ctrl+A
+ * then End replaced the whole text, and Ctrl+K after Shift+Home linked
+ * nothing.
+ */
+async function pressBeforeSelectionChange(page: Page, ...keys: string[]) {
+  type Held = { heldSelectionChange?: (event: Event) => void };
+  await page.evaluate(() => {
+    const hold = (event: Event) => event.stopImmediatePropagation();
+    (window as Held).heldSelectionChange = hold;
+    window.addEventListener("selectionchange", hold, true);
+  });
+  try {
+    for (const key of keys) await page.keyboard.press(key);
+  } finally {
+    await page.evaluate(() => {
+      const hold = (window as Held).heldSelectionChange;
+      if (hold) window.removeEventListener("selectionchange", hold, true);
+    });
+  }
+}
+
+/**
+ * Presses a key that moves the caret natively (End, Ctrl+End) until the
+ * editor holds the caret it should: the end of its line or of the text.
+ * Only right after the text takes focus: ProseMirror checks the page's
+ * caret against its own 20 ms later and puts its own back if they differ,
+ * and TipTap's focus command focuses again a frame later, so a key pressed
+ * in that moment can be undone; a person is never that fast. The keys are
+ * idempotent, so pressing again is safe. TipTap leaves its editor on the
+ * editable (`element.editor`).
  */
 async function moveCaret(
   page: Page,
   text: Locator,
   key: string,
-  want: "line end" | "text end" | { selected: string },
+  want: "line end" | "text end",
 ) {
   await expect(async () => {
     await page.keyboard.press(key);
@@ -84,8 +111,6 @@ async function moveCaret(
       const { state } = (element as HTMLElement & { editor: { state: State } })
         .editor;
       const { selection, doc } = state;
-      if (typeof want === "object")
-        return doc.textBetween(selection.from, selection.to) === want.selected;
       const lineEnd =
         selection.empty &&
         selection.$head.parentOffset === selection.$head.parent.content.size;
@@ -229,8 +254,8 @@ test("the shortcuts format the review and its form sends the stored Markdown", a
   await expect(text.locator("strong")).toHaveText("negrito");
   await expect(bold).toHaveAttribute("aria-pressed", "true");
 
-  await moveCaret(page, text, "End", "line end");
-  await page.keyboard.press("Enter");
+  await pressBeforeSelectionChange(page, "End", "Enter");
+  await expect(text.locator("strong")).toHaveText("negrito");
   await page.keyboard.press("ControlOrMeta+b");
   await expect(bold).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("ControlOrMeta+i");
@@ -248,8 +273,7 @@ test("the shortcuts format the review and its form sends the stored Markdown", a
 
   // Ctrl+K asks for the address of the words selected.
   await page.keyboard.type("site");
-  await moveCaret(page, text, "Shift+Home", { selected: "site" });
-  await page.keyboard.press("ControlOrMeta+k");
+  await pressBeforeSelectionChange(page, "Shift+Home", "ControlOrMeta+k");
   const linkForm = page.getByRole("dialog", { name: "Link (Ctrl+K)" });
   await expect(linkForm).toBeVisible();
   await linkForm.getByLabel("Endereço do link").fill("example.com");
@@ -405,8 +429,7 @@ test("a paste reads Markdown text through the codec and HTML through the schema"
 
   // A web page's HTML: its formatting stays, what the review has no place
   // for goes, and a picture over plain http is dropped.
-  await moveCaret(page, text, "ControlOrMeta+End", "text end");
-  await page.keyboard.press("Enter");
+  await pressBeforeSelectionChange(page, "ControlOrMeta+End", "Enter");
   await page.keyboard.press("Enter");
   await paste(text, {
     "text/html":

@@ -39,6 +39,7 @@ import {
 import { extensionsFor } from "./extensions-for";
 import { RichPaste } from "./extensions/rich-paste";
 import { RichShortcuts } from "./extensions/rich-shortcuts";
+import { SelectionOnKeydown } from "./extensions/selection-on-keydown";
 import { TopLevelSources } from "./extensions/top-level-sources";
 import { TwemojiDecorations } from "./extensions/twemoji-decorations";
 import { FullEditorToolbar } from "./full-editor-toolbar";
@@ -161,6 +162,7 @@ export function FullEditor({
     }),
     RichPaste.configure({ dialect }),
     TopLevelSources,
+    SelectionOnKeydown,
     RichShortcuts.configure({ onLink: () => linkRequest.get()?.() }),
   ]);
 

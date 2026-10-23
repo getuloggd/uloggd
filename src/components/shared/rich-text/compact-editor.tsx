@@ -4,7 +4,7 @@ import type { AnyExtension, Node } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { Tiptap } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
-import type { UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { DIALECTS, type DialectName } from "@/shared/text/markdown/dialects";
 import { selectionForOffset } from "./caret";
 import { compactEditableClass } from "./editor-classes";
@@ -13,6 +13,7 @@ import { createHolder } from "./holder";
 import { extensionsFor } from "./extensions-for";
 import { CompactKeymap } from "./extensions/compact-keymap";
 import { RichPaste } from "./extensions/rich-paste";
+import { SelectionOnKeydown } from "./extensions/selection-on-keydown";
 import { TopLevelSources } from "./extensions/top-level-sources";
 import { TwemojiDecorations } from "./extensions/twemoji-decorations";
 import {
@@ -45,8 +46,8 @@ export type CompactEditorProps = {
   maxLength: number | null;
   lang: UiLang;
   placeholder?: string;
-  /** The id of the label that names the text. */
-  labelledBy: string;
+  /** The id of the label that names the text ("Texto" without one). */
+  labelledBy?: string;
   describedBy?: string;
   invalid?: boolean;
   disabled?: boolean;
@@ -117,6 +118,7 @@ export function CompactEditor({
     }),
     RichPaste.configure({ dialect }),
     TopLevelSources,
+    SelectionOnKeydown,
     CompactKeymap.configure({
       policy: DIALECTS[dialect].enter,
       suggesting: () => mentions.store.getSnapshot().open,
@@ -138,7 +140,9 @@ export function CompactEditor({
       class: compactEditableClass,
       role: "textbox",
       "aria-multiline": String(DIALECTS[dialect].multiline),
-      "aria-labelledby": labelledBy,
+      ...(labelledBy
+        ? { "aria-labelledby": labelledBy }
+        : { "aria-label": tri(lang, "Texto", "Text", "Texto") }),
       ...(describedBy ? { "aria-describedby": describedBy } : {}),
       ...(invalid ? { "aria-invalid": "true" } : {}),
       ...(disabled ? { "aria-disabled": "true" } : {}),

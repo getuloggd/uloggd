@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import type { UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import {
   DIALECTS,
   dialectLimit,
@@ -22,6 +22,7 @@ import type { CompactEditorApi } from "./compact-editor";
 import { compactFrameClass } from "./editor-classes";
 import { EmojiButton } from "./emoji-button";
 import { enterAction, isComposingKey } from "./enter-policy";
+import { keepsShell, type ShellFocus } from "./handover";
 import { fitText } from "./length";
 import { insertAtCaret } from "./insert-at-caret";
 import { noticeText, type RichNotice, type SaveRef } from "./notices";
@@ -57,6 +58,9 @@ function onLoaded(listener: () => void) {
 }
 
 const noop = () => () => {};
+
+/** Whether a finger can be a pointer here, so a soft keyboard may be open. */
+const coarsePointer = () => window.matchMedia("(any-pointer: coarse)").matches;
 
 export type CompactFieldProps = {
   /** The field's id; its label and messages are named from it. */
@@ -100,8 +104,9 @@ export type CompactFieldProps = {
  * chunk loads when the field comes into view or the page is idle (or the
  * pointer or focus reaches it), and then takes the textarea's place with
  * its text and caret. Someone typing in the textarea keeps it until they
- * leave it: the editor never takes over in the middle of a word or an IME
- * composition. The emoji button sits in the frame, beside the text.
+ * leave it, and so does a finger that only tapped it, whose soft keyboard
+ * would close (`keepsShell`). The emoji button sits in the frame, beside
+ * the text.
  */
 export function CompactField({
   id,
@@ -138,6 +143,11 @@ export function CompactField({
   );
   // Typing in the focused textarea: the editor waits for it to be left.
   const [typing, setTyping] = useState(false);
+  // How the textarea has focus, if it has: under a finger, a person's
+  // focus makes the editor wait too.
+  const [focus, setFocus] = useState<ShellFocus | null>(null);
+  // The focus `autoFocus` gives is nobody's until the field is touched.
+  const autoFocused = useRef(Boolean(autoFocus));
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState<RichNotice | null>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -145,10 +155,14 @@ export function CompactField({
   const editor = useRef<CompactEditorApi | null>(null);
   const handover = useRef<{ offset: number; focus: boolean } | null>(null);
 
-  const labelId = labelledBy ?? `${id}-label`;
+  // Named by its label; without one, as the full editor is.
+  const labelId = labelledBy ?? (label ? `${id}-label` : undefined);
+  const fallbackName = labelId
+    ? undefined
+    : tri(lang, "Texto", "Text", "Texto");
   const errorId = `${id}-error`;
   const minHeight = `calc(${rows} * 1.55em + 22px)`;
-  const mountEditor = editorLoaded && (ready || !typing);
+  const mountEditor = editorLoaded && (ready || !keepsShell({ typing, focus }));
   const length = measureText(dialect, value);
 
   // The chunk loads when the field is in view or the page is idle.
@@ -178,13 +192,24 @@ export function CompactField({
   // The caret is read off the textarea before it goes, and put in the
   // editor once the editor is on screen (a hidden one cannot take focus).
   function handOver(api: CompactEditorApi) {
-    editor.current = api;
     const field = shell.current;
+    const focused = field !== null && document.activeElement === field;
+    // A focus from before the page's script ran (a tap while it loaded)
+    // never reached `onFocus`: a person's, unless `autoFocus` gave it.
+    if (focused && !focus) {
+      const seen = {
+        touched: !autoFocused.current,
+        coarsePointer: coarsePointer(),
+      };
+      autoFocused.current = false;
+      if (keepsShell({ typing, focus: seen })) {
+        setFocus(seen);
+        return;
+      }
+    }
+    editor.current = api;
     handover.current = field
-      ? {
-          offset: field.selectionStart ?? field.value.length,
-          focus: document.activeElement === field,
-        }
+      ? { offset: field.selectionStart ?? field.value.length, focus: focused }
       : null;
     setReady(true);
   }
@@ -233,15 +258,33 @@ export function CompactField({
     disabled,
     autoFocus,
     "aria-labelledby": labelId,
+    "aria-label": fallbackName,
     "aria-invalid": error ? true : undefined,
     "aria-describedby": error ? errorId : undefined,
     onPointerEnter: preloadEditor,
-    onFocus: preloadEditor,
+    onPointerDown: () => {
+      // A tap on the field `autoFocus` focused makes it the person's.
+      autoFocused.current = false;
+      setFocus((now) =>
+        now && !now.touched ? { ...now, touched: true } : now,
+      );
+    },
+    onFocus: () => {
+      preloadEditor();
+      setFocus({
+        touched: !autoFocused.current,
+        coarsePointer: coarsePointer(),
+      });
+      autoFocused.current = false;
+    },
     onChange: (event: { target: { value: string } }) => {
       setTyping(true);
       change(event.target.value);
     },
-    onBlur: () => setTyping(false),
+    onBlur: () => {
+      setTyping(false);
+      setFocus(null);
+    },
     onKeyDown: keyDown,
     style: { minHeight: multiline ? minHeight : undefined },
     className:
