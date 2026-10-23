@@ -44,10 +44,12 @@ const lists = cn(
   "[&_ul]:grid [&_ul]:gap-1 [&_ul]:pl-5 [&_ul]:list-disc [&_ul_ul]:list-[circle] [&_ul_ul_ul]:list-[square]",
   "[&_ol]:grid [&_ol]:gap-1 [&_ol]:pl-5 [&_ol]:list-decimal [&_ol_ol]:list-[lower-alpha] [&_ol_ol_ol]:list-[lower-roman]",
   "[&_li]:marker:text-dim",
-  // A checklist's box is its marker, and a ticked item reads done.
+  // A checklist's box is its marker, and a ticked item reads done. An item
+  // is found by `data-checked`: TipTap's own view of a task item draws no
+  // `data-type`, so the box sat on a line of its own above the words.
   "[&_ul[data-type=taskList]]:list-none [&_ul[data-type=taskList]]:pl-0",
-  "[&_li[data-type=taskItem]]:flex [&_li[data-type=taskItem]]:items-start [&_li[data-type=taskItem]]:gap-2",
-  "[&_li[data-type=taskItem]>label]:mt-0.75 [&_li[data-type=taskItem]>label]:flex-none [&_li[data-type=taskItem]>div]:min-w-0 [&_li[data-type=taskItem]>div]:flex-1",
+  "[&_li[data-checked]]:flex [&_li[data-checked]]:items-start [&_li[data-checked]]:gap-2",
+  "[&_li[data-checked]>label]:mt-0.75 [&_li[data-checked]>label]:flex-none [&_li[data-checked]>div]:min-w-0 [&_li[data-checked]>div]:flex-1",
   "[&_li[data-checked=true]>div]:text-muted [&_li[data-checked=true]>div]:line-through",
 );
 

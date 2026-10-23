@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getSchema } from "@tiptap/core";
+import { EditorState } from "@tiptap/pm/state";
+import { extensionsFor } from "@/components/shared/rich-text/extensions-for";
+import { compactKeymapPlugin } from "@/components/shared/rich-text/extensions/compact-keymap";
 import {
   enterAction,
   isComposingKey,
@@ -103,4 +107,75 @@ test("a key an IME took is a composing key", () => {
   assert.equal(isComposingKey({ isComposing: false, keyCode: 229 }), true);
   assert.equal(isComposingKey({ isComposing: false, keyCode: 13 }), false);
   assert.equal(isComposingKey({}), false);
+});
+
+test("Mod+Enter is taken from the DOM's keydown, which Chrome for Android still delivers", () => {
+  // ProseMirror drops every Enter keydown on Chrome for Android and reads a
+  // plain Enter back from the page, so Mod+Enter has to be answered before
+  // its handler runs, from the keydown itself.
+  const schema = getSchema(extensionsFor("comment"));
+  const state = EditorState.create({
+    schema,
+    doc: schema.nodeFromJSON({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "oi" }] }],
+    }),
+  });
+  let sent = 0;
+  let suggesting = false;
+  const plugin = compactKeymapPlugin(
+    {
+      policy: "send",
+      suggesting: () => suggesting,
+      canSend: () => true,
+      send: () => {
+        sent += 1;
+      },
+      finePointer: () => false,
+    },
+    () => true,
+  );
+  const view = { state, composing: false, dispatch() {} } as never;
+  const keydown = plugin.props.handleDOMEvents?.keydown;
+  assert.ok(keydown, "the keymap reads the DOM's keydown");
+  const press = (init: Record<string, unknown>) => {
+    let prevented = false;
+    const event = {
+      key: "Enter",
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      altKey: false,
+      isComposing: false,
+      keyCode: 13,
+      preventDefault: () => {
+        prevented = true;
+      },
+      ...init,
+    } as unknown as KeyboardEvent;
+    return { taken: Boolean(keydown.call(plugin, view, event)), prevented };
+  };
+
+  assert.deepEqual(press({ ctrlKey: true }), { taken: true, prevented: true });
+  assert.deepEqual(press({ metaKey: true }), { taken: true, prevented: true });
+  assert.equal(sent, 2);
+  // Everything else is left to `handleKeyDown` and ProseMirror.
+  assert.deepEqual(press({}), { taken: false, prevented: false });
+  assert.deepEqual(press({ shiftKey: true }), {
+    taken: false,
+    prevented: false,
+  });
+  assert.deepEqual(press({ ctrlKey: true, keyCode: 229 }), {
+    taken: false,
+    prevented: false,
+  });
+  assert.deepEqual(press({ ctrlKey: true, key: "b" }), {
+    taken: false,
+    prevented: false,
+  });
+  assert.equal(sent, 2);
+  // With the people list open it sends nothing, and nothing else has it.
+  suggesting = true;
+  assert.deepEqual(press({ ctrlKey: true }), { taken: true, prevented: true });
+  assert.equal(sent, 2);
 });

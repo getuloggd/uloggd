@@ -22,6 +22,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
+import { rootVeilClass } from "@/components/ui/dialog-skin";
 import { tabBarClass, tabClass } from "@/components/ui/tabs";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import {
@@ -466,7 +467,15 @@ export function FullEditor({
               toggled.current = true;
               setFullscreen(false);
             }}
-            className="absolute inset-0 z-0 size-full border-0 bg-(--overlay-scrim) backdrop-blur-[7px]"
+            // The scrim reaches the strip the root keeps for a classic
+            // scrollbar, which no fixed layer covers (`rootVeilClass`).
+            // Below 621px the frame fills the window to that strip, which
+            // takes the frame's surface instead.
+            className={cn(
+              "absolute inset-0 z-0 size-full border-0 bg-(--overlay-scrim) backdrop-blur-[7px]",
+              rootVeilClass("scrim"),
+              "max-sm:[html:has(&:not([data-ending-style]))]:bg-overlay",
+            )}
           />
           {content}
         </div>,

@@ -148,7 +148,9 @@ export function MentionSuggestions({
                 "Personas para mencionar",
               )}
               aria-busy={loading || undefined}
-              className="grid"
+              // One column the list's width: an `auto` column grew to the
+              // longest name, which then ran past the list uncut.
+              className="grid grid-cols-1"
             >
               {items.map((person, index) => (
                 <div
@@ -158,7 +160,7 @@ export function MentionSuggestions({
                   aria-selected={index === active}
                   data-highlighted={index === active || undefined}
                   className={menuItemClass({
-                    className: "min-h-11 gap-2.5 py-1.5",
+                    className: "min-h-11 min-w-0 gap-2.5 py-1.5",
                   })}
                   // The text keeps focus and its caret.
                   onMouseDown={(event) => event.preventDefault()}
