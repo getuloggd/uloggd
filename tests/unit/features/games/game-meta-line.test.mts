@@ -9,6 +9,9 @@ import {
 } from "@/features/catalog/catalog-policy";
 import {
   GameMetaLine,
+  PlatformFact,
+  ReleaseDate,
+  platformSearchPath,
   yearSearchPath,
 } from "@/features/games/components/game-meta-line";
 import type { UiLang } from "@/shared/i18n/ui-text";
@@ -220,5 +223,101 @@ test("held to one line, the year stays whole and the company gives way", () => {
   assert.doesNotMatch(
     line({ releaseYear: 2023, developers: ["Atlus"] }),
     /data-meta-line|truncate/,
+  );
+});
+
+/**
+ * The other facts a card prints, linked the same way (2026-10-23): a release
+ * date's year, and a platform. The owner, after the catalogue's results:
+ * every word of a card leads somewhere, the year included, on every card.
+ */
+
+const date = (
+  seconds: number,
+  lang: UiLang = "pt-BR",
+  style?: "short" | "shortPadded",
+) => renderToStaticMarkup(createElement(ReleaseDate, { seconds, lang, style }));
+
+const MARCH_12_2027 = Date.UTC(2027, 2, 12) / 1000;
+
+test("a release date's year leads to that year's games, its day and month words", () => {
+  for (const [lang, written, label] of [
+    ["pt-BR", "12 de mar. de 2027", "Jogos lançados em 2027"],
+    ["en", "Mar 12, 2027", "Games released in 2027"],
+    ["es", "12 mar 2027", "Juegos lanzados en 2027"],
+  ] as const) {
+    const html = date(MARCH_12_2027, lang);
+    assert.equal(words(html), written, lang);
+    // One link, the year's, as the year alone is linked on every card.
+    assert.deepEqual(links(html), [
+      {
+        className: "game-meta-link",
+        href: `/${lang}/search?yearFrom=2027&yearTo=2027`,
+        label,
+        text: "2027",
+      },
+    ]);
+    assert.ok(html.endsWith("2027</a>"), html);
+  }
+  // A calendar day: the same day west of Greenwich.
+  assert.equal(
+    words(date(Date.UTC(2026, 1, 5) / 1000, "pt-BR", "shortPadded")),
+    "05 de fev. de 2026",
+  );
+  // A year the filter does not take is only words.
+  const old = date(Date.UTC(1940, 1, 5) / 1000);
+  assert.equal(words(old), "5 de fev. de 1940");
+  assert.deepEqual(links(old), []);
+});
+
+test("a platform is named the short way and leads to the search for its games", () => {
+  assert.equal(platformSearchPath("pt-BR", 167), "/pt-BR/search?platforms=167");
+  for (const id of [null, undefined, 0, -3, 1.5])
+    assert.equal(platformSearchPath("pt-BR", id), null, `${id}`);
+  for (const [lang, label] of [
+    ["pt-BR", "Jogos para PC"],
+    ["en", "Games on PC"],
+    ["es", "Juegos para PC"],
+  ] as const)
+    assert.deepEqual(
+      links(
+        renderToStaticMarkup(
+          createElement(PlatformFact, {
+            name: "PC (Microsoft Windows)",
+            id: 6,
+            lang,
+          }),
+        ),
+      ),
+      [
+        {
+          className: "game-meta-link",
+          href: `/${lang}/search?platforms=6`,
+          label,
+          text: "PC",
+        },
+      ],
+    );
+  // Without the catalogue's id, a word; in a cut line, a cut word.
+  assert.equal(
+    renderToStaticMarkup(
+      createElement(PlatformFact, {
+        name: "Sega Saturn",
+        id: null,
+        lang: "en",
+      }),
+    ),
+    "Sega Saturn",
+  );
+  assert.equal(
+    renderToStaticMarkup(
+      createElement(PlatformFact, {
+        name: "Sega Saturn",
+        id: undefined,
+        lang: "en",
+        className: "min-w-0 truncate",
+      }),
+    ),
+    '<span class="min-w-0 truncate">Sega Saturn</span>',
   );
 });

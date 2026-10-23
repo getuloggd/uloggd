@@ -974,11 +974,10 @@ a.year-genre-name:focus-visible {
   max-height: 2.2em;
 }
 /* The catalogue's results say more (the year and the studio, then the
-   community's score and the platform), and wrapped as one sentence the
-   clamp cut the score off mid-line whenever the studio or the platform ran
-   long. They print two lines of their own instead (`data-meta-line`,
-   `CatalogResultMeta`), each held to one line and cut inside its own
-   words, at the same two lines of 1.1. With nothing left for the clamp to
+   platform), and wrapped as one sentence the clamp cut them off mid-line
+   whenever the studio or the platform ran long. They print two lines of
+   their own instead (`data-meta-line`, `CatalogResultMeta`), each held to
+   one line and cut inside its own words, at the same two lines of 1.1. With nothing left for the clamp to
    cut there, the card and the line no longer clip: clipping, they cut the
    focus ring of every link on the line at its edges. */
 .quick-card-meta:has(> span > [data-meta-line]),

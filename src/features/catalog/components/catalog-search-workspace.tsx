@@ -34,6 +34,7 @@ import {
   CATALOG_SORT_LABELS,
   activeFilterCount,
   filterCompanionMissing,
+  filterNumberText,
   isDefaultFilterValue,
   usesViewerFilters,
   type CatalogFilterKey,
@@ -275,7 +276,7 @@ function filterChips(
         ];
       }
       case "number": {
-        const number = (value as number).toLocaleString(lang);
+        const number = filterNumberText(definition.key, value as number, lang);
         switch (definition.key) {
           case "yearFrom":
           case "yearTo":
@@ -438,26 +439,11 @@ export function CatalogSearchWorkspace({
       : null
     : (demoAnswer.payload?.page.total_items ?? null);
 
-  // The community's scores and the viewer's own state for the games on show.
-  // Both depend on which games those are, so they follow the results rather
-  // than racing them; the cards take the viewer's state when it lands.
+  // The viewer's own state for the games on show. It depends on which games
+  // those are, so it follows the results rather than racing them; the cards
+  // take it when it lands. The community's scores were read here too, for
+  // the score the cards no longer print (2026-10-23).
   const shownIds = games.map((game) => game.id).join(",");
-  const ratings = useApi<{
-    data: { igdb_id: number; rating: number; rating_count: number }[];
-  }>(shownIds ? `/games/ratings?ids=${shownIds}` : null, {
-    keepPrevious: true,
-    remember: 60_000,
-  });
-  const communityRatings = useMemo(
-    () =>
-      Object.fromEntries(
-        (ratings.payload?.data ?? []).map((row) => [
-          row.igdb_id,
-          { rating: row.rating, count: row.rating_count },
-        ]),
-      ) as Record<number, { rating: number; count: number }>,
-    [ratings.payload],
-  );
   const cards = useApi<LibrarySnapshot>(
     enabled && shownIds ? `/library/cards?ids=${shownIds}` : null,
     { keepPrevious: true },
@@ -912,18 +898,6 @@ export function CatalogSearchWorkspace({
                 )}
               />
             )}
-            {ratings.error != null && (
-              <LoadError
-                lang={lang}
-                onRetry={ratings.reload}
-                what={tri(
-                  lang,
-                  "as notas da comunidade",
-                  "the community ratings",
-                  "las notas de la comunidad",
-                )}
-              />
-            )}
             {firstLoad ? (
               <CatalogResultsGridSkeleton />
             ) : (results.error || results.loading) &&
@@ -954,7 +928,6 @@ export function CatalogSearchWorkspace({
                         <CatalogResultMeta
                           game={game}
                           platformId={platformIds.get(game.platforms[0] ?? "")}
-                          rating={communityRatings[game.id]?.rating ?? null}
                           lang={lang}
                         />
                       }

@@ -366,6 +366,37 @@ test("an announced game alone keeps a card's width on a wide screen", async ({
   expect(box!.width).toBeLessThanOrEqual(337);
 });
 
+test("an announced game's year opens its year, the rest of the card the game", async ({
+  page,
+}) => {
+  // The card's name link is stretched over the whole card (an `after:` box,
+  // inset 0); the date's year is a link of its own lying above it, raised by
+  // `.game-meta-link` (2026-10-23). Should that stop holding, the overlay
+  // takes the year's click and Playwright reports it intercepted.
+  await page.goto("/pt-BR/company/uloggd-e2e");
+  // The cookie banner, once hydrated, covers the foot of a phone's screen.
+  await page
+    .getByRole("button", { name: "Continuar com necessários" })
+    .click({ timeout: 5_000 })
+    .catch(() => {});
+  const card = page.locator("[data-company-upcoming] li");
+  await expect(card).toHaveCount(1);
+  const year = card.getByRole("link", { name: /^Jogos lançados em \d{4}$/ });
+  await expect(year).toHaveCount(1);
+  await year.click();
+  await expect(page).toHaveURL(/\/pt-BR\/search\?yearFrom=\d{4}&yearTo=\d{4}$/);
+
+  // Anywhere else, the cover included, the card opens the game.
+  await page.goto("/pt-BR/company/uloggd-e2e");
+  const cover = card.locator("img");
+  await cover.scrollIntoViewIfNeeded();
+  await expect(cover).toBeVisible();
+  const box = await cover.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page).toHaveURL(/\/pt-BR\/game\/e2e-game-60(?:[?#]|$)/);
+});
+
 test("a company with nothing to shelve leads to its games in the search", async ({
   page,
 }) => {

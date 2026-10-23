@@ -408,7 +408,9 @@
   padding: 0;
   list-style: none;
 }
-.series-progress-list a {
+/* The game's own link, its cover and its name; the year under it is a link
+   of its own and stays a word in the line. */
+.series-progress-list li > a {
   display: grid;
   gap: 5px;
 }

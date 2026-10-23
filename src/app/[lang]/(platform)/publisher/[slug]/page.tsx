@@ -19,6 +19,7 @@ import {
   Star,
 } from "lucide-react";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
+import { ReleaseDate } from "@/features/games/components/game-meta-line";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { countryFromIgdb, flagEmoji } from "@/shared/constants/countries";
 import { withEmoji } from "@/shared/text/emoji";
@@ -463,13 +464,16 @@ async function UpcomingGames({
       <ol className={companyUpcomingClass}>
         {games.map((game) => (
           <li key={game.id} className="min-w-0">
-            <Link
-              href={`/${lang}/game/${game.slug}`}
+            {/* The whole card opens the game, through its name's link
+                stretched across it; the date's year lies over that, a link
+                to the year's games as on every other card (2026-10-23). It
+                was one link from edge to edge, which left the year a word:
+                a link within a link is neither. */}
+            <div
               className={cn(
                 companyUpcomingCardClass,
-                "no-underline transition-colors duration-(--motion-quick) hover:bg-raised focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
+                "relative transition-colors duration-(--motion-quick) hover:bg-raised",
               )}
-              data-ui
             >
               <Image
                 src={game.coverUrl}
@@ -481,10 +485,22 @@ async function UpcomingGames({
               />
               <span className="grid min-w-0 gap-0.5">
                 <strong className="line-clamp-2 text-13 leading-tight font-semibold wrap-break-word text-fg">
-                  {game.name}
+                  <Link
+                    href={`/${lang}/game/${game.slug}`}
+                    className="text-fg no-underline after:absolute after:inset-0 after:rounded-12 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-bright focus-visible:after:outline-solid"
+                    data-ui
+                  >
+                    {game.name}
+                  </Link>
                 </strong>
                 <span className="text-11 text-muted">
-                  {dateLabel(game.releaseTimestamp, lang)}
+                  {game.releaseTimestamp ? (
+                    <ReleaseDate
+                      seconds={game.releaseTimestamp}
+                      lang={lang}
+                      style="shortPadded"
+                    />
+                  ) : null}
                 </span>
                 {/* The wait is the point of this card, so it gets the
                     accent, not the date. */}
@@ -496,7 +512,7 @@ async function UpcomingGames({
                   />
                 )}
               </span>
-            </Link>
+            </div>
           </li>
         ))}
       </ol>
@@ -543,7 +559,13 @@ async function RecentTrailers({
               </Link>
             </h3>
             <p className="m-0 mt-0.5 text-11 text-muted">
-              {dateLabel(trailer.releaseTimestamp, lang)}
+              {trailer.releaseTimestamp ? (
+                <ReleaseDate
+                  seconds={trailer.releaseTimestamp}
+                  lang={lang}
+                  style="shortPadded"
+                />
+              ) : null}
             </p>
           </article>
         ))}

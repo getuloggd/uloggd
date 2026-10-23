@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { GameMetaLine } from "@/features/games/components/game-meta-line";
+import {
+  GameMetaLine,
+  PlatformFact,
+} from "@/features/games/components/game-meta-line";
 import {
   AlertTriangle,
   Bug,
@@ -17,6 +20,7 @@ import {
   Crown,
 } from "lucide-react";
 import {
+  Fragment,
   createContext,
   useContext,
   useEffect,
@@ -311,8 +315,10 @@ type MarkdownGame = {
   releaseYear: number | null;
   genres: string[];
   platforms: string[];
+  platformList?: { id: number; name: string }[];
   developers: string[];
   publishers: string[];
+  primaryCompany?: { name: string; slug: string } | null;
 };
 
 const EMPTY_GAMES: Map<string, MarkdownGame | null> = new Map();
@@ -375,6 +381,12 @@ function MdGameCard({ slug, lang }: { slug: string; lang: UiLang }) {
   if (!ready) return <GameCardSkeleton variant="card" />;
   if (!game) return <GameCardError slug={slug} />;
   const backdrop = cssUrl(game.heroUrl);
+  // The catalogue's ids beside the names, for the links; a game read from an
+  // older cache without them still names its platforms.
+  const platforms: { id: number | null; name: string }[] = game.platformList
+    ?.length
+    ? game.platformList
+    : game.platforms.map((name) => ({ id: null, name }));
   return (
     <span className="md-gc">
       {backdrop && (
@@ -401,9 +413,20 @@ function MdGameCard({ slug, lang }: { slug: string; lang: UiLang }) {
           <GameMetaLine game={game} lang={lang} />
         </small>
         {game.summary && <span className="md-gc-summary">{game.summary}</span>}
-        {game.platforms.length > 0 && (
+        {/* Each platform a link to the search for its games, as the
+            catalogue's results print theirs (2026-10-23). */}
+        {platforms.length > 0 && (
           <small className="md-gc-platforms">
-            {game.platforms.slice(0, 4).join(" · ")}
+            {platforms.slice(0, 4).map((platform, index) => (
+              <Fragment key={`${platform.name}-${index}`}>
+                {index > 0 && " · "}
+                <PlatformFact
+                  name={platform.name}
+                  id={platform.id}
+                  lang={lang}
+                />
+              </Fragment>
+            ))}
           </small>
         )}
       </span>
