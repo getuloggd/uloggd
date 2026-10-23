@@ -132,6 +132,7 @@ export function ListsBlock({
             list={{
               id: list.id,
               ownerId: bundle.profile.id,
+              ownerUsername: bundle.profile.username,
               publicId: list.publicId,
               name: list.name,
               description: list.description,

@@ -151,6 +151,7 @@ export async function ListsByUsername({
           <ListsCollection
             lang={lang}
             ownerId={profile.id}
+            ownerUsername={profile.username}
             owner={false}
             ownLabel={tri(
               lang,

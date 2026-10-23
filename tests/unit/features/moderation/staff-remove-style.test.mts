@@ -4,13 +4,17 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { staffRemoveClass } from "@/features/moderation/components/staff-remove.tsx";
+import {
+  reactionClass,
+  reactionsClass,
+} from "@/components/shared/reaction-classes";
 
 /**
  * The staff removal, drawn by utilities wherever it appears: under a post,
- * beside a comment's actions, over a picture in the gallery and over a card
- * that is one big link. Its look used to live in reviews/detail.css, and the
- * comment footer and the gallery each had an unlayered rule aimed at it; any
- * of those left behind would now beat the utilities.
+ * beside a comment's actions, and in a card's row of buttons. Its look used
+ * to live in reviews/detail.css, and the comment footer and the gallery each
+ * had an unlayered rule aimed at it; any of those left behind would now beat
+ * the utilities.
  */
 
 const ROOT = process.cwd();
@@ -37,24 +41,41 @@ test("the staff removal is red from the start, and 40px on a touch screen", () =
   assert.ok(compact.includes("pointer-coarse:min-h-10"));
 });
 
-test("over a picture it sits in the corner, and over a card it waits for the pointer", () => {
-  const gallery = classes(
-    staffRemoveClass({ compact: true, overlay: "always" }),
-  );
-  for (const utility of ["absolute", "top-2", "right-2", "bg-black/65"])
-    assert.ok(gallery.includes(utility), `gallery has ${utility}`);
-  assert.ok(!gallery.includes("opacity-0"), "the gallery's is always shown");
-  assert.ok(!gallery.includes("text-danger"));
-  const card = classes(staffRemoveClass({ compact: true, overlay: "hover" }));
+test("on a card it is the shield alone, at the card buttons' size, still red", () => {
+  // Decided 2026-10-22: the pill over a card's picture moved into the card's
+  // row, after the like, the comment and the report flag.
+  const icon = classes(staffRemoveClass({ icon: true }));
+  const card = classes(reactionClass({ size: "card", kind: "comment" }));
+  for (const utility of ["h-6", "rounded-6", "relative", "z-2"])
+    assert.ok(card.includes(utility), `the card's buttons have ${utility}`);
   for (const utility of [
-    "opacity-0",
-    "group-hover/staff:opacity-100",
-    "focus-visible:opacity-100",
-    "data-armed:opacity-100",
-    // No hover to wait for on a touch screen.
-    "[@media(hover:none)]:opacity-100",
+    "size-6",
+    "rounded-6",
+    "relative",
+    "z-2",
+    "flex-none",
+    "px-0",
+    "text-danger",
+    "border-danger/35",
+    "data-armed:bg-danger/18",
+    "focus-visible:outline-2",
   ])
-    assert.ok(card.includes(utility), `card has ${utility}`);
+    assert.ok(icon.includes(utility), `icon has ${utility}`);
+  // One height on every pointer, as the like and the comment beside it.
+  for (const utility of [
+    "min-h-8",
+    "pointer-coarse:min-h-10",
+    "rounded-8",
+    "px-2.5",
+  ])
+    assert.ok(!icon.includes(utility), `icon drops ${utility}`);
+  // Nothing hangs over a picture any more, and nothing has its own scrim.
+  for (const options of [{}, { compact: true }, { icon: true }])
+    for (const name of classes(staffRemoveClass(options)))
+      assert.doesNotMatch(
+        name,
+        /^(?:absolute|top-|right-|opacity-0$|bg-black\/|text-\[#)/,
+      );
 });
 
 test("no stylesheet rule reaches the staff removal any more", async () => {
@@ -80,13 +101,45 @@ test("no stylesheet rule reaches the staff removal any more", async () => {
   assert.match(source, /"staff-remove-action",\s*staffRemoveClass\(/);
   assert.match(source, /data-armed=\{open \|\| undefined\}/);
   assert.match(source, /data-context-action="moderate"[\s\S]*?data-ui\s*>/);
-  assert.match(source, /className="group\/staff relative block min-w-0"/);
-  assert.match(source, /compact\s*overlay="hover"/);
-  const gallery = await read(
-    "src/features/screenshots/components/shots-gallery.tsx",
-  );
+  // Icon-only, it is named and hinted by the word the compact one shows.
+  assert.match(source, /aria-label=\{icon \? word : undefined\}/);
+  assert.match(source, /<Tooltip label=\{word\}>\{trigger\}<\/Tooltip>/);
+  // The overlay over a linked card is gone, with its wrapper.
+  assert.doesNotMatch(source, /function StaffOverlay|group\/staff|overlay=/);
+});
+
+test("the list, review and gallery cards keep it in their row, after the report", async () => {
+  for (const [file, kind] of [
+    ["src/features/lists/components/list-preview-card.tsx", "LIST"],
+    ["src/features/reviews/components/review-preview-card.tsx", "REVIEW"],
+    ["src/features/screenshots/components/shots-gallery.tsx", "SCREENSHOT"],
+  ] as const) {
+    const source = await read(file);
+    assert.doesNotMatch(source, /<StaffOverlay\b|\boverlay="/);
+    // The like and the comment, then the flag, then the shield, all at the
+    // card's size, in the row's `tools`.
+    assert.match(
+      source,
+      new RegExp(
+        `tools=\\{[\\s\\S]*?<ReportAction\\s+kind="${kind}"[\\s\\S]*?\\bcard\\s*\\/>[\\s\\S]*?<StaffRemove\\s+kind="${kind}"[\\s\\S]*?\\bicon\\s*\\/>`,
+      ),
+      file,
+    );
+  }
+  // The row draws the tools after the pair, in the pair's group and gap.
+  const caption = await read("src/components/shared/card-caption.tsx");
   assert.match(
-    gallery,
-    /<StaffRemove\s+kind="SCREENSHOT"[^/]*gallery\.reload\(\)\}\s+compact\s+overlay="always"\s*\/>/,
+    caption,
+    /<span className=\{reactionsClass\("card"\)\}>\s*\{reactions\}\s*\{tools\}\s*<\/span>/,
+  );
+  assert.ok(classes(reactionsClass("card")).includes("gap-1"));
+  // Four buttons and the facts' 10px overflowed the narrowest cards (143px
+  // gallery tiles at 320px): with the shield there, under 11rem, the facts
+  // step aside, gap and all (out of the flow, so the row's gap goes with
+  // them), still read by a screen reader. A row without tools is untouched.
+  assert.match(caption, /tools && "group\/facts @container\/facts"/);
+  assert.match(
+    caption,
+    /tools &&\s*"@max-\[11rem\]\/facts:group-has-\[\[data-context-action=moderate\]\]\/facts:sr-only"/,
   );
 });

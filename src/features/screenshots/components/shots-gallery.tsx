@@ -36,6 +36,7 @@ import { visibilityLabel } from "@/features/privacy/visibility";
 import { ShotsWorkspaceControls } from "./shots-workspace-controls";
 import { ClipDuration, clipDurationText } from "@/components/shared/clip-marks";
 import { ClipHoverPreview } from "./clip-preview";
+import { ReportAction } from "@/features/moderation/components/report-action";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ShotsBodySkeleton } from "@/components/shared/workspace-body-skeletons";
 import {
@@ -248,6 +249,7 @@ export function GalleryTile({
   name,
   lang,
   removal,
+  tools,
   like,
   comments,
   revealed,
@@ -260,8 +262,13 @@ export function GalleryTile({
   shot: ScreenshotPreview;
   name: string;
   lang: UiLang;
-  /** The owner's removal, or staff's, over the picture's corner. */
+  /** The owner's removal, over the picture's corner. */
   removal: ReactNode;
+  /**
+   * A visitor's report and the staff's removal, as icons after the like and
+   * the comment (`CardFacts`), in every card's order.
+   */
+  tools?: ReactNode;
   like: { like_count: number; liked_by_viewer: boolean } | undefined;
   comments: number;
   revealed: boolean;
@@ -434,7 +441,7 @@ export function GalleryTile({
       // marked like this; a sensitive item was offered in the clear.
       data-sensitive={shot.sensitive || undefined}
     >
-      {/* The removal control stays beside the picture. */}
+      {/* The owner's removal stays beside the picture. */}
       {removal}
       {frame}
       {gameLink}
@@ -460,6 +467,7 @@ export function GalleryTile({
             lang={lang}
           />
         }
+        tools={tools}
       >
         {/* Who it is shown to, first, as a list card says it: the answer
             carries it to the owner alone, so a visitor's tiles have none.
@@ -928,22 +936,37 @@ export function ShotsGallery({
               name={nameOf(shot)}
               lang={lang}
               removal={
-                isOwner ? (
+                isOwner && (
                   <DeleteShot
                     id={shot.id}
                     clip={isClip(shot)}
                     lang={lang}
                     onGone={() => gallery.reload()}
                   />
-                ) : (
-                  <StaffRemove
-                    kind="SCREENSHOT"
-                    id={shot.id}
-                    lang={lang}
-                    onRemoved={() => gallery.reload()}
-                    compact
-                    overlay="always"
-                  />
+                )
+              }
+              // Somebody else's gallery: the report and, for staff, the
+              // removal, in the tile's row as on every card. The removal
+              // was a pill over the picture's corner until 2026-10-22.
+              tools={
+                !isOwner && (
+                  <>
+                    <ReportAction
+                      kind="SCREENSHOT"
+                      id={shot.id}
+                      username={username}
+                      media={isClip(shot) ? "clip" : "shot"}
+                      lang={lang}
+                      card
+                    />
+                    <StaffRemove
+                      kind="SCREENSHOT"
+                      id={shot.id}
+                      lang={lang}
+                      onRemoved={() => gallery.reload()}
+                      icon
+                    />
+                  </>
                 )
               }
               like={likesById.get(shot.id)}

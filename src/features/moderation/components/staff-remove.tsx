@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import * as Popover from "@/components/ui/popover";
 import { menuPanelClass } from "@/components/ui/dropdown-menu";
+import { Tooltip } from "@/components/ui/tooltip";
 import { savedReasons } from "@/features/moderation/saved-reasons";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -36,16 +37,20 @@ export type StaffRemovableKind =
  * this one takes down something that is not yours, so it reads as the serious
  * thing it is before it is pressed rather than after.
  *
- * Compact beside a card's or a comment's own small actions. Over a picture
- * (the gallery's tiles) or over a card that is one big link
- * (`StaffOverlay`) it sits in the top corner on a dark scrim, in colours
- * that do not change with the theme because the picture under it does not;
- * over a card it waits for the pointer, the keyboard or an open question,
- * except on a touch screen, where there is no hover to wait for.
+ * Compact beside a post's or a comment's own small actions, with its word.
+ * On a card (`icon`) it is the shield alone, in the card's row of buttons
+ * after the like, the comment and the report flag, at their 24px and 6px
+ * corners (`reaction-classes.ts`, the card size), and over the card's link
+ * layer as they are (`relative z-2`). It used to be a dark pill over the
+ * card's picture, waiting for the pointer (decided 2026-10-22; the owner:
+ * "poderia seguir o mesmo padrão dos cards de review e o botão ficar ali em
+ * baixo junto de curtidas [...] só os icones"), as the feed's review card
+ * already kept it in its row.
  */
 const staffRemoveVariants = cva(
   [
     "inline-flex min-h-8 items-center gap-1.5 rounded-8 border px-2.5 text-11 font-[620] whitespace-nowrap",
+    "border-danger/35 bg-transparent text-danger hover:not-disabled:border-danger hover:not-disabled:bg-danger/12 data-armed:border-danger data-armed:bg-danger/18",
     "transition-[background-color,border-color,opacity] duration-(--motion-quick) ease-(--ease-out)",
     "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
     "disabled:cursor-progress disabled:opacity-60 pointer-coarse:min-h-10",
@@ -53,15 +58,12 @@ const staffRemoveVariants = cva(
   {
     variants: {
       compact: { true: "min-h-7 px-2 text-10", false: "" },
-      overlay: {
-        none: "border-danger/35 bg-transparent text-danger hover:not-disabled:border-danger hover:not-disabled:bg-danger/12 data-armed:border-danger data-armed:bg-danger/18",
-        always:
-          "absolute top-2 right-2 z-2 border-white/22 bg-black/65 text-[#ffd9d9] backdrop-blur-[6px] hover:not-disabled:border-danger hover:not-disabled:bg-black/80 data-armed:border-danger data-armed:bg-black/80",
-        hover:
-          "absolute top-2 right-2 z-3 border-white/22 bg-black/65 text-[#ffd9d9] opacity-0 backdrop-blur-[6px] group-hover/staff:opacity-100 hover:not-disabled:border-danger hover:not-disabled:bg-black/80 focus-visible:opacity-100 data-armed:border-danger data-armed:bg-black/80 data-armed:opacity-100 [@media(hover:none)]:opacity-100",
+      icon: {
+        true: "relative z-2 size-6 min-h-6 flex-none justify-center gap-0 rounded-6 px-0 pointer-coarse:min-h-6",
+        false: "",
       },
     },
-    defaultVariants: { compact: false, overlay: "none" },
+    defaultVariants: { compact: false, icon: false },
   },
 );
 
@@ -93,17 +95,21 @@ function body(kind: StaffRemovableKind, id: string, reason: string | null) {
  * be two presses and always sent no reason, so the author's notice and the
  * audit line never said why the post came down, which is the first thing an
  * appeal asks. The reasons staff write most often are a tap away.
+ *
+ * Every card draws one now (the list, review and gallery cards' rows), so
+ * for anybody who is not staff it stops at the staff check, before the
+ * control's state and the router are asked for.
  */
-export function StaffRemove({
-  kind,
-  id,
-  lang,
-  authorId,
-  afterRemove,
-  onRemoved,
-  compact,
-  overlay,
-}: {
+export function StaffRemove(props: StaffRemoveProps) {
+  const { staff, viewerId } = useStaff();
+  if (!staff) return null;
+  // Their own post carries the author's own controls; two removes side by
+  // side, one of which writes an audit line about yourself, is noise.
+  if (props.authorId && viewerId && props.authorId === viewerId) return null;
+  return <StaffRemoveControl {...props} />;
+}
+
+type StaffRemoveProps = {
   kind: StaffRemovableKind;
   id: string;
   lang: UiLang;
@@ -115,24 +121,28 @@ export function StaffRemove({
   onRemoved?: () => void;
   compact?: boolean;
   /**
-   * Over a picture rather than in a row of actions: "always" shown (the
-   * gallery's tiles), or shown on "hover" over a linked card.
+   * The shield alone, at a card's size, in a card's row of buttons; its
+   * name and its hint are "Moderar", the word the compact one shows.
    */
-  overlay?: "always" | "hover";
-}) {
+  icon?: boolean;
+};
+
+function StaffRemoveControl({
+  kind,
+  id,
+  lang,
+  afterRemove,
+  onRemoved,
+  compact,
+  icon,
+}: StaffRemoveProps) {
   const t = uiText(lang);
   const fieldId = useId();
-  const { staff, viewerId } = useStaff();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (!staff) return null;
-  // Their own post carries the author's own controls; two removes side by
-  // side, one of which writes an audit line about yourself, is noise.
-  if (authorId && viewerId && authorId === viewerId) return null;
 
   async function remove() {
     if (pending) return;
@@ -173,6 +183,33 @@ export function StaffRemove({
     "Remove (moderation)",
     "Quitar (moderación)",
   );
+  const word = tri(lang, "Moderar", "Moderate", "Moderar");
+
+  const trigger = (
+    <Popover.Trigger asChild>
+      {/* `staff-remove-action` and `data-armed` are what the e2e specs
+          find it by; the look is the utilities. */}
+      <button
+        type="button"
+        className={cn(
+          "staff-remove-action",
+          staffRemoveClass({ compact, icon }),
+        )}
+        data-context-action="moderate"
+        data-armed={open || undefined}
+        disabled={pending}
+        aria-label={icon ? word : undefined}
+        data-ui
+      >
+        {pending ? (
+          <LoaderCircle className="spin" size={icon ? 12 : 14} aria-hidden />
+        ) : (
+          <ShieldX size={icon ? 12 : 14} aria-hidden />
+        )}
+        {icon ? null : compact ? word : title}
+      </button>
+    </Popover.Trigger>
+  );
 
   return (
     <Popover.Root
@@ -183,28 +220,7 @@ export function StaffRemove({
         if (!next) setError(null);
       }}
     >
-      <Popover.Trigger asChild>
-        {/* `staff-remove-action` and `data-armed` are what the e2e specs
-            find it by; the look is the utilities. */}
-        <button
-          type="button"
-          className={cn(
-            "staff-remove-action",
-            staffRemoveClass({ compact, overlay: overlay ?? "none" }),
-          )}
-          data-context-action="moderate"
-          data-armed={open || undefined}
-          disabled={pending}
-          data-ui
-        >
-          {pending ? (
-            <LoaderCircle className="spin" size={14} aria-hidden />
-          ) : (
-            <ShieldX size={14} aria-hidden />
-          )}
-          {compact ? tri(lang, "Moderar", "Moderate", "Moderar") : title}
-        </button>
-      </Popover.Trigger>
+      {icon ? <Tooltip label={word}>{trigger}</Tooltip> : trigger}
       <Popover.Portal>
         <Popover.Content
           align="end"
@@ -283,44 +299,5 @@ export function StaffRemove({
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
-  );
-}
-
-/**
- * A card that is one big link, with the staff removal laid over its corner.
- *
- * A button inside a link is neither, so the control cannot live in the card.
- * For everybody who is not staff this renders the card exactly as it was,
- * with no wrapper at all, so the grids it sits in are untouched for every
- * reader but the handful who can act.
- */
-export function StaffOverlay({
-  kind,
-  id,
-  lang,
-  authorId,
-  children,
-}: {
-  kind: StaffRemovableKind;
-  id: string;
-  lang: UiLang;
-  authorId?: string | null;
-  children: React.ReactNode;
-}) {
-  const { staff, viewerId } = useStaff();
-  if (!staff || (authorId && viewerId && authorId === viewerId))
-    return <>{children}</>;
-  return (
-    <span className="group/staff relative block min-w-0">
-      {children}
-      <StaffRemove
-        kind={kind}
-        id={id}
-        lang={lang}
-        authorId={authorId}
-        compact
-        overlay="hover"
-      />
-    </span>
   );
 }

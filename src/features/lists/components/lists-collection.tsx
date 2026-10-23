@@ -131,6 +131,7 @@ function paramsFor(filters: Filters) {
 export function ListsCollection({
   lang,
   ownerId,
+  ownerUsername,
   owner,
   ownLabel,
   initial,
@@ -144,6 +145,11 @@ export function ListsCollection({
 }: {
   lang: UiLang;
   ownerId: string;
+  /**
+   * Their username, which a report about one of their lists names: a card
+   * of theirs has no byline to read it from.
+   */
+  ownerUsername?: string;
   /** Whether the reader is the person whose lists these are. */
   owner: boolean;
   /** The first tab: "Minhas listas" to the owner, "Listas de @x" to others. */
@@ -631,6 +637,10 @@ export function ListsCollection({
                 kind: list.kind,
                 draft: list.draft,
                 count: list.count,
+                // A shared list's byline names its owner; the rest are the
+                // collection's own.
+                ownerId: list.owner?.id ?? ownerId,
+                ownerUsername: list.owner ? null : ownerUsername,
                 owner: list.owner ?? null,
               }}
               covers={list.covers}
@@ -639,6 +649,9 @@ export function ListsCollection({
               likes={list.likes}
               likedByViewer={list.likedByViewer}
               comments={list.comments}
+              // The reader's own shared tab lists what they help build, and a
+              // list's page offers no report to anyone who can edit it.
+              reportable={!(owner && shared)}
             />
           ))}
         </div>

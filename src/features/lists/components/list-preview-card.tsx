@@ -1,7 +1,8 @@
 import { getMediaUrl } from "@/features/media/media-url";
 import Link from "next/link";
 import type { Visibility } from "@/features/privacy/visibility";
-import { StaffOverlay } from "@/features/moderation/components/staff-remove";
+import { ReportAction } from "@/features/moderation/components/report-action";
+import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { LayoutGrid } from "lucide-react";
 import type { ReactNode } from "react";
 import { withEmoji } from "@/shared/text/emoji";
@@ -224,12 +225,28 @@ export function ListPreviewCard({
   comments = 0,
   canLike,
   nameLines = 1,
+  reportable = true,
 }: {
+  /**
+   * Whether the reader may report the list. False where they help build it
+   * (their shared tab): a collaborator is offered no report on the list's
+   * own page either.
+   */
+  reportable?: boolean;
   list: {
     id: string;
     publicId?: string;
-    /** Whose list it is, so staff never sees a removal on their own. */
+    /**
+     * Whose list it is, so nobody is offered a report or a removal of their
+     * own; the byline's `owner` says it where there is one.
+     */
     ownerId?: string | null;
+    /**
+     * Their username, which a report names, where the card has no byline
+     * (a listing of one person's lists). Without it and the id, or the
+     * byline's, the card offers no report.
+     */
+    ownerUsername?: string | null;
     /**
      * The author, shown under the name on listings that span more than one
      * account. Search answered with a wall of list names and no way to tell
@@ -287,115 +304,116 @@ export function ListPreviewCard({
   const slots = listPreviewSlots(covers);
   const VisibilityMark = VISIBILITY_MARKS[list.visibility];
   const href = `/${lang}/lists/${list.publicId ?? list.id}`;
+  const authorId = list.ownerId ?? list.owner?.id;
+  const authorName = list.ownerUsername ?? list.owner?.username;
   return (
-    <StaffOverlay kind="LIST" id={list.id} lang={lang} authorId={list.ownerId}>
-      <article
-        className="list-preview"
-        data-mode={mode}
-        data-draft={list.draft || undefined}
-        data-context-kind="list"
-        data-context-title={list.name}
+    <article
+      className="list-preview"
+      data-mode={mode}
+      data-draft={list.draft || undefined}
+      data-context-kind="list"
+      data-context-title={list.name}
+    >
+      <Link
+        prefetch={false}
+        className="list-preview-link group/card"
+        data-context-link
+        href={href}
       >
-        <Link
-          prefetch={false}
-          className="list-preview-link group/card"
-          data-context-link
-          href={href}
-        >
-          {tierlist ? (
-            <ListPreviewBoard
-              rows={(tierRows ?? []).map((row, rowIndex) => ({
-                key: String(rowIndex),
-                color: row.color,
-                label: row.label,
-                covers: row.covers.map((cover, index) => ({
-                  key: `${cover.url}-${index}`,
-                  url: cover.url,
-                  fallbackUrl: cover.fallbackUrl,
-                })),
-              }))}
-              empty={<LayoutGrid size={22} />}
-              draft={list.draft}
-            />
-          ) : (
-            // The fan in the frame's panel: five covers as tall as the
-            // panel, 3:4, the four steps between them sharing what the
-            // first leaves of its width, so the last ends at the panel's
-            // edge whatever the card's width. The frame is a size
-            // container: 100cqh and 100cqw are the panel's inside.
-            <span
-              className={cn(
-                listPreviewFrameClass,
-                "list-preview-stack flex bg-inset [container-type:size]",
-                list.draft && "opacity-72",
-              )}
-              aria-hidden
-            >
-              {slots.map((cover, index) => (
-                <span
-                  className={cn(
-                    "relative h-[100cqh] w-[75cqh] flex-none overflow-hidden rounded-6 bg-raised",
-                    index > 0 && "ml-[calc(25cqw_-_93.75cqh)]",
-                    FAN_LAYERS[index],
-                    !cover && "list-preview-blank border border-edge",
-                  )}
-                  key={cover ? `${cover.url}-${index}` : `blank-${index}`}
-                >
-                  {cover && (
-                    <SafeImage
-                      src={cover.url}
-                      fallbackSrc={cover.fallbackUrl}
-                      alt=""
-                      fill
-                      sizes="120px"
-                      className="object-cover"
-                    />
-                  )}
-                </span>
-              ))}
-            </span>
-          )}
-          {/* No chip saying what kind of list this is. "Collection" over a
+        {tierlist ? (
+          <ListPreviewBoard
+            rows={(tierRows ?? []).map((row, rowIndex) => ({
+              key: String(rowIndex),
+              color: row.color,
+              label: row.label,
+              covers: row.covers.map((cover, index) => ({
+                key: `${cover.url}-${index}`,
+                url: cover.url,
+                fallbackUrl: cover.fallbackUrl,
+              })),
+            }))}
+            empty={<LayoutGrid size={22} />}
+            draft={list.draft}
+          />
+        ) : (
+          // The fan in the frame's panel: five covers as tall as the
+          // panel, 3:4, the four steps between them sharing what the
+          // first leaves of its width, so the last ends at the panel's
+          // edge whatever the card's width. The frame is a size
+          // container: 100cqh and 100cqw are the panel's inside.
+          <span
+            className={cn(
+              listPreviewFrameClass,
+              "list-preview-stack flex bg-inset [container-type:size]",
+              list.draft && "opacity-72",
+            )}
+            aria-hidden
+          >
+            {slots.map((cover, index) => (
+              <span
+                className={cn(
+                  "relative h-[100cqh] w-[75cqh] flex-none overflow-hidden rounded-6 bg-raised",
+                  index > 0 && "ml-[calc(25cqw_-_93.75cqh)]",
+                  FAN_LAYERS[index],
+                  !cover && "list-preview-blank border border-edge",
+                )}
+                key={cover ? `${cover.url}-${index}` : `blank-${index}`}
+              >
+                {cover && (
+                  <SafeImage
+                    src={cover.url}
+                    fallbackSrc={cover.fallbackUrl}
+                    alt=""
+                    fill
+                    sizes="120px"
+                    className="object-cover"
+                  />
+                )}
+              </span>
+            ))}
+          </span>
+        )}
+        {/* No chip saying what kind of list this is. "Collection" over a
             shelf of covers is a word about the software, not about the list,
             and where the kind matters the card already shows it: a ranking
             numbers its covers and a tierlist draws its rows. The card keeps
             `data-mode`, which is what those two styles hang from. */}
-          <span
-            className={cn(
-              cardTitleClass({ lines: nameLines }),
-              "group-hover/card:text-brand-bright group-focus-visible/card:text-brand-bright",
+        <span
+          className={cn(
+            cardTitleClass({ lines: nameLines }),
+            "group-hover/card:text-brand-bright group-focus-visible/card:text-brand-bright",
+          )}
+        >
+          {withEmoji(list.name)}
+        </span>
+      </Link>
+      {list.owner && (
+        <Link
+          prefetch={false}
+          className="list-preview-owner"
+          data-context-link
+          href={`/${lang}/u/${list.owner.username}`}
+        >
+          <span className="list-preview-owner-avatar" aria-hidden>
+            {list.owner.avatar_url ? (
+              <SafeImage
+                src={getMediaUrl(list.owner.avatar_url)}
+                alt=""
+                fill
+                sizes="20px"
+              />
+            ) : (
+              (list.owner.display_name || list.owner.username)
+                .slice(0, 1)
+                .toUpperCase()
             )}
-          >
-            {withEmoji(list.name)}
           </span>
+          <b>{withEmoji(list.owner.display_name) || list.owner.username}</b>
+          {list.owner.verified && <VerifiedMark size={11} />}
+          <small>@{list.owner.username}</small>
         </Link>
-        {list.owner && (
-          <Link
-            prefetch={false}
-            className="list-preview-owner"
-            data-context-link
-            href={`/${lang}/u/${list.owner.username}`}
-          >
-            <span className="list-preview-owner-avatar" aria-hidden>
-              {list.owner.avatar_url ? (
-                <SafeImage
-                  src={getMediaUrl(list.owner.avatar_url)}
-                  alt=""
-                  fill
-                  sizes="20px"
-                />
-              ) : (
-                (list.owner.display_name || list.owner.username)
-                  .slice(0, 1)
-                  .toUpperCase()
-              )}
-            </span>
-            <b>{withEmoji(list.owner.display_name) || list.owner.username}</b>
-            {list.owner.verified && <VerifiedMark size={11} />}
-            <small>@{list.owner.username}</small>
-          </Link>
-        )}
-        {/* The likes and the replies are the review card's buttons at the
+      )}
+      {/* The likes and the replies are the review card's buttons at the
             card's size, at the end of the facts (`Reactions`): liked and
             reached from here, without opening the list first. Always shown,
             even at zero: hiding it made the count look like it did not exist
@@ -410,58 +428,85 @@ export function ListPreviewCard({
             1101px to 1330px, wrapped them to two lines (three on the
             narrowest), a line their placeholders could not know about, so
             the page moved 10.5px when the cards arrived. The word of who
-            sees it gives way first, down to its mark, then the count. */}
-        <CardFacts
-          reactions={
-            <Reactions
-              like={{
-                on: "list",
-                id: list.id,
-                count: likes,
-                liked: mine,
-                canLike,
-              }}
-              comments={{ href, count: comments }}
-              subject={{
-                kind: tierlist ? "tierlist" : "list",
-                name: list.name,
-              }}
+            sees it gives way first, down to its mark, then the count.
+            After the pair, the review card's order: the report flag for a
+            signed-in reader who is not the owner, then the staff's shield,
+            icons at the card's size, each deciding for itself whether to
+            appear. The shield used to hang over the picture's corner on
+            hover (`StaffOverlay`, until 2026-10-22). */}
+      <CardFacts
+        reactions={
+          <Reactions
+            like={{
+              on: "list",
+              id: list.id,
+              count: likes,
+              liked: mine,
+              canLike,
+            }}
+            comments={{ href, count: comments }}
+            subject={{
+              kind: tierlist ? "tierlist" : "list",
+              name: list.name,
+            }}
+            lang={lang}
+          />
+        }
+        tools={
+          <>
+            {reportable && authorId && authorName && (
+              <ReportAction
+                kind="LIST"
+                id={list.id}
+                username={authorName}
+                authorId={authorId}
+                lang={lang}
+                card
+              />
+            )}
+            <StaffRemove
+              kind="LIST"
+              id={list.id}
               lang={lang}
+              authorId={authorId}
+              icon
             />
-          }
-          line
-          className="@container/facts"
-        >
-          {list.draft ? (
-            <span
-              className={cn("award-preview-draft flex-none", cardFactClass)}
-            >
-              {tri(lang, "Rascunho", "Draft", "Borrador")}
-            </span>
-          ) : (
-            // By the card's width rather than by what fits, so the line
-            // never cuts a word: the mark and its word from 240px (the
-            // longest word, the count and a like in the hundreds), the mark
-            // alone from 168px, under that the count alone. The word stays
-            // for a screen reader.
-            <span
-              className={cn(
-                cardFactClass,
-                "flex-none @max-[10.5rem]/facts:sr-only",
-              )}
-            >
-              <VisibilityMark size={11} aria-hidden />
-              <span className="@max-[15rem]/facts:sr-only">{visibility}</span>
-            </span>
-          )}
-          <span className="min-w-0 truncate">
-            {list.count} {t.gamesLower}
+          </>
+        }
+        line
+        className="@container/facts"
+      >
+        {list.draft ? (
+          <span className={cn("award-preview-draft flex-none", cardFactClass)}>
+            {tri(lang, "Rascunho", "Draft", "Borrador")}
           </span>
-        </CardFacts>
-        {list.description && (
-          <span className={cardNoteClass}>{withEmoji(list.description)}</span>
+        ) : (
+          // By the card's width rather than by what fits, so the line
+          // never cuts a word: the mark and its word from 240px (the
+          // longest word, the count and a like in the hundreds), the mark
+          // alone from 168px, under that the count alone. The report flag
+          // takes 28px of that line, so with it in the row each step comes
+          // 28px sooner (268px and 196px), and the staff's shield 28px more
+          // again (296px and 224px). The word stays for a screen reader.
+          <span
+            className={cn(
+              cardFactClass,
+              "flex-none @max-[10.5rem]/facts:sr-only @max-[12.25rem]/facts:group-has-[[data-context-action=report]]/facts:sr-only @max-[14rem]/facts:group-has-[[data-context-action=moderate]]/facts:sr-only",
+            )}
+          >
+            <VisibilityMark size={11} aria-hidden />
+            <span className="@max-[15rem]/facts:sr-only @max-[16.75rem]/facts:group-has-[[data-context-action=report]]/facts:sr-only @max-[18.5rem]/facts:group-has-[[data-context-action=moderate]]/facts:sr-only">
+              {visibility}
+            </span>
+          </span>
         )}
-      </article>
-    </StaffOverlay>
+        <span className="min-w-0 truncate">
+          {list.count} {t.gamesLower}
+        </span>
+      </CardFacts>
+      {list.description && (
+        <span className={cardNoteClass}>{withEmoji(list.description)}</span>
+      )}
+    </article>
   );
 }

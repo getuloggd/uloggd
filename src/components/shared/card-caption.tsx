@@ -185,30 +185,57 @@ export function CardVisibilityFact({
  * looked liked, and then came in the facts' colour with the reader's own in
  * the liked one; the buttons keep that, their heart filled and the liked
  * colour only for the reader's own.
+ *
+ * `tools` follow the pair, 4px apart as the pair is: the report flag and
+ * the staff's shield (`ReportAction` and `StaffRemove` at the card size,
+ * decided 2026-10-22), each deciding for itself whether to appear. Four
+ * buttons are about 138px; with the facts' 10px beside them they overflowed
+ * the narrowest cards (two shots to a row at 320px, 143px; the home's lists
+ * just over 1100px, 145px), so on a row under 11rem that holds the shield
+ * the facts step aside entirely, gap and all. Only staff are shown the
+ * shield, so nobody else's cards lose their facts.
  */
 export function CardFacts({
   line = false,
   reactions,
+  tools,
   className,
   children,
 }: {
   line?: boolean;
   reactions?: ReactNode;
+  /** The card's report and moderation, after the like and the comment. */
+  tools?: ReactNode;
   /** The specs' hook for the row. */
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className={cn(cardFactsRowClass, className)}>
+    <div
+      className={cn(
+        cardFactsRowClass,
+        tools && "group/facts @container/facts",
+        className,
+      )}
+    >
       <span
         className={cn(
           line ? cardFactsLineClass : cardFactsClass,
           "min-w-0 flex-1",
+          tools &&
+            "@max-[11rem]/facts:group-has-[[data-context-action=moderate]]/facts:sr-only",
         )}
       >
         {children}
       </span>
-      {reactions}
+      {tools ? (
+        <span className={reactionsClass("card")}>
+          {reactions}
+          {tools}
+        </span>
+      ) : (
+        reactions
+      )}
     </div>
   );
 }
