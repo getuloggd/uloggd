@@ -107,6 +107,7 @@ if ($Skip -notcontains "app") {
     }
   }
   if ($Skip -notcontains "build") { Invoke-Step "build" { npm run build } }
+  if ($Skip -notcontains "build") { Invoke-Step "editor first load (no route loads the editors)" { node scripts/maintenance/check-editor-first-load.mjs } }
 }
 
 if ($Skip -notcontains "qirvox") {

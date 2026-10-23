@@ -91,3 +91,7 @@ qirvox/node/node_modules/
 # npm run media:native:build writes beside its loader
 media-native/target/
 media-native/node/*.node
+
+# The Twemoji art scripts/maintenance/build-emoji-sheet.mjs downloads, kept
+# so a second run of it downloads nothing
+/.cache/

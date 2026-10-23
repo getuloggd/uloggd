@@ -14,15 +14,29 @@ const ZERO_WIDTH_JOINER = "‍";
 const VARIATION_SELECTOR = /️/g;
 
 /**
- * Emoji the bundled pattern does not recognise: ☝ ⛷ ⛹ ✌ ✍.
+ * Emoji the bundled pattern does not recognise: ☝ ⛷ ⛹ ✌ ✍, and 🏋 🏌 🕴 🕵
+ * 🖐 outside the plane of the first five (found when the emoji picker's
+ * whole set was held to this matcher).
  *
- * All five can take a skin tone, and @twemoji/api 17.0.3 (the latest) only
+ * All ten can take a skin tone, and @twemoji/api 17.0.3 (the latest) only
  * matches what follows them, so "✌️" came back as a lone variation selector
  * with no image, and "✌🏽" as a bare skin-tone swatch next to a plain ✌.
  * When a match starts right after one of these, the base belongs to it.
  */
-const MISSED_BASES = new Set([0x261d, 0x26f7, 0x26f9, 0x270c, 0x270d]);
+const MISSED_BASES = new Set([
+  0x261d, 0x26f7, 0x26f9, 0x270c, 0x270d, 0x1f3cb, 0x1f3cc, 0x1f574, 0x1f575,
+  0x1f590,
+]);
 const SKIN_TONE = /^[\u{1F3FB}-\u{1F3FF}]/u;
+
+/** How many UTF-16 units the code point ending at `offset` takes. */
+function widthBefore(text: string, offset: number) {
+  const low = text.charCodeAt(offset - 1);
+  const high = text.charCodeAt(offset - 2);
+  return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff
+    ? 2
+    : 1;
+}
 
 export type EmojiMatch = {
   /** The characters as written, for the image's alt text. */
@@ -32,10 +46,31 @@ export type EmojiMatch = {
   src: string;
 };
 
-function iconId(raw: string) {
-  return twemoji.convert.toCodePoint(
+/**
+ * Joined sequences whose Twemoji file is named without their U+FE0F, unlike
+ * every other: the name twemoji's rule gives (`1f441-fe0f-200d-1f5e8-fe0f`
+ * for the eye in a speech bubble) does not exist, and the image never drew.
+ * `build-emoji-sheet.mjs` names any other it meets.
+ */
+const RENAMED = new Map([["1f441-fe0f-200d-1f5e8-fe0f", "1f441-200d-1f5e8"]]);
+
+/**
+ * The name of an emoji's Twemoji image, as twemoji names it: the code points
+ * in hex joined by "-", without U+FE0F unless the emoji is a joined
+ * sequence. The emoji picker's images and the sprite sheet built by
+ * `scripts/maintenance/build-emoji-sheet.mjs` (held to this by its test) use
+ * it too, so the picker shows the art the page will draw.
+ */
+export function iconId(raw: string) {
+  const id = twemoji.convert.toCodePoint(
     raw.includes(ZERO_WIDTH_JOINER) ? raw : raw.replace(VARIATION_SELECTOR, ""),
   );
+  return RENAMED.get(id) ?? id;
+}
+
+/** Where the Twemoji SVG named `id` is served from. */
+export function twemojiSrc(id: string) {
+  return `${twemoji.base}svg/${id}.svg`;
 }
 
 export function findEmoji(text: string): EmojiMatch[] {
@@ -43,16 +78,17 @@ export function findEmoji(text: string): EmojiMatch[] {
   twemoji.replace(text, (...args: unknown[]) => {
     let raw = args[0] as string;
     let offset = args[args.length - 2] as number;
-    const before = offset > 0 ? text.charCodeAt(offset - 1) : -1;
+    const width = offset > 0 ? widthBefore(text, offset) : 0;
+    const before = width ? (text.codePointAt(offset - width) ?? -1) : -1;
     if (
       MISSED_BASES.has(before) &&
       (raw.startsWith("️") || SKIN_TONE.test(raw))
     ) {
-      raw = text[offset - 1] + raw;
-      offset -= 1;
+      raw = text.slice(offset - width, offset) + raw;
+      offset -= width;
     }
     const id = iconId(raw);
-    if (id) found.push({ raw, offset, src: `${twemoji.base}svg/${id}.svg` });
+    if (id) found.push({ raw, offset, src: twemojiSrc(id) });
     return raw;
   });
   return found;

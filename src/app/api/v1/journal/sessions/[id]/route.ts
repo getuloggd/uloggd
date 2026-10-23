@@ -16,7 +16,9 @@ export const dynamic = "force-dynamic";
  * PATCH rather than a verb in the path: the only change an open session takes
  * is the one that ends it, and what comes back is the entry the journal now
  * holds. `minutes` left out means the clock's own count, capped in the
- * database.
+ * database. The note becomes that entry's note, so it is held to the entry's
+ * 1000. Past that the column itself would refuse it, and that refusal would
+ * reach the caller as an internal error rather than as a field to fix.
  */
 export const PATCH = apiRoute({
   scope: "journal.write",
@@ -27,7 +29,7 @@ export const PATCH = apiRoute({
     const parameters = [
       id,
       optionalInt(body, "minutes", 0, 100000),
-      optionalText(body, "note", 5000),
+      optionalText(body, "note", 1000),
       optionalBool(body, "marks_finish"),
     ];
     const data = await db(async (client) => {

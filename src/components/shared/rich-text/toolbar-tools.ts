@@ -1,0 +1,307 @@
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import {
+  DIALECTS,
+  dialectHas,
+  type DialectName,
+  type RichMarkName,
+  type RichNodeName,
+} from "@/shared/text/markdown/dialects";
+
+/**
+ * The full editor's tools (docs/architecture/rich-text.md, section 3): the
+ * same groups, labels and "+" menu as the Markdown editor had, each one now
+ * a command of the editor rather than text typed in. Plain data, so a test
+ * holds the toolbar of each dialect.
+ */
+export type RichTool =
+  | "bold"
+  | "italic"
+  | "strikethrough"
+  | "link"
+  | "image"
+  | "imagesize"
+  | "youtube"
+  | "code"
+  | "codeblock"
+  | "ul"
+  | "ol"
+  | "checklist"
+  | "quote"
+  | "spoiler"
+  | "spoilerimage"
+  | "hr"
+  | "alert"
+  | "center"
+  | "desktop"
+  | "mobile"
+  | "mention"
+  | "game"
+  | "gamemini"
+  | "gamegrid"
+  | "gamegridauto"
+  | "table"
+  | "details"
+  | "lang"
+  | "theme";
+
+/** What a tool needs from the dialect's schema. */
+const NEEDS: Record<RichTool, RichNodeName | RichMarkName> = {
+  bold: "bold",
+  italic: "italic",
+  strikethrough: "strike",
+  link: "link",
+  image: "image",
+  imagesize: "image",
+  youtube: "paragraph",
+  code: "code",
+  codeblock: "codeBlock",
+  ul: "bulletList",
+  ol: "orderedList",
+  checklist: "taskList",
+  quote: "blockquote",
+  spoiler: "spoiler",
+  spoilerimage: "spoilerImage",
+  hr: "horizontalRule",
+  alert: "callout",
+  center: "region",
+  desktop: "region",
+  mobile: "region",
+  mention: "mention",
+  game: "gameEmbed",
+  gamemini: "gameEmbed",
+  gamegrid: "gameEmbed",
+  gamegridauto: "gameEmbed",
+  // Edited as their Markdown, in a source block (owner decision,
+  // 2026-10-22), where the dialect reads GitHub's tables.
+  table: "sourceBlock",
+  details: "details",
+  lang: "region",
+  theme: "region",
+};
+
+/** Whether the dialect can hold what the tool makes. */
+export function toolAvailable(dialect: DialectName, tool: RichTool) {
+  if (!dialectHas(dialect, NEEDS[tool])) return false;
+  const { imageSize, renderer, gfm } = DIALECTS[dialect];
+  // A size is kept only where the page keeps it; a YouTube address is a
+  // player only on the showcase's page.
+  if (tool === "imagesize") return imageSize;
+  if (tool === "youtube") return renderer === "showcase";
+  if (tool === "table") return gfm && renderer === "showcase";
+  return true;
+}
+
+/** Tools whose state shows on their button (`aria-pressed`). */
+export const TOGGLE_TOOLS = new Set<RichTool>([
+  "bold",
+  "italic",
+  "strikethrough",
+  "link",
+  "code",
+  "codeblock",
+  "ul",
+  "ol",
+  "checklist",
+  "quote",
+  "spoiler",
+]);
+
+export type InsertGroup = {
+  titlePt: string;
+  titleEn: string;
+  titleEs: string;
+  tools: RichTool[];
+};
+
+type Layout = { groups: RichTool[][]; insert: InsertGroup[] | null };
+
+/** The showcase: what someone reaches for on the bar, the rest under "+". */
+const SHOWCASE: Layout = {
+  groups: [
+    ["bold", "italic", "strikethrough"],
+    ["link", "image"],
+    ["ul", "ol", "checklist"],
+    ["quote", "code"],
+  ],
+  insert: [
+    {
+      titlePt: "Jogos",
+      titleEn: "Games",
+      titleEs: "Juegos",
+      tools: ["game", "gamemini", "gamegrid", "gamegridauto", "mention"],
+    },
+    {
+      titlePt: "Texto",
+      titleEn: "Text",
+      titleEs: "Texto",
+      tools: [
+        "bold",
+        "italic",
+        "strikethrough",
+        "link",
+        "quote",
+        "ul",
+        "ol",
+        "checklist",
+      ],
+    },
+    {
+      titlePt: "Mídia",
+      titleEn: "Media",
+      titleEs: "Medios",
+      tools: ["image", "imagesize", "youtube", "spoilerimage", "spoiler"],
+    },
+    {
+      titlePt: "Blocos",
+      titleEn: "Blocks",
+      titleEs: "Bloques",
+      tools: ["code", "codeblock", "table", "alert", "details", "hr"],
+    },
+    {
+      titlePt: "uloggd",
+      titleEn: "uloggd",
+      titleEs: "uloggd",
+      tools: ["center", "lang", "theme", "desktop", "mobile"],
+    },
+  ],
+};
+
+/** The review: everything on the bar, no "+" menu. */
+const REVIEW: Layout = {
+  groups: [
+    ["bold", "italic", "strikethrough"],
+    ["link", "quote", "code"],
+    ["ul", "ol"],
+    ["mention", "spoiler"],
+    ["image", "spoilerimage"],
+  ],
+  insert: null,
+};
+
+export type Toolbar = {
+  /** The heading menu (H1 to H6) at the bar's start. */
+  heading: boolean;
+  groups: RichTool[][];
+  /** The "+" menu, or null where the dialect has none. */
+  insert: InsertGroup[] | null;
+};
+
+/** The bar for a dialect: its layout, less what the dialect cannot hold. */
+export function toolbarFor(dialect: DialectName): Toolbar {
+  const layout = dialect === "showcase" ? SHOWCASE : REVIEW;
+  const keep = (tools: RichTool[]) =>
+    tools.filter((tool) => toolAvailable(dialect, tool));
+  const groups = layout.groups.map(keep).filter((group) => group.length);
+  const insert = layout.insert
+    ?.map((group) => ({ ...group, tools: keep(group.tools) }))
+    .filter((group) => group.tools.length);
+  return {
+    heading: dialectHas(dialect, "heading"),
+    groups,
+    insert: insert?.length ? insert : null,
+  };
+}
+
+/** Every tool a dialect's bar or menu offers, once each. */
+export function toolsOf(toolbar: Toolbar) {
+  return [
+    ...new Set([
+      ...toolbar.groups.flat(),
+      ...(toolbar.insert ?? []).flatMap((group) => group.tools),
+    ]),
+  ];
+}
+
+/**
+ * The keys of the shortcuts the labels name (TipTap's key names: `Mod` is
+ * Ctrl, or Cmd on a Mac). Bold, italic and inline code are the kit's own;
+ * the others are added by `RichShortcuts`.
+ */
+export const TOOL_SHORTCUTS: Partial<Record<RichTool, string>> = {
+  bold: "Mod-b",
+  italic: "Mod-i",
+  link: "Mod-k",
+  code: "Mod-e",
+  strikethrough: "Mod-Shift-x",
+  ul: "Mod-Shift-l",
+  ol: "Mod-Shift-o",
+  codeblock: "Mod-Shift-c",
+};
+
+/** A tool's name, as its button's label and tooltip say it. */
+export function toolLabel(tool: RichTool, lang: UiLang): string {
+  const t = uiText(lang);
+  const labels: Record<RichTool, string> = {
+    bold: tri(lang, "Negrito (Ctrl+B)", "Bold (Ctrl+B)", "Negrita (Ctrl+B)"),
+    italic: tri(
+      lang,
+      "Itálico (Ctrl+I)",
+      "Italic (Ctrl+I)",
+      "Cursiva (Ctrl+I)",
+    ),
+    strikethrough: tri(
+      lang,
+      "Riscado (Ctrl+Shift+X)",
+      "Strikethrough (Ctrl+Shift+X)",
+      "Tachado (Ctrl+Shift+X)",
+    ),
+    link: "Link (Ctrl+K)",
+    image: tri(lang, "Imagem", "Image", "Imagen"),
+    imagesize: tri(
+      lang,
+      "Imagem com tamanho",
+      "Sized image",
+      "Imagen con tamaño",
+    ),
+    youtube: "YouTube",
+    code: tri(lang, "Código em linha", "Inline code", "Código en línea"),
+    codeblock: tri(lang, "Bloco de código", "Code block", "Bloque de código"),
+    ul: t.list,
+    ol: tri(lang, "Lista numerada", "Numbered list", "Lista numerada"),
+    checklist: "Checklist",
+    quote: tri(lang, "Citação", "Quote", "Cita"),
+    // The syntax in the name, so the button teaches it: typing it works too.
+    spoiler: tri(
+      lang,
+      "Spoiler (||texto||)",
+      "Spoiler (||text||)",
+      "Spoiler (||texto||)",
+    ),
+    spoilerimage: tri(
+      lang,
+      "Imagem com spoiler",
+      "Spoiler image",
+      "Imagen con spoiler",
+    ),
+    hr: tri(lang, "Separador", "Divider", "Separador"),
+    alert: tri(lang, "Destaque", "Callout", "Destacado"),
+    center: tri(lang, "Centralizar", "Center", "Centrar"),
+    theme: tri(lang, "Texto por tema", "Text per theme", "Texto por tema"),
+    desktop: tri(lang, "Somente desktop", "Desktop only", "Solo escritorio"),
+    mobile: tri(lang, "Somente mobile", "Mobile only", "Solo móvil"),
+    mention: tri(lang, "Mencionar", "Mention", "Mencionar"),
+    game: tri(lang, "Card de jogo", "Game card", "Tarjeta de juego"),
+    gamemini: tri(lang, "Card compacto", "Compact card", "Tarjeta compacta"),
+    gamegrid: tri(lang, "Grade de jogos", "Game grid", "Cuadrícula de juegos"),
+    gamegridauto: tri(
+      lang,
+      "Carrossel de jogos",
+      "Game carousel",
+      "Carrusel de juegos",
+    ),
+    table: tri(lang, "Tabela", "Table", "Tabla"),
+    details: tri(
+      lang,
+      "Seção recolhível",
+      "Collapsible section",
+      "Sección plegable",
+    ),
+    lang: tri(
+      lang,
+      "Texto por idioma",
+      "Text per language",
+      "Texto por idioma",
+    ),
+  };
+  return labels[tool];
+}

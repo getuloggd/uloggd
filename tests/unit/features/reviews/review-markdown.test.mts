@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
-import { spoilerRanges } from "@/components/shared/markdown/spoiler-syntax";
+import { spoilerRanges } from "@/shared/text/markdown/spoiler-syntax";
 import {
   SpoilerGroupContext,
   SpoilerMark,

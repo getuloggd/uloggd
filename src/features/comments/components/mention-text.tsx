@@ -1,18 +1,22 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SPOILER_PATTERN } from "@/components/shared/markdown/spoiler-syntax";
+import { SPOILER_PATTERN } from "@/shared/text/markdown/spoiler-syntax";
+import { mentionPattern, mentionTarget } from "@/shared/text/markdown/mentions";
 import { SpoilerMark } from "@/components/shared/spoiler-mark";
 import type { UiLang } from "@/shared/i18n/ui-text";
-
-const mentionPattern = /(^|[^\w])@([a-z0-9_]{3,24})/gi;
 
 function mentions(text: string, lang: UiLang, keyPrefix = "") {
   const parts: Array<string | { username: string; prefix: string }> = [];
   let cursor = 0;
-  for (const match of text.matchAll(mentionPattern)) {
+  for (const match of text.matchAll(mentionPattern())) {
     const index = match.index ?? 0;
-    if (index > cursor) parts.push(text.slice(cursor, index));
-    parts.push({ prefix: match[1], username: match[2] });
+    // The character before the `@` goes with the link, as it always has: a
+    // whole code point, so an emoji there is not cut in half.
+    const pair =
+      index - 2 >= cursor && (text.codePointAt(index - 2) ?? 0) > 0xffff;
+    const start = index > cursor ? index - (pair ? 2 : 1) : index;
+    if (start > cursor) parts.push(text.slice(cursor, start));
+    parts.push({ prefix: text.slice(start, index), username: match[1] });
     cursor = index + match[0].length;
   }
   if (cursor < text.length) parts.push(text.slice(cursor));
@@ -22,7 +26,10 @@ function mentions(text: string, lang: UiLang, keyPrefix = "") {
     ) : (
       <span key={`${keyPrefix}${part.username}-${index}`}>
         {part.prefix}
-        <Link className="user-mention" href={`/${lang}/u/${part.username}`}>
+        <Link
+          className="user-mention"
+          href={`/${lang}/u/${mentionTarget(part.username)}`}
+        >
           @{part.username}
         </Link>
       </span>

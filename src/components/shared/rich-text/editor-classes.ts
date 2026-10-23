@@ -1,0 +1,119 @@
+import { cn } from "@/shared/utils/utils";
+
+/*
+ * The rich text editors' looks, as class strings, so the editors, their
+ * skeletons and the views inside them read one set. ProseMirror draws the
+ * text's elements itself (paragraphs, lists, the spoiler span, the
+ * suggestion being typed), so they are reached from the editable with
+ * arbitrary variants rather than a stylesheet.
+ */
+
+/**
+ * Code highlighted as the editor's own Markdown highlighting had it: the
+ * keywords in the bright accent, strings and meta in blue, names and tags
+ * in green, numbers in the warning tone, comments muted. lowlight writes
+ * highlight.js's class names (`highlight.ts`).
+ */
+export const codeHighlightClass = cn(
+  "[&_.hljs-keyword]:text-brand-bright [&_.hljs-type]:text-brand-bright [&_.hljs-attr]:text-brand-bright [&_.hljs-attribute]:text-brand-bright",
+  "[&_.hljs-string]:text-info [&_.hljs-regexp]:text-info [&_.hljs-meta]:text-info",
+  "[&_.hljs-title]:text-success [&_.hljs-tag]:text-success [&_.hljs-name]:text-success [&_.hljs-addition]:text-success",
+  "[&_.hljs-number]:text-warning [&_.hljs-literal]:text-warning [&_.hljs-symbol]:text-warning",
+  "[&_.hljs-comment]:text-muted [&_.hljs-comment]:italic [&_.hljs-deletion]:text-danger",
+);
+
+/** What every editable shares, whatever its dialect. */
+const editableBase = cn(
+  "outline-none",
+  // The placeholder, on the empty document's one line.
+  "[&_.is-editor-empty]:before:pointer-events-none [&_.is-editor-empty]:before:float-left [&_.is-editor-empty]:before:h-0 [&_.is-editor-empty]:before:text-muted [&_.is-editor-empty]:before:content-[attr(data-placeholder)]",
+  // A spoiler while it is written: a dashed underline on the hover fill,
+  // the words still readable (the page covers them with a hatch).
+  "[&_[data-type=spoiler]]:rounded-4 [&_[data-type=spoiler]]:bg-hover [&_[data-type=spoiler]]:underline [&_[data-type=spoiler]]:decoration-muted [&_[data-type=spoiler]]:decoration-dashed [&_[data-type=spoiler]]:decoration-1 [&_[data-type=spoiler]]:underline-offset-3",
+  // The `@name` being typed while its people are listed.
+  "[&_.suggestion]:rounded-4 [&_.suggestion]:bg-brand-wash [&_.suggestion]:text-brand-bright",
+  // A selected atom (a picture, a game, a source block).
+  "[&_.ProseMirror-selectednode]:rounded-6 [&_.ProseMirror-selectednode]:outline-solid [&_.ProseMirror-selectednode]:outline-2 [&_.ProseMirror-selectednode]:outline-offset-2 [&_.ProseMirror-selectednode]:outline-brand-bright",
+  // The cursor between two blocks, in the theme's text colour.
+  "[&_.ProseMirror-gapcursor]:after:border-fg",
+  codeHighlightClass,
+);
+
+/** Lists, with the page's markers for each depth (`MarkdownList`). */
+const lists = cn(
+  "[&_ul]:grid [&_ul]:gap-1 [&_ul]:pl-5 [&_ul]:list-disc [&_ul_ul]:list-[circle] [&_ul_ul_ul]:list-[square]",
+  "[&_ol]:grid [&_ol]:gap-1 [&_ol]:pl-5 [&_ol]:list-decimal [&_ol_ol]:list-[lower-alpha] [&_ol_ol_ol]:list-[lower-roman]",
+  "[&_li]:marker:text-dim",
+  // A checklist's box is its marker, and a ticked item reads done. An item
+  // is found by `data-checked`: TipTap's own view of a task item draws no
+  // `data-type`, so the box sat on a line of its own above the words.
+  "[&_ul[data-type=taskList]]:list-none [&_ul[data-type=taskList]]:pl-0",
+  "[&_li[data-checked]]:flex [&_li[data-checked]]:items-start [&_li[data-checked]]:gap-2",
+  "[&_li[data-checked]>label]:mt-0.75 [&_li[data-checked]>label]:flex-none [&_li[data-checked]>div]:min-w-0 [&_li[data-checked]>div]:flex-1",
+  "[&_li[data-checked=true]>div]:text-muted [&_li[data-checked=true]>div]:line-through",
+);
+
+/**
+ * The full editor's text: the page's own Markdown look (`markdown-body`,
+ * the class `MarkdownContent` draws in), so what is written looks as it
+ * will be read, with the editor's additions.
+ */
+export const fullEditableClass = cn(
+  "markdown-body min-h-62.5 px-4 py-4",
+  editableBase,
+  lists,
+);
+
+/**
+ * A compact editor's text: a comment field's type and spacing, the lines
+ * of a list and code as a comment shows them.
+ */
+export const compactEditableClass = cn(
+  "max-h-[min(40dvh,320px)] min-w-0 overflow-y-auto px-3 py-2.75 text-12 leading-[1.55] text-fg [overflow-wrap:anywhere]",
+  editableBase,
+  lists,
+  "[&_strong]:font-semibold",
+  "[&_code]:rounded-5 [&_code]:bg-inset [&_code]:px-1.25 [&_code]:py-px [&_code]:text-11",
+  "[&_pre]:my-1 [&_pre]:overflow-x-auto [&_pre]:rounded-9 [&_pre]:border [&_pre]:border-edge [&_pre]:bg-inset [&_pre]:px-3 [&_pre]:py-2.5 [&_pre_code]:bg-transparent [&_pre_code]:p-0",
+);
+
+/**
+ * A compact field's frame: today's comment field (the 3:1 field outline on
+ * the field fill, 8px corners) around the text, with room at its end for
+ * the emoji button, which sits over that corner outside the frame's own
+ * element, so the frame's ring follows the text and not the button.
+ */
+export const compactFrameClass = cn(
+  "flex min-w-0 rounded-8 border border-field bg-(--field-fill) pr-10 transition-colors duration-(--motion-quick) pointer-coarse:min-h-12 pointer-coarse:pr-12",
+  "hover:not-focus-within:border-field-hover",
+  "has-[:focus-visible]:border-brand-bright has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-bright",
+  "data-invalid:border-danger data-invalid:outline-solid data-invalid:outline-3 data-invalid:-outline-offset-1 data-invalid:outline-danger/14",
+  "data-disabled:cursor-not-allowed data-disabled:bg-inset data-disabled:opacity-60",
+);
+
+/** The full editor's frame: the field outline around tabs, bar and text. */
+export const fullFrameClass = cn(
+  "flex min-w-0 flex-col overflow-hidden rounded-10 border border-field bg-(--field-fill) transition-colors duration-(--motion-quick)",
+  // The frame is the field: it takes a field's focus (the accent edge and
+  // the 2px ring) whenever the text has focus, after a click as after Tab,
+  // read from the editable itself rather than `:focus-within`, which the
+  // tabs and the bar's buttons would set off with rings of their own.
+  "has-[[contenteditable]:focus]:border-brand-bright has-[[contenteditable]:focus]:outline-solid has-[[contenteditable]:focus]:outline-2 has-[[contenteditable]:focus]:outline-offset-2 has-[[contenteditable]:focus]:outline-brand-bright",
+);
+
+/** The row of the tabs, the counter and the full screen button. */
+export const fullTabsRowClass =
+  "flex min-h-10 flex-none items-stretch justify-between gap-2 border-b border-line bg-panel px-2";
+
+/** The formatting bar. */
+export const fullToolbarClass =
+  "flex flex-none items-center gap-0.5 overflow-x-auto border-b border-line bg-raised px-2 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+
+/** A button on the formatting bar, 31px, its state on its fill. */
+export const toolbarButtonClass = cn(
+  "inline-flex size-7.75 flex-none cursor-pointer items-center justify-center gap-0.5 rounded-6 text-muted",
+  "transition-[color,background-color,scale] duration-(--motion-quick) hover:bg-hover hover:text-fg active:scale-96",
+  "data-popup-open:bg-hover data-popup-open:text-fg aria-pressed:bg-brand-wash aria-pressed:text-brand-bright",
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
+  "disabled:cursor-not-allowed disabled:opacity-50",
+);

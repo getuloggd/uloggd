@@ -21,7 +21,7 @@ npm run ci:local -- -Skip examples    # without the Arcade verifier examples
 
 | Workflow         | Step                                                                                                                                                                                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| checks.yml       | `npm ci` (with `-Install`), `next typegen`, `tsc --noEmit`, `lint`, `check:architecture`, `check:independence`, `format:check`, `test:unit`, `arcade-sdk:examples`, `build`                                                                            |
+| checks.yml       | `npm ci` (with `-Install`), `next typegen`, `tsc --noEmit`, `lint`, `check:architecture`, `check:independence`, `format:check`, `test:unit`, `arcade-sdk:examples`, `build`, the editors' first load (`check-editor-first-load.mjs`)                   |
 | qirvox.yml       | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `npm ci` in `qirvox/node` (with `-Install`), the napi build, loading it from Node, `npm test`                                                                                           |
 | media-native.yml | `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in `media-native/`, `npm run media:native:build`, the module's self test from Node, `npm test` in `media-native/node`; with `-Linux`, the zig build of the Linux module and its check |
 
@@ -81,11 +81,14 @@ npm run deploy:local -- -ConfirmCommit <first 8 of HEAD>   # without a terminal
    exactly HEAD.
 3. `npm run check:production-env`.
 4. The CI checks (`ci.ps1 -Skip build -Linux`): the uloggd-media checks,
-   the application checks without the build, which the packager does (the
-   Arcade verifier examples included), the Qirvox checks, and both Linux
-   modules, cross compiled.
+   the application checks without the build and the editors' first load,
+   which the packager does (the Arcade verifier examples included), the
+   Qirvox checks, and both Linux modules, cross compiled.
 5. `scripts/deploy/package-square.sh` (a Turbopack build, see "The bundler"
-   below), then `scripts/deploy/verify-deploy-tree.sh` (the workflow's
+   below, then the editors' first load on that build:
+   `check-editor-first-load.mjs` fails the deploy when a route's First Load
+   JS holds TipTap, ProseMirror or the codec), then
+   `scripts/deploy/verify-deploy-tree.sh` (the workflow's
    "Verify the deploy tree" step, the same list; keep the two in step).
 6. One zip archive (Windows' own `tar`, which writes `/` separators), checked
    for the entries the workflow checks and the 100 MiB API limit.

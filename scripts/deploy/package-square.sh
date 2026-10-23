@@ -16,6 +16,10 @@ cd "${root}"
 # links go (scripts/deploy/turbopack-externals.mjs); the finished tree is
 # checked below before anything can ship it.
 npm run build
+# The rich text editors' load budget (docs/architecture/rich-text.md): no
+# route's first load may hold TipTap, ProseMirror or the codec. Here because
+# this is the build that ships; deploy:local runs ci.ps1 without its build.
+node scripts/maintenance/check-editor-first-load.mjs
 
 if [ ! -d "${root}/.next/standalone" ]; then
   echo "package-square: .next/standalone is missing; is output: \"standalone\" set in next.config.ts?" >&2

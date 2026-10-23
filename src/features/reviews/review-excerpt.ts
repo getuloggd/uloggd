@@ -2,7 +2,7 @@ import {
   restoreCode,
   shieldCode,
   SPOILER_PATTERN,
-} from "@/components/shared/markdown/spoiler-syntax";
+} from "@/shared/text/markdown/spoiler-syntax";
 
 /** A run of a review's words on a card: in the clear, or a spoiler to cover. */
 export type ExcerptPart = { text: string; spoiler: boolean };

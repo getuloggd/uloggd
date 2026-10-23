@@ -216,19 +216,26 @@ test("a layer drawn with React's createPortal holds no popup it would cover", as
   // first. The Markdown editor's full screen opened its menus and tooltips
   // under itself inside the review editor and the studio's sheet. It is
   // drawn inside that Base UI portal now, after the dialog's popup and
-  // before anything opened from it.
-  const editor = squash(
-    await read("src/components/shared/markdown/markdown-editor.tsx"),
-  );
-  assert.ok(
-    editor.includes("setFrameHost(fullScreenHost(event.currentTarget))"),
-  );
-  assert.ok(editor.includes("frameHost??document.body"));
-  assert.ok(
-    editor.includes(
-      'functionfullScreenHost(from:Element){returnfrom.closest<HTMLElement>("[data-base-ui-portal]");}',
-    ),
-  );
+  // before anything opened from it. The rich text editor draws its full
+  // screen the same way (the Markdown editor goes in phase 6).
+  const editors = [
+    "src/components/shared/markdown/markdown-editor.tsx",
+    "src/components/shared/rich-text/full-editor.tsx",
+  ];
+  for (const file of editors) {
+    const editor = squash(await read(file));
+    assert.ok(
+      editor.includes("setFrameHost(fullScreenHost(event.currentTarget))"),
+      file,
+    );
+    assert.ok(editor.includes("frameHost??document.body"), file);
+    assert.ok(
+      editor.includes(
+        'functionfullScreenHost(from:Element){returnfrom.closest<HTMLElement>("[data-base-ui-portal]");}',
+      ),
+      file,
+    );
+  }
   // Base UI marks its portals so, and nests one in the nearest portal.
   const portal = await read(
     "node_modules/@base-ui/react/floating-ui-react/components/FloatingPortal.mjs",
@@ -256,11 +263,5 @@ test("a layer drawn with React's createPortal holds no popup it would cover", as
   for (const file of await filesUnder("src", /\.tsx?$/)) {
     if ((await read(file)).includes("createPortal(")) found.push(file);
   }
-  assert.deepEqual(
-    found.sort(),
-    [
-      "src/components/shared/markdown/markdown-editor.tsx",
-      ...Object.keys(others),
-    ].sort(),
-  );
+  assert.deepEqual(found.sort(), [...editors, ...Object.keys(others)].sort());
 });

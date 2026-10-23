@@ -381,6 +381,16 @@ is one that can disagree with the first.
 (Organization members used to sit here for the same reason. The account type
 was removed in September 2026, and the route with it.)
 
+The people an `@` offers in a text field (`GET /api/people/suggest?q=`,
+`docs/architecture/rich-text.md` section 5) are internal too: their order
+(the exact username, then whom the viewer follows, then username before
+display name) follows the editor that asks, and an integration looking for
+people already has `GET /api/v1/search/people`. The route is `apiRoute` with
+`sessionOnly`, so a key is refused, and its answer is `private, no-store`
+because it is ranked by the viewer's follows. It restates no rule: suspended
+accounts come out through `hidden_suspended_profiles()` and blocks, both ways,
+through `viewer_blocked_with`, read as the viewer.
+
 Signing in stays on Better Auth's own endpoints under `/api/auth`, and should.
 Passwords, one-time codes, passkeys and the OAuth round trips belong to the
 authentication service, not to an integration contract, so none of them is

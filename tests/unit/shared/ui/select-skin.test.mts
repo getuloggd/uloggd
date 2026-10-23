@@ -219,10 +219,12 @@ test("no caller paints over a select's list, in its classes or in a stylesheet",
 test("a select is the primitive: no other popup list picks a value", async () => {
   const strays: string[] = [];
   // The lists that suggest as one types pick a result rather than set a
-  // value, so they are not selects: the game search and the collaborator
-  // invite list (their own listboxes) and Settings' search (Base UI's
-  // Autocomplete, on the menu's panel).
+  // value, so they are not selects: the game search, the collaborator
+  // invite list and the people an `@` offers in the rich text editors
+  // (their own listboxes) and Settings' search (Base UI's Autocomplete, on
+  // the menu's panel).
   const suggestions = new Set([
+    "src/components/shared/rich-text/mention-suggestions.tsx",
     "src/features/games/components/game-search.tsx",
     "src/features/lists/components/list-collaborators.tsx",
     "src/features/settings/components/settings-search.tsx",

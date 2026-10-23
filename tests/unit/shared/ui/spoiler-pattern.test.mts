@@ -18,7 +18,7 @@ import { SpoilerVeil } from "@/components/shared/spoiler-veil";
 import {
   spoilerRanges,
   wrapSpoiler,
-} from "@/components/shared/markdown/spoiler-syntax";
+} from "@/shared/text/markdown/spoiler-syntax";
 import { JournalGallery } from "@/features/journal/components/journal-gallery";
 import { ActivityStream } from "@/features/activity/components/activity-stream";
 import type { SocialEntry } from "@/features/activity/types";

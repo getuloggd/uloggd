@@ -106,6 +106,15 @@ const LEGACY_PROFILE_ROUTES: Record<string, string> = {
   activity: "reviews",
 };
 
+/**
+ * Pages only the browser tests serve. Known only under `ULOGGD_E2E=1`, so
+ * anywhere else they are unknown segments and answer a real 404 below.
+ */
+const harnessSegments = [
+  // The rich text editors' harness (docs/architecture/rich-text.md).
+  "harness",
+];
+
 const knownSegments = new Set([
   ...publicSegments,
   "drafts",
@@ -115,6 +124,7 @@ const knownSegments = new Set([
   // Profile Studio: the owner's own layout editor, signed in only.
   "studio",
   "suspended",
+  ...(E2E_ENABLED ? harnessSegments : []),
 ]);
 
 function isPrivateWorkspaceIndex(pathname: string, lang: string) {

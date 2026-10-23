@@ -1102,6 +1102,62 @@ test.describe("api v1", () => {
     expect(refused.field).toBe("igdb_id");
   });
 
+  test("a play session's note is held to the journal's 1000", async ({
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await account("apinote");
+    const key = await issueApiKey(owner, ["journal.read", "journal.write"]);
+    const tooLong = {
+      code: "invalid_request",
+      message: "note must be text of at most 1000 characters.",
+    };
+
+    // Closing writes the note into the entry's own column, which once made
+    // a note past 1000 an internal error here rather than a field to fix.
+    const opened = await request.post("/api/v1/journal/sessions", {
+      headers: bearer(key.token),
+      data: { igdb_id: 900_021, game_slug: "e2e-game-21" },
+    });
+    expect(opened.status(), await opened.text()).toBe(201);
+    const session = (await opened.json()).data;
+
+    const long = await request.patch(`/api/v1/journal/sessions/${session.id}`, {
+      headers: bearer(key.token),
+      data: { minutes: 30, note: "a".repeat(1001) },
+    });
+    expect(long.status(), await long.text()).toBe(400);
+    expect((await long.json()).error).toEqual(tooLong);
+
+    // Refused before the database, so the session is still open to close.
+    const closed = await request.patch(
+      `/api/v1/journal/sessions/${session.id}`,
+      {
+        headers: bearer(key.token),
+        data: { minutes: 30, note: "a".repeat(1000) },
+      },
+    );
+    expect(closed.status(), await closed.text()).toBe(200);
+    expect((await closed.json()).data.note).toHaveLength(1000);
+
+    const longer = await request.patch(
+      `/api/v1/journal/entries/${session.id}`,
+      {
+        headers: bearer(key.token),
+        data: { note: "b".repeat(1001) },
+      },
+    );
+    expect(longer.status(), await longer.text()).toBe(400);
+    expect((await longer.json()).error).toEqual(tooLong);
+
+    const rewritten = await request.patch(
+      `/api/v1/journal/entries/${session.id}`,
+      { headers: bearer(key.token), data: { note: "b".repeat(1000) } },
+    );
+    expect(rewritten.status(), await rewritten.text()).toBe(200);
+    expect((await rewritten.json()).data.note).toBe("b".repeat(1000));
+  });
+
   test("a journey is started, renamed and removed", async ({
     request,
   }, testInfo) => {
