@@ -75,6 +75,10 @@ test("a series' row prints its year beside the game's link, a link itself", asyn
   assert.ok(row.indexOf("<strong>{slot.name}</strong>") < linkEnd);
   assert.ok(row.indexOf("<GameMetaLine") > linkEnd);
   assert.match(row, /game=\{\{ releaseYear: slot\.year \}\}/);
+  // A game with no year yet says so in the reader's language: "TBA" was the
+  // same English word in all three.
+  assert.match(row, /tri\(lang, "A anunciar", "TBA", "Por anunciar"\)/);
+  assert.doesNotMatch(row, /: "TBA"/);
   // The row keeps its 5px between the cover, the name and the year.
   assert.match(row, /className="grid content-start gap-1\.25"/);
   // The rules for the game's link no longer reach the year's: one made every

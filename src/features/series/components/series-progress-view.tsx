@@ -157,7 +157,11 @@ export function SeriesProgressView({
                     other card (2026-10-23): a link within a link is
                     neither. The same size, colour and 5px as before. */}
                 {slot.via || !slot.year ? (
-                  <small>{slot.via ? label : "TBA"}</small>
+                  <small>
+                    {slot.via
+                      ? label
+                      : tri(lang, "A anunciar", "TBA", "Por anunciar")}
+                  </small>
                 ) : (
                   <span className="min-w-0 text-10 whitespace-nowrap text-muted tabular-nums">
                     <GameMetaLine
