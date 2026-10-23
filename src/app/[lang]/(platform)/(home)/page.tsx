@@ -293,8 +293,8 @@ async function loadCatalogue(
   );
   const savedById = new Map(snapshot.map((item) => [item.igdb_id, item]));
 
-  // Each lane's line says why the game is on it (the wishlists, the date,
-  // the community's ratings) in place of the year and the studio. Its year
+  // Each lane's line says why the game is on it (the wishlists, the date)
+  // in place of the year and the studio; the hidden gems keep those. Its year
   // is still a link to that year's games, as on every other card
   // (`ReleaseDate`, `GameMetaLine`, 2026-10-23).
   const releaseDate = (game: Game) =>
@@ -328,25 +328,11 @@ async function loadCatalogue(
       title: d.home.hiddenGems,
       description: d.home.hiddenGemsDescription,
       games: laneGames.hiddenGems,
+      // The year and the studio, as every other card says them: the
+      // community's score left the cards (owner, 2026-10-23).
       meta: (game: Game) =>
-        communityRatings.get(game.id)?.count ? (
-          `${communityRatings.get(game.id)!.rating}/100 · ${communityRatings.get(game.id)!.count.toLocaleString(lang)} ${
-            communityRatings.get(game.id)!.count === 1
-              ? tri(
-                  lang,
-                  "avaliação no uloggd",
-                  "rating on uloggd",
-                  "valoración en uloggd",
-                )
-              : tri(
-                  lang,
-                  "avaliações no uloggd",
-                  "ratings on uloggd",
-                  "valoraciones en uloggd",
-                )
-          }`
-        ) : game.releaseYear ? (
-          <GameMetaLine game={{ releaseYear: game.releaseYear }} lang={lang} />
+        game.releaseYear ? (
+          <GameMetaLine game={game} lang={lang} oneLine />
         ) : (
           d.home.releaseDatePending
         ),

@@ -18,16 +18,15 @@ const read = async (file: string) =>
 test("the home page's lanes link the year of the date or of the game", async () => {
   const page = await read("src/app/[lang]/(platform)/(home)/page.tsx");
   // The date of the "coming soon" and "most anticipated" lanes, its year a
-  // link; the year alone where the hidden gems have no rating to show.
+  // link; the hidden gems say their year and studio, as every card does,
+  // and no score (the owner took it off the cards, 2026-10-23).
   assert.match(
     page,
     /<ReleaseDate seconds=\{game\.releaseTimestamp\} lang=\{lang\} \/>/,
   );
   assert.match(page, /meta: releaseDate,/);
-  assert.match(
-    page,
-    /<GameMetaLine\s+game=\{\{ releaseYear: game\.releaseYear \}\}/,
-  );
+  assert.match(page, /<GameMetaLine game=\{game\} lang=\{lang\} oneLine \/>/);
+  assert.doesNotMatch(page, /\/100|ratings on uloggd/);
   // No date printed as a plain string any more.
   assert.doesNotMatch(page, /releaseFormatter|String\(game\.releaseYear\)/);
 });
