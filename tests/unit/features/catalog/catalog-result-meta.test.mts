@@ -9,10 +9,10 @@ import type { UiLang } from "@/shared/i18n/ui-text";
 /**
  * The small print under a catalogue result's name. It was one sentence
  * (year · studio · platform · "Comunidade 88/100") wrapped over the card's
- * two clamped lines, and a long studio or platform cut the score off
- * mid-line. It is two lines now, each held to one line: the year and the
- * studio, then the score and the platform, the score first so that it is
- * never the fact that runs out of room.
+ * two clamped lines, and a long studio or platform cut it off mid-line. It
+ * is two lines now, each held to one line: the year and the studio, then
+ * the platform. The community's score with its gold star led the second
+ * line until the owner took it off the cards (2026-10-23).
  */
 
 type Props = Parameters<typeof CatalogResultMeta>[0];
@@ -33,7 +33,6 @@ const meta = (props: Partial<Props> = {}, lang: UiLang = "pt-BR") =>
     createElement(CatalogResultMeta, {
       game,
       platformId: 167,
-      rating: 88,
       lang,
       ...props,
     }),
@@ -51,7 +50,7 @@ const lines = (html: string) =>
     }),
   );
 
-test("two lines: the year and the studio, then the score and the platform", () => {
+test("two lines: the year and the studio, then the platform", () => {
   const [first, second, more] = lines(meta());
   assert.equal(more, undefined);
   for (const { className } of [first, second]) {
@@ -64,37 +63,39 @@ test("two lines: the year and the studio, then the score and the platform", () =
     first.html,
     /href="\/pt-BR\/search\?yearFrom=2023&amp;yearTo=2023">2023<\/a>.* · .*href="\/pt-BR\/company\/bandai-namco-entertainment">Bandai Namco Entertainment<\/a>/,
   );
-  // The score first, whole, and the platform after it, cut in its own words.
-  const score = second.html.indexOf("Comunidade 88/100");
-  const platform = second.html.indexOf("PlayStation 5</a>");
-  assert.ok(score >= 0 && platform > score, second.html);
+  // The platform has the line to itself, a link cut in its own words.
   assert.match(
     second.html,
-    /^<span class="flex flex-none [^"]*text-gold[^"]*"><span aria-hidden="true">88<\/span><svg[^>]*lucide-star[^>]*aria-hidden="true"/,
-  );
-  assert.match(
-    second.html,
-    /<a class="game-meta-link min-w-0 truncate [^"]*" aria-label="Jogos para PlayStation 5" href="\/pt-BR\/search\?platforms=167">PlayStation 5<\/a>/,
+    /^<a class="game-meta-link min-w-0 truncate [^"]*" aria-label="Jogos para PlayStation 5" href="\/pt-BR\/search\?platforms=167">PlayStation 5<\/a><\/span>$/,
   );
 });
 
-test("the score is read as the community's, in each language", () => {
+test("no card carries the community's score, in any language", () => {
   for (const [lang, said] of [
-    ["pt-BR", "Comunidade 88/100"],
-    ["en", "Community 88/100"],
-    ["es", "Comunidad 88/100"],
-  ] as const)
+    ["pt-BR", "Comunidade"],
+    ["en", "Community"],
+    ["es", "Comunidad"],
+  ] as const) {
+    const html = meta({}, lang);
+    assert.doesNotMatch(html, new RegExp(said), lang);
+    assert.doesNotMatch(html, /\/100|text-gold|lucide-star|sr-only/, lang);
+  }
+});
+
+test("the platform link speaks each language", () => {
+  for (const [lang, said] of [
+    ["pt-BR", "Jogos para PlayStation 5"],
+    ["en", "Games on PlayStation 5"],
+    ["es", "Juegos para PlayStation 5"],
+  ] as const) {
+    const [, second] = lines(meta({}, lang));
+    assert.match(second.html, new RegExp(`aria-label="${said}"`), lang);
     assert.match(
-      meta({}, lang),
-      new RegExp(`<span class="sr-only">${said}</span>`),
+      second.html,
+      new RegExp(`href="/${lang}/search\\?platforms=167"`),
       lang,
     );
-});
-
-test("with no score the platform has its line alone", () => {
-  const [, second] = lines(meta({ rating: null }));
-  assert.doesNotMatch(second.html, /88|Comunidade|·/);
-  assert.match(second.html, /^<a class="game-meta-link min-w-0 truncate /);
+  }
 });
 
 test("a platform the filter does not know is a word, cut the same way", () => {
@@ -109,6 +110,7 @@ test("a platform the filter does not know is a word, cut the same way", () => {
     meta({ game: { ...game, platforms: ["PC (Microsoft Windows)"] } }),
   );
   assert.match(pc.html, />PC<\/a>/);
+  assert.match(pc.html, /aria-label="Jogos para PC"/);
 });
 
 test("a line with nothing to say is not drawn", () => {
@@ -124,10 +126,8 @@ test("a line with nothing to say is not drawn", () => {
     }),
   );
   assert.equal(nobody.length, 1);
-  assert.match(nobody[0].html, /Comunidade 88\/100/);
-  const nowhere = lines(
-    meta({ rating: null, game: { ...game, platforms: [] } }),
-  );
+  assert.match(nobody[0].html, /PlayStation 5<\/a>/);
+  const nowhere = lines(meta({ game: { ...game, platforms: [] } }));
   assert.equal(nowhere.length, 1);
   assert.match(nowhere[0].html, /Bandai Namco Entertainment/);
 });
@@ -150,4 +150,14 @@ test("the card does not clip these lines, so no link's focus ring is cut", async
     "utf8",
   );
   assert.match(workspace, /meta=\{\s*<CatalogResultMeta\b/);
+});
+
+test("the search no longer asks for the scores it stopped printing", async () => {
+  const workspace = await readFile(
+    "src/features/catalog/components/catalog-search-workspace.tsx",
+    "utf8",
+  );
+  assert.doesNotMatch(workspace, /\/games\/ratings/);
+  assert.doesNotMatch(workspace, /\brating=\{/);
+  assert.doesNotMatch(workspace, /notas da comunidade/);
 });

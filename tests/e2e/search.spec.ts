@@ -126,6 +126,10 @@ test("a result's year, studio and platform are links, above the card's own", asy
   await expect(platform).toHaveText("Nintendo Switch");
   await expect(platform).toHaveAttribute("href", "/pt-BR/search?platforms=130");
   await expect(platform).toHaveCSS("text-decoration-line", "underline");
+  // The platform has the second line to itself: the community's score and
+  // its gold star left the cards (2026-10-23).
+  await expect(meta.locator("[data-meta-line]")).toHaveCount(2);
+  await expect(meta).not.toContainText(/Comunidade|\/100/);
   // Pressed, it searches that platform rather than opening the game.
   await platform.click();
   await expect(page).toHaveURL(/\/pt-BR\/search\?platforms=130$/);

@@ -1,11 +1,14 @@
 import { Suspense } from "react";
-import { calendarFormatter } from "@/shared/utils/dates";
 import { getLibraryCards } from "@/features/library/server/library-state";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowRight, Compass } from "lucide-react";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
+import {
+  GameMetaLine,
+  ReleaseDate,
+} from "@/features/games/components/game-meta-line";
 import {
   sectionRowClass,
   sectionTitleClass,
@@ -290,7 +293,16 @@ async function loadCatalogue(
   );
   const savedById = new Map(snapshot.map((item) => [item.igdb_id, item]));
 
-  const releaseFormatter = calendarFormatter(lang);
+  // Each lane's line says why the game is on it (the wishlists, the date,
+  // the community's ratings) in place of the year and the studio. Its year
+  // is still a link to that year's games, as on every other card
+  // (`ReleaseDate`, `GameMetaLine`, 2026-10-23).
+  const releaseDate = (game: Game) =>
+    game.releaseTimestamp ? (
+      <ReleaseDate seconds={game.releaseTimestamp} lang={lang} />
+    ) : (
+      d.home.releaseDatePending
+    );
   const discoveryLanes = [
     {
       key: "anticipated",
@@ -301,9 +313,7 @@ async function loadCatalogue(
         const wishlist = communityRatings.get(game.id)?.wishlist ?? 0;
         return wishlist
           ? `${wishlist.toLocaleString(lang)} ${tri(lang, "na lista de desejos", "wishlisting", "en lista de deseos")}`
-          : game.releaseTimestamp
-            ? releaseFormatter.format(new Date(game.releaseTimestamp * 1000))
-            : d.home.releaseDatePending;
+          : releaseDate(game);
       },
     },
     {
@@ -311,10 +321,7 @@ async function loadCatalogue(
       title: d.home.comingSoon,
       description: d.home.comingSoonDescription,
       games: laneGames.upcoming,
-      meta: (game: Game) =>
-        game.releaseTimestamp
-          ? releaseFormatter.format(new Date(game.releaseTimestamp * 1000))
-          : d.home.releaseDatePending,
+      meta: releaseDate,
     },
     {
       key: "hidden-gems",
@@ -322,25 +329,27 @@ async function loadCatalogue(
       description: d.home.hiddenGemsDescription,
       games: laneGames.hiddenGems,
       meta: (game: Game) =>
-        communityRatings.get(game.id)?.count
-          ? `${communityRatings.get(game.id)!.rating}/100 · ${communityRatings.get(game.id)!.count.toLocaleString(lang)} ${
-              communityRatings.get(game.id)!.count === 1
-                ? tri(
-                    lang,
-                    "avaliação no uloggd",
-                    "rating on uloggd",
-                    "valoración en uloggd",
-                  )
-                : tri(
-                    lang,
-                    "avaliações no uloggd",
-                    "ratings on uloggd",
-                    "valoraciones en uloggd",
-                  )
-            }`
-          : game.releaseYear
-            ? String(game.releaseYear)
-            : d.home.releaseDatePending,
+        communityRatings.get(game.id)?.count ? (
+          `${communityRatings.get(game.id)!.rating}/100 · ${communityRatings.get(game.id)!.count.toLocaleString(lang)} ${
+            communityRatings.get(game.id)!.count === 1
+              ? tri(
+                  lang,
+                  "avaliação no uloggd",
+                  "rating on uloggd",
+                  "valoración en uloggd",
+                )
+              : tri(
+                  lang,
+                  "avaliações no uloggd",
+                  "ratings on uloggd",
+                  "valoraciones en uloggd",
+                )
+          }`
+        ) : game.releaseYear ? (
+          <GameMetaLine game={{ releaseYear: game.releaseYear }} lang={lang} />
+        ) : (
+          d.home.releaseDatePending
+        ),
     },
   ].filter((lane) => lane.games.length > 0);
 

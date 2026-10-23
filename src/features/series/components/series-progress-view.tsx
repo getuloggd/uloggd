@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Gamepad2, Library, Repeat } from "lucide-react";
 import { DragScroll } from "@/components/shared/drag-scroll";
 import { SeriesIgnore } from "./series-ignore";
+import { GameMetaLine } from "@/features/games/components/game-meta-line";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useIgnoredGames } from "@/features/series/hooks/use-ignored-games";
 import {
@@ -127,6 +128,7 @@ export function SeriesProgressView({
             return (
               <li
                 key={slot.id}
+                className="grid content-start gap-1.25"
                 data-current={slot.id === currentId ? "" : undefined}
                 data-state={state}
                 data-ignored={skip || undefined}
@@ -149,8 +151,21 @@ export function SeriesProgressView({
                     )}
                   </span>
                   <strong>{slot.name}</strong>
-                  <small>{slot.via ? label : (slot.year ?? "TBA")}</small>
                 </Link>
+                {/* Below the game's link rather than in it, so the year can
+                    be a link of its own, to that year's games, as on every
+                    other card (2026-10-23): a link within a link is
+                    neither. The same size, colour and 5px as before. */}
+                {slot.via || !slot.year ? (
+                  <small>{slot.via ? label : "TBA"}</small>
+                ) : (
+                  <span className="min-w-0 text-10 whitespace-nowrap text-muted tabular-nums">
+                    <GameMetaLine
+                      game={{ releaseYear: slot.year }}
+                      lang={lang}
+                    />
+                  </span>
+                )}
                 {signedIn && (
                   <SeriesIgnore
                     name={slot.name}

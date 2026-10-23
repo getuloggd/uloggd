@@ -516,25 +516,49 @@ Whatever draws a game card hands it `primaryCompany` (the profile's games
 block dropped it, so its studios were words). The catalogue's results say
 more, on two lines of their own (`CatalogResultMeta`,
 `features/catalog/components/catalog-result-meta.tsx`): the year and the
-studio (`GameMetaLine` with `oneLine`), then the community's score, its
-number and a gold star as the company page's rail writes it and read as
-"Comunidade 88/100", and the platform, a link to the search for its games
-when the filter's list knows it by that name; with no score the platform
-has the line alone. The API's `primary_company` gives their studio's slug.
+studio (`GameMetaLine` with `oneLine`), then the platform, a link to the
+search for its games when the filter's list knows it by that name
+(`PlatformFact`). The community's score, a number and a gold star, led
+that second line until the owner took it off the cards (2026-10-23); the
+game's page keeps its own score panel, and the company page's rail its
+best-rated game. The API's `primary_company` gives their studio's slug.
 Wrapped as one sentence under the card's two-line clamp, a long studio or
-platform cut the score off mid-line (2026-10-22). Each line is now held to
-one line (`metaLineClass`, `data-meta-line`): the year and the score are
-never cut, and the studio and the platform give way with an ellipsis
-inside their own words (`metaFactCutClass`, 2px under them for a link's
-underline), so the card keeps the same two lines of 1.1. The cut is never
-the line's: a clipping line cut the focus ring of every link on it, so
-for these lines the card's meta does not clip (`global-search.css`). The
-two lines are 12px tall and touch, so their links draw the ring on their
-own edge (`metaLineClass`, no offset): the site's 3px offset ran it through
-the other line's words (2026-10-22). A
-line inside a link that already covers the whole thing (a series'
-progress row, the header search, a dialog's kicker) keeps its words as
-text: a link within a link is neither.
+platform cut the line off mid-word (2026-10-22). Each line is now held to
+one line (`metaLineClass`, `data-meta-line`): the year is never cut, and
+the studio and the platform give way with an ellipsis inside their own
+words (`metaFactCutClass`, 2px under them for a link's underline), so the
+card keeps the same two lines of 1.1. The cut is never the line's: a
+clipping line cut the focus ring of every link on it, so for these lines
+the card's meta does not clip (`global-search.css`). The two lines are
+12px tall and touch, so their links draw the ring on their own edge
+(`metaLineClass`, no offset): the site's 3px offset ran it through the
+other line's words (2026-10-22).
+
+Every other game card links its facts the same way (2026-10-23; the
+owner, after the catalogue: every word of its card leads somewhere, the
+year included, and every card should). The pieces are in
+`game-meta-line.tsx`: the year (`GameMetaLine`), a platform
+(`PlatformFact`, named the short way, a link when the card has the
+catalogue's id, as a showcase's game card does from `Game.platformList`),
+and a release date (`ReleaseDate`), whose year is the link and whose day
+and month stay words, since the year is what the catalogue searches by
+(the home page's lanes, a company's announced games and trailers). A card
+that was one link from edge to edge keeps no fact inside it: a series'
+progress row prints its year under the game's link instead, and a
+company's announced game stretches its name's link across the card
+(`after:absolute after:inset-0`, the ring drawn on that overlay) with the
+date's year above it. Facts with nowhere to lead stay words: a lane's
+wishlist count or community rating, a copy's details, a recap's hours. A
+line inside a link that cannot be split (the header search's results, a
+dialog's kicker) keeps its words as text: a link within a link is
+neither.
+
+**Years are written as years** (2026-10-23): "2014", never grouped as a
+quantity ("2.014", "2,014"), which is what `toLocaleString` does to a
+four-digit number in Portuguese and English. The catalogue's chips and
+the drawer's bounds write a number filter through `filterNumberText`
+(`catalog-filter-definitions.ts`): the year filters as they are, hours and
+counts with the language's grouping.
 
 **Review cards** (2026-10-20, the home's "Avaliações em destaque"; the
 owner found the highlights half empty: "bora enriquecer mais a home"). A

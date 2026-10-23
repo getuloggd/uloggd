@@ -1,10 +1,15 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import {
   CATALOG_YEAR_MAX,
   CATALOG_YEAR_MIN,
 } from "@/features/catalog/catalog-policy";
-import { primaryGameCompany } from "@/features/games/game-company";
+import {
+  primaryGameCompany,
+  shortPlatform,
+} from "@/features/games/game-company";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { calendarFormatter, type DateStyle } from "@/shared/utils/dates";
 import { cn } from "@/shared/utils/utils";
 
 type MetaGame = {
@@ -63,6 +68,122 @@ export function yearSearchPath(lang: UiLang, year: number | null | undefined) {
   return `/${lang}/search?yearFrom=${year}&yearTo=${year}`;
 }
 
+/** A year as a card's line links it, to the search for that year's games. */
+function YearLink({
+  year,
+  path,
+  lang,
+  className,
+  children = year,
+}: {
+  year: number;
+  path: string;
+  lang: UiLang;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <Link
+      className={cn("game-meta-link", className)}
+      href={path}
+      prefetch={false}
+      aria-label={tri(
+        lang,
+        `Jogos lançados em ${year}`,
+        `Games released in ${year}`,
+        `Juegos lanzados en ${year}`,
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * A release date on a card's line ("12 de mar. de 2027"), its year a link to
+ * the search for that year's games, as the year alone is everywhere else
+ * (2026-10-23; the owner, after the catalogue's results: every word of a card
+ * leads somewhere, the year included). The day and the month stay words: the
+ * year is the fact the catalogue searches by, and the whole date as one link
+ * would have to be named for the year and lose the day. A date in a year the
+ * filter does not take is only words.
+ */
+export function ReleaseDate({
+  seconds,
+  lang,
+  style = "short",
+}: {
+  seconds: number;
+  lang: UiLang;
+  style?: DateStyle;
+}) {
+  const date = new Date(seconds * 1000);
+  const year = date.getUTCFullYear();
+  const path = yearSearchPath(lang, year);
+  return calendarFormatter(lang, style)
+    .formatToParts(date)
+    .map((part, index) => (
+      <Fragment key={index}>
+        {part.type === "year" && path ? (
+          <YearLink year={year} path={path} lang={lang}>
+            {part.value}
+          </YearLink>
+        ) : (
+          part.value
+        )}
+      </Fragment>
+    ));
+}
+
+/** The search for the games of one platform, by the catalogue's id for it. */
+export function platformSearchPath(
+  lang: UiLang,
+  id: number | null | undefined,
+) {
+  if (!id || !Number.isSafeInteger(id) || id < 1) return null;
+  return `/${lang}/search?platforms=${id}`;
+}
+
+/**
+ * A platform on a card's line, named the way people name it
+ * (`shortPlatform`: "PC", not "PC (Microsoft Windows)"), and a link to the
+ * search for its games when the card knows the catalogue's id for it;
+ * otherwise only a word. The catalogue's results print theirs this way
+ * (`CatalogResultMeta`), and so does every other card that names a platform.
+ */
+export function PlatformFact({
+  name,
+  id,
+  lang,
+  className,
+}: {
+  name: string;
+  id: number | null | undefined;
+  lang: UiLang;
+  className?: string;
+}) {
+  const platform = shortPlatform(name);
+  if (!platform) return null;
+  const path = platformSearchPath(lang, id);
+  if (!path)
+    return className ? <span className={className}>{platform}</span> : platform;
+  return (
+    <Link
+      className={cn("game-meta-link", className)}
+      href={path}
+      prefetch={false}
+      aria-label={tri(
+        lang,
+        `Jogos para ${platform}`,
+        `Games on ${platform}`,
+        `Juegos para ${platform}`,
+      )}
+    >
+      {platform}
+    </Link>
+  );
+}
+
 /**
  * The line under a game's name: the year, and who made it, each a link.
  *
@@ -83,12 +204,14 @@ export function yearSearchPath(lang: UiLang, year: number | null | undefined) {
  * Words in the text by default, which the card's small print wraps over two
  * lines. `oneLine` holds it to one line of its own (`metaLineClass`): the
  * year whole, the company cut with an ellipsis when the card is too narrow
- * for it, as the catalogue's results print it above their platform and
- * score.
+ * for it, as the catalogue's results print it above their platform.
  *
- * Not for a line inside a link that already covers the whole thing (a
- * series' progress row, the header search's results, a dialog's kicker):
- * those keep their words as text, since a link within a link is neither.
+ * Not for a line inside a link that already covers the whole thing (the
+ * header search's results, a dialog's kicker): those keep their words as
+ * text, since a link within a link is neither. A card that was one link
+ * from edge to edge (a series' progress row, a company's announced games)
+ * keeps its line outside the link instead, or lays the line's links over
+ * it, as the catalogue's card does.
  */
 export function GameMetaLine({
   game,
@@ -108,19 +231,7 @@ export function GameMetaLine({
   const yearPart =
     year &&
     (yearPath ? (
-      <Link
-        className={cn("game-meta-link", yearClass)}
-        href={yearPath}
-        prefetch={false}
-        aria-label={tri(
-          lang,
-          `Jogos lançados em ${year}`,
-          `Games released in ${year}`,
-          `Juegos lanzados en ${year}`,
-        )}
-      >
-        {year}
-      </Link>
+      <YearLink year={year} path={yearPath} lang={lang} className={yearClass} />
     ) : oneLine ? (
       <span className={yearClass}>{year}</span>
     ) : (
