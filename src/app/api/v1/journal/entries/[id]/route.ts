@@ -60,7 +60,7 @@ export const PATCH = apiRoute({
           playedOn,
           endedOn,
           keep(optionalInt(body, "minutes", 0, 100000), before.minutes),
-          keep(optionalText(body, "note", 5000), before.note),
+          keep(optionalText(body, "note", 1000), before.note),
           keep(
             optionalBool(body, "contains_spoilers"),
             before.contains_spoilers,

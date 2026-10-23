@@ -115,6 +115,14 @@ const SESSION_DATE_FIELDS: Text = [
   "played_on o ended_on",
 ];
 
+// One column holds every journal note, whether written on the entry or when a
+// play session is closed, so one sentence states its limit everywhere.
+const JOURNAL_NOTE: Text = [
+  "Markdown, até 1000 caracteres.",
+  "Markdown, up to 1000 characters.",
+  "Markdown, hasta 1000 caracteres.",
+];
+
 // Every Arcade route that reads or changes somebody's games refuses keys in
 // phase 1 (docs/architecture/arcade.md 0.2), and the sensitive ones also want
 // a fresh sign-in. Said on each endpoint, because a reader lands on one.
@@ -1546,15 +1554,7 @@ export const RESOURCES: Resource[] = [
             type: "integer",
             note: ["De 0 a 100000.", "0 to 100000.", "De 0 a 100000."],
           },
-          {
-            name: "note",
-            type: "string",
-            note: [
-              "Markdown, até 5000 caracteres.",
-              "Markdown, up to 5000 characters.",
-              "Markdown, hasta 5000 caracteres.",
-            ],
-          },
+          { name: "note", type: "string", note: JOURNAL_NOTE },
           { name: "visibility", type: "string", note: VISIBILITY },
           {
             name: "marks_start",
@@ -1998,7 +1998,7 @@ export const RESOURCES: Resource[] = [
               "De 0 a 100000. El reloj cuenta, tú confirmas.",
             ],
           },
-          { name: "note", type: "string", note: upTo(5000) },
+          { name: "note", type: "string", note: JOURNAL_NOTE },
           {
             name: "marks_finish",
             type: "boolean",

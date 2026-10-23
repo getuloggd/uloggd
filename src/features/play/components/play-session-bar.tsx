@@ -588,7 +588,7 @@ export function PlaySessionBar({
                 <textarea
                   rows={3}
                   value={note}
-                  maxLength={5000}
+                  maxLength={1000}
                   onChange={(change) => setNote(change.target.value)}
                   placeholder={tri(
                     lang,
