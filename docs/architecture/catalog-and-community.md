@@ -95,6 +95,20 @@ below policy 3, so a row it stamps 4 still has untyped links. That is why a
 type counts as learned when it goes from none to a value, not when the policy
 number changes.
 
+Policy 5 asks for each age rating's content descriptors
+(`age_ratings.rating_content_descriptions.description`) and synopsis
+(`age_ratings.synopsis`, a free text some boards write to explain the
+rating): what the board says about the game, shown in the game page's
+ratings dialog as IGDB has it, in the board's language and never translated.
+It does not ask for `rating_cover_url`: the badges are uloggd's own files under
+`public/age-ratings`, and an image is never stored as an address. The text
+exists only in IGDB's answer, so it reaches a stored game only when the
+worker fetches that game again (a webhook, reconciliation, a repair, or the
+games re-walk in [Catalog operations](../operations/catalog-operations.md)).
+`src/integrations/igdb/catalog-age-ratings.ts` reads the ratings of a document
+of any policy; one stored before 5 shows its ratings without descriptors or
+synopsis.
+
 ## Write rules
 
 `PostgresCatalogRepository.upsert` is the only writer of games, and it is

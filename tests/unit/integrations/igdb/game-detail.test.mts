@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { publicGame } from "@/server/api/shapes";
-import type { Game } from "@/integrations/igdb/igdb";
+import type { Game, GameDetail } from "@/integrations/igdb/igdb";
 
 /**
  * What the game page and the public shape make of a catalogue document.
@@ -21,6 +21,10 @@ type Probe = {
   fixture: {
     expansion: { type: number | null; parent: unknown } | null;
     main: { type: number | null; parent: unknown } | null;
+    ageRatings: {
+      main: GameDetail["ageRatings"] | undefined;
+      rated: GameDetail["ageRatings"] | undefined;
+    };
     expansionsFound: string[];
     counted: { everything: number; sixties: number; capped: number };
     found: { everything: number; sixties: number };
@@ -84,6 +88,39 @@ test("the browser fixtures carry one expansion with its base game", () => {
   // The category row links to the catalogue filtered by type; under the
   // harness that filter finds the expansion alone.
   assert.deepEqual(fixture.expansionsFound, ["e2e-game-45"]);
+});
+
+/**
+ * The ratings dialog needs a page under the harness with every case: a
+ * rating with descriptors and a synopsis, one with descriptors only, ratings
+ * with neither, and more boards than the rail's three. The page gates on
+ * the Brazilian rating, so that one stays L.
+ */
+test("the browser fixtures give game 4 age ratings with descriptors and a synopsis", () => {
+  const { ageRatings } = runProbe().fixture;
+  assert.deepEqual(ageRatings.main, []);
+  const rated = ageRatings.rated ?? [];
+  assert.deepEqual(
+    rated.map((rating) => [
+      rating.region,
+      rating.rating,
+      rating.descriptors.length,
+      rating.synopsis !== null,
+    ]),
+    [
+      ["US/CA", "E10", 2, true],
+      ["EU", "3", 0, false],
+      ["BR", "L", 1, false],
+      ["DE", "6", 0, false],
+    ],
+  );
+  assert.equal(rated.find((rating) => rating.region === "BR")?.minimumAge, 0);
+  assert.deepEqual(rated[0].descriptors, ["Fantasy Violence", "Mild Blood"]);
+});
+
+test("the game page maps a document's age ratings through the shared reader", async () => {
+  const igdb = await readFile("src/integrations/igdb/igdb.ts", "utf8");
+  assert.match(igdb, /ageRatings: ageRatingsOf\(raw\.age_ratings\)/);
 });
 
 /**

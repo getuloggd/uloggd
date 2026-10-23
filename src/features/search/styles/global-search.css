@@ -1275,60 +1275,6 @@ a.year-genre-name:focus-visible {
   max-width: 100%;
   padding-top: 8px;
 }
-.game-time-panel {
-  padding: 16px;
-  border: 1px solid var(--surface-border);
-  border-radius: 9px;
-  background: var(--quiet-hover);
-}
-.game-time-panel > header {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-}
-.game-time-panel > header > svg {
-  margin-top: 2px;
-  color: var(--brand-blurple-bright);
-}
-.game-time-panel header span {
-  color: var(--brand-blurple-bright);
-  font: 600 0.6875rem var(--interface-font-family);
-  letter-spacing: 0.07em;
-}
-.game-time-panel h2 {
-  margin: 3px 0 0;
-  font-size: 0.8125rem;
-  font-weight: 620;
-}
-.game-time-panel dl {
-  margin: 14px 0 0;
-}
-.game-time-panel dl > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 34px;
-  border-top: 1px solid var(--shell-line);
-}
-.game-time-panel dt {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
-.game-time-panel dd {
-  margin: 0;
-  color: var(--screen-white);
-  font: 630 0.6875rem var(--interface-font-family);
-  font-variant-numeric: tabular-nums;
-}
-.game-time-panel > p {
-  margin: 10px 0 0;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
 .game-context-rail .game-score-line {
   align-items: flex-start;
   flex-direction: column;

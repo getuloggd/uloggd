@@ -26,7 +26,7 @@ test("the game field policy is explicit and fits one request", () => {
 test("policy 4 asks for each website's type and trust, never the old category", () => {
   // Stored rows carry the version; a new list must come with a new number,
   // or documents IGDB has not touched would never be refetched under it.
-  assert.equal(CATALOG_FIELD_POLICY_VERSION, 4);
+  assert(CATALOG_FIELD_POLICY_VERSION >= 4);
   const fields = fieldsOf(IGDB_GAME_CATALOG_FIELDS);
   for (const field of ["websites.url", "websites.type", "websites.trusted"])
     assert(fields.includes(field), field);
@@ -35,6 +35,30 @@ test("policy 4 asks for each website's type and trust, never the old category", 
     "websites.category is deprecated upstream and websites.* would take all",
   );
   assert(!fields.includes("websites"), "websites are expanded, not bare ids");
+});
+
+test("policy 5 asks for each age rating's descriptors and synopsis", () => {
+  assert.equal(CATALOG_FIELD_POLICY_VERSION, 5);
+  const fields = fieldsOf(IGDB_GAME_CATALOG_FIELDS);
+  for (const field of [
+    "age_ratings.organization.name",
+    "age_ratings.rating_category.rating",
+    "age_ratings.rating_content_descriptions.description",
+    "age_ratings.synopsis",
+  ])
+    assert(fields.includes(field), field);
+  // The deprecated enums and descriptions IGDB replaced, and the badge URL:
+  // the badges are uloggd's own files, and an image is never a stored URL.
+  for (const field of [
+    "age_ratings.category",
+    "age_ratings.rating",
+    "age_ratings.content_descriptions",
+    "age_ratings.rating_cover_url",
+  ])
+    assert(
+      !fields.some((asked) => asked === field || asked.startsWith(field + ".")),
+      field,
+    );
 });
 
 test("website types are a lookup table the bootstrap copies", () => {

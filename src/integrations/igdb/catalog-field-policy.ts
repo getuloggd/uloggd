@@ -17,7 +17,7 @@
  * the same `updated_at`, which is how a policy change reaches documents IGDB
  * has not touched.
  */
-export const CATALOG_FIELD_POLICY_VERSION = 4;
+export const CATALOG_FIELD_POLICY_VERSION = 5;
 
 /** Field groups for games, each with the feature that reads it. */
 export const IGDB_GAME_FIELD_GROUPS = {
@@ -29,7 +29,12 @@ export const IGDB_GAME_FIELD_GROUPS = {
   typeAndState: ["game_type", "game_status"],
   /** Release year on every card, upcoming/released filters, discovery. */
   release: ["first_release_date"],
-  /** Filters, the game page's facts, age gating (age_ratings). */
+  /**
+   * Filters, the game page's facts, age gating (age_ratings). Each rating's
+   * content descriptors and synopsis (policy 5) are what the board says
+   * about the game, for the game page's ratings dialog; `rating_cover_url`
+   * is not asked for, the badges are uloggd's own.
+   */
   taxonomy: [
     "genres.id",
     "genres.name",
@@ -41,6 +46,8 @@ export const IGDB_GAME_FIELD_GROUPS = {
     "player_perspectives.name",
     "age_ratings.organization.name",
     "age_ratings.rating_category.rating",
+    "age_ratings.rating_content_descriptions.description",
+    "age_ratings.synopsis",
   ],
   /** Platform filters, copies in a library, platform facts on the page. */
   platforms: ["platforms.id", "platforms.name"],

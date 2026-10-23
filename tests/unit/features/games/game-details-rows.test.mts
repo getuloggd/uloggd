@@ -79,7 +79,10 @@ test("the fixture games that showed the empty rows have names but no entries", a
  * ran into the next icon and "Com extras" wrapped, its time a line lower.
  * The three columns were for a rail as wide as the page; the body's rules
  * keep the rail in its own column (240px from 761px, 280px above 960px) or
- * split in two under it, so the card keeps its rows at every width.
+ * split in two under it, so the card keeps its rows at every width. Since
+ * 2026-10-23 the card is a bar chart (`GameTimeToBeat`), a row per time at
+ * every width: its list's three columns are the name, the bar and the time
+ * of one row, never one time each.
  */
 test("the duration card keeps its rows where the rail is narrow", async () => {
   const css = (
@@ -97,11 +100,24 @@ test("the duration card keeps its rows where the rail is narrow", async () => {
     css,
     /(?:^|\n)\s*\.game-time-panel dl \{[^}]*grid-template-columns/,
   );
-  // The card is in that rail.
+  // The card is in that rail, and its rows stay rows.
   const page = await readFile(PAGE, "utf8");
   const rail = page.slice(
     page.indexOf('<aside className="game-context-rail">'),
   );
-  const card = rail.indexOf('<section className="game-time-panel');
+  const card = rail.indexOf("<GameTimeToBeat ");
   assert.ok(card > 0 && card < rail.indexOf("</aside>"));
+  const chart = await readFile(
+    "src/features/games/components/game-time-to-beat.tsx",
+    "utf8",
+  );
+  assert.match(
+    chart,
+    /timeToBeatListClass =\s*"[^"]*grid-cols-\[auto_minmax\(0,1fr\)_auto\]/,
+  );
+  assert.match(
+    chart,
+    /timeToBeatRowClass =\s*"col-span-3 grid[^"]*grid-cols-subgrid/,
+  );
+  assert.doesNotMatch(chart, /\b(?:sm|md|lg|max-sm|max-md):grid-cols-3\b/);
 });
