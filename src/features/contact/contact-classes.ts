@@ -48,8 +48,15 @@ export const contactTileClass =
  */
 export const contactFieldClass = "flex min-w-0 flex-col gap-2";
 
-/** Name and e-mail side by side from 621px. */
-export const contactPairClass = "grid min-w-0 gap-4 sm:grid-cols-2";
+/**
+ * Name and e-mail side by side where each gets 14rem, enough for the
+ * name's placeholder ("Como podemos te chamar?") whole, and one under the
+ * other where they do not. Beside the sidebar from 1024px the form's
+ * column is narrower than at 621px, and side by side from 621px cut the
+ * placeholder there (2026-10-22).
+ */
+export const contactPairClass =
+  "grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(14rem,100%),1fr))] gap-4";
 
 /** The line under a field: a hint, or what is wrong, and a count. */
 export const contactHintClass =

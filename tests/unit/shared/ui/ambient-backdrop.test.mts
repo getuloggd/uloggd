@@ -12,6 +12,11 @@ import {
   AccessBackdrop,
   AccessPanel,
 } from "@/features/auth/components/access-frame.tsx";
+import {
+  accessCardClass,
+  accessPanelClass,
+} from "@/features/auth/components/auth-ui.ts";
+import { contactAmbienceClass } from "@/features/contact/contact-classes.ts";
 
 /**
  * The ambient decoration over the accent's gradient (the owner's request of
@@ -313,4 +318,391 @@ test("the gradient carries it, a picture never does", async () => {
     await read("src/app/[lang]/(platform)/contact/loading.tsx"),
     /<ContactMosaic \/>/,
   );
+});
+
+/*
+ * The compositions (2026-10-22, after the browser pass): each scene keeps
+ * its loops off the words around it and inside its box, and at rest (the
+ * reduced-motion frame) no wave runs through a motif. The geometry below
+ * is the component's own: a strand's course is the curve its path draws,
+ * placed with the wave's overhang and length, and a motif's place is its
+ * percentages over the box that holds the scene.
+ */
+
+type Point = [number, number];
+
+/** A path's points as [along, across], whatever the wave's axis. */
+function pathPoints(d: string, across: boolean): Point[] {
+  const numbers = d.match(/-?[\d.]+/g)!.map(Number);
+  const points: Point[] = [];
+  for (let index = 0; index < numbers.length; index += 2)
+    points.push(
+      across
+        ? [numbers[index], numbers[index + 1]]
+        : [numbers[index + 1], numbers[index]],
+    );
+  return points;
+}
+
+/** The curve a strand draws (one C, then S segments), finely sampled. */
+function course(points: Point[]): Point[] {
+  const segments: Point[][] = [points.slice(0, 4)];
+  for (let index = 4; index < points.length; index += 2) {
+    const [, , control, end] = segments.at(-1)!;
+    segments.push([
+      end,
+      [2 * end[0] - control[0], 2 * end[1] - control[1]],
+      points[index],
+      points[index + 1],
+    ]);
+  }
+  const sampled: Point[] = [];
+  for (const [a, b, c, e] of segments)
+    for (let step = 0; step <= 600; step++) {
+      const t = step / 600;
+      const u = 1 - t;
+      sampled.push(
+        [0, 1].map(
+          (k) =>
+            u * u * u * a[k] +
+            3 * u * u * t * b[k] +
+            3 * u * t * t * c[k] +
+            t * t * t * e[k],
+        ) as Point,
+      );
+    }
+  return sampled;
+}
+
+/** The waves a scene draws: the box around each, its class, its strands. */
+function wavesOf(scene: AmbientScene) {
+  return [
+    ...render(scene).matchAll(
+      /(?:<div class="(absolute inset-x-0 overflow-hidden[^"]*)">)?<svg viewBox="0 0 (200 100|100 200)"[^>]*class="([^"]*)"[^>]*>(.*?)<\/svg>/g,
+    ),
+  ].map(([, box, viewBox, className, inner]) => {
+    const across = viewBox === "200 100";
+    // Where the wave starts and how long it is, along its axis.
+    const overhang = Number(/-(?:left|top)-\[(\d+)%\]/.exec(className)![1]);
+    const length = Number(/\b(?:w|h)-\[(\d+)%\]/.exec(className)![1]);
+    return {
+      box: box ?? "",
+      className,
+      across,
+      strands: [...inner.matchAll(/ d="([^"]+)"/g)].map(([, d]) =>
+        course(pathPoints(d, across)).map(([along, crossing]): Point => [
+          -overhang + (length * along) / 200,
+          crossing,
+        ]),
+      ),
+    };
+  });
+}
+
+/** How far a strand reaches across its wave, in percent of its box. */
+const reach = (strand: Point[]) => {
+  const values = strand.map(([, crossing]) => crossing);
+  return [Math.min(...values), Math.max(...values)] as const;
+};
+
+/** The motifs a scene draws, with their class, size and pad rings. */
+function motifsOf(scene: AmbientScene) {
+  return [
+    ...render(scene).matchAll(
+      /<svg ([^>]*\bclass="([^"]*\btop-\[[^"]*)"[^>]*)>(.*?)<\/svg>/g,
+    ),
+  ].map(([, attributes, className, inner]) => ({
+    className,
+    inner,
+    size: Number(/(?:^|\s)width="([\d.]+)"/.exec(attributes)?.[1] ?? 0),
+    rings: /viewBox="0 0 120 120"/.test(attributes)
+      ? [...inner.matchAll(/<circle cx="(\d+)" cy="(\d+)" r="18"/g)].map(
+          ([, cx, cy]) => ({ cx: Number(cx), cy: Number(cy), r: 18 }),
+        )
+      : undefined,
+  }));
+}
+
+/**
+ * Where a part's lines are in its 24 grid, [left, top, right, bottom]: a
+ * glyph's own (`GLYPHS`), or the 2-unit margin of an icon's grid.
+ */
+function lines(inner: string) {
+  const glyphs: [RegExp, [number, number, number, number]][] = [
+    [/^<path d="M12 4\.5 20\.5 19h-17z"/, [3.5, 4.5, 20.5, 19]],
+    [/^<circle cx="12" cy="12" r="7\.5"/, [4.5, 4.5, 19.5, 19.5]],
+    [/^<path d="m6\.5 6\.5 11 11m0-11-11 11"/, [6.5, 6.5, 17.5, 17.5]],
+    [/^<rect x="5\.5" y="5\.5" width="13" height="13"/, [5.5, 5.5, 18.5, 18.5]],
+  ];
+  const glyph = glyphs.find(([drawn]) => drawn.test(inner));
+  return { glyph: Boolean(glyph), box: glyph ? glyph[1] : [2, 2, 22, 22] };
+}
+
+/** Whether a class shows its part up to 1024px (`wide` false) or from it. */
+const shown = (className: string, wide: boolean) =>
+  !className.split(/\s+/).includes(wide ? "lg:hidden" : "max-lg:hidden");
+
+/**
+ * A class's percentage for one property up to 1024px (`wide` false) or
+ * from there: its own token, overridden by the `max-lg:` or `lg:` one.
+ */
+function pick(className: string, wide: boolean, property: string) {
+  const tokens = className.split(/\s+/);
+  let found = NaN;
+  for (const prefix of ["", wide ? "lg:" : "max-lg:"])
+    for (const token of tokens) {
+      const match = new RegExp(
+        `^${prefix}${property}-\\[(-?[\\d.]+)%\\]$`,
+      ).exec(token);
+      if (match) found = Number(match[1]);
+    }
+  return found;
+}
+
+/** A Tailwind spacing class's number (`h-20` is 20 quarters of a rem). */
+const spacing = (className: string, property: string) =>
+  Number(new RegExp(`(?:^| )${property}-(\\d+)(?: |$)`).exec(className)![1]);
+
+/** The furthest a loop moves a part each way, in px or in % of itself. */
+async function moves(name: string) {
+  const steps = keyframes(await read("src/styles/motion.css")).get(name)!;
+  let up = 0;
+  let down = 0;
+  let left = 0;
+  for (const body of steps.values()) {
+    const move = /translate3d\((-?[\d.]+)(?:px|%)?, (-?[\d.]+)(?:px|%)?/.exec(
+      body,
+    );
+    if (!move) continue;
+    left = Math.min(left, Number(move[1]));
+    up = Math.min(up, Number(move[2]));
+    down = Math.max(down, Number(move[2]));
+  }
+  return { up: -up, down, left: -left };
+}
+
+test("at rest the panel's waves pass beside every motif", () => {
+  // The reduced-motion frame is each part where it is drawn. The top wave
+  // ran through the gamepad there and the lower pair through two of the
+  // pad's rings (1440px, 2026-10-22). Checked at the panel's least and
+  // widest shapes from 1024px and in the band up to it, 3px apart.
+  const waves = wavesOf("panel");
+  const motifs = motifsOf("panel");
+  const shapes: [wide: boolean, width: number, height: number][] = [
+    [true, 455, 718],
+    [true, 524, 743],
+    [true, 524, 900],
+    [false, 278, 80],
+    [false, 348, 80],
+    [false, 526, 80],
+  ];
+  for (const [wide, width, height] of shapes) {
+    const courses = waves
+      .filter((wave) => shown(wave.className, wide))
+      .flatMap((wave) => wave.strands)
+      .map((strand) =>
+        strand
+          .map(([x, y]): Point => [(x * width) / 100, (y * height) / 100])
+          .filter(([x]) => x >= 0 && x <= width),
+      );
+    let checked = 0;
+    for (const motif of motifs) {
+      if (!shown(motif.className, wide)) continue;
+      const x = (pick(motif.className, wide, "left") * width) / 100;
+      const y = (pick(motif.className, wide, "top") * height) / 100;
+      let gap = Infinity;
+      if (motif.rings) {
+        const scale = (pick(motif.className, wide, "w") * width) / 100 / 120;
+        for (const ring of motif.rings)
+          for (const line of courses)
+            for (const [px, py] of line)
+              gap = Math.min(
+                gap,
+                Math.abs(
+                  Math.hypot(
+                    px - (x + ring.cx * scale),
+                    py - (y + ring.cy * scale),
+                  ) -
+                    ring.r * scale,
+                ),
+              );
+      } else {
+        const scale = motif.size / 24;
+        const [x0, y0, x1, y1] = lines(motif.inner).box.map(
+          (value, index) => (index % 2 ? y : x) + value * scale,
+        );
+        for (const line of courses)
+          for (const [px, py] of line)
+            gap = Math.min(
+              gap,
+              Math.hypot(
+                Math.max(x0 - px, 0, px - x1),
+                Math.max(y0 - py, 0, py - y1),
+              ),
+            );
+      }
+      assert.ok(
+        Number.isFinite(x) && Number.isFinite(y) && gap >= 3,
+        `${width}x${height}: a wave ${gap.toFixed(1)}px from ${motif.className}`,
+      );
+      checked++;
+    }
+    assert.ok(checked >= 4, `${width}x${height}`);
+  }
+});
+
+test("the panel's waves keep off its top row, and the band's off the word", async () => {
+  const sway = (await moves("ambient-sway")).down;
+  const waves = wavesOf("panel");
+  // From 1024px the row (the panel's 1.5rem padding and the 2.25rem mark)
+  // ends 60px down a panel at least 718px tall (the card's 46rem less its
+  // rim), and the waves keep 1rem under it.
+  assert.match(accessCardClass, /\blg:min-h-\[46rem\]/);
+  assert.match(accessPanelClass, /\blg:p-6\b/);
+  const row = ((60 + 16) / 718) * 100;
+  const wide = waves.filter((wave) => !shown(wave.className, false));
+  assert.ok(wide.length > 0);
+  for (const wave of wide)
+    for (const strand of wave.strands)
+      assert.ok(reach(strand)[0] >= row, `${wave.className}: ${reach(strand)}`);
+  // Up to 1024px the band is 80px with the row in its middle: the word's
+  // 20px type on a 30px line, from 25 to 55px. A wave stays above it or
+  // under it, the sway's drop included (the mark and the way out are
+  // opaque, and a wave may pass behind them).
+  const band = spacing(accessPanelClass, "h") * 4;
+  assert.equal(band, 80);
+  const [lineTop, lineBottom] = [(25 / band) * 100, (55 / band) * 100];
+  const narrow = waves.filter((wave) => !shown(wave.className, true));
+  assert.ok(narrow.length >= 2);
+  for (const wave of narrow)
+    for (const strand of wave.strands) {
+      const [low, high] = reach(strand);
+      assert.ok(
+        high + sway <= lineTop || low >= lineBottom,
+        `${wave.className}: ${low.toFixed(1)}..${high.toFixed(1)}`,
+      );
+    }
+  // No wave is drawn in both: each keeps to the shape it was composed for.
+  assert.equal(wide.length + narrow.length, waves.length);
+});
+
+test("the panel's pad stays whole inside it from 1024px, its sway included", async () => {
+  // It was 104% of the panel's width (left 46% and 58% wide), its last
+  // ring cut flat by the edge at 1440px (2026-10-22).
+  const sway = await moves("ambient-sway");
+  const pad = motifsOf("panel").find((motif) => motif.rings)!;
+  const left = pick(pad.className, true, "left");
+  const top = pick(pad.className, true, "top");
+  const width = pick(pad.className, true, "w");
+  const rings = pad.rings!;
+  // How far the rings reach toward each side, as a share of the pad.
+  const near = (axis: "cx" | "cy") =>
+    Math.min(...rings.map((ring) => ring[axis] - ring.r)) / 120;
+  const far = (axis: "cx" | "cy") =>
+    Math.max(...rings.map((ring) => ring[axis] + ring.r)) / 120;
+  // The sway moves it left by a share of its own size, never right.
+  assert.ok(left + width * near("cx") - (width * sway.left) / 100 >= 1);
+  assert.ok(left + width * far("cx") <= 98, pad.className);
+  // Down: the widest panel for its height (524 by 718) and the sway's drop.
+  const tall = (width * 524) / 718;
+  assert.ok(top + tall * far("cy") + (tall * sway.down) / 100 <= 98);
+});
+
+test("a band's glyphs keep their whole loop inside it", async () => {
+  // In the sign-in band (80px) the triangle's tip and the cross were cut by
+  // the top edge: 12% and 14% left 9.6 and 11.2px, and a float rises 12px.
+  // The same in Contato's band (72px on a phone, 88px from 621px).
+  const loops = {
+    float: await moves("ambient-float"),
+    drift: await moves("ambient-drift"),
+  };
+  const bands: [AmbientScene, number][] = [
+    ["panel", spacing(accessPanelClass, "h") * 4],
+    ["aside", spacing(contactAmbienceClass, "h") * 4],
+    ["aside", spacing(contactAmbienceClass, "sm:h") * 4],
+  ];
+  for (const [scene, height] of bands) {
+    let checked = 0;
+    for (const motif of motifsOf(scene)) {
+      const { glyph, box } = lines(motif.inner);
+      if (!shown(motif.className, false) || !glyph) continue;
+      const loop = /animate-\[ambient-(float|drift)_/.exec(motif.className);
+      assert.ok(loop, motif.className);
+      const { up, down } = loops[loop[1] as "float" | "drift"];
+      const y = (pick(motif.className, false, "top") * height) / 100;
+      const scale = motif.size / 24;
+      // Half the 1.5px line past its course, and 1px of air.
+      assert.ok(
+        y + box[1] * scale - up >= 1.75,
+        `${scene} ${height}px: ${motif.className}`,
+      );
+      assert.ok(
+        y + box[3] * scale + down <= height - 1.75,
+        `${scene} ${height}px: ${motif.className}`,
+      );
+      checked++;
+    }
+    assert.equal(checked, 4, `${scene} ${height}px`);
+  }
+});
+
+test("the page's pad takes the gutter beside the card, whole, where it shows", async () => {
+  // From 1024px it hung 240px wide from 1rem left of the card, so at
+  // 1440px some 40% of it was outside the window (2026-10-22). Now it is
+  // the gutter's width less 1rem each side, up to its own, and shows from
+  // where that still reads as a pad.
+  const sway = await moves("ambient-sway");
+  const pad = motifsOf("page").find((motif) => motif.rings)!;
+  const right = /\blg:right-\[calc\(50%\+([\d.]+)rem\)\]/.exec(pad.className);
+  const width = /\blg:w-\[min\(([\d.]+)rem,calc\(50%-([\d.]+)rem\)\)\]/.exec(
+    pad.className,
+  );
+  const from = /\blg:max-\[(\d+)px\]:hidden\b/.exec(pad.className);
+  assert.ok(right && width && from, pad.className);
+  const card = Number(/\blg:max-w-\[([\d.]+)rem\]/.exec(accessCardClass)![1]);
+  for (let window = Number(from[1]); window <= 2560; window += 4) {
+    const edge = window / 2 - Number(right[1]) * 16;
+    const size = Math.min(
+      Number(width[1]) * 16,
+      window / 2 - Number(width[2]) * 16,
+    );
+    assert.ok(size >= 80, `${window}px: ${size}px`);
+    assert.ok(edge - size - (size * sway.left) / 100 >= 8, `${window}px`);
+    assert.ok(edge <= window / 2 - (card / 2) * 16 - 8, `${window}px`);
+  }
+});
+
+test("the welcome's top wave keeps between the mark and the three lines", async () => {
+  // As a share of the sheet's height it reached the first line on a phone
+  // (the top right of "jogos.", 2026-10-22). Its box is measured from the
+  // top as the column is: its padding, the mark, then the gap before the
+  // lines, which is all the room there is when the sheet has no height to
+  // spare. The sway drops the box by a share of the sheet, which is under
+  // 40rem tall (the mark, three lines and the answers; 34rem from 621px).
+  const welcome = await read("src/features/auth/components/welcome-dialog.tsx");
+  const column =
+    /className="flex flex-1 flex-col items-center justify-between ([^"]+)"/.exec(
+      welcome,
+    )![1];
+  const mark = spacing(
+    /className="(size-\d+) rounded-10/.exec(welcome)![1],
+    "size",
+  );
+  const gap = spacing(column, "gap");
+  const drop = ((await moves("ambient-sway")).down / 100) * 40 * 4;
+  const wave = wavesOf("dialog").find((each) => each.box && each.across);
+  assert.ok(wave, "the top wave has its own box");
+  const height = spacing(wave.box, "h");
+  for (const [padding, top] of [
+    [spacing(column, "pt"), spacing(wave.box, "top")],
+    [spacing(column, "sm:pt"), spacing(wave.box, "sm:top")],
+  ])
+    for (const strand of wave.strands) {
+      const [low, high] = reach(strand);
+      assert.ok(top + (height * low) / 100 >= padding + mark, wave.box);
+      assert.ok(
+        top + (height * high) / 100 + drop <= padding + mark + gap,
+        wave.box,
+      );
+    }
 });
