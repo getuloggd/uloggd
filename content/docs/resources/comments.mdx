@@ -24,4 +24,18 @@ responder ou ao reescrever (`author_spoilers`), e a da moderação
 (`staff_spoilers`), que o autor não desfaz. Reescrever sem mandar
 `contains_spoilers` deixa a marca do autor como está.
 
+`body` é Markdown, só com o que um comentário tem: negrito, itálico,
+código em linha, blocos de código delimitados, listas com marcadores e
+numeradas, `||spoilers||`, que cobrem só o trecho entre as barras
+(`contains_spoilers` cobre a resposta inteira), e `@menções`. Todo o
+resto, HTML incluído, aparece como texto literal: uma resposta que
+escreve `<b>` ou `# título` mostra exatamente isso. Mostre-o da mesma
+forma, ou como texto simples. O mesmo vale para a conversa do perfil
+em `GET /api/v1/profiles/{username}/social`.
+
+O texto é guardado como chegou, com as quebras de linha como `\n` e
+sem os espaços, tabulações e quebras de linha das pontas, e tem de 1 a
+500 caracteres contados como pontos de código: um emoji de família
+são sete.
+
 <Resource slug="comments" />

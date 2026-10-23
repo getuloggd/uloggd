@@ -16,4 +16,13 @@ llegan con `actor` null: nunca dicen qué persona del equipo actuó.
 `path` viene sin el prefijo de idioma (es de quien lee), y viene
 `null` cuando ya no hay adónde ir.
 
+En los seis tipos cuyo `target_title` es el comienzo de un comentario
+(`profile_comment`, `screenshot_comment`, `post_comment`,
+`profile_comment_like`, `screenshot_comment_like` y
+`post_comment_like`), viene como texto plano: las palabras del
+comentario sin las marcas de Markdown, cada spoiler como puntos
+suspensivos y los bloques de código fuera. Viene `null` cuando no queda
+nada legible, como en un comentario que es solo un bloque de código, y
+entonces la frase queda sin el título.
+
 <Resource slug="notifications" />
