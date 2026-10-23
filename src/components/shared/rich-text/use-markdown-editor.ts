@@ -149,7 +149,15 @@ export function useMarkdownEditor({
   const save = useCallback((): SaveResult => {
     if (!editor || editor.isDestroyed)
       return { ok: true, text: held.emitted.get() };
-    const result = saveMarkdown(editor.state.doc, dialect, held.original.get());
+    let result: SaveResult;
+    try {
+      result = saveMarkdown(editor.state.doc, dialect, held.original.get());
+    } catch (error) {
+      // A failure inside the codec blocks the save rather than sending an
+      // unchecked text; it still reaches the client error reporter.
+      reportError(error);
+      result = { ok: false, text: held.emitted.get(), blocks: [] };
+    }
     if (!result.ok) {
       show("blocked");
       return result;
@@ -176,7 +184,14 @@ export function useMarkdownEditor({
     const form = hiddenInput.current?.form;
     if (!form) return;
     const flush = (event: SubmitEvent) => {
-      const result = save();
+      // Only a checked text goes out: a throw stops the submit too.
+      let result: SaveResult;
+      try {
+        result = save();
+      } catch (error) {
+        reportError(error);
+        result = { ok: false, text: "", blocks: [] };
+      }
       if (result.ok) {
         if (hiddenInput.current) hiddenInput.current.value = result.text;
         return;
