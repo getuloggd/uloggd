@@ -1089,7 +1089,9 @@ of them instead of drawing a sixth look.
   `text-brand-bright`; a link's words in `text-brand-bright` underlined, its
   address dim. Whole lines take a look on their own element: a code block's
   lines one `bg-line` monospace band rounded at its two ends (no border, no
-  vertical padding), a heading `text-13` bold, a quote a 3px
+  vertical padding; a tab is four columns, preflight's width pinned with
+  `[tab-size:4]` on the field and on the page's `pre`, since Tab indents
+  inside code since 2026-10-24), a heading `text-13` bold, a quote a 3px
   `border-line-strong` edge in `text-dim`. A table would be monospace with
   its head row semibold, but no field's page keeps a table today (the
   note's drops its tags), so a note's table is only its pipes and its
