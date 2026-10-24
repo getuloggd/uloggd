@@ -7,6 +7,7 @@ import {
   signIn,
   type TestAccount,
 } from "./fixtures/account";
+import { fillRichText } from "./fixtures/rich-text";
 
 /**
  * A session you open, not a form you fill in.
@@ -74,7 +75,12 @@ test.describe("playlog", () => {
     await page.locator(".play-bar-stop").click();
     const dialog = page.locator(".play-close-dialog");
     await expect(dialog).toBeVisible();
-    await dialog.locator("textarea").fill("uma sessao curta");
+    // The closing note is the entry's rich note: the dialog is no form, so
+    // it sends what its editor saves, formatting and all.
+    await fillRichText(
+      dialog.getByRole("textbox", { name: "Como foi" }),
+      "uma sessao **curta**",
+    );
     await dialog.locator(".play-close-confirm").click();
     await expect(page.locator(".play-bar")).toHaveCount(0, { timeout: 20_000 });
 
@@ -84,6 +90,11 @@ test.describe("playlog", () => {
     const timeline = page.locator(".play-timeline");
     await expect(timeline).toBeVisible({ timeout: 20_000 });
     await expect(timeline).toContainText("cheguei na segunda area");
+    // And the closing note is on it as written, drawn as the page draws a
+    // note.
+    const note = page.locator(".diary-entry-note");
+    await expect(note).toContainText("uma sessao curta");
+    await expect(note.locator("strong")).toHaveText("curta");
   });
 
   test("a session that recorded nothing can be thrown away", async ({

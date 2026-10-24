@@ -7,6 +7,9 @@ import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import { playtimeClock } from "@/features/play/playtime";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SafeImage } from "@/features/media/components/safe-image";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
+import { EmojiInput } from "@/components/shared/rich-text/emoji-input";
+import type { SaveRef } from "@/components/shared/rich-text/notices";
 import { PlaySessionShot } from "./play-session-shot";
 import {
   Check,
@@ -38,6 +41,8 @@ import {
   type PlayEvent,
 } from "@/features/play/play-session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
+import { dialectLimit } from "@/shared/text/markdown/dialects";
 import { requestMineralCheck } from "@/features/wallet/mineral-check";
 
 /**
@@ -77,6 +82,9 @@ export function PlaySessionBar({
   } | null>(null);
   const [minutes, setMinutes] = useState("");
   const [note, setNote] = useState("");
+  // The closing note's checked text, once its editor is there. The dialog
+  // is no form, so `finish` asks for it.
+  const noteSave: SaveRef = useRef<(() => SaveResult) | null>(null);
   const [finished, setFinished] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const field = useRef<HTMLInputElement | null>(null);
@@ -236,6 +244,14 @@ export function PlaySessionBar({
 
   async function finish() {
     if (pending || !closing) return;
+    // The editor's checked save, or the text as typed while the field is
+    // still its textarea. A save it refuses sends nothing: the field says why.
+    const written: SaveResult = noteSave.current?.() ?? {
+      ok: true,
+      text: note,
+    };
+    if (!written.ok) return;
+    const closingNote = written.text.trim();
     setPending(true);
     setError(null);
     const typed = minutes.trim();
@@ -244,7 +260,7 @@ export function PlaySessionBar({
         `/journal/sessions/${closing.id}`,
         {
           ...(typed ? { minutes: Math.max(0, Math.round(Number(typed))) } : {}),
-          ...(note.trim() ? { note: note.trim() } : {}),
+          ...(closingNote ? { note: closingNote } : {}),
           ...(finished ? { marks_finish: true } : {}),
         },
       ),
@@ -469,8 +485,13 @@ export function PlaySessionBar({
                     onFailed={setError}
                   />
                 </div>
-                <input
+                {/* One plain line with the emoji button: what is typed is
+                    what the playlog shows (docs/architecture/rich-text.md,
+                    section 4), on the bar's 32px row. */}
+                <EmojiInput
                   ref={field}
+                  lang={lang}
+                  inputClassName="py-1.5"
                   type="text"
                   value={draft}
                   maxLength={kind === "NOTE" ? 500 : 80}
@@ -583,21 +604,25 @@ export function PlaySessionBar({
                   )}
                 </small>
               </label>
-              <label>
-                <span>{tri(lang, "Como foi", "How it went", "Cómo fue")}</span>
-                <textarea
-                  rows={3}
-                  value={note}
-                  maxLength={1000}
-                  onChange={(change) => setNote(change.target.value)}
-                  placeholder={tri(
-                    lang,
-                    "Opcional. As anotações da sessão já estão salvas.",
-                    "Optional. The session's notes are already saved.",
-                    "Opcional. Las notas de la sesión ya están guardadas.",
-                  )}
-                />
-              </label>
+              {/* The entry's note dialect: `close_play_session` writes it
+                  into the entry it becomes. */}
+              <CompactField
+                id="play-close-note"
+                dialect="note"
+                maxLength={dialectLimit("note", "session") ?? undefined}
+                lang={lang}
+                label={tri(lang, "Como foi", "How it went", "Cómo fue")}
+                rows={3}
+                value={note}
+                onChange={setNote}
+                saveRef={noteSave}
+                placeholder={tri(
+                  lang,
+                  "Opcional. As anotações da sessão já estão salvas.",
+                  "Optional. The session's notes are already saved.",
+                  "Opcional. Las notas de la sesión ya están guardadas.",
+                )}
+              />
               <label className="play-close-finished">
                 <Checkbox
                   checked={finished}

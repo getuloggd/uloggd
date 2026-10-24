@@ -29,6 +29,7 @@ import { tri, uiText } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { socialMetadata } from "@/server/seo/seo";
 import { contentKey } from "@/shared/utils/public-id";
+import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 
 type Props = { params: Promise<{ lang: string; id: string }> };
@@ -50,6 +51,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     `${gameName} in @${profile?.username}'s journal`,
     `${gameName} en el diario de @${profile?.username}`,
   );
+  // The note's words as its page reads them, never its Markdown: the cut
+  // comes after, so it cannot leave a marker open.
   const description = entry.contains_spoilers
     ? tri(
         lang,
@@ -57,7 +60,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         `A journal entry with spoilers for ${gameName}.`,
         `Una entrada con spoilers de ${gameName}.`,
       )
-    : entry.note?.slice(0, 160) ||
+    : markdownPlainText(entry.note, "note").slice(0, 160) ||
       tri(
         lang,
         `Sessão de ${gameName} registrada no uloggd.`,

@@ -8,6 +8,7 @@ import {
   signIn,
   type TestAccount,
 } from "./fixtures/account";
+import { fillRichText } from "./fixtures/rich-text";
 
 /**
  * The composer on a game page: reviews, the diary, journeys and screenshots,
@@ -168,7 +169,10 @@ test.describe("game log composer", () => {
       .click();
 
     const note = `escrito pelo teste ${Date.now().toString(36)}`;
-    await page.getByRole("textbox").last().fill(note);
+    await fillRichText(
+      page.getByRole("textbox", { name: "O que rolou na sessão" }),
+      note,
+    );
     await page.getByRole("button", { name: /salvar sessão/i }).click();
 
     // Saving lands back on the day, which now holds what was written.
@@ -206,6 +210,50 @@ test.describe("game log composer", () => {
     await expect(overview.locator("dd").first()).toHaveText("1", {
       timeout: 20_000,
     });
+  });
+
+  /**
+   * An entry's edit sends `FormData`: the note goes in its editor's hidden
+   * input, checked as the editor saves it, so what is written with
+   * formatting is what the page draws.
+   */
+  test("an entry's note is edited on its page, formatting kept", async ({
+    page,
+    context,
+  }) => {
+    const owner = await ready(context, "entrynote");
+    await giveJourney(owner, {
+      game: 1,
+      title: "Primeira run",
+      sessions: [{ daysAgo: 3, minutes: 40, note: "nota antiga" }],
+    });
+
+    await page.goto("/pt-BR/game/e2e-game-1/logs");
+    await page.locator('a[href*="/entry/"]').first().click();
+    const note = page.locator(".diary-entry-note");
+    await expect(note).toContainText("nota antiga", { timeout: 20_000 });
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
+
+    await page
+      .locator('.activity-entry-actions [data-context-action="edit"]')
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Editar jornada" });
+    await expect(dialog).toBeVisible();
+    await fillRichText(
+      dialog.getByRole("textbox", { name: "O que rolou na jornada" }),
+      "uma nota **nova**",
+    );
+    await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
+
+    await expect(dialog).toBeHidden({ timeout: 20_000 });
+    await expect(note.locator("strong")).toHaveText("nova", {
+      timeout: 20_000,
+    });
+    await expect(note).toContainText("uma nota nova");
+    await expect(note).not.toContainText("**");
   });
 
   test("the summary tiles say their whole value", async ({ page, context }) => {

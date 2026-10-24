@@ -36,7 +36,8 @@ import {
   CommunityScopeSelect,
   type CommunityScope,
 } from "@/components/shared/community-scope-select";
-import { CommunityTextArea } from "@/features/comments/components/community-text-area";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
+import { dialectLimit } from "@/shared/text/markdown/dialects";
 import type {
   DayPayload,
   SaveOutcome,
@@ -479,7 +480,13 @@ export function JourneyEntryEditor({
 
   const rangeLabel = calendarDate(session?.start ?? day, lang, "withWeekday");
 
-  async function submit() {
+  /**
+   * `written` is the note as its field sends it with the form: the editor's
+   * checked text in its hidden input (a save it refuses stops the submit,
+   * with its notice under the field), or the textarea's while the field is
+   * still one. `note` is what is typed, for the draft and the counter.
+   */
+  async function submit(written: string) {
     if (saving || images.loading || !images.ready) return;
     setFailure(null);
     setRefusedFor(null);
@@ -490,7 +497,7 @@ export function JourneyEntryEditor({
       {
         minutes: totalMinutes > 0 ? totalMinutes : null,
         time,
-        note,
+        note: written,
         marksStart,
         marksFinish,
         spoilers,
@@ -536,7 +543,8 @@ export function JourneyEntryEditor({
       className="social-editor-form journey-day-editor"
       onSubmit={(event) => {
         event.preventDefault();
-        void submit();
+        const written = new FormData(event.currentTarget).get("note");
+        void submit(typeof written === "string" ? written : note);
       }}
     >
       <div className="journey-day-heading">
@@ -666,10 +674,15 @@ export function JourneyEntryEditor({
           )}
         </div>
       </div>
-      <CommunityTextArea
+      {/* The journal's note dialect: drawn on its page by the review
+          renderer, as before (docs/architecture/rich-text.md, section 3). */}
+      <CompactField
         id="diary-note"
+        name="note"
+        dialect="note"
+        maxLength={dialectLimit("note", "entry") ?? undefined}
+        lang={lang}
         label={tri(lang, "O que rolou na sessão", "What happened", "Qué pasó")}
-        maxLength={1000}
         rows={4}
         value={note}
         onChange={setNote}

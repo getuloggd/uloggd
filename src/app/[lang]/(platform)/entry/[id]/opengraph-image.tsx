@@ -15,6 +15,7 @@ import { contentKey } from "@/shared/utils/public-id";
 import { cachedCardData } from "@/server/seo/og-data";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 import { tri } from "@/shared/i18n/ui-text";
+import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 
 export const alt = "Sessão no uloggd";
@@ -28,7 +29,8 @@ type Props = { params: Promise<{ lang: string; id: string }> };
  *
  * The note is held back when the entry is marked as containing spoilers. An
  * unfurl is the one place somebody reads it without choosing to, which is the
- * whole point of the mark.
+ * whole point of the mark. Otherwise it is its words as its page reads them,
+ * never its Markdown, cut after they are read so no marker is left open.
  *
  * A private entry gets the generic card rather than a broken one: the query
  * runs as an anonymous reader, so row level security simply returns nothing,
@@ -89,7 +91,7 @@ async function card({ params }: Props) {
           "This session contains spoilers.",
           "Esta sesión contiene spoilers.",
         )
-      : clamp(entry.note, 130),
+      : clamp(markdownPlainText(entry.note, "note"), 130),
     image: cover,
     imageShape: "rounded",
     fallbackText: gameName ?? slugTitle(entry.game_slug),

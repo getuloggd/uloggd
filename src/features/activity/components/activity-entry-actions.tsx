@@ -25,7 +25,9 @@ import {
 
 import { EditReviewDialog } from "@/features/reviews/components/edit-review-dialog";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { dialectLimit } from "@/shared/text/markdown/dialects";
 import { screenshotPath } from "@/features/screenshots/screenshot-kind";
 
 export function ActivityEntryActions({
@@ -78,6 +80,9 @@ export function ActivityEntryActions({
   const [marksFinish, setMarksFinish] = useState(Boolean(entry.marksFinish));
   const [visibility, setVisibility] = useState(entry.visibility);
   const [spoilers, setSpoilers] = useState(entry.spoilers);
+  // The field draws what it is given; the form still reads the note from
+  // `FormData` (its textarea, then its editor's hidden input).
+  const [note, setNote] = useState(entry.content ?? "");
   const totalMinutes = entry.minutes ?? 0;
   const split = splitPlaytime(totalMinutes);
   const [hoursValue, setHoursValue] = useState(split.hours);
@@ -380,22 +385,22 @@ export function ActivityEntryActions({
                     </label>
                   </div>
                 </div>
-                <label>
-                  <span>
-                    {tri(
-                      lang,
-                      "O que rolou na jornada",
-                      "What happened",
-                      "Qué pasó",
-                    )}
-                  </span>
-                  <textarea
-                    name="note"
-                    maxLength={1000}
-                    rows={5}
-                    defaultValue={entry.content ?? ""}
-                  />
-                </label>
+                <CompactField
+                  id={`entry-note-${id}`}
+                  name="note"
+                  dialect="note"
+                  maxLength={dialectLimit("note", "entry") ?? undefined}
+                  lang={lang}
+                  label={tri(
+                    lang,
+                    "O que rolou na jornada",
+                    "What happened",
+                    "Qué pasó",
+                  )}
+                  rows={5}
+                  value={note}
+                  onChange={setNote}
+                />
                 <div className="social-form-row social-form-options">
                   <label>
                     <span>{t.visibility}</span>
