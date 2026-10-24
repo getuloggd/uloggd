@@ -101,7 +101,10 @@ export function ConnectionCard({
               <b className="profile-connection-relationship">{relationship}</b>
             )}
           </small>
-          {person.bio && <p>{withEmoji(person.bio)}</p>}
+          {/* The bio's words, worked out by the server (`bio_text`): the
+              card is one link, so a mention's own link cannot go in it, and
+              its Markdown is not drawn on one clamped line. */}
+          {person.bio_text && <p>{withEmoji(person.bio_text)}</p>}
         </span>
         <ArrowRight className="profile-connection-arrow" size={16} />
       </Link>

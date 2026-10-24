@@ -30,6 +30,7 @@ import type { ProfileSocial } from "@/features/profile/profile-social-types";
 import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
 import { hasLocale } from "@/shared/i18n/dictionaries";
+import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 import "@/features/profile/styles/profile.css";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cssUrl } from "@/shared/utils/css-url";
@@ -63,8 +64,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       robots: { index: false, follow: false },
     };
   const name = profile.display_name || `@${profile.username}`;
+  // The bio's words, not its Markdown: a link preview draws no `**`. Read
+  // whole, then cut by characters, so no emoji is split.
   const description =
-    profile.bio?.slice(0, 180) ||
+    Array.from(markdownPlainText(profile.bio, "bio")).slice(0, 180).join("") ||
     tri(
       lang,
       `Veja a biblioteca, avaliações e jornada de @${profile.username} no uloggd.`,
@@ -228,7 +231,7 @@ export default async function ProfilePage({ params }: Props) {
               alternateName: `@${profile.username}`,
               url: profileUrl,
               image: getMediaUrl(profile.avatar_url) ?? undefined,
-              description: profile.bio ?? undefined,
+              description: markdownPlainText(profile.bio, "bio") || undefined,
               // Only links the account itself published, which is what sameAs
               // is for: statements by this entity about where else it is.
               sameAs: [

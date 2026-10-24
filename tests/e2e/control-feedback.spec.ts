@@ -6,6 +6,7 @@ import {
   signIn,
   giveProfileImages,
 } from "./fixtures/account";
+import { fillRichText } from "./fixtures/rich-text";
 
 test("review action controls and display names stay plain while handles stay underlined", async ({
   page,
@@ -105,19 +106,22 @@ test("password fields explain their input and profile text grows without manual 
     ).toHaveAttribute("placeholder", "Digite a senha novamente");
     await page.goto("/pt-BR/settings?tab=profile");
     await page.waitForLoadState("networkidle");
-    const bio = page.locator('textarea[name="bio"]');
-    await bio.fill("A short bio");
+    // The bio is a rich text field (the editor once it has loaded): it grows
+    // with its lines and shrinks back, with no handle to drag.
+    const bio = page.getByRole("textbox", { name: "Bio", exact: true });
+    await fillRichText(bio, "A short bio");
     await expect(bio).toHaveCSS("resize", "none");
     const initial = await bio.evaluate(
       (node) => node.getBoundingClientRect().height,
     );
-    await bio.fill(
+    await fillRichText(
+      bio,
       Array.from({ length: 12 }, (_, i) => `Line ${i + 1}`).join("\n"),
     );
     await expect
       .poll(() => bio.evaluate((node) => node.getBoundingClientRect().height))
       .toBeGreaterThan(initial);
-    await bio.fill("Short again");
+    await fillRichText(bio, "Short again");
     await expect
       .poll(() => bio.evaluate((node) => node.getBoundingClientRect().height))
       .toBeLessThanOrEqual(initial + 1);

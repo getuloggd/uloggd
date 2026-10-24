@@ -70,8 +70,9 @@ function Body({ tab }: { tab: SettingsTab }) {
           <CardSkeleton block="h-10 w-24 rounded-8" />
           <div className="grid gap-5 min-[1180px]:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] min-[1180px]:items-start">
             {/* Informações públicas: the name, the pronouns and the thought
-                with its hint, the bio, the social networks' box (a field a
-                row on a phone, two rows of them from 621px) and Salvar. */}
+                with its hint beside its counter, the bio over its counter,
+                the social networks' box (a field a row on a phone, two rows
+                of them from 621px) and Salvar. */}
             <CardSkeleton>
               <span className="grid gap-4">
                 {Array.from({ length: 3 }, (_, index) => (
@@ -79,13 +80,17 @@ function Body({ tab }: { tab: SettingsTab }) {
                     <span className="skeleton-block h-3 w-28" />
                     <span className="skeleton-block h-10.5 w-full rounded-8" />
                     {index === 2 && (
-                      <span className="skeleton-block h-3 w-52 max-w-full" />
+                      <span className="flex items-center justify-between gap-3">
+                        <span className="skeleton-block h-3 w-52 max-w-[70%]" />
+                        <span className="skeleton-block h-2.5 w-12" />
+                      </span>
                     )}
                   </span>
                 ))}
-                <span className="grid gap-1.75">
+                <span className="grid gap-2">
                   <span className="skeleton-block h-3 w-12" />
                   <span className="skeleton-block h-29 w-full rounded-8" />
+                  <span className="skeleton-block h-2.5 w-12 justify-self-end" />
                 </span>
                 <span className="skeleton-block h-128 w-full rounded-9 sm:h-62" />
                 <span className="skeleton-block h-10 w-32 justify-self-end rounded-8" />

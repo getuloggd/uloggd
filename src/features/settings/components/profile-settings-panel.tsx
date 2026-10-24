@@ -36,6 +36,9 @@ import Link from "next/link";
 import { cn } from "@/shared/utils/utils";
 import dynamic from "next/dynamic";
 import { MarkdownEditor } from "@/components/shared/markdown/lazy-markdown-editor";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
+import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
+import { measureText } from "@/shared/text/markdown/dialects";
 import {
   ProfileImageHistory,
   type ImageHistorySlot,
@@ -149,6 +152,42 @@ function FieldCounter({
   );
 }
 
+/**
+ * Whether a field of the details form is past what the save accepts. The
+ * bio and the thought are counted as their dialect counts them, as
+ * `PATCH /api/v1/profile` and `update_profile_settings` do: code points
+ * after trimming (`measureText`), so an emoji is one. Counted in UTF-16
+ * units, a bio of 500 emoji was refused here as 1000 when the route takes
+ * it. The thought is one line, as the database requires.
+ */
+export function detailsOverLimit(values: {
+  displayName: string;
+  pronouns: string;
+  bio: string;
+  thought: string;
+}) {
+  return (
+    values.displayName.length > L.display_name ||
+    values.pronouns.length > L.pronouns ||
+    measureText("bio", values.bio) > L.bio ||
+    measureText("thought", values.thought) > L.thought ||
+    /[\r\n]/.test(values.thought)
+  );
+}
+
+/** What the details form holds when it is as saved. */
+function savedDetails(profile: Profile) {
+  return {
+    displayName: profile.display_name ?? "",
+    pronouns: profile.pronouns ?? "",
+    thought: profile.thought ?? "",
+    bio: profile.bio ?? "",
+    youtube: profile.youtube_username ?? "",
+    instagram: profile.instagram_username ?? "",
+    twitter: profile.twitter_username ?? "",
+  };
+}
+
 /** The field a refused save was about, named the way the form names it. */
 function fieldLabel(field: keyof typeof L, lang: UiLang) {
   switch (field) {
@@ -215,18 +254,13 @@ export function ProfileSettingsPanel({
 }) {
   const t = uiText(lang);
   const router = useRouter();
-  const detailsRef = useRef<HTMLFormElement>(null);
   const [detailsDirty, setDetailsDirty] = useState(false);
   const [profile, setProfile] = useState(initial);
-  const [thought, setThought] = useState(initial.thought ?? "");
   // What the fields hold right now, for their counters and for the preview in
-  // the avatar card. The inputs stay uncontrolled so the form's native reset
-  // still means "as it was saved".
-  const [draft, setDraft] = useState({
-    displayName: initial.display_name ?? "",
-    pronouns: initial.pronouns ?? "",
-    bio: initial.bio ?? "",
-  });
+  // the avatar card. Every field is drawn from it, so "Reverter" puts the
+  // saved values back here: the bio and the thought are rich text fields,
+  // which follow their value and not the form's native reset.
+  const [draft, setDraft] = useState(() => savedDetails(initial));
   const [drawer, setDrawer] = useState(initial.drawer ?? "");
   const [savedDrawer, setSavedDrawer] = useState(initial.drawer ?? "");
   const [drawerMessage, setDrawerMessage] = useState<string | null>(null);
@@ -275,6 +309,23 @@ export function ProfileSettingsPanel({
   const drawerDirty = drawer.trim() !== savedDrawer.trim();
   // The dot on the Perfil tab, so a draft left here is visible from the others.
   useSettingsTabDirty(detailsDirty || drawerDirty);
+
+  // A change in any field: typing after a save is a new change, so the
+  // "saved" line goes, or it would keep saying so over edits that are not.
+  function edited() {
+    setDetailsDirty(true);
+    setMessage(null);
+    setError(null);
+  }
+
+  // Each field says it changed, rather than the form hearing its input
+  // events: an editor's paste or emoji changes the text with none.
+  function edit(field: keyof typeof draft) {
+    return (value: string) => {
+      setDraft((current) => ({ ...current, [field]: value }));
+      edited();
+    };
+  }
 
   function imageChanged(kind: ImageKind, url: string | null, text: string) {
     setProfile((current) => ({
@@ -328,18 +379,14 @@ export function ProfileSettingsPanel({
     const instagram = socialHandle(String(values.get("instagram") ?? ""));
     const twitter = socialHandle(String(values.get("twitter") ?? ""));
     if (
-      displayName.length > L.display_name ||
-      pronouns.length > L.pronouns ||
-      bio.length > L.bio ||
-      currentThought.length > L.thought ||
-      /[\r\n]/.test(currentThought)
+      detailsOverLimit({ displayName, pronouns, bio, thought: currentThought })
     ) {
       setError(
         tri(
           lang,
-          "Algum campo passou do limite de caracteres. O contador ao lado do nome de cada campo mostra qual.",
-          "A field is over its character limit. The counter beside each field's name shows which.",
-          "Algún campo supera su límite de caracteres. El contador junto al nombre de cada campo muestra cuál.",
+          "Algum campo passou do limite de caracteres. O contador de cada campo mostra qual.",
+          "A field is over its character limit. Each field's counter shows which.",
+          "Algún campo supera su límite de caracteres. El contador de cada campo muestra cuál.",
         ),
       );
       return;
@@ -577,7 +624,7 @@ export function ProfileSettingsPanel({
 
   const previewName = draft.displayName.trim() || `@${profile.username}`;
   const previewPronouns = draft.pronouns.trim();
-  const previewThought = thought.trim();
+  const previewThought = draft.thought.trim();
   const previewBio = draft.bio.trim();
 
   return (
@@ -637,15 +684,7 @@ export function ProfileSettingsPanel({
         <form
           className="profile-details-form grid min-w-0 gap-4"
           aria-labelledby="profile-details-title"
-          ref={detailsRef}
           onSubmit={saveDetails}
-          onInput={() => {
-            // Typing after a save is a new change: the "saved" line goes, or it
-            // would keep saying so over edits that are not.
-            setDetailsDirty(true);
-            setMessage(null);
-            setError(null);
-          }}
         >
           <label>
             <span className="profile-field-label">
@@ -665,15 +704,10 @@ export function ProfileSettingsPanel({
             </span>
             <input
               name="displayName"
-              defaultValue={profile.display_name ?? ""}
+              value={draft.displayName}
               maxLength={L.display_name}
               aria-describedby="profile-display-name-count"
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  displayName: event.target.value,
-                }))
-              }
+              onChange={(event) => edit("displayName")(event.target.value)}
               placeholder={tri(
                 lang,
                 "Como você quer ser chamado",
@@ -693,15 +727,10 @@ export function ProfileSettingsPanel({
             </span>
             <input
               name="pronouns"
-              defaultValue={profile.pronouns ?? ""}
+              value={draft.pronouns}
               maxLength={L.pronouns}
               aria-describedby="profile-pronouns-count"
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  pronouns: event.target.value,
-                }))
-              }
+              onChange={(event) => edit("pronouns")(event.target.value)}
               placeholder={tri(
                 lang,
                 "Ex.: ele/dele, ela/dela, elu/delu",
@@ -710,9 +739,23 @@ export function ProfileSettingsPanel({
               )}
             />
           </label>
-          <label className="profile-thought-field">
-            <span className="profile-field-label">
-              <span>
+          {/* The thought and the bio are rich text (bold, italic, @mentions,
+              emoji), each with its counter in its footer, counted as the
+              save counts them. The thought is one line: Enter saves the
+              form through "Salvar perfil", as Enter in the other fields
+              does, and a pasted line break becomes a space. Its hint sits
+              at the footer's start and describes the field. The labels
+              keep the weight of the form's other labels. */}
+          <CompactField
+            id="profile-thought"
+            name="thought"
+            value={draft.thought}
+            onChange={edit("thought")}
+            dialect="thought"
+            maxLength={L.thought}
+            lang={lang}
+            label={
+              <span className="font-medium">
                 {tri(
                   lang,
                   "Pensamento atual",
@@ -720,60 +763,46 @@ export function ProfileSettingsPanel({
                   "Pensamiento actual",
                 )}
               </span>
-              <FieldCounter
-                id="profile-thought-count"
-                value={thought.length}
-                max={L.thought}
-              />
-            </span>
-            <input
-              name="thought"
-              value={thought}
-              onChange={(event) => setThought(event.target.value)}
-              maxLength={L.thought}
-              aria-describedby="profile-thought-count profile-thought-hint"
-              placeholder={tri(
-                lang,
-                "O que está passando pela sua cabeça?",
-                "What's on your mind?",
-                "¿Qué estás pensando?",
-              )}
-            />
-            <small id="profile-thought-hint" aria-hidden>
-              {tri(
-                lang,
-                "Aparece em um balão sobre seu avatar.",
-                "Appears in a bubble above your avatar.",
-                "Aparece en un globo sobre tu avatar.",
-              )}
-            </small>
-          </label>
-          <label>
-            <span className="profile-field-label">
-              <span>Bio</span>
-              <FieldCounter
-                id="profile-bio-count"
-                value={draft.bio.length}
-                max={L.bio}
-              />
-            </span>
-            <textarea
-              name="bio"
-              defaultValue={profile.bio ?? ""}
-              maxLength={L.bio}
-              rows={5}
-              aria-describedby="profile-bio-count"
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, bio: event.target.value }))
-              }
-              placeholder={tri(
-                lang,
-                "Conte um pouco sobre você e os jogos que gosta.",
-                "Share a little about yourself and the games you enjoy.",
-                "Cuenta un poco sobre ti y los juegos que te gustan.",
-              )}
-            />
-          </label>
+            }
+            describedBy="profile-thought-hint"
+            placeholder={tri(
+              lang,
+              "O que está passando pela sua cabeça?",
+              "What's on your mind?",
+              "¿Qué estás pensando?",
+            )}
+            start={
+              <small
+                id="profile-thought-hint"
+                className="min-w-0 text-11 font-[450] text-muted"
+                aria-hidden
+              >
+                {tri(
+                  lang,
+                  "Aparece em um balão sobre seu avatar.",
+                  "Appears in a bubble above your avatar.",
+                  "Aparece en un globo sobre tu avatar.",
+                )}
+              </small>
+            }
+          />
+          <CompactField
+            id="profile-bio"
+            name="bio"
+            value={draft.bio}
+            onChange={edit("bio")}
+            dialect="bio"
+            maxLength={L.bio}
+            rows={5}
+            lang={lang}
+            label={<span className="font-medium">Bio</span>}
+            placeholder={tri(
+              lang,
+              "Conte um pouco sobre você e os jogos que gosta.",
+              "Share a little about yourself and the games you enjoy.",
+              "Cuenta un poco sobre ti y los juegos que te gustan.",
+            )}
+          />
           {/* Flush with the fields above it: the box used to sit 20px further
             in than every other field of the form. Six tracks so five fields
             make two full rows: the three you type into span two each, the
@@ -857,7 +886,8 @@ export function ProfileSettingsPanel({
               <input
                 className="col-span-full"
                 name="youtube"
-                defaultValue={profile.youtube_username ?? ""}
+                value={draft.youtube}
+                onChange={(event) => edit("youtube")(event.target.value)}
                 maxLength={L.youtube_username}
                 placeholder={tri(lang, "seucanal", "yourchannel", "tucanal")}
               />
@@ -868,7 +898,8 @@ export function ProfileSettingsPanel({
               <input
                 className="col-span-full"
                 name="instagram"
-                defaultValue={profile.instagram_username ?? ""}
+                value={draft.instagram}
+                onChange={(event) => edit("instagram")(event.target.value)}
                 maxLength={L.instagram_username}
                 placeholder={tri(lang, "seuusuario", "yourhandle", "tuusuario")}
               />
@@ -879,7 +910,8 @@ export function ProfileSettingsPanel({
               <input
                 className="col-span-full"
                 name="twitter"
-                defaultValue={profile.twitter_username ?? ""}
+                value={draft.twitter}
+                onChange={(event) => edit("twitter")(event.target.value)}
                 maxLength={L.twitter_username}
                 placeholder={tri(lang, "seuusuario", "yourhandle", "tuusuario")}
               />
@@ -939,15 +971,10 @@ export function ProfileSettingsPanel({
                   className={settingsRemoveButtonClass}
                   data-ui
                   onClick={() => {
-                    // Native reset restores every field to the value the server
-                    // rendered, which is exactly "how it was".
-                    detailsRef.current?.reset();
-                    setThought(profile.thought ?? "");
-                    setDraft({
-                      displayName: profile.display_name ?? "",
-                      pronouns: profile.pronouns ?? "",
-                      bio: profile.bio ?? "",
-                    });
+                    // Every field back to the profile as saved. Not the form's
+                    // native reset: the rich text fields draw their value, and
+                    // reset would only touch the input behind each one.
+                    setDraft(savedDetails(profile));
                     setDetailsDirty(false);
                     setMessage(null);
                     setError(null);
@@ -1014,15 +1041,23 @@ export function ProfileSettingsPanel({
                 @{profile.username}
                 {previewPronouns && ` · ${previewPronouns}`}
               </span>
+              {/* Drawn as the profile draws them, bold and mentions
+                  included, rather than with their Markdown showing. */}
               {previewThought && (
-                <span className="mt-2 block w-fit max-w-full truncate rounded-full border border-edge bg-raised px-2.5 py-1 text-11 text-dim">
-                  {previewThought}
-                </span>
+                <RichText
+                  text={previewThought}
+                  dialect="thought"
+                  lang={lang}
+                  className="mt-2 w-fit max-w-full rounded-full border border-edge bg-raised px-2.5 py-1 text-11 text-dim [&>p]:truncate"
+                />
               )}
               {previewBio && (
-                <p className="mt-2 mb-0 line-clamp-3 text-11 leading-normal break-words whitespace-pre-line text-muted">
-                  {previewBio}
-                </p>
+                <RichText
+                  text={previewBio}
+                  dialect="bio"
+                  lang={lang}
+                  className="mt-2 line-clamp-3 text-11 leading-normal text-muted"
+                />
               )}
               <div className="mt-2.75 flex flex-wrap gap-1.5">
                 <button
