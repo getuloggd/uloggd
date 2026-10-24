@@ -104,6 +104,7 @@ function TitleField<T extends BlockType>({
       label={tri(lang, "Título", "Title", "Título")}
       value={config.title}
       maxLength={LAYOUT_LIMITS.title}
+      lang={lang}
       placeholder={placeholder}
       hint={tri(
         lang,
@@ -614,6 +615,7 @@ function ImageForm({
         label={tri(lang, "Legenda", "Caption", "Leyenda")}
         value={config.caption}
         maxLength={LAYOUT_LIMITS.caption}
+        lang={lang}
         onChange={(caption) => update({ caption }, "caption")}
       />
     </>
@@ -661,6 +663,7 @@ function HeadingForm({ block, lang, update }: FormProps<"heading">) {
         label={tri(lang, "Texto", "Text", "Texto")}
         value={block.config.text}
         maxLength={LAYOUT_LIMITS.heading}
+        lang={lang}
         placeholder={tri(
           lang,
           "Meus favoritos",

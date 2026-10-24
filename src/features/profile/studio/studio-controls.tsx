@@ -20,6 +20,7 @@ import {
   type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
+import { EmojiInput } from "@/components/shared/rich-text/emoji-input";
 import * as Dialog from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -44,7 +45,6 @@ import {
   dialogClass,
   fieldLabelClass,
   iconButtonClass,
-  inputClass,
   overlayClass,
   sheetClass,
 } from "./studio-ui";
@@ -131,12 +131,19 @@ export function Field({
   );
 }
 
+/**
+ * A one-line text (a block's title, a heading, a caption, a picture's
+ * description): plain words with the emoji button (`EmojiInput`), at the
+ * height of the panel's other inputs. What is typed is what is shown; no
+ * Markdown is read from it.
+ */
 export function TextField({
   label,
   value,
   maxLength,
   placeholder,
   hint,
+  lang,
   onChange,
 }: {
   label: string;
@@ -144,17 +151,19 @@ export function TextField({
   maxLength: number;
   placeholder?: string;
   hint?: ReactNode;
+  lang: UiLang;
   onChange: (value: string) => void;
 }) {
   return (
     <Field label={label} hint={hint} count={`${value.length}/${maxLength}`}>
       {(id) => (
-        <input
+        <EmojiInput
           id={id}
-          className={inputClass}
+          lang={lang}
           value={value}
           maxLength={maxLength}
           placeholder={placeholder}
+          inputClassName="py-2 text-13"
           onChange={(event) => onChange(oneLine(event.target.value))}
         />
       )}
@@ -837,6 +846,7 @@ export function ImageSourceField({
           )}
           value={alt}
           maxLength={LAYOUT_LIMITS.alt}
+          lang={lang}
           hint={tri(
             lang,
             "Lida por leitores de tela no lugar da imagem.",

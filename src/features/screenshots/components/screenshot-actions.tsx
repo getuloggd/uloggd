@@ -30,21 +30,27 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, settle } from "@/shared/api/api-client";
 import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type { Visibility } from "@/features/privacy/visibility";
+import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
 import { editedDescription } from "./screenshot-edit";
-import { ShotDescriptionField, ShotSelectField } from "./screenshot-fields";
+import {
+  ShotDescriptionField,
+  ShotSelectField,
+  checkedDescription,
+} from "./screenshot-fields";
 
 /**
  * The "..." on a shot's or a clip's page: the author edits or deletes it,
  * anybody else signed in reports it.
  *
- * Editing asks what publishing asked, with the same limits: the words, who
- * sees it, who may comment, and both marks, each either way. The sensitive
+ * Editing asks what publishing asked, with the same limits: the words (a
+ * rich text field, whose checked save is what goes), who sees it, who may
+ * comment, and both marks, each either way. The sensitive
  * mark can be taken off as well as put on; when the automatic check raised
  * it, the database keeps that record apart from the author's choice
  * (`sensitive_detected`), so turning it off does not erase where it came
@@ -77,6 +83,7 @@ export function ScreenshotActions({
   const [editing, setEditing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [description, setDescription] = useState(shot.description);
+  const descriptionSave = useRef<(() => SaveResult) | null>(null);
   const [spoilers, setSpoilers] = useState(shot.spoilers);
   const [sensitive, setSensitive] = useState(shot.sensitive);
   const [commentsScope, setCommentsScope] = useState(shot.commentsScope);
@@ -96,13 +103,14 @@ export function ScreenshotActions({
     setEditing(true);
   }
 
-  async function save() {
+  /** Sends the edit, with the description as its field checked it. */
+  async function save(text: string) {
     setPending(true);
     setError(null);
     const { error: updateError } = await settle(
       api.patch<{ data: unknown }>(`/screenshots/${shot.id}`, {
         // An empty text takes the description away; null keeps it.
-        description: editedDescription(shot.description, description),
+        description: editedDescription(shot.description, text),
         contains_spoilers: spoilers,
         sensitive,
         visibility,
@@ -236,7 +244,14 @@ export function ScreenshotActions({
               className="flex min-w-0 flex-col gap-4"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!pending) void save();
+                if (pending) return;
+                // A text the editor cannot save as it shows is not sent;
+                // the field says why.
+                const checked = checkedDescription(
+                  descriptionSave,
+                  description,
+                );
+                if (checked.ok) void save(checked.text);
               }}
             >
               <ShotDescriptionField
@@ -244,6 +259,8 @@ export function ScreenshotActions({
                 label={t.description}
                 value={description}
                 disabled={pending}
+                lang={lang}
+                saveRef={descriptionSave}
                 onChange={setDescription}
                 placeholder={
                   shot.clip

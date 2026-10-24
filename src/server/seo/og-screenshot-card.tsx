@@ -12,6 +12,7 @@ import { clamp, ogResponse } from "./og-card";
 import { renderableImage } from "./og-image-source";
 import { cachedCardData } from "./og-data";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 
 /**
  * The card for a shot's link and a clip's: one card, since they are one row
@@ -24,6 +25,10 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
  *
  * A deleted item draws the generic card, since the row survives deletion for
  * moderation and its picture must not.
+ *
+ * The description is Markdown (the caption dialect): the card says its
+ * words, read here before they are cut, so a marker never shows and a cut
+ * never leaves one open.
  */
 async function card(id: string, lang: UiLang, page: ScreenshotKind) {
   const data = await cachedCardData(["shot", id], async (api) => {
@@ -88,7 +93,7 @@ async function card(id: string, lang: UiLang, page: ScreenshotKind) {
             "Contains spoilers.",
             "Contiene spoilers.",
           )
-        : clamp(shot.description, 140),
+        : clamp(markdownPlainText(shot.description, "caption"), 140),
     // The game cover stands in for a covered item, and is dropped entirely
     // when the mark is the sensitive one: a cover is a fine stand-in for a
     // spoiler and the wrong instinct for adult content, since it makes the

@@ -720,7 +720,10 @@ test("home's screenshot tiles wait with the caption's lines, in the room the gri
   const section = await read(
     "src/features/home/components/community-highlights.tsx",
   );
-  assert.match(section, /gallery\.loading \? \(\s*<HighlightShotsSkeleton \/>/);
+  // Waiting for the gallery's read, and for its words' renderer when a tile
+  // has words (`useDescriptionRenderer`), the band is that skeleton.
+  assert.match(section, /const shotsWaiting =\s*gallery\.loading \|\|/);
+  assert.match(section, /shotsWaiting \? \(\s*<HighlightShotsSkeleton \/>/);
   assert.match(
     section,
     /<div className=\{highlightShotGridClass\(shots\.length\)\}>[\s\S]*className=\{HIGHLIGHT_SHOT_TILE\}[\s\S]*cardPictureSpaceClass[\s\S]*cardTitleLinkClass[\s\S]*list-preview-owner home-highlight-shot-author[\s\S]*<CardFacts\s+line\s+className="home-highlight-shot-meta"\s+reactions=\{\s*<Reactions[\s\S]*className=\{cardFactTimeClass\}[\s\S]*cardNoteClass/,

@@ -14,6 +14,7 @@ import {
   destroyAccount,
   signIn,
 } from "./fixtures/account";
+import { fillRichText } from "./fixtures/rich-text";
 
 /**
  * "Publicar na galeria", from a game page: a shot and a real clip in one
@@ -347,8 +348,18 @@ test.describe("gallery upload", () => {
         clip.getByRole("switch", { name: "Remover áudio" }),
       ).toHaveAttribute("aria-checked", "true");
 
-      await shot.locator("textarea").fill("Um shot do e2e");
-      await clip.locator("textarea").fill("Um clip do e2e");
+      // Each description is the rich text field (caption): typed with its
+      // live formatting, and sent as the editor checked it, Markdown and all.
+      await fillRichText(
+        shot.getByRole("textbox", { name: "Descrição" }),
+        "**Um shot** do e2e",
+      );
+      await fillRichText(
+        clip.getByRole("textbox", { name: "Descrição" }),
+        "Um **clip** do e2e",
+      );
+      await expect(shot.locator(".ProseMirror strong")).toHaveText("Um shot");
+      await expect(clip.locator(".ProseMirror strong")).toHaveText("clip");
 
       await dialog.getByRole("button", { name: "Publicar 2 itens" }).click();
       await expect(shot).toHaveAttribute("data-phase", "published", {
@@ -357,6 +368,11 @@ test.describe("gallery upload", () => {
       await expect(
         shot.getByRole("link", { name: "Abrir o shot" }),
       ).toHaveAttribute("href", "/pt-BR/shot/e2e-shot-1");
+      // The published card keeps its words as the page will draw them.
+      await expect(shot.locator("[data-rich-text] strong")).toHaveText(
+        "Um shot",
+      );
+      await expect(shot.locator("[data-rich-text]")).not.toContainText("**");
       // Compressed, then held at the route while it is sent.
       await expect(clip).toHaveAttribute("data-phase", "sending", {
         timeout: 60_000,
@@ -433,7 +449,7 @@ test.describe("gallery upload", () => {
       const [shotSent, clipSent, clipRetry] = sent;
       expect(shotSent).toMatchObject({
         gameSlug: "e2e-game-1",
-        description: "Um shot do e2e",
+        description: "**Um shot** do e2e",
         visibility: "PUBLIC",
         commentsScope: "EVERYONE",
         spoilers: "false",
@@ -442,7 +458,7 @@ test.describe("gallery upload", () => {
       });
       expect(shotSent.video).toBeUndefined();
       for (const body of [clipSent, clipRetry]) {
-        expect(body.description).toBe("Um clip do e2e");
+        expect(body.description).toBe("Um **clip** do e2e");
         expect(body.image).toBeUndefined();
         const video = body.video as {
           name: string;

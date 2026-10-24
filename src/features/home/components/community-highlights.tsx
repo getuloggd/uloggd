@@ -8,10 +8,13 @@ import type { SocialEntry } from "@/features/activity/types";
 import { SafeImage } from "@/features/media/components/safe-image";
 import { ClipDuration } from "@/components/shared/clip-marks";
 import { ClipHoverPreview } from "@/features/screenshots/components/clip-preview";
+import { shotNoteFlowClass } from "@/features/screenshots/screenshot-classes";
+import { useDescriptionRenderer } from "@/features/screenshots/use-description-renderer";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { LoadError } from "@/components/ui/load-error";
 import { sectionTitleClass } from "@/components/shared/page-sections";
 import { RelativeTime } from "@/components/shared/relative-time";
+import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 import {
   CardFacts,
   cardFactTimeClass,
@@ -75,6 +78,13 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
   const shots = (gallery.payload?.data ?? [])
     .filter((entry) => entry.imageUrl && !entry.spoilers && !entry.sensitive)
     .slice(0, 4);
+  // The words under the pictures are drawn by the descriptions' renderer,
+  // asked for beside the gallery's read; the gallery keeps its placeholder
+  // until both are here.
+  const texts = useDescriptionRenderer();
+  const shotsWaiting =
+    gallery.loading ||
+    (texts === "loading" && shots.some((shot) => shot.content?.trim()));
   // Each part while it waits, when it failed (with its retry) and when it
   // has something to show; none of them when it came back empty.
   const showLists =
@@ -254,7 +264,7 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
               )}
             </h2>
           </div>
-          {gallery.loading ? (
+          {shotsWaiting ? (
             <HighlightShotsSkeleton />
           ) : gallery.error ? (
             <LoadError lang={lang} onRetry={gallery.reload} />
@@ -318,7 +328,12 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                             ? getMediaUrl(shot.imageUrl)
                             : shot.game?.coverUrl
                         }
-                        alt={shot.content || shot.game?.name || shot.gameSlug}
+                        // The description's words, read on the server: never
+                        // its Markdown markers (an answer without them, from
+                        // a replica on the build before, gives the game).
+                        alt={
+                          shot.contentText || shot.game?.name || shot.gameSlug
+                        }
                         fill
                         sizes="(max-width: 620px) 45vw, (max-width: 1200px) 19vw, 240px"
                         loading={index < 2 ? "eager" : "lazy"}
@@ -397,8 +412,13 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                         className={cardFactTimeClass}
                       />
                     </CardFacts>
-                    {shot.content && (
-                      <p className={cardNoteClass}>{shot.content}</p>
+                    {shot.content?.trim() && (
+                      <RichText
+                        text={shot.content}
+                        dialect="caption"
+                        lang={lang}
+                        className={cn(cardNoteClass, shotNoteFlowClass)}
+                      />
                     )}
                   </div>
                 );
