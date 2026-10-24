@@ -137,22 +137,26 @@ const JOURNAL_NOTE: Text = [
 // limit is the field's in `DIALECTS`, as the database counts it, and the
 // routes count it the same way
 // (tests/unit/features/docs/rich-text-fields-reference.test.mts).
+// Strikethrough joined these and the comment on 2026-10-24 (owner decision),
+// read with two tildes only, so the docs also say what a single one does:
+// GitHub Flavored Markdown, as a client may draw it, strikes `~x~` too, and
+// these fields show it as written.
 const CAPTION_MARKDOWN: Text = [
-  "Markdown, só com o que uma legenda tem: negrito, itálico, código em linha, blocos de código delimitados, listas com marcadores e numeradas e @menções. Todo o resto, ||spoilers|| e HTML incluídos, aparece como texto literal.",
-  "Markdown, limited to what a caption has: bold, italic, inline code, fenced code blocks, bullet and numbered lists, and @mentions. Everything else, ||spoilers|| and HTML included, is shown as literal text.",
-  "Markdown, solo con lo que tiene una leyenda: negrita, cursiva, código en línea, bloques de código delimitados, listas con viñetas y numeradas, y @menciones. Todo lo demás, ||spoilers|| y HTML incluidos, se muestra como texto literal.",
+  "Markdown, só com o que uma legenda tem: negrito, itálico, ~~riscado~~ (dois tis de cada lado; um só fica como texto), código em linha, blocos de código delimitados, listas com marcadores e numeradas e @menções. Todo o resto, ||spoilers|| e HTML incluídos, aparece como texto literal.",
+  "Markdown, limited to what a caption has: bold, italic, ~~strikethrough~~ (two tildes on each side; a single one stays text), inline code, fenced code blocks, bullet and numbered lists, and @mentions. Everything else, ||spoilers|| and HTML included, is shown as literal text.",
+  "Markdown, solo con lo que tiene una leyenda: negrita, cursiva, ~~tachado~~ (dos virgulillas a cada lado; una sola queda como texto), código en línea, bloques de código delimitados, listas con viñetas y numeradas, y @menciones. Todo lo demás, ||spoilers|| y HTML incluidos, se muestra como texto literal.",
 ];
 
 const BIO_MARKDOWN: Text = [
-  "Markdown, só com o que uma bio tem: negrito, itálico e @menções. Todo o resto, HTML incluído, aparece como texto literal.",
-  "Markdown, limited to what a bio has: bold, italic and @mentions. Everything else, HTML included, is shown as literal text.",
-  "Markdown, solo con lo que tiene una bio: negrita, cursiva y @menciones. Todo lo demás, HTML incluido, se muestra como texto literal.",
+  "Markdown, só com o que uma bio tem: negrito, itálico, ~~riscado~~ (dois tis de cada lado; um só fica como texto) e @menções. Todo o resto, HTML incluído, aparece como texto literal.",
+  "Markdown, limited to what a bio has: bold, italic, ~~strikethrough~~ (two tildes on each side; a single one stays text) and @mentions. Everything else, HTML included, is shown as literal text.",
+  "Markdown, solo con lo que tiene una bio: negrita, cursiva, ~~tachado~~ (dos virgulillas a cada lado; una sola queda como texto) y @menciones. Todo lo demás, HTML incluido, se muestra como texto literal.",
 ];
 
 const THOUGHT_MARKDOWN: Text = [
-  "Markdown, só com o que um pensamento tem: negrito, itálico e @menções, numa linha só: uma quebra de linha é recusada. Todo o resto, HTML incluído, aparece como texto literal.",
-  "Markdown, limited to what a thought has: bold, italic and @mentions, on one line: a line break is refused. Everything else, HTML included, is shown as literal text.",
-  "Markdown, solo con lo que tiene un pensamiento: negrita, cursiva y @menciones, en una sola línea: un salto de línea se rechaza. Todo lo demás, HTML incluido, se muestra como texto literal.",
+  "Markdown, só com o que um pensamento tem: negrito, itálico, ~~riscado~~ (dois tis de cada lado; um só fica como texto) e @menções, numa linha só: uma quebra de linha é recusada. Todo o resto, HTML incluído, aparece como texto literal.",
+  "Markdown, limited to what a thought has: bold, italic, ~~strikethrough~~ (two tildes on each side; a single one stays text) and @mentions, on one line: a line break is refused. Everything else, HTML included, is shown as literal text.",
+  "Markdown, solo con lo que tiene un pensamiento: negrita, cursiva, ~~tachado~~ (dos virgulillas a cada lado; una sola queda como texto) y @menciones, en una sola línea: un salto de línea se rechaza. Todo lo demás, HTML incluido, se muestra como texto literal.",
 ];
 
 /** A limit in code points without the whitespace around, as stored. */
@@ -215,9 +219,9 @@ const AWARD_TEXTS: Text = join(
 // read did. Said wherever a body is answered or sent, because a reader lands
 // on one of them.
 const COMMENT_MARKDOWN: Text = [
-  "body é Markdown, só com o que um comentário tem: negrito, itálico, código em linha, blocos de código delimitados, listas com marcadores e numeradas, ||spoilers||, que cobrem só o trecho entre as barras, e @menções. Todo o resto, HTML incluído, aparece como texto literal. Mostre-o da mesma forma, ou como texto simples.",
-  "body is Markdown, limited to what a comment has: bold, italic, inline code, fenced code blocks, bullet and numbered lists, ||spoilers||, which cover only the words between the bars, and @mentions. Everything else, HTML included, is shown as literal text. Draw it the same way, or show it as plain text.",
-  "body es Markdown, solo con lo que tiene un comentario: negrita, cursiva, código en línea, bloques de código delimitados, listas con viñetas y numeradas, ||spoilers||, que cubren solo el tramo entre las barras, y @menciones. Todo lo demás, HTML incluido, se muestra como texto literal. Muéstralo de la misma forma, o como texto plano.",
+  "body é Markdown, só com o que um comentário tem: negrito, itálico, ~~riscado~~ (dois tis de cada lado; um só fica como texto), código em linha, blocos de código delimitados, listas com marcadores e numeradas, ||spoilers||, que cobrem só o trecho entre as barras, e @menções. Todo o resto, HTML incluído, aparece como texto literal. Mostre-o da mesma forma, ou como texto simples.",
+  "body is Markdown, limited to what a comment has: bold, italic, ~~strikethrough~~ (two tildes on each side; a single one stays text), inline code, fenced code blocks, bullet and numbered lists, ||spoilers||, which cover only the words between the bars, and @mentions. Everything else, HTML included, is shown as literal text. Draw it the same way, or show it as plain text.",
+  "body es Markdown, solo con lo que tiene un comentario: negrita, cursiva, ~~tachado~~ (dos virgulillas a cada lado; una sola queda como texto), código en línea, bloques de código delimitados, listas con viñetas y numeradas, ||spoilers||, que cubren solo el tramo entre las barras, y @menciones. Todo lo demás, HTML incluido, se muestra como texto literal. Muéstralo de la misma forma, o como texto plano.",
 ];
 
 // The routes read at most 2000 UTF-16 units and leave the rest to

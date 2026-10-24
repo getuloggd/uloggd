@@ -18,7 +18,7 @@ Um clip traz também o seu vídeo, e um shot não traz nenhum destes campos:
 
 `width` e `height` são o tamanho do clip como ele é exibido.
 
-`description` é Markdown, só com o que uma legenda tem: negrito, itálico, código em linha, blocos de código delimitados, listas com marcadores e numeradas e `@menções`. Todo o resto, `||spoilers||` e HTML incluídos, aparece como texto literal. Ela tem até 2200 caracteres, contados como pontos de código depois de tirados os espaços e quebras de linha das pontas, e é guardada assim aparada. Para tirá-la, mande num `PATCH` um texto vazio; sem o campo, ou com `null`, ela fica como está. A leitura da Galeria de alguém (`GET /api/v1/profiles/{username}/screenshots`) e a de um item (`GET /api/v1/screenshots/{id}`) trazem também `description_text`, as palavras da descrição como texto simples, para um texto alternativo ou um rótulo, ou `null` quando não sobra nenhuma.
+`description` é Markdown, só com o que uma legenda tem: negrito, itálico, `~~riscado~~` (dois tis de cada lado; um só fica como texto), código em linha, blocos de código delimitados, listas com marcadores e numeradas e `@menções`. Todo o resto, `||spoilers||` e HTML incluídos, aparece como texto literal. Ela tem até 2200 caracteres, contados como pontos de código depois de tirados os espaços e quebras de linha das pontas, e é guardada assim aparada. Para tirá-la, mande num `PATCH` um texto vazio; sem o campo, ou com `null`, ela fica como está. A leitura da Galeria de alguém (`GET /api/v1/profiles/{username}/screenshots`) e a de um item (`GET /api/v1/screenshots/{id}`) trazem também `description_text`, as palavras da descrição como texto simples, para um texto alternativo ou um rótulo, ou `null` quando não sobra nenhuma.
 
 <Resource slug="screenshots" />
 

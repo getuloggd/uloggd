@@ -7,6 +7,6 @@ full: true
 
 A list is reachable by its id or its public id. The response carries `owned`, so a client knows whether it may write before it tries.
 
-A list's `description` and an item's `note` are Markdown, limited to what a caption has: bold, italic, inline code, fenced code blocks, bullet and numbered lists, and `@mentions`. Everything else, `||spoilers||` and HTML included, is shown as literal text. A description holds up to 500 characters and a note up to 300, counted as code points once the spaces and line breaks at either end are trimmed, and stored trimmed that way; an empty text takes either away.
+A list's `description` and an item's `note` are Markdown, limited to what a caption has: bold, italic, `~~strikethrough~~` (two tildes on each side; a single one stays text), inline code, fenced code blocks, bullet and numbered lists, and `@mentions`. Everything else, `||spoilers||` and HTML included, is shown as literal text. A description holds up to 500 characters and a note up to 300, counted as code points once the spaces and line breaks at either end are trimmed, and stored trimmed that way; an empty text takes either away.
 
 <Resource slug="lists" />

@@ -17,6 +17,8 @@ import {
  * it only from the docs; and the reference had said a list's description
  * took 1000 characters and an item's note 500, where the database holds
  * them to 500 and 300, and had given an aspect's note no limit at all.
+ * Strikethrough joined them on 2026-10-24, read with two tildes only where
+ * GitHub Flavored Markdown takes one too, so the docs say that as well.
  */
 
 const root = new URL("../../../../", import.meta.url);
@@ -48,6 +50,7 @@ function bodyNote(method: string, path: string, name: string) {
 const NAMED: Record<string, Text> = {
   bold: ["negrito", "bold", "negrita"],
   italic: ["itálico", "italic", "cursiva"],
+  strike: ["~~riscado~~", "~~strikethrough~~", "~~tachado~~"],
   code: ["código em linha", "inline code", "código en línea"],
   codeBlock: ["blocos de código", "code blocks", "bloques de código"],
   bulletList: ["marcadores", "bullet", "viñetas"],
@@ -69,6 +72,8 @@ const drawn = (dialect: DialectName) => {
     (name) => !STRUCTURAL.has(name),
   );
 };
+/** That a single tilde does not strike, where a GFM reader's would. */
+const TWO_TILDES: Text = ["dois tis", "two tildes", "dos virgulillas"];
 const CODE_POINTS: Text = [
   "pontos de código",
   "code points",
@@ -91,6 +96,8 @@ function namesTheDialect(
   for (const [construct, names] of Object.entries(NAMED))
     if (!drawn(dialect).includes(construct as never))
       assert.ok(!text.includes(names[lang]), `no ${construct} in ${where}`);
+  if (drawn(dialect).includes("strike"))
+    assert.ok(text.includes(TWO_TILDES[lang]), `two tildes in ${where}`);
   assert.match(text, /\bMarkdown\b/, where);
   assert.match(text, /\bHTML\b/, where);
   assert.match(text, /\bliteral\b/, where);
@@ -111,8 +118,14 @@ test("the docs name exactly what the caption, the bio and the thought draw", () 
     "italic",
     "mention",
     "orderedList",
+    "strike",
   ]);
-  assert.deepEqual(drawn("bio").sort(), ["bold", "italic", "mention"]);
+  assert.deepEqual(drawn("bio").sort(), [
+    "bold",
+    "italic",
+    "mention",
+    "strike",
+  ]);
   // The thought draws the bio's set on one line.
   assert.deepEqual(drawn("thought").sort(), drawn("bio").sort());
   assert.equal(DIALECTS.thought.multiline, false);

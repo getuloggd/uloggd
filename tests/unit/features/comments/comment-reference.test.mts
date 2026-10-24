@@ -48,6 +48,7 @@ function bodyNote(method: string, path: string) {
 const NAMED: Record<string, Text> = {
   bold: ["negrito", "bold", "negrita"],
   italic: ["itálico", "italic", "cursiva"],
+  strike: ["~~riscado~~", "~~strikethrough~~", "~~tachado~~"],
   code: ["código em linha", "inline code", "código en línea"],
   spoiler: ["||spoilers||", "||spoilers||", "||spoilers||"],
   codeBlock: ["blocos de código", "code blocks", "bloques de código"],
@@ -55,6 +56,8 @@ const NAMED: Record<string, Text> = {
   orderedList: ["numeradas", "numbered", "numeradas"],
   mention: ["@menções", "@mentions", "@menciones"],
 };
+/** That a single tilde does not strike, where a GFM reader's would. */
+const TWO_TILDES: Text = ["dois tis", "two tildes", "dos virgulillas"];
 const STRUCTURAL = new Set([
   "paragraph",
   "listItem",
@@ -66,6 +69,7 @@ const STRUCTURAL = new Set([
 function namesTheDialect(text: string, lang: number, where: string) {
   for (const [construct, names] of Object.entries(NAMED))
     assert.ok(text.includes(names[lang]), `${construct} in ${where}`);
+  assert.ok(text.includes(TWO_TILDES[lang]), `two tildes in ${where}`);
   assert.match(text, /\bHTML\b/, where);
   assert.match(text, /\bliteral\b/, where);
 }
