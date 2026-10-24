@@ -3,6 +3,7 @@
 import { ExternalLink, Gamepad2, ImageOff } from "lucide-react";
 import { Avatar } from "@/components/shared/avatar";
 import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
+import type { CompactDialectName } from "@/components/shared/rich-text/rich-text";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import Image from "next/image";
 import Link from "next/link";
@@ -188,23 +189,28 @@ function parentLabel(ref: ModerationPostRef, lang: UiLang) {
  * is the thing being judged; it used to be an excerpt in the same small grey
  * as the metadata around it.
  *
- * A comment is drawn as its thread draws it (`RichText`), its Markdown read.
- * Its spoilers are shown with their mark rather than covered, as the whole
- * comment's flag above is a label over visible words: the covered words can
- * be what was reported.
+ * A text its page draws as Markdown is drawn here as its page draws it
+ * (`RichText` in its dialect, `dialect`): a comment as its thread does, a
+ * bio as the profile does, a list's description and a shot's or a clip's
+ * caption as theirs do (phase 3), so a moderator reads the bold the reader
+ * read rather than its asterisks. Its spoilers are shown with their mark
+ * rather than covered, as the whole comment's flag above is a label over
+ * visible words: the covered words can be what was reported. A review and a
+ * session's note stay as written: their renderer is the review's
+ * (`MarkdownContent`), not this one.
  */
 function Quote({
   text,
   lang,
   spoiler,
   full,
-  comment = false,
+  dialect,
 }: {
   text: string | null | undefined;
   lang: UiLang;
   spoiler?: boolean;
   full?: boolean;
-  comment?: boolean;
+  dialect?: CompactDialectName;
 }) {
   const clean = text?.trim();
   return (
@@ -233,9 +239,9 @@ function Quote({
           )}
         </span>
       )}
-      {clean && comment ? (
+      {clean && dialect ? (
         <div className={cn(!full && "line-clamp-6")}>
-          <RichText text={clean} dialect="comment" lang={lang} showSpoilers />
+          <RichText text={clean} dialect={dialect} lang={lang} showSpoilers />
         </div>
       ) : clean ? (
         <span className={cn("whitespace-pre-line", !full && "line-clamp-6")}>
@@ -386,7 +392,7 @@ export function ReportTarget({
             </span>
           </div>
           {text ? (
-            <Quote text={text} lang={lang} full={full} />
+            <Quote text={text} lang={lang} full={full} dialect="bio" />
           ) : (
             full && (
               <p className="m-0 text-12 text-muted italic">
@@ -469,7 +475,9 @@ export function ReportTarget({
               {target.title}
             </strong>
           )}
-          {text && <Quote text={text} lang={lang} full={full} />}
+          {text && (
+            <Quote text={text} lang={lang} full={full} dialect="caption" />
+          )}
           {items.length > 0 && (
             <ol
               className="m-0 flex min-w-0 list-none flex-wrap gap-1.5 p-0"
@@ -624,7 +632,9 @@ export function ReportTarget({
               )}
             </span>
           )}
-          {text && <Quote text={text} lang={lang} full={full} />}
+          {text && (
+            <Quote text={text} lang={lang} full={full} dialect="caption" />
+          )}
         </div>
       );
     }
@@ -679,7 +689,7 @@ export function ReportTarget({
             lang={lang}
             spoiler={target.contains_spoilers}
             full={full}
-            comment
+            dialect="comment"
           />
           {parent && (
             <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-1.5 text-12 text-muted">

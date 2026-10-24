@@ -26,6 +26,7 @@ import {
   loadRichText,
   RichText,
 } from "@/components/shared/rich-text/lazy-rich-text";
+import type { CompactDialectName } from "@/components/shared/rich-text/rich-text";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { LoadError } from "@/components/ui/load-error";
 import { writtenContext } from "@/features/moderation/accounts";
@@ -64,11 +65,18 @@ import {
 import { moderate } from "./moderation-request";
 import { ModerationTime } from "./moderation-time";
 
-/** The kinds whose words are a comment's, drawn as its thread draws them. */
-const COMMENT_KINDS = new Set<ModerationWrittenKind>([
-  "PROFILE_COMMENT",
-  "CONTENT_COMMENT",
-]);
+/**
+ * The kinds whose words their page draws as Markdown, drawn here in its
+ * dialect: a comment as its thread does, a shot's or a clip's description
+ * as the gallery does. A list's row holds its name, which is plain; a
+ * review's and a session's text stay as written, as in the case's quote.
+ */
+const DRAWN_KINDS: Partial<Record<ModerationWrittenKind, CompactDialectName>> =
+  {
+    PROFILE_COMMENT: "comment",
+    CONTENT_COMMENT: "comment",
+    SCREENSHOT: "caption",
+  };
 
 /** What each kind of post is, and the icon that says so at a glance. */
 const WRITTEN: Record<
@@ -253,8 +261,8 @@ export function AccountsView({
     );
   }, []);
 
-  // With the comments' renderer, so a comment in the list never shows an
-  // empty line while that chunk is on its way.
+  // With the renderer, so a comment or a shot's description in the list
+  // never shows an empty line while that chunk is on its way.
   async function loadContent(profileId: string) {
     const [answer] = await Promise.all([
       moderate({ do: "content", profile: profileId }),
@@ -820,6 +828,7 @@ function AccountCard({
             const what = WRITTEN[item.kind];
             const Icon = what?.icon ?? MessageSquare;
             const context = writtenContext(item, lang);
+            const dialect = item.body.trim() ? DRAWN_KINDS[item.kind] : null;
             return (
               <article
                 key={item.id}
@@ -832,13 +841,14 @@ function AccountCard({
               >
                 <Icon size={13} aria-hidden />
                 <div className="grid min-w-0 gap-0.5">
-                  {/* A comment as its thread draws it, Markdown read and
-                      its spoilers shown with their mark: the console labels
-                      what was covered rather than hiding it. */}
-                  {item.body.trim() && COMMENT_KINDS.has(item.kind) ? (
+                  {/* A comment as its thread draws it and a description as
+                      its shot's page does, Markdown read and spoilers shown
+                      with their mark: the console labels what was covered
+                      rather than hiding it. */}
+                  {dialect ? (
                     <RichText
                       text={item.body}
-                      dialect="comment"
+                      dialect={dialect}
                       lang={lang}
                       showSpoilers
                       className={cn(

@@ -27,6 +27,7 @@ import {
   type ModerationStatus,
 } from "@/features/moderation/moderation";
 import { commentFirstLine } from "@/features/comments/comment-text";
+import { bioExcerpt } from "@/features/moderation/server/target-excerpt";
 import { caseKeyFor, parseCaseKey } from "@/features/moderation/case-key";
 import { priorityLevel } from "@/features/moderation/cases";
 import {
@@ -152,7 +153,9 @@ function caseOf(raw: Record<string, unknown>): ModerationCase {
     exists: false,
   };
   // A comment's case is titled by its first line in words (`caseTitle`),
-  // read here so the console's bundle does not hold the Markdown reading.
+  // read here so the console's bundle does not hold the Markdown reading. A
+  // bio's quote is drawn as Markdown, so the database's cut of it ends
+  // where it leaves nothing open (`bioExcerpt`).
   const comment =
     value.content_type === "PROFILE_COMMENT" ||
     value.content_type === "CONTENT_COMMENT";
@@ -181,7 +184,9 @@ function caseOf(raw: Record<string, unknown>): ModerationCase {
     author_upheld_90d: count(value.author_upheld_90d),
     target: comment
       ? { ...target, excerpt_words: commentFirstLine(target.excerpt) }
-      : target,
+      : target.kind === "PROFILE"
+        ? { ...target, excerpt: bioExcerpt(target.excerpt) }
+        : target,
   };
 }
 

@@ -7,8 +7,12 @@ import { markdownPlainText } from "@/shared/text/markdown/plain-text";
  */
 const MARKER = /\*+|(?<![\p{L}\p{N}])_+|`+|\|\|/gu;
 
-/** The last marker that opens something and that nothing after it closes. */
-function lastOpenMarker(text: string) {
+/**
+ * The last marker that opens something and that nothing after it closes.
+ * The moderation console's read ends a bio the database cut before it too
+ * (`bioExcerpt`).
+ */
+export function lastOpenMarker(text: string) {
   const runs = [...text.matchAll(MARKER)];
   for (let index = runs.length - 1; index >= 0; index--) {
     const run = runs[index];

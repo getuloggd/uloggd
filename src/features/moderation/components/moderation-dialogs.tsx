@@ -19,6 +19,7 @@ import {
 import { useId, useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
+import type { CompactDialectName } from "@/components/shared/rich-text/rich-text";
 import * as Select from "@/components/ui/select";
 import {
   dialogActionClass,
@@ -750,6 +751,19 @@ export function ModerationDialogs({
 }
 
 /**
+ * The kinds of case whose text its page draws as Markdown, and the dialect
+ * it is drawn in: a comment as its thread does, a list's description and a
+ * shot's or a clip's caption as theirs do. A review and a session's note
+ * stay as written, as in the case's quote (`report-target.tsx`).
+ */
+const QUOTE_DIALECTS: Partial<Record<string, CompactDialectName>> = {
+  PROFILE_COMMENT: "comment",
+  CONTENT_COMMENT: "comment",
+  LIST: "caption",
+  SCREENSHOT: "caption",
+};
+
+/**
  * What is coming down and why it was reported, in the confirmation itself:
  * the removal dialogs asked to take content down without showing it, or the
  * reason anybody gave.
@@ -762,22 +776,22 @@ function RemovalContext({
   lang: UiLang;
 }) {
   const text = (context.target.body ?? context.target.excerpt ?? "").trim();
-  // A comment as its thread draws it, Markdown read and its spoilers shown
-  // with their mark.
-  const comment = /^(?:PROFILE|CONTENT)_COMMENT$/.test(context.target.kind);
+  // Drawn as its page draws it, Markdown read and its spoilers shown with
+  // their mark.
+  const dialect = QUOTE_DIALECTS[context.target.kind];
   return (
     <div className="grid min-w-0 gap-2">
       {text && (
         <blockquote
           className={cn(
             "m-0 line-clamp-4 rounded-r-8 border-l-2 border-line-strong bg-inset px-3 py-2.5 text-13 leading-relaxed text-fg [overflow-wrap:anywhere]",
-            !comment && "whitespace-pre-line",
+            !dialect && "whitespace-pre-line",
           )}
         >
-          {comment ? (
+          {dialect ? (
             <RichText
               text={text}
-              dialect="comment"
+              dialect={dialect}
               lang={lang}
               showSpoilers
               // Inline code on the line tone: the quote is the inset well.

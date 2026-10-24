@@ -26,6 +26,12 @@ import {
 import { TRIAGE_KEYS } from "@/features/moderation/triage-keys";
 import type { CaseTarget } from "@/features/moderation/types";
 import type { UiLang } from "@/shared/i18n/ui-text";
+import { loadRichText } from "@/components/shared/rich-text/lazy-rich-text";
+
+// A shot's caption is drawn through the lazy boundary (phase 3), whose
+// renderer the server loads as the module is read; here it is waited for,
+// as no request has to.
+await loadRichText();
 
 /**
  * A reported gallery item in the console. A clip is a row of the
