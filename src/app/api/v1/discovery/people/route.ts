@@ -10,6 +10,7 @@ import {
   type NeighbourProfile,
 } from "@/features/connections/taste-neighbours-order";
 import type { ProfileLevel } from "@/features/profile/profile-level";
+import { plainTextField } from "@/server/api/plain-text-field";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const GET = apiRoute({
@@ -49,7 +50,16 @@ export const GET = apiRoute({
           new Map(games.map((game) => [game.id, game])),
           10,
         ),
-        neighbours: orderNeighbours(data.ranked, data.profiles),
+        // The bio as words for the card, which is a link as a whole.
+        neighbours: orderNeighbours(data.ranked, data.profiles).map(
+          (neighbour) => ({
+            ...neighbour,
+            person: {
+              ...neighbour.person,
+              bio_text: plainTextField(neighbour.person.bio, "bio"),
+            },
+          }),
+        ),
         levels: data.levels,
       },
     };

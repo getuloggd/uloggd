@@ -7,6 +7,8 @@ full: true
 
 No scope here reaches anybody else's. Sending only the fields that change leaves the rest as they stand.
 
+`bio` and `thought` are Markdown, limited to bold, italic and `@mentions`. Everything else, HTML included, is shown as literal text. The bio holds up to 500 characters and the thought up to 100, on a single line (a line break is refused), counted as code points once the spaces and line breaks at either end are trimmed.
+
 <Resource slug="profile" />
 
 ## The Profile Studio layout

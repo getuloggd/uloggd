@@ -10,6 +10,7 @@ import type {
 } from "@/features/screenshots/screenshot-types";
 import { series } from "@/features/series/server/api/series";
 import { slugTitle } from "@/shared/utils/slug-title";
+import { plainTextField } from "@/server/api/plain-text-field";
 import {
   screenshotKindColumns,
   withScreenshotKind,
@@ -115,7 +116,10 @@ export const GET = apiRoute({
       const [items, stats, matching] = await series(
         () =>
           client.query<
-            Omit<ScreenshotPreview, "kind" | "video_url" | "duration_ms">
+            Omit<
+              ScreenshotPreview,
+              "kind" | "video_url" | "duration_ms" | "description_text"
+            >
           >(
             `select id,public_id,igdb_id,game_slug,image_url,thumbnail_url,thumbnail_width,thumbnail_height,
             description,contains_spoilers,sensitive,width,height,${screenshotKindColumns()},created_at${own ? ",visibility" : ""}
@@ -143,7 +147,12 @@ export const GET = apiRoute({
             values,
           ),
       );
-      const rows: ScreenshotPreview[] = items.rows.map(withScreenshotKind);
+      // The description's words for a grid's `alt` and the studio's labels,
+      // which are drawn in the browser, where Markdown is not read.
+      const rows: ScreenshotPreview[] = items.rows.map((row) => ({
+        ...withScreenshotKind(row),
+        description_text: plainTextField(row.description, "caption"),
+      }));
       const ids = rows.map((row) => row.id);
       const [likes, comments] = ids.length
         ? await series(

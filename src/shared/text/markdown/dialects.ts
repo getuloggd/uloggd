@@ -85,7 +85,8 @@ export type EnterPolicy = "paragraph" | "break" | "send" | "submit";
 export type DialectLimit = {
   /**
    * The most a text may hold; by field where one dialect serves fields with
-   * different limits, or null where each field brings its own (`caption`).
+   * different limits (`caption`, `note`, `showcase`), or null where the
+   * caller must give it.
    */
   max: number | Readonly<Record<string, number>> | null;
   /** UTF-16 units (`.length`) or code points (`char_length`). */
@@ -245,11 +246,30 @@ const CAPTION: Dialect = {
   name: "caption",
   marks: COMMENT.marks.filter((mark) => mark !== "spoiler"),
   enter: "break",
-  // Shot and clip descriptions, list descriptions and item notes, award
-  // rules and categories, aspect notes: each field keeps its own limit,
-  // given where the field is (phase 3). UTF-16 units never let through what
-  // a code point limit refuses.
-  limit: { max: null, unit: "utf16", measured: "asIs" },
+  // Each field keeps its own limit, counted as the database counts it: code
+  // points without the whitespace around them. Since phase 3 the routes
+  // count the same way and hand the database the trimmed text, so its
+  // `trim`, which takes only spaces, finds nothing left to take.
+  // - shot: a shot's or a clip's description, `screenshots_description_check`
+  //   (both kinds are rows of that table);
+  // - aspect: a review aspect's note, `create_review` and `update_review`;
+  // - listDescription: `create_game_list` and `update_game_list`;
+  // - listItem: an item's note, `set_list_item_note`;
+  // - awardRules: `game_awards_rules_check`;
+  // - awardCategory: a category's description, held by `parseAward` alone,
+  //   since the categories are one jsonb value with no check of their own.
+  limit: {
+    max: {
+      shot: 2_200,
+      aspect: 240,
+      listDescription: 500,
+      listItem: 300,
+      awardRules: 5_000,
+      awardCategory: 1_000,
+    },
+    unit: "codePoints",
+    measured: "trimmed",
+  },
 };
 
 const NOTE: Dialect = {

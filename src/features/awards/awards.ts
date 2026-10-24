@@ -7,6 +7,7 @@ export const AWARD_LIMITS = {
   nominees: 20,
   name: 100,
   rules: 5000,
+  categoryDescription: 1000,
 } as const;
 export type AwardCategory = {
   id: string;
@@ -97,10 +98,15 @@ export function parseAward(value: unknown): AwardDocument {
   if (!value || typeof value !== "object" || Array.isArray(value))
     return fail("document");
   const raw = value as Record<string, unknown>;
+  // Counted as the database counts the edition's name and rules: code points
+  // of the trimmed text, which is what is stored, where an emoji is one. A
+  // category's description has no check of its own there (the categories
+  // are one jsonb value) and is counted the same way.
   const text = (v: unknown, field: string, max: number, required = false) => {
-    if (typeof v !== "string" || v.length > max || (required && !v.trim()))
+    const trimmed = typeof v === "string" ? v.trim() : null;
+    if (trimmed === null || [...trimmed].length > max || (required && !trimmed))
       return fail(field);
-    return v.trim();
+    return trimmed;
   };
   const name = text(raw.name, "name", AWARD_LIMITS.name, true);
   if (
@@ -168,7 +174,11 @@ export function parseAward(value: unknown): AwardDocument {
     return {
       id,
       name: text(c.name, "category_name", 100, true),
-      description: text(c.description, "category_description", 1000),
+      description: text(
+        c.description,
+        "category_description",
+        AWARD_LIMITS.categoryDescription,
+      ),
       max_nominees: max,
       nominees: c.nominees,
       winner: c.winner as number | null,

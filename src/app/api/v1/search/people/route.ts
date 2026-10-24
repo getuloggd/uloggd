@@ -1,6 +1,7 @@
 import { apiRoute } from "@/server/api/route";
 import { entitySearch } from "@/features/search/server/api/search-input";
 import { containsPattern } from "@/features/search/server/api/contains-pattern";
+import { plainTextField } from "@/server/api/plain-text-field";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const GET = apiRoute({
@@ -25,10 +26,13 @@ export const GET = apiRoute({
     // same rule its posts follow. hidden_suspended_profiles() is the short list
     // of who that is for this reader, read once per query: asking per profile
     // meant one function call for every account when there is no query.
-    return db(
+    const answer = await db(
       async (client) =>
         (
-          await client.query(
+          await client.query<{
+            data: { bio: string | null }[];
+            [field: string]: unknown;
+          }>(
             `with matching as materialized (
    select id,username,display_name,avatar_url,bio,verified,created_at from public.profiles
    where username is not null and (not $2::boolean or verified) and ($1::text is null or username ilike $1 or display_name ilike $1)
@@ -49,5 +53,14 @@ export const GET = apiRoute({
           )
         ).rows[0],
     );
+    // For the person's card, which is a link as a whole: a mention inside it
+    // cannot be a link of its own, so it shows the bio as words.
+    return {
+      ...answer,
+      data: answer.data.map((person) => ({
+        ...person,
+        bio_text: plainTextField(person.bio, "bio"),
+      })),
+    };
   },
 });

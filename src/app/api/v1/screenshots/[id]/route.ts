@@ -11,11 +11,12 @@ import {
   jsonBody,
   optionalBool,
   optionalOneOf,
-  optionalText,
+  optionalTrimmedText,
 } from "@/server/api/body";
 import { applyCommentsScope } from "@/features/comments/server/api/comments";
 import { VISIBILITIES } from "@/server/api/enums";
 import { lastSegment, UUID } from "@/server/api/path";
+import { plainTextField } from "@/server/api/plain-text-field";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 
 export const runtime = "nodejs";
@@ -51,7 +52,15 @@ export const PATCH = apiRoute({
     const id = lastSegment(request, "screenshot id", UUID);
     const body = await jsonBody(request);
 
-    const description = optionalText(body, "description", 2200);
+    // As screenshots_description_check counts it: 2200 code points once
+    // trimmed, and the trimmed text is what is stored.
+    const description = optionalTrimmedText(body, "description", 2200);
+    // An empty description takes it away. Leaving the field out, or null,
+    // keeps it, as everywhere in this API, so no client that sends null for
+    // "unchanged" loses a description. An empty text used to reach the
+    // column's check and be refused, so a description once written could
+    // never be removed.
+    const clearDescription = description === "";
     const spoilers = optionalBool(body, "contains_spoilers");
     const sensitive = optionalBool(body, "sensitive");
     const visibility = optionalOneOf(body, "visibility", VISIBILITIES);
@@ -75,7 +84,8 @@ export const PATCH = apiRoute({
       await applyCommentsScope(client, "screenshot", id, body);
       const { rows } = await client.query(
         `update public.screenshots
-            set description = coalesce($2, description),
+            set description = case when $6::boolean then null
+                                  else coalesce($2, description) end,
                 contains_spoilers = coalesce($3, contains_spoilers),
                 sensitive = coalesce($4, sensitive),
                 visibility = coalesce($5::public."Visibility", visibility),
@@ -85,7 +95,14 @@ export const PATCH = apiRoute({
                   thumbnail_url, thumbnail_width, thumbnail_height,
                   width, height, contains_spoilers, sensitive, visibility,
                   comments_scope, updated_at, ${screenshotKindColumns()}`,
-        [id, description, spoilers, sensitive, visibility],
+        [
+          id,
+          description || null,
+          spoilers,
+          sensitive,
+          visibility,
+          clearDescription,
+        ],
       );
       return rows[0] ? withScreenshotKind(rows[0]) : null;
     });
@@ -106,10 +123,16 @@ export const GET = apiRoute({
         new URL(request.url).pathname.split("/").pop() ?? "",
       );
       // A shot or a clip: the row's media kind becomes `kind`, and a clip
-      // carries its video beside the poster in image_url.
-      const data: ScreenshotRecord = withScreenshotKind(
+      // carries its video beside the poster in image_url. The description's
+      // words come beside it for a picture's `alt` drawn in the browser (the
+      // profile's image block), where Markdown is not read.
+      const shot = withScreenshotKind(
         await readContent<ScreenshotRecord>(client, "screenshot", id),
       );
+      const data: ScreenshotRecord = {
+        ...shot,
+        description_text: plainTextField(shot.description, "caption"),
+      };
       const context = await readContentContext(
         client,
         identity?.profileId ?? null,

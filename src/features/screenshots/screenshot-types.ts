@@ -37,6 +37,12 @@ export type ScreenshotPreview = {
   thumbnail_width: number | null;
   thumbnail_height: number | null;
   description: string | null;
+  /**
+   * The description's words as plain text, for an `alt` or a label, or null
+   * when it has none. Absent from a replica still on the build before it
+   * (the replicas are replaced one at a time): read a missing one as null.
+   */
+  description_text?: string | null;
   contains_spoilers: boolean;
   // The author marked it, or screening flagged it: veil it behind a warning.
   sensitive: boolean;

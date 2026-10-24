@@ -3,6 +3,7 @@ import {
   optionalBool,
   optionalOneOf,
   optionalText,
+  optionalTrimmedText,
 } from "@/server/api/body";
 import { ownedCollection } from "@/features/lists/server/api/collection";
 import { VISIBILITIES } from "@/server/api/enums";
@@ -47,7 +48,8 @@ export const POST = apiRoute({
              list_ranked => $4, list_kind => $5)`,
         [
           name.trim(),
-          optionalText(body, "description", 500),
+          // As create_game_list counts it: 500 code points once trimmed.
+          optionalTrimmedText(body, "description", 500),
           optionalOneOf(body, "visibility", VISIBILITIES) ?? "PUBLIC",
           optionalBool(body, "ranked") ?? false,
           optionalOneOf(body, "kind", KINDS) ?? "COLLECTION",

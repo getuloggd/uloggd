@@ -125,6 +125,10 @@ export function useRichTextStatus(): RichTextStatus {
  *   their rows, `useRichTextStatus`); a text that comes before it all the
  *   same (a case quoted in the console) is a placeholder line until it
  *   arrives, and says it could not load if the download failed.
+ *
+ * Every element it draws carries `data-rich-text`, as the renderer's does,
+ * so a page's scoped rules treat the server's drawing it holds, the
+ * placeholder and the failure as they treat the text.
  */
 export function RichText({
   text,
@@ -164,6 +168,7 @@ export function RichText({
       <div
         key="server"
         {...props}
+        data-rich-text=""
         className={textClass}
         dangerouslySetInnerHTML={serverDrawing}
         suppressHydrationWarning
@@ -171,7 +176,7 @@ export function RichText({
     );
   if (status === "failed")
     return (
-      <div key="failed" {...props} className={textClass}>
+      <div key="failed" {...props} data-rich-text="" className={textClass}>
         <span className="text-11 text-danger">{uiText(lang).couldNotLoad}</span>
       </div>
     );
@@ -181,7 +186,13 @@ export function RichText({
     text.split("\n").filter((line) => line.trim()).length,
   );
   return (
-    <div key="waiting" {...props} className={textClass} aria-busy="true">
+    <div
+      key="waiting"
+      {...props}
+      data-rich-text=""
+      className={textClass}
+      aria-busy="true"
+    >
       <span className="grid" aria-hidden>
         {Array.from({ length: lines }, (_, index) => (
           <span key={index} className="flex h-[1lh] items-center">

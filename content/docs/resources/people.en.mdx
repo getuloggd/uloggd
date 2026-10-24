@@ -19,6 +19,16 @@ read. Profile lookup accepts a current username or an alias from the last
 People search leaves suspended accounts out for everyone but staff and the
 account itself, the same rule that hides what they posted.
 
+A `bio` is Markdown, limited to bold, italic and `@mentions` (see Profile).
+The reads that answer people for a card
+(`GET /api/v1/profiles/{username}/connections`, `GET /api/v1/search/people`
+and `GET /api/v1/discovery/people`) also carry `bio_text`, the bio's words
+as plain text, for a card that is a link as a whole, where a `@mention`'s own
+link cannot go, or `null` when none are left. In the same way, a shot or
+clip in somebody's Gallery carries `description_text`, and one in
+`GET /api/v1/activity` carries `contentText`: the description as plain text,
+for an alt text.
+
 Levels are deprecated. uloggd stopped showing them on 21 October 2026:
 activity still adds points behind the scenes, but they only serve to draw
 minerals. `standing`, `levels`, each grant's `level` and

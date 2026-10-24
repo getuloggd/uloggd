@@ -5,15 +5,19 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
-import { RichText } from "@/components/shared/rich-text/rich-text";
+import {
+  RichText,
+  type CompactDialectName,
+} from "@/components/shared/rich-text/rich-text";
 import { RICH_TEXT_CORPUS } from "./corpus.mts";
 
 /**
  * The corpus drawn as the site draws it, against the drawing kept in
  * `corpus-render.snapshot.json`. Every text goes through both variants of
- * `MarkdownContent`, and a comment also through `RichText`, the way its
- * thread shows it (phase 2 of docs/architecture/rich-text.md; `MentionText`
- * drew it before). Moving the renderer's pipeline (phase 0) had to leave
+ * `MarkdownContent`, and a text of a compact dialect also through
+ * `RichText` in that dialect, the way its page shows it: a comment since
+ * phase 2 of docs/architecture/rich-text.md (`MentionText` drew it before),
+ * a caption, a bio and a thought since phase 3. Moving the renderer's pipeline (phase 0) had to leave
  * every one of them as it was; the later phases keep the page the same for
  * the same stored text.
  *
@@ -22,7 +26,11 @@ import { RICH_TEXT_CORPUS } from "./corpus.mts";
  * diff of the JSON shows which texts now read differently.
  */
 
-type Surface = "review" | "showcase" | "comment";
+type Surface = "review" | "showcase" | CompactDialectName;
+
+const COMPACT: readonly string[] = ["comment", "caption", "bio", "thought"];
+const isCompact = (dialect: string): dialect is CompactDialectName =>
+  COMPACT.includes(dialect);
 type Drawn = { surface: Surface; text: string; html: string };
 
 const SNAPSHOT = fileURLToPath(
@@ -31,8 +39,8 @@ const SNAPSHOT = fileURLToPath(
 
 function draw(surface: Surface, text: string) {
   return renderToStaticMarkup(
-    surface === "comment"
-      ? createElement(RichText, { text, dialect: "comment", lang: "pt-BR" })
+    isCompact(surface)
+      ? createElement(RichText, { text, dialect: surface, lang: "pt-BR" })
       : createElement(MarkdownContent, {
           content: text,
           lang: "pt-BR",
@@ -48,8 +56,8 @@ const key = ({ surface, text }: { surface: Surface; text: string }) =>
 function drawCorpus(): Drawn[] {
   const drawn = new Map<string, Drawn>();
   for (const { dialect, text } of RICH_TEXT_CORPUS)
-    for (const surface of dialect === "comment"
-      ? (["review", "showcase", "comment"] as const)
+    for (const surface of isCompact(dialect)
+      ? (["review", "showcase", dialect] as const)
       : (["review", "showcase"] as const))
       if (!drawn.has(key({ surface, text })))
         drawn.set(key({ surface, text }), {
@@ -82,7 +90,14 @@ test("the corpus is drawn exactly as it was kept", async () => {
 
 test("the corpus covers every surface and holds each text once", () => {
   const dialects = new Set(RICH_TEXT_CORPUS.map((entry) => entry.dialect));
-  assert.deepEqual([...dialects].sort(), ["comment", "review", "showcase"]);
+  assert.deepEqual([...dialects].sort(), [
+    "bio",
+    "caption",
+    "comment",
+    "review",
+    "showcase",
+    "thought",
+  ]);
   const seen = new Set(
     RICH_TEXT_CORPUS.map((entry) => `${entry.dialect}\u0000${entry.text}`),
   );

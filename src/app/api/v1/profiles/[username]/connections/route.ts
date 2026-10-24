@@ -3,6 +3,7 @@ import { ApiFailure, apiRoute } from "@/server/api/route";
 import { resolveUsername } from "@/features/connections/server/api/social";
 import { countedLimit } from "@/server/api/paging";
 import { searchTerm } from "@/features/search/server/api/search";
+import { plainTextField } from "@/server/api/plain-text-field";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -78,6 +79,9 @@ export const GET = apiRoute({
             username: row.username,
             display_name: row.display_name,
             bio: row.bio,
+            // For the card, which is a link as a whole: a mention inside it
+            // cannot be a link of its own, so it shows the bio as words.
+            bio_text: plainTextField(row.bio, "bio"),
             avatar_url: row.avatar_url,
             verified: row.verified,
             viewer_follows: row.viewer_follows,

@@ -7,4 +7,6 @@ full: true
 
 Bodies are Markdown, and are rendered by the same pipeline the website uses.
 
+A review holds up to 8 scored parts (`aspects`). Each one's `note` is Markdown, limited to what a caption has: bold, italic, inline code, fenced code blocks, bullet and numbered lists, and `@mentions`. Everything else, `||spoilers||` and HTML included, is shown as literal text. It holds up to 240 characters, counted as code points once the spaces and line breaks at either end are trimmed, and is stored trimmed that way.
+
 <Resource slug="reviews" />

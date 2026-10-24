@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import { AWARD_LIMITS, parseAward } from "@/features/awards/awards";
 import {
   COMMENT_MAX_CHARACTERS,
   commentCharacterCount,
@@ -205,10 +206,190 @@ test("the limits are the ones their owners enforce", async () => {
     "src/features/play/components/play-session-bar.tsx",
     String.raw`value=\{note\}\s+maxLength=\{${written(dialectLimit("note", "session"))}\}`,
   );
-  // Each caption field brings its own.
+  // A dialect with a limit per field has none of its own.
   assert.equal(dialectLimit("caption"), null);
   assert.equal(dialectLimit("note"), null);
   assert.equal(dialectLimit("comment", "anything"), COMMENT_MAX_CHARACTERS);
+});
+
+/**
+ * The body of a SQL function as the latest migration that defines it, in
+ * either quoting the migrations use (`$$` or `$function$`).
+ */
+async function latestFunction(name: string) {
+  const files = (await readdir(new URL("db/migrations/", root)))
+    .filter((file) => file.endsWith(".sql"))
+    .sort();
+  const pattern = new RegExp(
+    String.raw`CREATE OR REPLACE FUNCTION ${name.replace(".", "\\.")}\([\s\S]*?\$(\w*)\$([\s\S]*?)\$\1\$`,
+    "g",
+  );
+  let body: string | undefined;
+  for (const file of files)
+    for (const match of (await source(`db/migrations/${file}`)).matchAll(
+      pattern,
+    ))
+      body = match[2];
+  assert.ok(body, `${name} is defined in db/migrations`);
+  return body;
+}
+
+test("each caption field's limit is its database's, and its routes count it alike", async () => {
+  // Phase 3 (docs/architecture/rich-text.md, section 7): code points of the
+  // trimmed text, as PostgreSQL's char_length of the stored text counts it.
+  assert.equal(DIALECTS.caption.limit.unit, "codePoints");
+  assert.equal(DIALECTS.caption.limit.measured, "trimmed");
+  assert.deepEqual(Object.keys(DIALECTS.caption.limit.max ?? {}).sort(), [
+    "aspect",
+    "awardCategory",
+    "awardRules",
+    "listDescription",
+    "listItem",
+    "shot",
+  ]);
+  const limit = (field: string) => written(dialectLimit("caption", field));
+  const baseline = "db/baseline/0200_postgresql_baseline.sql";
+
+  // A shot's or a clip's description: the column and its check, the API's
+  // two ways in, the website's upload and the edit.
+  await holds(
+    baseline,
+    String.raw`CREATE TABLE public\.screenshots \([^;]*\n    description character varying\(${limit("shot")}\),`,
+  );
+  await holds(
+    baseline,
+    String.raw`screenshots_description_check CHECK \(\(\(description IS NULL\) OR \(\(char_length\(TRIM\(BOTH FROM description\)\) >= 1\) AND \(char_length\(TRIM\(BOTH FROM description\)\) <= ${limit("shot")}\)\)\)\)`,
+  );
+  await holds(
+    "src/app/api/v1/screenshots/route.ts",
+    String.raw`const MAX_DESCRIPTION = ${limit("shot")};\r?\nconst codePoints = \(text: string\) => \[\.\.\.text\]\.length;`,
+  );
+  assert.equal(
+    (await source("src/app/api/v1/screenshots/route.ts")).match(
+      /codePoints\(description\) > MAX_DESCRIPTION/g,
+    )?.length,
+    2,
+  );
+  await holds(
+    "src/app/api/screenshots/route.ts",
+    String.raw`const maxDescription = ${limit("shot")};[\s\S]*\[\.\.\.description\]\.length <= maxDescription`,
+  );
+  await holds(
+    "src/app/api/v1/screenshots/[id]/route.ts",
+    String.raw`optionalTrimmedText\(body, "description", ${limit("shot")}\)`,
+  );
+
+  // A review aspect's note: create_review and update_review, untrimmed
+  // there, so the route trims before it counts and sends.
+  for (const name of ["public.create_review", "public.update_review"])
+    assert.match(
+      await latestFunction(name),
+      new RegExp(
+        String.raw`char_length\(coalesce\(aspect ->> 'note', ''\)\) > ${limit("aspect")}`,
+      ),
+      name,
+    );
+  await holds(
+    "src/features/reviews/server/api/aspects.ts",
+    String.raw`const NOTE_MAX = ${limit("aspect")};`,
+  );
+  await holds(
+    "src/features/reviews/server/api/aspects.ts",
+    String.raw`row\.note\.trim\(\)[\s\S]*codePoints\(note\) > NOTE_MAX`,
+  );
+
+  // A list's description: the column, both functions and both routes.
+  await holds(
+    baseline,
+    String.raw`CREATE TABLE public\.game_lists \([^;]*\n    description character varying\(${limit("listDescription")}\),`,
+  );
+  for (const name of ["public.create_game_list", "public.update_game_list"])
+    assert.match(
+      await latestFunction(name),
+      new RegExp(
+        String.raw`char_length\(trim\(coalesce\(list_description, ''\)\)\) > ${limit("listDescription")}`,
+      ),
+      name,
+    );
+  for (const route of [
+    "src/app/api/v1/lists/route.ts",
+    "src/app/api/v1/lists/[id]/route.ts",
+  ])
+    await holds(
+      route,
+      String.raw`optionalTrimmedText\(body, "description", ${limit("listDescription")}\)`,
+    );
+
+  // A list item's note.
+  await holds(
+    baseline,
+    String.raw`CREATE TABLE public\.game_list_items \([^;]*\n    note character varying\(${limit("listItem")}\),`,
+  );
+  assert.match(
+    await latestFunction("public.set_list_item_note"),
+    new RegExp(
+      String.raw`char_length\(trim\(coalesce\(item_note, ''\)\)\) > ${limit("listItem")}`,
+    ),
+  );
+  await holds(
+    "src/app/api/v1/lists/[id]/items/[item_id]/route.ts",
+    String.raw`optionalTrimmedText\(body, "note", ${limit("listItem")}\)`,
+  );
+
+  // An award's rules, held by the table's check, and a category's
+  // description, held by the parser alone.
+  assert.equal(dialectLimit("caption", "awardRules"), AWARD_LIMITS.rules);
+  assert.equal(
+    dialectLimit("caption", "awardCategory"),
+    AWARD_LIMITS.categoryDescription,
+  );
+  await holds(
+    baseline,
+    String.raw`game_awards_rules_check CHECK \(\(char_length\(rules\) <= ${limit("awardRules")}\)\)`,
+  );
+});
+
+test("an award's parser counts its caption fields as the dialect does", () => {
+  const edition = (rules: string, description: string) => ({
+    name: "Prêmios",
+    year: 2026,
+    mode: "PERSONAL",
+    rules,
+    source: "CATALOG",
+    source_list_id: null,
+    visibility: "PUBLIC",
+    status: "DRAFT",
+    categories: [
+      {
+        id: "00000000-0000-4000-8000-0000000000a1",
+        name: "Jogo do ano",
+        description,
+        max_nominees: 5,
+        nominees: [],
+        winner: null,
+      },
+    ],
+  });
+  const emoji = "\u{1F3C6}";
+  for (const [field, max] of [
+    ["awardRules", AWARD_LIMITS.rules],
+    ["awardCategory", AWARD_LIMITS.categoryDescription],
+  ] as const) {
+    const fits = ` ${emoji.repeat(max)}\n`;
+    const over = `${emoji.repeat(max)}a`;
+    assert.equal(measureText("caption", fits), max, field);
+    assert.equal(measureText("caption", over), max + 1, field);
+    const doc = (text: string) =>
+      field === "awardRules" ? edition(text, "") : edition("", text);
+    // Stored trimmed, an emoji counted once.
+    const parsed = parseAward(doc(fits));
+    assert.equal(
+      field === "awardRules" ? parsed.rules : parsed.categories[0].description,
+      emoji.repeat(max),
+      field,
+    );
+    assert.throws(() => parseAward(doc(over)), field);
+  }
 });
 
 test("a text is measured as the layer that refuses it measures", () => {
@@ -230,6 +411,9 @@ test("a text is measured as the layer that refuses it measures", () => {
   // The API's `.length`: an emoji is two.
   assert.equal(measureText("review", " 😀 "), 4);
   assert.equal(measureText("showcase", "😀"), 2);
+  // A caption, as its database counts it: without the whitespace around, in
+  // code points.
+  assert.equal(measureText("caption", "\n 😀😀 \n"), 2);
 });
 
 test("links go to http, https or mailto; pictures to https", () => {

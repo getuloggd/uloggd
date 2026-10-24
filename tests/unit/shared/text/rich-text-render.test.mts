@@ -29,8 +29,14 @@ const draw = (
   lang: "pt-BR" | "en" | "es" = "pt-BR",
 ) => renderToStaticMarkup(createElement(RichText, { text, dialect, lang }));
 
-/** The drawing without its classes: the elements and their words. */
-const bare = (html: string) => html.replace(/ class="[^"]*"/g, "");
+/**
+ * The drawing without its classes and its element's hook (held on its own
+ * below): the elements and their words.
+ */
+const bare = (html: string) =>
+  html
+    .replace(/ class="[^"]*"/g, "")
+    .replace(/^<div data-rich-text="">/, "<div>");
 
 /** The text as React writes it into the page: `<`, `>`, `&`, `"` escaped. */
 const escaped = (text: string) =>
@@ -229,7 +235,8 @@ test("nothing an author types becomes markup of its own", () => {
     "[a]: javascript:alert(1)\n\n[a]",
   ];
   const allowed: Record<string, readonly string[]> = {
-    div: ["class"],
+    // The text's own element, with its hook (only there, below).
+    div: ["class", "data-rich-text"],
     p: [],
     br: [],
     strong: [],
@@ -257,6 +264,11 @@ test("nothing an author types becomes markup of its own", () => {
   for (const dialect of COMPACT)
     for (const text of attacks) {
       const html = draw(text, dialect);
+      assert.equal(
+        html.match(/data-rich-text/g)?.length ?? 0,
+        html ? 1 : 0,
+        `${dialect}: ${text}`,
+      );
       for (const { tag, attributes } of elements(html)) {
         const label = `${dialect}: ${text} drew <${tag}>`;
         assert.ok(tag in allowed, label);
@@ -286,6 +298,28 @@ test("nothing an author types becomes markup of its own", () => {
   assert.match(
     draw("[x](javascript:alert(1))"),
     /\[x\]\(javascript:alert\(1\)\)/,
+  );
+});
+
+test("its element carries the hook the older stylesheets scope with", () => {
+  // A page's rules for the plain text (`white-space: pre-line`, a margin on
+  // every paragraph) skip what is inside `[data-rich-text]`.
+  for (const dialect of COMPACT)
+    assert.match(
+      draw("**oi**\n\ntudo bem", dialect),
+      /^<div data-rich-text="" class="[^"]*"><p>/,
+      dialect,
+    );
+  // A caller's attributes stay, and cannot take the hook away.
+  const withContext = {
+    text: "oi",
+    dialect: "bio" as const,
+    lang: "pt-BR" as const,
+    "data-context-text": "oi",
+  };
+  assert.match(
+    renderToStaticMarkup(createElement(RichText, withContext)),
+    /^<div data-context-text="oi" data-rich-text="" class="/,
   );
 });
 

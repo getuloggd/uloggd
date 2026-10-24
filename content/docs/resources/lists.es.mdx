@@ -7,4 +7,6 @@ full: true
 
 Una lista es alcanzable por su id o su id público. La respuesta trae `owned`, para que el cliente sepa si puede escribir antes de intentarlo.
 
+La `description` de una lista y el `note` de un elemento son Markdown, solo con lo que tiene una leyenda: negrita, cursiva, código en línea, bloques de código delimitados, listas con viñetas y numeradas, y `@menciones`. Todo lo demás, `||spoilers||` y HTML incluidos, se muestra como texto literal. Una descripción tiene hasta 500 caracteres y una nota hasta 300, contados como puntos de código después de quitar los espacios y saltos de línea de los extremos, y se guardan así recortadas; un texto vacío quita una u otra.
+
 <Resource slug="lists" />

@@ -382,7 +382,10 @@ and lists */
 .list-detail-author > a:hover {
   color: var(--brand-blurple-bright);
 }
-.list-detail-header p {
+/* A description or rules drawn by `RichText` (`data-rich-text`) are
+   spaced and sized by its markup: this was for the plain paragraph, and
+   its margin and `pre-line` would land on each of the text's paragraphs. */
+.list-detail-header p:where(:not([data-rich-text], [data-rich-text] *)) {
   max-width: 620px;
   margin-top: 8px;
   color: var(--screen-dim);
