@@ -8,7 +8,7 @@ import {
   SpoilerGroupContext,
   SpoilerMark,
 } from "@/components/shared/spoiler-mark";
-import { MentionText } from "@/features/comments/components/mention-text";
+import { RichText } from "@/components/shared/rich-text/rich-text";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 function renderReview(content: string, lang: UiLang = "pt-BR") {
@@ -257,13 +257,13 @@ test("HTML inside a spoiler stays under the mark, and outside it renders as befo
   assert.match(outside, /Um <em>dois<\/em>/);
   assert.match(outside, /<div>três<\/div>/);
   assert.doesNotMatch(outside, /&lt;|data-spoiler/);
-  // Comments are plain text: HTML and backticks in them are words, under
-  // the mark like any other.
+  // In a comment (the comment dialect) HTML and an unclosed backtick are
+  // words, under the mark like any other.
   const comment = renderToStaticMarkup(
-    createElement(MentionText, {
+    createElement(RichText, {
       text: "Antes ||um <div>segredo</div> `oculto|| depois.",
+      dialect: "comment",
       lang: "pt-BR",
-      spoilers: true,
     }),
   );
   assert.doesNotMatch(readable(comment), /segredo|oculto/);

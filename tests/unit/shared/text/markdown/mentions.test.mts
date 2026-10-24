@@ -4,7 +4,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
 import { RichText } from "@/components/shared/rich-text/rich-text";
-import { MentionText } from "@/features/comments/components/mention-text";
 import {
   MENTION_QUERY,
   extractMentions,
@@ -15,9 +14,10 @@ import {
  * One grammar for `@mentions` (docs/architecture/rich-text.md, section 5):
  * the renderer, the comments and the editor each had a pattern of their own,
  * so an address became a mention on the page and a long name was linked in
- * part in a comment. A comment is drawn by `RichText` since phase 2; a
- * shot's description and a review's aspect note still by `MentionText`
- * (until phase 3), so both are held to it.
+ * part in a comment. A comment is drawn by `RichText` since phase 2, and a
+ * shot's description, a list's and a review's aspect note (the caption
+ * dialect) since phase 3, which took `MentionText`'s last callers; both
+ * dialects are held to it.
  */
 
 const names = (text: string) =>
@@ -36,7 +36,9 @@ const comment = (text: string) =>
     createElement(RichText, { text, dialect: "comment", lang: "pt-BR" }),
   );
 const caption = (text: string) =>
-  renderToStaticMarkup(createElement(MentionText, { text, lang: "pt-BR" }));
+  renderToStaticMarkup(
+    createElement(RichText, { text, dialect: "caption", lang: "pt-BR" }),
+  );
 const links = (html: string) =>
   Array.from(
     html.matchAll(/<a class="(?:md|user)-mention" href="([^"]+)">([^<]+)</g),
@@ -88,23 +90,19 @@ test("letters of any script bound a mention, not only ASCII ones", () => {
   assert.deepEqual(names("«@ana» 😀@bia ¿@cid?"), ["ana", "bia", "cid"]);
 });
 
-test("an emoji right before the @ stays whole in a comment", () => {
-  for (const emoji of ["😀", "🎮"]) {
-    // The comment draws it as its Twemoji, whole, right before the link.
-    const html = comment(`${emoji}@ana`);
-    assert.deepEqual(links(html), ["/pt-BR/u/ana @ana"]);
-    assert.match(
-      html,
-      new RegExp(`<img class="twemoji"[^>]*alt="${emoji}"[^>]*/><a `),
-    );
-    // MentionText keeps the code point before the @ in the link's span.
-    const plain = caption(`${emoji}@ana`);
-    assert.deepEqual(links(plain), ["/pt-BR/u/ana @ana"]);
-    assert.ok(plain.includes(`<span>${emoji}<a`), plain);
-    // No half of a surrogate pair anywhere.
-    for (const one of [html, plain])
-      assert.doesNotMatch(one, /[\uD800-\uDFFF]/u);
-  }
+test("an emoji right before the @ stays whole in a comment and a caption", () => {
+  for (const emoji of ["😀", "🎮"])
+    for (const draw of [comment, caption]) {
+      // Drawn as its Twemoji, whole, right before the link.
+      const html = draw(`${emoji}@ana`);
+      assert.deepEqual(links(html), ["/pt-BR/u/ana @ana"]);
+      assert.match(
+        html,
+        new RegExp(`<img class="twemoji"[^>]*alt="${emoji}"[^>]*/><a `),
+      );
+      // No half of a surrogate pair anywhere.
+      assert.doesNotMatch(html, /[\uD800-\uDFFF]/u);
+    }
 });
 
 test("an emoji ending in a variation selector or a keycap still leaves a mention", () => {

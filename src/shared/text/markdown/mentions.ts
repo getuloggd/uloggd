@@ -2,8 +2,8 @@ import { shieldCode } from "./spoiler-syntax";
 
 /**
  * What an `@mention` is, for every reader of one: the Markdown renderer, the
- * compact texts (`RichText`) and the plain ones still drawn by `MentionText`,
- * the editor's highlight and suggestion trigger, and the server.
+ * compact texts (`RichText`), the editor's highlight and suggestion trigger,
+ * and the server.
  *
  * A name is what the database lets a username be (3 to 32 letters, digits
  * and single underscores, starting and ending with a letter or a digit), so
