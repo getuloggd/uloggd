@@ -8,7 +8,10 @@
  * rascunho" intent that Enter in the list's name sends.
  *
  * As Enter, nothing is submitted while that button is disabled (a save on
- * its way); a form with no submit button is submitted by itself.
+ * its way); a form with no submit button is submitted by itself. Disabled
+ * is `:disabled`, not the `disabled` property: a button inside a
+ * `<fieldset disabled>` keeps the property false, and `requestSubmit`
+ * would still send through it.
  */
 export function submitImplicitly(form: HTMLFormElement) {
   const button = Array.from(form.elements).find(isSubmitButton);
@@ -16,7 +19,7 @@ export function submitImplicitly(form: HTMLFormElement) {
     form.requestSubmit();
     return;
   }
-  if (button.disabled) return;
+  if (button.matches(":disabled")) return;
   form.requestSubmit(button);
 }
 

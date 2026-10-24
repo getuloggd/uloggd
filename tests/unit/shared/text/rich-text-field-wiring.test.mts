@@ -77,12 +77,20 @@ type FakeControl = {
   tagName: string;
   type: string;
   disabled?: boolean;
+  /** Inside a `<fieldset disabled>`: the property stays false. */
+  inDisabledFieldset?: boolean;
   name?: string;
 };
 
 /** A form as `submitImplicitly` reads it, recording each submit. */
 function fakeForm(elements: FakeControl[]) {
   const submits: (FakeControl | undefined)[] = [];
+  for (const element of elements)
+    Object.assign(element, {
+      matches: (selector: string) =>
+        selector === ":disabled" &&
+        Boolean(element.disabled || element.inDisabledFieldset),
+    });
   const form = {
     elements,
     requestSubmit: (submitter?: FakeControl) => submits.push(submitter),
@@ -121,6 +129,14 @@ test("Enter in the editor submits through the form's first submit button", async
   ]);
   submitImplicitly(busy.form);
   assert.deepEqual(busy.submits, []);
+
+  // Nor while a disabled fieldset holds it, whose `disabled` property stays
+  // false: `requestSubmit` would send through it all the same.
+  const held = fakeForm([
+    { tagName: "BUTTON", type: "submit", inDisabledFieldset: true },
+  ]);
+  submitImplicitly(held.form);
+  assert.deepEqual(held.submits, []);
 
   // A form with no submit button is submitted by itself.
   const bare = fakeForm([{ tagName: "BUTTON", type: "button" }]);

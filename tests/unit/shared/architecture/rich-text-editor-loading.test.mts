@@ -151,7 +151,8 @@ const RENDERER_LOCAL = [
 
 // The surfaces measured when the boundary was built hold the whole rule:
 // neither the renderer nor the reading nor their packages. Every client
-// module is held to the renderer itself by the scan below.
+// module is held to the renderer and the plain-text readings by the scan
+// below.
 for (const entry of [
   `${RICH}/lazy-rich-text.tsx`,
   "src/features/comments/components/comment-parts.tsx",
@@ -186,9 +187,19 @@ for (const entry of [
  * module that imported it, or imported a module that does, would put the
  * renderer back in its route's first load. Phase 3 adds a caller in every
  * feature that shows a bio, a caption or a thought, so the scan finds them
- * all rather than a list each change would have to remember.
+ * all rather than a list each change would have to remember. The plain
+ * text a page needs (an `alt`, a tooltip, a notification's title) is
+ * worked out on the server too: `plain-text.ts` and `comment-text.ts`
+ * bring the codec's reading with them, so no client module reaches them
+ * either.
  */
-const RENDERER_FILE = path.join(ROOT, RICH, "rich-text.tsx");
+const SERVER_ONLY_READINGS = new Set(
+  [
+    `${RICH}/rich-text.tsx`,
+    "src/shared/text/markdown/plain-text.ts",
+    "src/features/comments/comment-text.ts",
+  ].map((file) => path.join(ROOT, file)),
+);
 
 /** The directive prologue: `"use client"` before any statement. */
 const CLIENT_DIRECTIVE =
@@ -213,15 +224,16 @@ async function clientModules() {
 }
 
 /**
- * How `entry` loads the renderer by static imports (the modules from the
- * entry to `rich-text.tsx`), or null when it does not.
+ * How `entry` loads the renderer or a plain-text reading by static imports
+ * (the modules from the entry to the first of them it reaches), or null
+ * when it does not.
  */
 async function rendererChain(entry: string) {
   const parent = new Map<string, string | null>([[entry, null]]);
   const queue = [entry];
   while (queue.length) {
     const file = queue.shift()!;
-    if (file === RENDERER_FILE) {
+    if (SERVER_ONLY_READINGS.has(file)) {
       const chain: string[] = [];
       for (let at: string | null = file; at; at = parent.get(at) ?? null)
         chain.unshift(relative(at));
@@ -251,7 +263,7 @@ test("the scan reads a module's client directive, and only there", () => {
     assert.doesNotMatch(source, CLIENT_DIRECTIVE, source);
 });
 
-test("no client module loads the compact renderer up front", async () => {
+test("no client module loads the compact renderer or a plain-text reading up front", async () => {
   const clients = await clientModules();
   // The scan sees the browser's modules: the boundary and its callers too.
   assert.ok(clients.length > 200, `only ${clients.length} client modules`);
@@ -269,11 +281,11 @@ test("no client module loads the compact renderer up front", async () => {
   assert.deepEqual(
     offenders,
     [],
-    `these run in the browser and load rich-text.tsx up front (import RichText from lazy-rich-text.tsx):\n  ${offenders.join("\n  ")}`,
+    `these run in the browser and load rich-text.tsx, plain-text.ts or comment-text.ts up front (import RichText from lazy-rich-text.tsx; work out plain text on the server):\n  ${offenders.join("\n  ")}`,
   );
 });
 
-test("a client module that imports the renderer, even through another, fails the scan", async () => {
+test("a client module that imports the renderer or a plain-text reading, even through another, fails the scan", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "rich-text-scan-"));
   const write = async (name: string, source: string) => {
     const file = path.join(directory, name);
@@ -293,16 +305,35 @@ test("a client module that imports the renderer, even through another, fails the
       "through.tsx",
       '"use client";\nimport { Bio } from "./middle";\n',
     );
+    const plain = await write(
+      "plain.tsx",
+      '"use client";\n\nimport { markdownPlainText } from "@/shared/text/markdown/plain-text";\n',
+    );
+    await write(
+      "title.ts",
+      'export { commentPlainText } from "@/features/comments/comment-text";\n',
+    );
+    const titled = await write(
+      "titled.tsx",
+      '"use client";\nimport { commentPlainText } from "./title";\n',
+    );
     const lazy = await write(
       "lazy.tsx",
       '"use client";\nimport { RichText } from "@/components/shared/rich-text/lazy-rich-text";\nimport type { CompactDialectName } from "@/components/shared/rich-text/rich-text";\n',
     );
-    for (const file of [eager, through, lazy])
+    for (const file of [eager, through, plain, titled, lazy])
       assert.match(await readFile(file, "utf8"), CLIENT_DIRECTIVE, file);
     assert.deepEqual((await rendererChain(eager))?.slice(1), [
       `${RICH}/rich-text.tsx`,
     ]);
     assert.equal((await rendererChain(through))?.length, 3);
+    assert.deepEqual((await rendererChain(plain))?.slice(1), [
+      "src/shared/text/markdown/plain-text.ts",
+    ]);
+    // Through a re-export, and named by the first reading it reaches.
+    const titleChain = await rendererChain(titled);
+    assert.equal(titleChain?.length, 3);
+    assert.equal(titleChain?.at(-1), "src/features/comments/comment-text.ts");
     // The boundary, and a type from the renderer, load nothing of it.
     assert.equal(await rendererChain(lazy), null);
   } finally {
