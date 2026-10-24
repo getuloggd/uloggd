@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, statSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
@@ -48,32 +49,44 @@ function resolve(from: string, specifier: string) {
   return null;
 }
 
+/** A module's own static imports: the site's files and the packages. */
+const direct = new Map<string, { files: string[]; packages: string[] }>();
+
+async function importsOf(file: string) {
+  let found = direct.get(file);
+  if (found) return found;
+  found = { files: [], packages: [] };
+  const source = await readFile(file, "utf8");
+  for (const [, specifier] of [
+    ...source.matchAll(IMPORT),
+    ...source.matchAll(REEXPORT),
+  ]) {
+    if (specifier.startsWith(".") || specifier.startsWith("@/")) {
+      const next = resolve(file, specifier);
+      if (next) found.files.push(next);
+    } else found.packages.push(specifier);
+  }
+  direct.set(file, found);
+  return found;
+}
+
+const relative = (file: string) =>
+  path.relative(ROOT, file).split(path.sep).join("/");
+
 /** Every module an entry loads before anything is asked for. */
 async function staticGraph(entry: string) {
   const seen = new Set<string>();
   const packages = new Set<string>();
-  const queue = [path.join(ROOT, entry)];
+  const queue = [path.resolve(ROOT, entry)];
   while (queue.length) {
     const file = queue.pop()!;
     if (seen.has(file)) continue;
     seen.add(file);
-    const source = await readFile(file, "utf8");
-    for (const [, specifier] of [
-      ...source.matchAll(IMPORT),
-      ...source.matchAll(REEXPORT),
-    ]) {
-      if (specifier.startsWith(".") || specifier.startsWith("@/")) {
-        const next = resolve(file, specifier);
-        if (next) queue.push(next);
-      } else packages.add(specifier);
-    }
+    const imports = await importsOf(file);
+    queue.push(...imports.files);
+    for (const name of imports.packages) packages.add(name);
   }
-  return {
-    files: [...seen].map((file) =>
-      path.relative(ROOT, file).split(path.sep).join("/"),
-    ),
-    packages: [...packages],
-  };
+  return { files: [...seen].map(relative), packages: [...packages] };
 }
 
 test("the import reader sees what it is for", async () => {
@@ -90,6 +103,7 @@ test("the import reader sees what it is for", async () => {
 for (const entry of [
   `${RICH}/lazy-full-editor.tsx`,
   `${RICH}/compact-field.tsx`,
+  `${RICH}/emoji-input.tsx`,
   `${RICH}/rich-text.tsx`,
 ]) {
   test(`${entry} keeps the editor behind its chunk`, async () => {
@@ -135,6 +149,9 @@ const RENDERER_LOCAL = [
   "src/features/comments/comment-text.ts",
 ];
 
+// The surfaces measured when the boundary was built hold the whole rule:
+// neither the renderer nor the reading nor their packages. Every client
+// module is held to the renderer itself by the scan below.
 for (const entry of [
   `${RICH}/lazy-rich-text.tsx`,
   "src/features/comments/components/comment-parts.tsx",
@@ -160,6 +177,138 @@ for (const entry of [
       );
   });
 }
+
+/*
+ * Every client module, not a list of them: a component drawn in the
+ * browser (or on both sides) reaches `RichText` through the lazy boundary,
+ * and only a server component imports `rich-text.tsx` itself (docs/
+ * architecture/rich-text.md, section 6, "`RichText`, loading"). A client
+ * module that imported it, or imported a module that does, would put the
+ * renderer back in its route's first load. Phase 3 adds a caller in every
+ * feature that shows a bio, a caption or a thought, so the scan finds them
+ * all rather than a list each change would have to remember.
+ */
+const RENDERER_FILE = path.join(ROOT, RICH, "rich-text.tsx");
+
+/** The directive prologue: `"use client"` before any statement. */
+const CLIENT_DIRECTIVE =
+  /^(?:\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*["']use client["']/;
+
+async function sourceFiles(directory: string): Promise<string[]> {
+  const found: string[] = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) found.push(...(await sourceFiles(file)));
+    else if (/\.tsx?$/.test(entry.name)) found.push(file);
+  }
+  return found;
+}
+
+/** The modules under `src` that run in the browser. */
+async function clientModules() {
+  const found: string[] = [];
+  for (const file of await sourceFiles(path.join(ROOT, "src")))
+    if (CLIENT_DIRECTIVE.test(await readFile(file, "utf8"))) found.push(file);
+  return found;
+}
+
+/**
+ * How `entry` loads the renderer by static imports (the modules from the
+ * entry to `rich-text.tsx`), or null when it does not.
+ */
+async function rendererChain(entry: string) {
+  const parent = new Map<string, string | null>([[entry, null]]);
+  const queue = [entry];
+  while (queue.length) {
+    const file = queue.shift()!;
+    if (file === RENDERER_FILE) {
+      const chain: string[] = [];
+      for (let at: string | null = file; at; at = parent.get(at) ?? null)
+        chain.unshift(relative(at));
+      return chain;
+    }
+    for (const next of (await importsOf(file)).files)
+      if (!parent.has(next)) {
+        parent.set(next, file);
+        queue.push(next);
+      }
+  }
+  return null;
+}
+
+test("the scan reads a module's client directive, and only there", () => {
+  for (const source of [
+    '"use client";\n\nimport x from "y";',
+    "'use client'\nexport {};",
+    '// A note.\n/* And\n   another. */\n"use client";\n',
+  ])
+    assert.match(source, CLIENT_DIRECTIVE, source);
+  for (const source of [
+    'import x from "y";\n"use client";',
+    'const directive = "use client";',
+    '"use server";',
+  ])
+    assert.doesNotMatch(source, CLIENT_DIRECTIVE, source);
+});
+
+test("no client module loads the compact renderer up front", async () => {
+  const clients = await clientModules();
+  // The scan sees the browser's modules: the boundary and its callers too.
+  assert.ok(clients.length > 200, `only ${clients.length} client modules`);
+  for (const file of [
+    `${RICH}/lazy-rich-text.tsx`,
+    `${RICH}/compact-field.tsx`,
+    "src/features/comments/components/comment-parts.tsx",
+  ])
+    assert.ok(clients.map(relative).includes(file), file);
+  const offenders: string[] = [];
+  for (const file of clients) {
+    const chain = await rendererChain(file);
+    if (chain) offenders.push(chain.join(" > "));
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    `these run in the browser and load rich-text.tsx up front (import RichText from lazy-rich-text.tsx):\n  ${offenders.join("\n  ")}`,
+  );
+});
+
+test("a client module that imports the renderer, even through another, fails the scan", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "rich-text-scan-"));
+  const write = async (name: string, source: string) => {
+    const file = path.join(directory, name);
+    await writeFile(file, source);
+    return file;
+  };
+  try {
+    const eager = await write(
+      "eager.tsx",
+      '"use client";\n\nimport { RichText } from "@/components/shared/rich-text/rich-text";\n',
+    );
+    await write(
+      "middle.tsx",
+      'import { RichText } from "@/components/shared/rich-text/rich-text";\nexport const Bio = RichText;\n',
+    );
+    const through = await write(
+      "through.tsx",
+      '"use client";\nimport { Bio } from "./middle";\n',
+    );
+    const lazy = await write(
+      "lazy.tsx",
+      '"use client";\nimport { RichText } from "@/components/shared/rich-text/lazy-rich-text";\nimport type { CompactDialectName } from "@/components/shared/rich-text/rich-text";\n',
+    );
+    for (const file of [eager, through, lazy])
+      assert.match(await readFile(file, "utf8"), CLIENT_DIRECTIVE, file);
+    assert.deepEqual((await rendererChain(eager))?.slice(1), [
+      `${RICH}/rich-text.tsx`,
+    ]);
+    assert.equal((await rendererChain(through))?.length, 3);
+    // The boundary, and a type from the renderer, load nothing of it.
+    assert.equal(await rendererChain(lazy), null);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("the comments draw through the lazy boundary, which loads the renderer on demand", async () => {
   const lazy = await readFile(
@@ -217,6 +366,12 @@ test("no comment shows an empty body while the renderer comes", async () => {
   );
   assert.match(lazy, /status === "failed"[\s\S]*?uiText\(lang\)\.couldNotLoad/);
   assert.match(lazy, /aria-busy="true"[\s\S]*?skeleton-block/);
+  // Each of them is the text's element, with the renderer's hook, so a
+  // page's scoped rules read them as the text.
+  const elements = lazy.match(/<div\b[^>]*>/g) ?? [];
+  assert.equal(elements.length, 3);
+  for (const element of elements)
+    assert.match(element, /\sdata-rich-text=""/, element);
 
   // The wall and the console ask for the chunk as their code is read in the
   // browser (at the top level, not in a component), so it is usually there

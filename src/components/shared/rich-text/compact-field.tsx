@@ -77,6 +77,11 @@ export type CompactFieldProps = {
   label?: ReactNode;
   /** Or the id of a label elsewhere. */
   labelledBy?: string;
+  /**
+   * The ids of what describes the field (its hint, a counter of its own),
+   * read before the error's.
+   */
+  describedBy?: string;
   placeholder?: string;
   /** How many lines tall it starts. */
   rows?: number;
@@ -107,6 +112,11 @@ export type CompactFieldProps = {
  * leave it, and so does a finger that only tapped it, whose soft keyboard
  * would close (`keepsShell`). The emoji button sits in the frame, beside
  * the text.
+ *
+ * The root carries `data-compact-field`: a form's older stylesheet scopes
+ * its `label`, `textarea` and `footer` rules with
+ * `:not([data-compact-field] *)`, so they never draw over the field's own
+ * utilities (unlayered, they would win).
  */
 export function CompactField({
   id,
@@ -118,6 +128,7 @@ export function CompactField({
   lang,
   label,
   labelledBy,
+  describedBy,
   placeholder,
   rows = 2,
   error,
@@ -161,6 +172,10 @@ export function CompactField({
     ? undefined
     : tri(lang, "Texto", "Text", "Texto");
   const errorId = `${id}-error`;
+  // The textarea and the editor that takes its place are described alike.
+  const describedIds =
+    [describedBy, error ? errorId : null].filter(Boolean).join(" ") ||
+    undefined;
   const minHeight = `calc(${rows} * 1.55em + 22px)`;
   const mountEditor = editorLoaded && (ready || !keepsShell({ typing, focus }));
   const length = measureText(dialect, value);
@@ -260,7 +275,7 @@ export function CompactField({
     "aria-labelledby": labelId,
     "aria-label": fallbackName,
     "aria-invalid": error ? true : undefined,
-    "aria-describedby": error ? errorId : undefined,
+    "aria-describedby": describedIds,
     onPointerEnter: preloadEditor,
     onPointerDown: () => {
       // A tap on the field `autoFocus` focused makes it the person's.
@@ -292,7 +307,7 @@ export function CompactField({
   };
 
   return (
-    <div className={cn("grid min-w-0 gap-2", className)}>
+    <div data-compact-field="" className={cn("grid min-w-0 gap-2", className)}>
       {label && (
         <label
           id={labelledBy ? undefined : labelId}
@@ -336,7 +351,7 @@ export function CompactField({
                 lang={lang}
                 placeholder={placeholder}
                 labelledBy={labelId}
-                describedBy={error ? errorId : undefined}
+                describedBy={describedIds}
                 invalid={Boolean(error)}
                 disabled={disabled}
                 minHeight={multiline ? minHeight : undefined}
