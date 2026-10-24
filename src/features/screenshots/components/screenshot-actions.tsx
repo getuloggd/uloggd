@@ -36,6 +36,7 @@ import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type { Visibility } from "@/features/privacy/visibility";
+import { editedDescription } from "./screenshot-edit";
 import { ShotDescriptionField, ShotSelectField } from "./screenshot-fields";
 
 /**
@@ -100,8 +101,8 @@ export function ScreenshotActions({
     setError(null);
     const { error: updateError } = await settle(
       api.patch<{ data: unknown }>(`/screenshots/${shot.id}`, {
-        // An empty text takes the description away; null would keep it.
-        description: description.trim(),
+        // An empty text takes the description away; null keeps it.
+        description: editedDescription(shot.description, description),
         contains_spoilers: spoilers,
         sensitive,
         visibility,

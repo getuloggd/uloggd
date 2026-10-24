@@ -4,7 +4,6 @@ import {
   jsonBody,
   optionalBool,
   optionalOneOf,
-  optionalText,
   optionalTrimmedText,
   optionalUuidList,
 } from "@/server/api/body";
@@ -139,7 +138,8 @@ export const PATCH = apiRoute({
            list_visibility => $4::public."Visibility", list_ranked => $5)`,
         [
           before.id,
-          keep(optionalText(body, "name", 120), before.name),
+          // As update_game_list counts it: 1 to 100 code points once trimmed.
+          keep(optionalTrimmedText(body, "name", 100), before.name),
           // As update_game_list counts it: 500 code points once trimmed. An
           // empty text takes the description away.
           keep(

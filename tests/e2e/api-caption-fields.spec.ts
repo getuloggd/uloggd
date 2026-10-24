@@ -60,6 +60,24 @@ test.describe("api v1 caption fields", () => {
       expect(emptied.status(), await emptied.text()).toBe(200);
       expect((await emptied.json()).data.description).toBeNull();
 
+      // A new name, counted as update_game_list counts it: 100 emoji are 200
+      // UTF-16 units, which the route used to refuse past 120.
+      const renamed = await request.patch(`/api/v1/lists/${list.id}`, {
+        headers: bearer(key.token),
+        data: { name: at(100) },
+      });
+      expect(renamed.status(), await renamed.text()).toBe(200);
+      expect((await renamed.json()).data.name).toBe(emoji.repeat(100));
+
+      const longName = await request.patch(`/api/v1/lists/${list.id}`, {
+        headers: bearer(key.token),
+        data: { name: past(100) },
+      });
+      expect(longName.status()).toBe(400);
+      expect((await longName.json()).error.message).toBe(
+        "name must be text of at most 100 characters.",
+      );
+
       const added = await request.post(`/api/v1/lists/${list.id}/items`, {
         headers: bearer(key.token),
         data: { igdb_id: 900_012, game_slug: "e2e-game-12" },

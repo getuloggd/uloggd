@@ -2364,7 +2364,7 @@ export const RESOURCES: Resource[] = [
           "Renombra una lista o cambia su descripción, visibilidad, orden o comments_scope, que acepta EVERYONE, FOLLOWERS o NOBODY. folder_ids archiva la lista en las carpetas tuyas que nombre, reemplazando las anteriores: una lista puede estar en varias, y una lista vacía la saca de todas. Archivar no cambia quién ve qué.",
         ],
         body: [
-          { name: "name", type: "string", note: upTo(120) },
+          { name: "name", type: "string", note: upTo(100) },
           {
             name: "description",
             type: "string",

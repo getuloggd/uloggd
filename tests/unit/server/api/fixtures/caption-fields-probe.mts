@@ -173,6 +173,18 @@ for (const [name, description] of [
     { description },
     stored,
   );
+// A list's new name, which update_game_list counts the same way: 1 to 100.
+for (const [key, name] of [
+  ["listNameAt", at(100)],
+  ["listNamePast", past(100)],
+] as const)
+  answers[key] = await run(
+    list.PATCH,
+    `/api/v1/lists/${LIST}`,
+    "PATCH",
+    { name },
+    stored,
+  );
 
 // A list item's note.
 const located: Responder = (sql) =>

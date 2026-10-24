@@ -162,6 +162,25 @@ test("an empty caption takes the text away rather than storing blanks", async ()
   assert.equal(aspects[0].note, null);
 });
 
+test("a list's new name is counted as update_game_list counts it", async () => {
+  // 100 code points once trimmed reach the database whole, although they
+  // are 200 UTF-16 units: the route used to refuse past 120 units.
+  const at = await found("listNameAt");
+  assert.equal(at.status, 200, JSON.stringify(at.body));
+  const [call] = writes(at, "public.update_game_list(");
+  assert.ok(call, "listNameAt did not write");
+  assert.equal(call.values[1], "\u{1F3AE}".repeat(100));
+  // One past, which it used to let through for the database to refuse.
+  const past = await found("listNamePast");
+  assert.equal(past.status, 400);
+  assert.equal(past.body?.error?.code, "invalid_request");
+  assert.equal(
+    past.body?.error?.message,
+    "name must be text of at most 100 characters.",
+  );
+  assert.equal(writes(past, "public.update_game_list(").length, 0);
+});
+
 test("a shot's description is taken away by an empty text; left out or null, it stays", async () => {
   const update = async (name: string) => {
     const answer = await found(name);
