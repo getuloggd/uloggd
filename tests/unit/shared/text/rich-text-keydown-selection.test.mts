@@ -11,6 +11,11 @@ import {
   SelectionOnKeydown,
   selectionOnKeydownPlugin,
 } from "@/components/shared/rich-text/extensions/selection-on-keydown";
+import { sourceDocument } from "@/components/shared/rich-text/extensions/source-document";
+import { SourceFormatting } from "@/components/shared/rich-text/extensions/source-formatting";
+import { SourceInput } from "@/components/shared/rich-text/extensions/source-input";
+import { SourceMentions } from "@/components/shared/rich-text/extensions/source-mentions";
+import { SourceShortcuts } from "@/components/shared/rich-text/extensions/source-shortcuts";
 import { TopLevelSources } from "@/components/shared/rich-text/extensions/top-level-sources";
 import { TwemojiDecorations } from "@/components/shared/rich-text/extensions/twemoji-decorations";
 import { DIALECT_NAMES } from "@/shared/text/markdown/dialects";
@@ -69,16 +74,27 @@ test("without ProseMirror's reader the key goes on as before", () => {
 
 test("it runs ahead of every keymap both editors have", async () => {
   const own = getExtensionField<number>(SelectionOnKeydown, "priority");
-  const others = DIALECT_NAMES.flatMap((dialect) =>
-    resolveExtensions([
-      ...extensionsFor(dialect),
+  const others = [
+    ...DIALECT_NAMES.flatMap((dialect) =>
+      resolveExtensions([
+        ...extensionsFor(dialect),
+        CompactKeymap,
+        RichPaste,
+        RichShortcuts,
+        TopLevelSources,
+        TwemojiDecorations,
+      ]),
+    ),
+    // The compact field's (a source editor's).
+    ...resolveExtensions([
+      ...sourceDocument(true),
+      SourceFormatting,
+      SourceShortcuts,
+      SourceMentions,
+      SourceInput,
       CompactKeymap,
-      RichPaste,
-      RichShortcuts,
-      TopLevelSources,
-      TwemojiDecorations,
     ]),
-  );
+  ];
   for (const extension of others)
     assert.ok(
       own > (getExtensionField<number>(extension, "priority") ?? 100),

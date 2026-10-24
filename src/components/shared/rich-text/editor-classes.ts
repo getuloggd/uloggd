@@ -82,16 +82,14 @@ export const fullEditableClass = cn(
 );
 
 /**
- * A compact editor's text: a comment field's type and spacing, the lines
- * of a list and code as a comment shows them.
+ * The compact field's text: a comment field's type and spacing, its lines
+ * as typed (the source editor's, docs/architecture/rich-text.md, section
+ * 3). What the text's Markdown asks for is drawn by its decorations
+ * (`source-looks.ts`), so nothing here reaches into the text's elements.
  */
 export const compactEditableClass = cn(
-  "max-h-[min(40dvh,320px)] min-w-0 overflow-y-auto px-3 py-2.75 text-12 leading-[1.55] text-fg [overflow-wrap:anywhere]",
+  "max-h-[min(40dvh,320px)] min-w-0 overflow-y-auto px-3 py-2.75 text-12 leading-[1.55] whitespace-pre-wrap text-fg [overflow-wrap:anywhere]",
   editableBase,
-  listClass,
-  "[&_strong]:font-semibold",
-  "[&_code]:rounded-5 [&_code]:bg-line [&_code]:px-1.25 [&_code]:py-px [&_code]:text-11",
-  "[&_pre]:my-1 [&_pre]:overflow-x-auto [&_pre]:rounded-9 [&_pre]:border [&_pre]:border-edge [&_pre]:bg-inset [&_pre]:px-3 [&_pre]:py-2.5 [&_pre_code]:bg-transparent [&_pre_code]:p-0",
 );
 
 /**

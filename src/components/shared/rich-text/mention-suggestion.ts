@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import type { ResolvedPos } from "@tiptap/pm/model";
-import { PluginKey } from "@tiptap/pm/state";
+import { PluginKey, type EditorState } from "@tiptap/pm/state";
 import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 import { MENTION_QUERY } from "@/shared/text/markdown/mentions";
 
@@ -208,19 +208,26 @@ export function mentionSuggestionKey() {
   return new PluginKey("mentionSuggestion");
 }
 
+type MentionOptions = Omit<
+  SuggestionOptions<MentionPerson, { username: string; id: string }>,
+  "editor"
+>;
+
 /**
  * The options `RichMention.configure({ suggestion })` takes: the grammar,
  * the request (150 ms after the last letter, from the first letter on), an
  * insert that writes `{username, id}` with a space after it, and render
  * callbacks that only feed `store`.
+ *
+ * `own` replaces where the list may open and what picking writes: the
+ * compact field, whose text has no mention node, writes the name as text
+ * (`sourceMentionOptions`).
  */
 export function mentionSuggestion(
   store: MentionStore,
   pluginKey: PluginKey,
-): Omit<
-  SuggestionOptions<MentionPerson, { username: string; id: string }>,
-  "editor"
-> {
+  own: Partial<Pick<MentionOptions, "allow" | "command">> = {},
+): MentionOptions {
   return {
     pluginKey,
     char: "@",
@@ -255,6 +262,35 @@ export function mentionSuggestion(
         onKeyDown: ({ event }) =>
           !event.isComposing && store.keyDown(event.key),
       };
+    },
+    ...own,
+  };
+}
+
+/**
+ * The compact field's own: the list opens wherever the page would draw a
+ * mention, never in code as the page reads it (`inCode`), and the person
+ * picked is written as `@name` text with a space after it.
+ */
+export function sourceMentionOptions(
+  inCode: (state: EditorState, position: number) => boolean,
+): Pick<MentionOptions, "allow" | "command"> {
+  return {
+    allow: ({ state, range }) => !inCode(state, range.from),
+    command: ({ editor, range, props }) => {
+      const after = editor.state.doc.textBetween(
+        range.to,
+        Math.min(range.to + 1, editor.state.doc.content.size),
+      );
+      const to = after === " " ? range.to + 1 : range.to;
+      editor
+        .chain()
+        .focus()
+        .command(({ tr }) => {
+          tr.insertText(`@${props.username} `, range.from, to);
+          return true;
+        })
+        .run();
     },
   };
 }

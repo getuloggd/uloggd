@@ -4,7 +4,12 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import { unified, type Processor } from "unified";
 import { SKIP, visit } from "unist-util-visit";
 import { rehypeEmoji } from "@/shared/text/rehype-emoji";
-import { DIALECTS, dialectHas, type DialectName } from "./dialects";
+import {
+  compactDisabledConstructs,
+  markOffset,
+  remarkCompactSyntax,
+} from "./compact-syntax";
+import { dialectHas, type DialectName } from "./dialects";
 import { mentionPattern } from "./mentions";
 import {
   coverSpoilers,
@@ -41,12 +46,7 @@ type UnistNode = {
 // A `<` the author typed and did not escape (`\<` is already text).
 const AUTHOR_LT = /(?<!(?:^|[^\\])(?:\\\\)*\\)</g;
 
-/**
- * micromark drops a byte order mark (U+FEFF) that opens the text and counts
- * its offsets without it: what to add to an offset to point into the text.
- */
-export const markOffset = (text: string) =>
-  text.charCodeAt(0) === 0xfeff ? 1 : 0;
+export { compactDisabledConstructs, markOffset };
 
 const codeFinders = new Map<DialectName, Processor>();
 
@@ -98,21 +98,6 @@ export function blankLineSpacers(gap: string) {
   for (const run of gap.replace(/^[^\S\n]+$/gm, "").matchAll(/\n+/g))
     spacers += Math.max(0, run[0].length - 2);
   return spacers;
-}
-
-/** The micromark constructs a dialect leaves as text (section 6). */
-export function compactDisabledConstructs(dialect: DialectName) {
-  const spoilers = dialectHas(dialect, "spoiler");
-  return DIALECTS[dialect].disabledConstructs.filter(
-    (name) => !(spoilers && name === "htmlText"),
-  );
-}
-
-function remarkCompactSyntax(this: { data(): object }, dialect: DialectName) {
-  const data = this.data() as { micromarkExtensions?: object[] };
-  (data.micromarkExtensions ??= []).push({
-    disable: { null: compactDisabledConstructs(dialect) },
-  });
 }
 
 /** Blank lines between two blocks, as `br` spacers between them. */

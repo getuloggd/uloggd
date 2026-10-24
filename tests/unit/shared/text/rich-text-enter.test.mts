@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
 import { EditorState } from "@tiptap/pm/state";
-import { extensionsFor } from "@/components/shared/rich-text/extensions-for";
 import { compactKeymapPlugin } from "@/components/shared/rich-text/extensions/compact-keymap";
+import {
+  sourceDocument,
+  sourceJSON,
+} from "@/components/shared/rich-text/extensions/source-document";
+import { sourceFormattingPlugin } from "@/components/shared/rich-text/extensions/source-formatting";
 import {
   enterAction,
   isComposingKey,
@@ -113,28 +117,23 @@ test("Mod+Enter is taken from the DOM's keydown, which Chrome for Android still 
   // ProseMirror drops every Enter keydown on Chrome for Android and reads a
   // plain Enter back from the page, so Mod+Enter has to be answered before
   // its handler runs, from the keydown itself.
-  const schema = getSchema(extensionsFor("comment"));
+  const schema = getSchema(sourceDocument(true));
   const state = EditorState.create({
     schema,
-    doc: schema.nodeFromJSON({
-      type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text: "oi" }] }],
-    }),
+    doc: schema.nodeFromJSON(sourceJSON("oi")),
+    plugins: [sourceFormattingPlugin("comment")],
   });
   let sent = 0;
   let suggesting = false;
-  const plugin = compactKeymapPlugin(
-    {
-      policy: "send",
-      suggesting: () => suggesting,
-      canSend: () => true,
-      send: () => {
-        sent += 1;
-      },
-      finePointer: () => false,
+  const plugin = compactKeymapPlugin({
+    policy: "send",
+    suggesting: () => suggesting,
+    canSend: () => true,
+    send: () => {
+      sent += 1;
     },
-    () => true,
-  );
+    finePointer: () => false,
+  });
   const view = { state, composing: false, dispatch() {} } as never;
   const keydown = plugin.props.handleDOMEvents?.keydown;
   assert.ok(keydown, "the keymap reads the DOM's keydown");

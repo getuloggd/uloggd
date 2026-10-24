@@ -355,10 +355,12 @@ test("the @ list is worked by the keyboard and puts the person in the comment", 
     "aria-activedescendant",
     (await options.nth(1).getAttribute("id"))!,
   );
-  // Enter picks the person; it does not send the comment.
+  // Enter picks the person; it does not send the comment. The name is
+  // written as text, drawn as a mention.
   await page.keyboard.press("Enter");
   await expect(list).toBeHidden();
-  await expect(text.locator(".md-mention")).toHaveText("@andre");
+  await expect(text.locator('[data-look="mention"]')).toHaveText("@andre");
+  await expect(text).toHaveText("Oi @andre");
   await expect(text).not.toHaveAttribute("aria-activedescendant");
 
   // Escape dismisses the list for that @, and it stays dismissed.
@@ -372,6 +374,88 @@ test("the @ list is worked by the keyboard and puts the person in the comment", 
   await expect(sentText(comment)).toHaveAttribute("data-count", "0");
   await comment.getByRole("button", { name: "Enviar" }).click();
   await expectSent(comment, 1, "Oi @andre e @an");
+});
+
+test("a comment keeps its markers in sight and formats what is between them, as Discord does", async ({
+  page,
+}) => {
+  await openHarness(page);
+  const comment = region(page, "Comentário");
+  const text = await compactEditor(comment);
+  await text.click();
+  const typed = ["linha", "um **x** e ||segredo|| e `**y**`"];
+  await page.keyboard.type(typed[0]);
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type(typed[1]);
+
+  // Every character typed is there: the asterisks, the bars, the backticks.
+  const lines = text.locator("[data-line]");
+  await expect(lines).toHaveText(typed);
+  // The word between the asterisks is bold; the asterisks are not, and are
+  // dimmer than the text.
+  const strong = text.locator('[data-look="strong"]');
+  await expect(strong).toHaveText("x");
+  const markers = text.locator('[data-look="marker"]');
+  await expect(markers).toHaveText(["**", "**"]);
+  const weight = (locator: Locator) =>
+    locator.evaluate((element) => Number(getComputedStyle(element).fontWeight));
+  const color = (locator: Locator) =>
+    locator.evaluate((element) => getComputedStyle(element).color);
+  expect(await weight(strong)).toBeGreaterThanOrEqual(600);
+  expect(await weight(markers.first())).toBeLessThan(600);
+  expect(await color(markers.first())).not.toBe(await color(strong));
+  // The spoiler on its band, its bars kept; the code in its chip, with the
+  // asterisks inside it left alone.
+  const spoiler = text.locator('[data-look="spoiler"]');
+  await expect(spoiler).toHaveText("segredo");
+  expect(
+    await spoiler.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    ),
+  ).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(text.locator('[data-look="spoilerOpen"]')).toHaveText("||");
+  const code = text.locator('[data-look="code"]');
+  await expect(code).toHaveText("**y**");
+  expect(
+    await code.evaluate((element) => getComputedStyle(element).fontFamily),
+  ).toMatch(/mono/i);
+  await expect(strong).toHaveCount(1);
+
+  // A fenced block: its fences and language stay, its lines are code, and
+  // no line changes height as it becomes code.
+  for (const line of ["```js", "const a = 1;", "```"]) {
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type(line);
+  }
+  await expect(lines).toHaveCount(5);
+  await expect(lines.nth(3)).toHaveAttribute("data-looks", /\bcode\b/);
+  await expect(text.locator(".hljs-keyword")).toHaveText("const", {
+    timeout: 10_000,
+  });
+  const heights = await lines.evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().height),
+  );
+  for (const height of heights)
+    expect(Math.abs(height - heights[0])).toBeLessThan(1.5);
+
+  // Ctrl+B wraps the selected word in `**`, and takes them away again.
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("palavra");
+  for (let step = 0; step < "palavra".length; step++)
+    await page.keyboard.press("Shift+ArrowLeft");
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect(lines.last()).toHaveText("**palavra**");
+  await expect(strong.last()).toHaveText("palavra");
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect(lines.last()).toHaveText("palavra");
+
+  // What is sent is what was typed.
+  await comment.getByRole("button", { name: "Enviar" }).click();
+  await expectSent(
+    comment,
+    1,
+    [...typed, "```js", "const a = 1;", "```", "palavra"].join("\n"),
+  );
 });
 
 test("an emoji from the picker lands at the caret, in a comment and in the review", async ({
@@ -462,13 +546,15 @@ test("the counter measures the stored text and the limit holds", async ({
 }) => {
   await openHarness(page, { review: "a".repeat(4995) });
 
-  // A thought counts its Markdown: bold is four characters more.
+  // A thought counts its Markdown: bold is four characters more, and the
+  // four are there to see.
   const thought = region(page, "Pensamento");
   const line = await compactEditor(thought);
   const counter = thought.locator("footer small");
   // The same two letters, plain and then bold. Typed with the bold on rather
   // than selected and made bold: a phone's keyboard has no End to leave a
-  // selection with.
+  // selection with. Ctrl+B with nothing selected writes `****` with the
+  // caret inside, as Discord does.
   await line.click();
   await page.keyboard.type("oi");
   await expect(counter).toHaveText("2/100");
@@ -476,10 +562,14 @@ test("the counter measures the stored text and the limit holds", async ({
   await page.keyboard.press("Backspace");
   await expect(counter).toHaveText("0/100");
   await page.keyboard.press("ControlOrMeta+b");
+  await expect(line).toHaveText("****");
+  await expect(counter).toHaveText("4/100");
   await page.keyboard.type("oi");
-  await expect(line.locator("strong")).toHaveText("oi");
+  await expect(line).toHaveText("**oi**");
+  await expect(line.locator('[data-look="strong"]')).toHaveText("oi");
   await expect(counter).toHaveText("6/100");
-  // Bold off again, then past the limit.
+  // Bold off again (the caret steps past the closing `**`), then past the
+  // limit.
   await page.keyboard.press("ControlOrMeta+b");
   await page.keyboard.type(" " + "b".repeat(100));
   await expect(counter).toHaveText("100/100");
@@ -613,13 +703,14 @@ test.describe("Enter under a mouse", () => {
     await page.keyboard.press("Enter");
     await expectSent(comment, 1, "primeira\nsegunda");
 
-    // In a list, Enter adds an item.
+    // In a list, Enter writes the next item's marker.
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.press("Backspace");
     await page.keyboard.type("- um");
     await page.keyboard.press("Enter");
     await page.keyboard.type("dois");
-    await expect(text.locator("li")).toHaveText(["um", "dois"]);
+    await expect(text.locator("[data-line]")).toHaveText(["- um", "- dois"]);
+    await expect(text.locator('[data-look="marker"]')).toHaveText(["-", "-"]);
     await expect(sentText(comment)).toHaveAttribute("data-count", "1");
     // Mod+Enter sends from anywhere.
     await page.keyboard.press("ControlOrMeta+Enter");
@@ -653,7 +744,11 @@ test.describe("Enter under a finger", () => {
     await page.keyboard.type("linha um");
     await page.keyboard.press("Enter");
     await page.keyboard.type("linha dois");
-    await expect(text.locator("br")).toHaveCount(1);
+    // A line of the text each, as typed.
+    await expect(text.locator("[data-line]")).toHaveText([
+      "linha um",
+      "linha dois",
+    ]);
     await expect(sentText(comment)).toHaveAttribute("data-count", "0");
     await comment.getByRole("button", { name: "Enviar" }).tap();
     await expectSent(comment, 1, "linha um\nlinha dois");

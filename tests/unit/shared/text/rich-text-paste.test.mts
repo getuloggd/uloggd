@@ -2,19 +2,22 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
 import type { Schema } from "@tiptap/pm/model";
-import { selectionForOffset } from "@/components/shared/rich-text/caret";
 import { extensionsFor } from "@/components/shared/rich-text/extensions-for";
 import {
   htmlHasFormatting,
   pastedSlice,
 } from "@/components/shared/rich-text/extensions/rich-paste";
+import {
+  positionOf,
+  sourceDocument,
+  sourceJSON,
+} from "@/components/shared/rich-text/extensions/source-document";
 import { gamesOf, slugsRawOf } from "@/components/shared/rich-text/game-slugs";
 import {
   linkAddress,
   mediaProblem,
 } from "@/components/shared/rich-text/media-form";
 import { editedSource } from "@/components/shared/rich-text/source-edit";
-import { parseMarkdown } from "@/shared/text/markdown/codec/markdown-codec";
 import type { DialectName } from "@/shared/text/markdown/dialects";
 
 /**
@@ -102,21 +105,20 @@ test("HTML with formatting goes through the schema; a bare wrapper is text", () 
   assert.equal(htmlHasFormatting("<bdi>x</bdi><summary>y</summary>"), false);
 });
 
-test("the caret carried from the plain field lands after the same words", () => {
-  const dialect = "comment";
-  const schema = schemaOf(dialect);
+test("the caret carried from the plain field lands after the same characters", () => {
+  // The compact field holds the text as typed (a source editor), so the
+  // caret's offset in the textarea is its place in the editor's text,
+  // asterisks included.
+  const schema = getSchema(sourceDocument(true));
   const value = "**ana** bonita\n\nsegunda";
-  const doc = schema.nodeFromJSON(parseMarkdown(value, dialect));
+  const doc = schema.nodeFromJSON(sourceJSON(value));
   const before = (offset: number) =>
-    doc.textBetween(0, selectionForOffset(doc, value, offset).from, "\n", " ");
+    doc.textBetween(0, positionOf(doc, offset), "\n");
   assert.equal(before(0), "");
-  // The asterisks are not shown: after `**an` is after "an".
-  assert.equal(before(4), "an");
-  // After the closing asterisks, the bold word.
-  assert.equal(before(7), "ana");
-  assert.equal(before(10), "ana bo");
-  assert.equal(before(18), "ana bonita\nse");
-  assert.equal(before(value.length), "ana bonita\nsegunda");
+  assert.equal(before(4), "**an");
+  assert.equal(before(7), "**ana**");
+  assert.equal(before(18), "**ana** bonita\n\nse");
+  assert.equal(before(value.length), value);
 });
 
 test("an edited source becomes nodes when it fits, and stays source when not", () => {
