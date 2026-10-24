@@ -23,6 +23,7 @@ import {
   VISIBILITY_MARKS,
 } from "@/components/shared/card-caption";
 import { Reactions } from "@/components/shared/reactions";
+import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 
 /**
  * The single way a list is previewed anywhere on the platform: a fanned stack
@@ -504,8 +505,22 @@ export function ListPreviewCard({
           {list.count} {t.gamesLower}
         </span>
       </CardFacts>
+      {/* Two lines at most, as the card's placeholder draws them: the
+          blocks follow one another as lines, with no blank line or spacer
+          between paragraphs, which the clamp does not count, and lists as
+          blocks, since a grid's lines are not counted either. A mention
+          sits over the card's link layer, as the byline does, so it opens
+          its profile rather than the list. */}
       {list.description && (
-        <span className={cardNoteClass}>{withEmoji(list.description)}</span>
+        <RichText
+          text={list.description}
+          dialect="caption"
+          lang={lang}
+          className={cn(
+            cardNoteClass,
+            "[&>:not(br):not(:first-child)]:mt-0 [&>br]:hidden [&_ol]:block [&_ul]:block [&_.user-mention]:relative [&_.user-mention]:z-2",
+          )}
+        />
       )}
     </article>
   );

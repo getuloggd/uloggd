@@ -26,7 +26,13 @@ import {
   type CommunityScope,
 } from "@/components/shared/community-scope-select";
 import type { ListFolder } from "@/features/lists/lists-types";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { dialectLimit } from "@/shared/text/markdown/dialects";
+
+/** A list's description, counted as the database counts it. */
+const DESCRIPTION_LIMIT =
+  dialectLimit("caption", "listDescription") ?? undefined;
 
 export function ListOwnerControls({
   list,
@@ -61,6 +67,9 @@ export function ListOwnerControls({
     list.comments_scope ?? "EVERYONE",
   );
   const [ranked, setRanked] = useState(list.ranked);
+  // The rich text field is controlled, so each opening starts from the
+  // list's saved description, as the name's own field does.
+  const [description, setDescription] = useState(list.description ?? "");
   const [error, setError] = useState<string | null>(null);
   // Which folder this list is filed in, and the owner's folders to choose
   // from. Loaded when the dialog opens rather than with the page: nobody who
@@ -150,7 +159,13 @@ export function ListOwnerControls({
     <>
       <div className="list-owner-actions">
         {extra}
-        <button type="button" onClick={() => setOpen(true)}>
+        <button
+          type="button"
+          onClick={() => {
+            setDescription(list.description ?? "");
+            setOpen(true);
+          }}
+        >
           <Settings2 size={14} />{" "}
           {tri(lang, "Configurações", "Settings", "Configuración")}
         </button>
@@ -207,15 +222,19 @@ export function ListOwnerControls({
                   maxLength={100}
                 />
               </label>
-              <label>
-                <span>{t.description}</span>
-                <textarea
-                  name="description"
-                  defaultValue={list.description ?? ""}
-                  maxLength={500}
-                  rows={5}
-                />
-              </label>
+              {/* The editor's checked text reaches `FormData` through its
+                  hidden input, as the textarea's did before it. */}
+              <CompactField
+                id="list-settings-description"
+                name="description"
+                label={t.description}
+                value={description}
+                onChange={setDescription}
+                dialect="caption"
+                maxLength={DESCRIPTION_LIMIT}
+                lang={lang}
+                rows={5}
+              />
               {/* A tierlist ranks through its tiers, so it never shows the
                   numbered-ranking switch. */}
               {!isTierlist && (

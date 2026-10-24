@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type Response } from "@playwright/test";
 import {
   canSignIn,
   createAccount,
@@ -6,6 +6,7 @@ import {
   signIn,
   type TestAccount,
 } from "./fixtures/account";
+import { fillRichText } from "./fixtures/rich-text";
 
 /**
  * Painting the items of a list.
@@ -271,56 +272,6 @@ test.describe("painting a list", () => {
     await context.close();
   });
 
-  test("a description keeps its line breaks, and the byline is not tracked out", async ({
-    browser,
-  }, testInfo) => {
-    test.skip(testInfo.project.name.startsWith("mobile"));
-    const owner = await createAccount("listtext");
-    accounts.push(owner);
-    const context = await browser.newContext();
-    await signIn(context, owner);
-    const page = await context.newPage();
-    const made = await context.request.post("/api/v1/lists", {
-      data: {
-        name: "Do zeldinha",
-        visibility: "PUBLIC",
-        description: [
-          "Minha lista de jogos",
-          "",
-          "ATENÇÃO: os ofuscados eu já zerei",
-        ].join(String.fromCharCode(10)),
-      },
-    });
-    const listId = (await made.json()).data.public_id as string;
-    await page.goto(`/pt-BR/lists/${listId}`);
-
-    const description = page.locator(".list-detail-header:visible p").filter({
-      hasText: "Minha lista de jogos",
-    });
-    await expect(description).toHaveCount(1);
-    await expect(description).toBeVisible({ timeout: 25_000 });
-    // Somebody who pressed enter twice meant it: the paragraph has to keep
-    // the break rather than running both sentences together.
-    expect(
-      await description.evaluate((node) => getComputedStyle(node).whiteSpace),
-    ).toMatch(/pre-line|pre-wrap/);
-    const boxes = await description.evaluate((node) => {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      return range.getClientRects().length;
-    });
-    expect(boxes).toBeGreaterThan(1);
-
-    // And the author line is a sentence, not a label: the eyebrow's tracking
-    // was reaching it because both are spans in the same header.
-    const byline = page.locator(".list-detail-author small:visible");
-    await expect(byline).toHaveCount(1);
-    expect(
-      await byline.evaluate((node) => getComputedStyle(node).letterSpacing),
-    ).toBe("normal");
-    await context.close();
-  });
-
   test("a reader cannot paint somebody else's list", async ({ browser }) => {
     const owner = await createAccount("markowner");
     const reader = await createAccount("markreader");
@@ -352,5 +303,368 @@ test.describe("painting a list", () => {
     );
     expect(legacy.status()).toBeGreaterThanOrEqual(400);
     await readerContext.close();
+  });
+});
+
+/**
+ * A list's description and its items' notes are rich text (`caption`,
+ * docs/architecture/rich-text.md, section 6): written in the compact field,
+ * drawn by `RichText`, read as plain words where Markdown cannot be drawn.
+ *
+ * The three forms that write them are React form actions (`action={fn}`),
+ * which read the field from `FormData`: the textarea's `name` while the
+ * editor is on its way, the editor's hidden input once it has taken the
+ * textarea's place. Both are sent here, and so is the draft that Mod+Enter
+ * in a new list's description creates through the form's first button.
+ */
+test.describe("a list's description and its items' notes", () => {
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+  test.setTimeout(120_000);
+  const accounts: TestAccount[] = [];
+  test.afterAll(async () => {
+    for (const account of accounts) await destroyAccount(account);
+    accounts.length = 0;
+  });
+
+  /** The editor's chunk: TipTap's own code, in no route's first load. */
+  const EDITOR_MARK = "data-tiptap-style";
+
+  /**
+   * Holds every request for the editor's chunks until `release()`, so the
+   * fields stay the server's textareas. `held()` counts them, so a spec
+   * knows the page asked for the editor and was kept waiting.
+   */
+  async function holdEditor(page: Page) {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = 0;
+    await page.route("**/_next/static/chunks/**", async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (body.includes(EDITOR_MARK)) {
+        held += 1;
+        await released;
+      }
+      await route.fulfill({ response, body });
+    });
+    return { release: () => release(), held: () => held };
+  }
+
+  async function dismissCookies(page: Page) {
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
+  }
+
+  /** The answer to a call the page makes to the API. */
+  const answer = (page: Page, method: string, pattern: RegExp) =>
+    page.waitForResponse(
+      (response: Response) =>
+        response.request().method() === method &&
+        pattern.test(new URL(response.url()).pathname),
+    );
+
+  const LIST_CALL = /^\/api\/v1\/lists$/;
+  const LIST_PATCH = /^\/api\/v1\/lists\/[^/]+$/;
+  const ITEM_PATCH = /^\/api\/v1\/lists\/[^/]+\/items\/[^/]+$/;
+
+  /** Opens "Nova lista" on the owner's lists page and names the list. */
+  async function newListDialog(page: Page, username: string, name: string) {
+    await page.goto(`/pt-BR/lists/${username}`);
+    await dismissCookies(page);
+    await page.getByRole("button", { name: "Nova lista", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Criar lista" });
+    await dialog.getByRole("textbox", { name: "Nome" }).fill(name);
+    return dialog;
+  }
+
+  /** One game in the list, so the page offers its note. */
+  async function addGame(page: Page, listId: string) {
+    const added = await page.request.post(`/api/v1/lists/${listId}/items`, {
+      data: { igdb_id: 900_001, game_slug: "e2e-game-1" },
+    });
+    expect(added.status(), await added.text()).toBe(201);
+  }
+
+  test("a description keeps its paragraphs and its bold in the header's look, and the byline is not tracked out", async ({
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await createAccount("listtext");
+    accounts.push(owner);
+    const context = await browser.newContext();
+    await signIn(context, owner);
+    const page = await context.newPage();
+    const made = await context.request.post("/api/v1/lists", {
+      data: {
+        name: "Do zeldinha",
+        visibility: "PUBLIC",
+        description: [
+          "Minha lista de jogos",
+          "",
+          "**ATENÇÃO**: os ofuscados eu já zerei",
+        ].join(String.fromCharCode(10)),
+      },
+    });
+    const listId = (await made.json()).data.public_id as string;
+    await page.goto(`/pt-BR/lists/${listId}`);
+
+    const description = page.locator(
+      ".list-detail-header:visible [data-rich-text]",
+    );
+    await expect(description).toHaveCount(1);
+    await expect(description).toBeVisible({ timeout: 25_000 });
+    // Somebody who pressed enter twice meant it: two paragraphs a line
+    // apart, rather than both sentences run together, and the bold is bold.
+    const paragraphs = description.locator("p");
+    await expect(paragraphs).toHaveCount(2);
+    await expect(paragraphs.first()).toHaveText("Minha lista de jogos");
+    await expect(description.locator("strong")).toHaveText("ATENÇÃO");
+    const first = await paragraphs.first().boundingBox();
+    const second = await paragraphs.nth(1).boundingBox();
+    expect(second!.y - (first!.y + first!.height)).toBeGreaterThan(15);
+    // The header paragraph's look, which the markup carries now: 620px at
+    // most, 8px under the byline, 13px at 1.65 in the dim colour.
+    const look = await description.evaluate((node) => {
+      const style = getComputedStyle(node);
+      const probe = document.createElement("span");
+      probe.style.color = "var(--screen-dim)";
+      document.body.append(probe);
+      const dim = getComputedStyle(probe).color;
+      probe.remove();
+      return {
+        maxWidth: style.maxWidth,
+        marginTop: style.marginTop,
+        fontSize: style.fontSize,
+        lineHeight: style.lineHeight,
+        dim: style.color === dim,
+      };
+    });
+    expect(look).toEqual({
+      maxWidth: "620px",
+      marginTop: "8px",
+      fontSize: "13px",
+      lineHeight: "21.45px",
+      dim: true,
+    });
+    // Where Markdown cannot be drawn, the words alone.
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      "Minha lista de jogos ATENÇÃO: os ofuscados eu já zerei",
+    );
+
+    // And the author line is a sentence, not a label: the eyebrow's tracking
+    // was reaching it because both are spans in the same header.
+    const byline = page.locator(".list-detail-author small:visible");
+    await expect(byline).toHaveCount(1);
+    expect(
+      await byline.evaluate((node) => getComputedStyle(node).letterSpacing),
+    ).toBe("normal");
+    await context.close();
+  });
+
+  test("the description and a note are sent from the textarea while the editor is on its way", async ({
+    browser,
+  }) => {
+    const owner = await createAccount("listwait");
+    accounts.push(owner);
+    const context = await browser.newContext();
+    await signIn(context, owner);
+    const page = await context.newPage();
+    const editor = await holdEditor(page);
+    try {
+      // Made in the dialog: the textarea's own `name` reaches `FormData`.
+      const dialog = await newListDialog(page, owner.username, "Sem editor");
+      const description = dialog.getByRole("textbox", { name: "Descrição" });
+      await expect.poll(editor.held, { timeout: 15_000 }).toBeGreaterThan(0);
+      await expect(description).toHaveJSProperty("tagName", "TEXTAREA");
+      await description.fill("Linha um\nLinha **dois**");
+      const created = answer(page, "POST", LIST_CALL);
+      await dialog
+        .getByRole("button", { name: "Criar lista", exact: true })
+        .click();
+      const response = await created;
+      expect(response.status()).toBe(201);
+      expect(response.request().postDataJSON()).toMatchObject({
+        name: "Sem editor",
+        description: "Linha um\nLinha **dois**",
+      });
+      const listId = (await response.json()).data.public_id as string;
+      await addGame(page, listId);
+
+      // Its settings, the same way.
+      await page.goto(`/pt-BR/lists/${listId}?edit=1`);
+      await page
+        .getByRole("button", { name: "Configurações", exact: true })
+        .click();
+      const settings = page.getByRole("dialog", {
+        name: "Configurações da lista",
+      });
+      const edited = settings.getByRole("textbox", { name: "Descrição" });
+      await expect(edited).toHaveJSProperty("tagName", "TEXTAREA");
+      await expect(edited).toHaveValue("Linha um\nLinha **dois**");
+      await edited.fill("Mudada antes do editor");
+      const patched = answer(page, "PATCH", LIST_PATCH);
+      await settings
+        .getByRole("button", { name: "Salvar", exact: true })
+        .click();
+      expect((await patched).request().postDataJSON()).toMatchObject({
+        description: "Mudada antes do editor",
+      });
+      await expect(settings).toBeHidden();
+
+      // And a game's note.
+      await page.getByRole("button", { name: "Editar nota" }).first().click();
+      const noteDialog = page.getByRole("dialog", {
+        name: "Por que este jogo está aqui?",
+      });
+      const note = noteDialog.getByRole("textbox", { name: "Nota (opcional)" });
+      await expect(note).toHaveJSProperty("tagName", "TEXTAREA");
+      await note.fill("Nota sem editor");
+      const noted = answer(page, "PATCH", ITEM_PATCH);
+      await noteDialog
+        .getByRole("button", { name: "Salvar", exact: true })
+        .click();
+      const noteResponse = await noted;
+      expect(noteResponse.status()).toBe(200);
+      expect(noteResponse.request().postDataJSON()).toEqual({
+        note: "Nota sem editor",
+      });
+      // Every field was still its textarea: the editor never came.
+      expect(editor.held()).toBeGreaterThan(0);
+    } finally {
+      editor.release();
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+    }
+  });
+
+  test("the description and a note are sent from the editor, and the note's tooltip is its words", async ({
+    browser,
+  }) => {
+    const owner = await createAccount("listedit");
+    accounts.push(owner);
+    const context = await browser.newContext();
+    await signIn(context, owner);
+    const page = await context.newPage();
+
+    // Made in the dialog: the editor's hidden input reaches `FormData`, with
+    // the bold written as Markdown.
+    const dialog = await newListDialog(page, owner.username, "Com editor");
+    await fillRichText(
+      dialog.getByRole("textbox", { name: "Descrição" }),
+      "Uma lista ",
+    );
+    await page.keyboard.press("ControlOrMeta+b");
+    await page.keyboard.type("forte");
+    await page.keyboard.press("ControlOrMeta+b");
+    const created = answer(page, "POST", LIST_CALL);
+    await dialog
+      .getByRole("button", { name: "Criar lista", exact: true })
+      .click();
+    const response = await created;
+    expect(response.status()).toBe(201);
+    expect(response.request().postDataJSON()).toMatchObject({
+      name: "Com editor",
+      description: "Uma lista **forte**",
+    });
+    const listId = (await response.json()).data.public_id as string;
+    await addGame(page, listId);
+
+    await page.goto(`/pt-BR/lists/${listId}?edit=1`);
+    await expect(
+      page.locator(".list-detail-header:visible [data-rich-text] strong"),
+    ).toHaveText("forte", { timeout: 25_000 });
+
+    // Its settings start from the saved text, and send the editor's.
+    await page
+      .getByRole("button", { name: "Configurações", exact: true })
+      .click();
+    const settings = page.getByRole("dialog", {
+      name: "Configurações da lista",
+    });
+    const edited = settings.getByRole("textbox", { name: "Descrição" });
+    await expect(edited).toHaveAttribute("contenteditable", "true", {
+      timeout: 15_000,
+    });
+    await expect(edited.locator("strong")).toHaveText("forte");
+    await fillRichText(edited, "Mudada no editor");
+    const patched = answer(page, "PATCH", LIST_PATCH);
+    await settings.getByRole("button", { name: "Salvar", exact: true }).click();
+    expect((await patched).request().postDataJSON()).toMatchObject({
+      description: "Mudada no editor",
+    });
+    await expect(settings).toBeHidden();
+
+    // And a game's note, drawn with its bold, its tooltip the plain words.
+    await page.getByRole("button", { name: "Editar nota" }).first().click();
+    const noteDialog = page.getByRole("dialog", {
+      name: "Por que este jogo está aqui?",
+    });
+    await fillRichText(
+      noteDialog.getByRole("textbox", { name: "Nota (opcional)" }),
+      "Nota ",
+    );
+    await page.keyboard.press("ControlOrMeta+b");
+    await page.keyboard.type("curta");
+    await page.keyboard.press("ControlOrMeta+b");
+    const noted = answer(page, "PATCH", ITEM_PATCH);
+    await noteDialog
+      .getByRole("button", { name: "Salvar", exact: true })
+      .click();
+    const noteResponse = await noted;
+    expect(noteResponse.status()).toBe(200);
+    expect(noteResponse.request().postDataJSON()).toEqual({
+      note: "Nota **curta**",
+    });
+    await expect(noteDialog).toBeHidden();
+    const drawn = page.locator(".ranked-list-item [data-rich-text]");
+    await expect(drawn.locator("strong")).toHaveText("curta", {
+      timeout: 25_000,
+    });
+    await page
+      .getByRole("heading", { name: "Com editor", exact: true })
+      .hover();
+    await drawn.hover();
+    const tooltip = page.locator(".app-tooltip[data-open]");
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText("Nota curta");
+    await context.close();
+  });
+
+  test("Mod+Enter in a new list's description creates it as a draft", async ({
+    browser,
+  }) => {
+    const owner = await createAccount("listdraft");
+    accounts.push(owner);
+    const context = await browser.newContext();
+    await signIn(context, owner);
+    const page = await context.newPage();
+    const dialog = await newListDialog(page, owner.username, "Pelo atalho");
+    await fillRichText(
+      dialog.getByRole("textbox", { name: "Descrição" }),
+      "Feita com o atalho",
+    );
+    // Through the form's first button, "Criar como rascunho", as Enter in
+    // the name would: the submit names it, so the draft intent is sent.
+    const created = answer(page, "POST", LIST_CALL);
+    await page.keyboard.press("ControlOrMeta+Enter");
+    const response = await created;
+    expect(response.status()).toBe(201);
+    expect(response.request().postDataJSON()).toMatchObject({
+      name: "Pelo atalho",
+      description: "Feita com o atalho",
+      draft: true,
+    });
+    const listId = (await response.json()).data.public_id as string;
+    // A draft opens in its editor.
+    await expect(page).toHaveURL(
+      new RegExp(`/pt-BR/lists/${listId}\\?edit=1$`),
+      { timeout: 25_000 },
+    );
+    await context.close();
   });
 });

@@ -15,7 +15,12 @@ import { useRouter } from "next/navigation";
 import { api } from "@/shared/api/api-client";
 import { useState } from "react";
 import { Tooltip } from "@/components/ui/tooltip";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { dialectLimit } from "@/shared/text/markdown/dialects";
+
+/** An item's note, counted as the database counts it. */
+const NOTE_LIMIT = dialectLimit("caption", "listItem") ?? undefined;
 
 export function ListItemTools({
   listId,
@@ -41,6 +46,9 @@ export function ListItemTools({
     null,
   );
   const [noteOpen, setNoteOpen] = useState(false);
+  // The rich text field is controlled, so each opening starts from the
+  // saved note.
+  const [draft, setDraft] = useState(note ?? "");
   const [error, setError] = useState(false);
 
   async function move(direction: "up" | "down" | "top") {
@@ -136,7 +144,10 @@ export function ListItemTools({
       <button
         type="button"
         data-has-note={Boolean(note) || undefined}
-        onClick={() => setNoteOpen(true)}
+        onClick={() => {
+          setDraft(note ?? "");
+          setNoteOpen(true);
+        }}
         aria-label={tri(lang, "Editar nota", "Edit note", "Editar nota")}
       >
         <StickyNote size={13} />
@@ -161,28 +172,30 @@ export function ListItemTools({
               closeLabel={t.close}
             />
             <form action={saveNote} className="social-editor-form">
-              <label>
-                <span>
-                  {tri(
-                    lang,
-                    "Nota (opcional)",
-                    "Note (optional)",
-                    "Nota (opcional)",
-                  )}
-                </span>
-                <textarea
-                  name="note"
-                  maxLength={300}
-                  rows={4}
-                  defaultValue={note ?? ""}
-                  placeholder={tri(
-                    lang,
-                    "Um comentário curto exibido junto ao jogo na lista.",
-                    "A short comment shown with the game on the list.",
-                    "Un comentario corto que se muestra junto al juego en la lista.",
-                  )}
-                />
-              </label>
+              {/* The editor's checked text reaches `FormData` through its
+                  hidden input, as the textarea's did before it. */}
+              <CompactField
+                id={`list-item-note-${itemId}`}
+                name="note"
+                label={tri(
+                  lang,
+                  "Nota (opcional)",
+                  "Note (optional)",
+                  "Nota (opcional)",
+                )}
+                value={draft}
+                onChange={setDraft}
+                dialect="caption"
+                maxLength={NOTE_LIMIT}
+                lang={lang}
+                rows={4}
+                placeholder={tri(
+                  lang,
+                  "Um comentário curto exibido junto ao jogo na lista.",
+                  "A short comment shown with the game on the list.",
+                  "Un comentario corto que se muestra junto al juego en la lista.",
+                )}
+              />
               {error && (
                 <p className="social-form-error" role="alert">
                   {tri(
