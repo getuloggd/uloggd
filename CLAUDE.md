@@ -45,7 +45,7 @@ several at once when the work allows. It stays responsible for the result.
 | `local-test-stack`  | local PostgreSQL, serving the build, Playwright, seeded data, screenshots | Claude, user   |
 | `db-migration`      | writing, applying locally and testing a migration                         | Claude, user   |
 | `api-endpoint`      | adding or changing an `/api/v1` endpoint end to end                       | Claude, user   |
-| `parallel-work`     | splitting work across agents, worktrees, merging back                     | Claude, user   |
+| `parallel-work`     | splitting work across agents in the one checkout, verifying once          | Claude, user   |
 | `second-opinion`    | an independent Codex read of a design, diff or bug                        | Claude, user   |
 | `deploy-production` | shipping a commit to the replicas, failures, reading production           | user's request |
 
@@ -82,8 +82,10 @@ Match the effort to the change; most small tasks need no agent at all.
   and what "done" means (the template is in `parallel-work`). Never ask an
   agent to rediscover what the session already established, and do not
   re-investigate what an agent reported unless something contradicts it.
-- One writer per file at a time; agents run in parallel on disjoint files or
-  in separate worktrees (`npm run worktree`). Shared files go through one
+- One writer per file at a time; agents run in parallel on disjoint files of
+  this one checkout. No worktrees and no other `uloggd-*` folders: the owner
+  does not want extra checkouts on the notebook (2026-10-24); work that must
+  stay apart from `main` goes on a local branch in this folder. Shared files go through one
   agent and are then handed on: `src/proxy.ts`,
   `src/features/docs/api-reference.ts`,
   `src/features/developers/app-scopes.ts`, `src/features/arcade/contracts.ts`,
@@ -93,8 +95,7 @@ Match the effort to the change; most small tasks need no agent at all.
   `db/migrations` (claimed by `data-guardian`).
 - One build and one browser server (port 3100) at a time on the workstation.
 - The main session alone merges, commits on the main branch, and deploys
-  (through `deploy-production`, when the user asks). Agents in worktrees
-  commit on their own `work/<name>` branch; agents in the main checkout leave
-  their changes uncommitted.
+  (through `deploy-production`, when the user asks). Agents leave their
+  changes uncommitted for the main session to commit.
 - An agent's report is a claim to check against its diff, not the result.
   What reaches the user distinguishes verified from assumed.

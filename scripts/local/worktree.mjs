@@ -1,41 +1,20 @@
 #!/usr/bin/env node
 /**
- * A second checkout for parallel work, ready to typecheck, lint and test in a
- * few seconds rather than after a fresh `npm ci`.
+ * Cleans up the second checkouts that parallel agents used to get.
  *
- *   npm run worktree -- add <name>      ../uloggd-<name> on branch work/<name>
- *   npm run worktree -- remove <name>   removes it; the branch stays
+ *   npm run worktree -- remove <name>   removes ../uloggd-<name>; the branch stays
  *   npm run worktree -- list
  *
- * What `git worktree add` alone leaves out, and this adds:
- *
- * - `node_modules` and `.migration-artifacts` (the portable test PostgreSQL
- *   and its data), linked to this checkout's: a junction on Windows, a
- *   symlink elsewhere. Never run `npm install` or `npm ci` in a worktree: it
- *   writes through the link into the main checkout's packages.
- * - `.env.test.local` only. The production `.env.local` is deliberately not
- *   copied: nothing run in a worktree can reach production, so a parallel
- *   agent cannot either.
- * - The generated files a typecheck needs (`.source`, route types).
- *
- * A worktree starts from the last commit: changes not yet committed in this
- * checkout are not in it. `remove` refuses while the worktree has uncommitted
- * changes, and unlinks the shared folders before git removes the rest, so it
- * can never reach the real packages or database. Never delete a worktree
- * folder by hand.
- *
- * Limits: one browser test server at a time on this machine (port 3100,
- * `npm run e2e:serve`) and one build at a time, so browser checks and builds
- * run from one checkout.
+ * `add` is gone: the owner does not want extra checkouts on the notebook
+ * (2026-10-24), so agents share this one (.claude/skills/parallel-work).
+ * Those worktrees linked `node_modules` and `.migration-artifacts` to this
+ * checkout's (a junction on Windows), so `remove` refuses while one has
+ * uncommitted changes and unlinks the shared folders before git removes the
+ * rest: it can never reach the real packages or database. Never delete a
+ * worktree folder by hand.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  lstatSync,
-  symlinkSync,
-  unlinkSync,
-} from "node:fs";
+import { existsSync, lstatSync, unlinkSync } from "node:fs";
 import path from "node:path";
 
 const root = process.cwd();
@@ -62,29 +41,6 @@ function target(worktreeName) {
   if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(worktreeName ?? ""))
     throw new Error("Name it with lowercase letters, digits and hyphens.");
   return path.resolve(root, "..", `uloggd-${worktreeName}`);
-}
-
-function add(worktreeName) {
-  const dir = target(worktreeName);
-  if (existsSync(dir)) throw new Error(`${dir} already exists.`);
-  run("git", ["worktree", "add", dir, "-b", `work/${worktreeName}`]);
-  for (const shared of LINKED)
-    if (existsSync(path.join(root, shared)))
-      symlinkSync(
-        path.join(root, shared),
-        path.join(dir, shared),
-        process.platform === "win32" ? "junction" : "dir",
-      );
-  if (existsSync(path.join(root, ".env.test.local")))
-    copyFileSync(
-      path.join(root, ".env.test.local"),
-      path.join(dir, ".env.test.local"),
-    );
-  run("npx", ["fumadocs-mdx"], dir);
-  run("npx", ["next", "typegen"], dir);
-  console.log(
-    `\nReady: ${dir} on branch work/${worktreeName}, from the last commit (uncommitted changes in this checkout are not in it). Work and commit there; merge from the main checkout.`,
-  );
 }
 
 function remove(worktreeName) {
@@ -121,7 +77,12 @@ function remove(worktreeName) {
 }
 
 try {
-  if (action === "add") add(name);
+  // The owner does not want extra checkouts on the notebook (2026-10-24):
+  // agents share this one; old worktrees can still be listed and removed.
+  if (action === "add")
+    throw new Error(
+      "worktrees are off: work in this checkout (a local branch if it must stay apart from main). See .claude/skills/parallel-work.",
+    );
   else if (action === "remove") remove(name);
   else if (action === "list")
     console.log(
