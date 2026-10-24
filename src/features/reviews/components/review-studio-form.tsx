@@ -21,7 +21,7 @@ import {
   Hash,
   Heart,
   LoaderCircle,
-  Map,
+  Map as MapIcon,
   Plus,
   RotateCcw,
   Signal,
@@ -32,9 +32,21 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import { StarRating } from "@/features/library/components/star-rating";
 import { MarkdownEditor } from "@/components/shared/markdown/lazy-markdown-editor";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
+import { EmojiInput } from "@/components/shared/rich-text/emoji-input";
+import type { SaveRef } from "@/components/shared/rich-text/notices";
+import { dialectLimit } from "@/shared/text/markdown/dialects";
 import type { JourneyOption } from "@/features/journal/components/journey-calendar";
 import {
   CommunityScopeSelect,
@@ -192,6 +204,10 @@ export function ReviewStudioForm({
   );
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const titleId = useId();
+  // Each aspect's note puts its editor's checked save here, by the aspect's
+  // id: the review is sent from this form's state, not from `FormData`.
+  const noteSaves = useRef(new Map<string, SaveRef>());
   const drafts = useComposerDraft<ReviewFormInitial>({
     kind: "review",
     game: draftGame ?? { id: 0, slug: "" },
@@ -252,6 +268,20 @@ export function ReviewStudioForm({
       setReviewSection("details");
       return;
     }
+    // Each note as its editor saves it (the text as typed while it is still
+    // a textarea). One it cannot save as it looks says so under itself, so
+    // nothing is sent and its tab is shown.
+    const rated = aspects.filter(({ label }) => label.trim());
+    const notes: string[] = [];
+    for (const aspect of rated) {
+      const save = noteSaves.current.get(aspect.id)?.current;
+      const result = save ? save() : { ok: true, text: aspect.note };
+      if (!result.ok) {
+        setReviewSection("aspects");
+        return;
+      }
+      notes.push(result.text);
+    }
     setPending(true);
     setError(null);
     setSuccess(null);
@@ -270,14 +300,12 @@ export function ReviewStudioForm({
         finished_on: finishedOn || null,
         platform,
         journey_id: journeyId,
-        aspects: aspects
-          .filter(({ label }) => label.trim())
-          .map(({ label, rating, note, custom }) => ({
-            label: label.trim(),
-            rating,
-            note: note.trim() || null,
-            custom: Boolean(custom),
-          })),
+        aspects: rated.map(({ label, rating, custom }, index) => ({
+          label: label.trim(),
+          rating,
+          note: notes[index].trim() || null,
+          custom: Boolean(custom),
+        })),
       },
       commentsScope,
     );
@@ -439,15 +467,27 @@ export function ReviewStudioForm({
             </div>
           </section>
 
-          <label className="review-title-field">
-            <span>
-              {tri(lang, "Título", "Title", "Encabezado")}{" "}
-              <small>{title.length}/80</small>
+          {/* Named by its label beside it, not around it: a wrapping label
+              would read the emoji button's name into the title's. */}
+          <div className="review-title-field grid min-w-0 gap-1.75">
+            <span className="flex items-center justify-between gap-2">
+              <label htmlFor={titleId} className="text-11 font-[550] text-dim">
+                {tri(lang, "Título", "Title", "Encabezado")}
+              </label>
+              <small
+                id={`${titleId}-count`}
+                className="text-10 text-muted tabular-nums"
+              >
+                {title.length}/80
+              </small>
             </span>
-            <input
+            <EmojiInput
+              id={titleId}
+              lang={lang}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={80}
+              aria-describedby={`${titleId}-count`}
               placeholder={tri(
                 lang,
                 "Dê um título à sua experiência (opcional)",
@@ -455,7 +495,7 @@ export function ReviewStudioForm({
                 "Ponle un título a tu experiencia (opcional)",
               )}
             />
-          </label>
+          </div>
           <div className="review-writing-field">
             <header>
               <b>
@@ -491,9 +531,15 @@ export function ReviewStudioForm({
         </div>
       )}
 
-      {reviewSection === "aspects" && (
-        <AspectEditor aspects={aspects} onChange={setAspects} lang={lang} />
-      )}
+      {/* Kept while another tab shows, hidden, so every note's editor is
+          there to give its checked save when the review is sent. */}
+      <AspectEditor
+        hidden={reviewSection !== "aspects"}
+        aspects={aspects}
+        onChange={setAspects}
+        saves={noteSaves}
+        lang={lang}
+      />
 
       {reviewSection === "details" && (
         <div
@@ -867,7 +913,7 @@ function JourneySelect({
         })}
         data-ui
       >
-        <Map size={14} aria-hidden />
+        <MapIcon size={14} aria-hidden />
         <Select.Value />
         <Select.Icon />
       </Select.Trigger>
@@ -990,13 +1036,20 @@ const aspectPresets: Record<UiLang, string[]> = {
   ],
 };
 
+/** A note's limit, as `create_review` counts it (held to it in dialects.test). */
+const ASPECT_NOTE_MAX = dialectLimit("caption", "aspect") ?? undefined;
+
 function AspectEditor({
+  hidden,
   aspects,
   onChange,
+  saves,
   lang,
 }: {
+  hidden: boolean;
   aspects: ReviewAspect[];
-  onChange: (aspects: ReviewAspect[]) => void;
+  onChange: Dispatch<SetStateAction<ReviewAspect[]>>;
+  saves: RefObject<Map<string, SaveRef>>;
   lang: UiLang;
 }) {
   const available = aspectPresets[lang].filter(
@@ -1010,9 +1063,11 @@ function AspectEditor({
       { id: crypto.randomUUID(), label, rating: 50, note: "", custom },
     ]);
   }
+  // From the list as it is when React applies it: a send that saves several
+  // notes at once hands each its checked text in turn.
   function update(id: string, patch: Partial<ReviewAspect>) {
-    onChange(
-      aspects.map((aspect) =>
+    onChange((current) =>
+      current.map((aspect) =>
         aspect.id === id ? { ...aspect, ...patch } : aspect,
       ),
     );
@@ -1024,6 +1079,7 @@ function AspectEditor({
       role="tabpanel"
       aria-labelledby="review-tab-aspects"
       data-section="aspects"
+      hidden={hidden}
     >
       <header>
         <div>
@@ -1160,24 +1216,76 @@ function AspectEditor({
                   `Nota de ${aspect.label}`,
                 )}
               />
-              <textarea
-                value={aspect.note}
-                maxLength={240}
-                rows={2}
-                onChange={(event) =>
-                  update(aspect.id, { note: event.target.value })
-                }
-                placeholder={tri(
-                  lang,
-                  "Uma observação curta sobre este aspecto (opcional)",
-                  "A short note about this aspect (optional)",
-                  "Una nota corta sobre este aspecto (opcional)",
-                )}
+              <AspectNote
+                aspect={aspect}
+                saves={saves}
+                lang={lang}
+                onChange={(note) => update(aspect.id, { note })}
               />
             </article>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * An aspect's note: a caption (bold, italic, mentions) of up to 240
+ * characters, named after its aspect by a hidden label, as the card shows
+ * the aspect's name above it. Its editor's checked save goes in `saves`
+ * under the aspect's id for as long as the note is on the page.
+ */
+function AspectNote({
+  aspect,
+  saves,
+  lang,
+  onChange,
+}: {
+  aspect: ReviewAspect;
+  saves: RefObject<Map<string, SaveRef>>;
+  lang: UiLang;
+  onChange: (note: string) => void;
+}) {
+  const id = useId();
+  const save = useRef<SaveRef["current"]>(null);
+  useEffect(() => {
+    const kept = saves.current;
+    kept.set(aspect.id, save);
+    return () => {
+      kept.delete(aspect.id);
+    };
+  }, [saves, aspect.id]);
+  const name =
+    aspect.label.trim() ||
+    tri(lang, "este aspecto", "this aspect", "este aspecto");
+  return (
+    <>
+      <span id={`${id}-name`} hidden>
+        {tri(
+          lang,
+          `Observação sobre ${name}`,
+          `Note on ${name}`,
+          `Observación sobre ${name}`,
+        )}
+      </span>
+      <CompactField
+        id={id}
+        dialect="caption"
+        maxLength={ASPECT_NOTE_MAX}
+        lang={lang}
+        rows={2}
+        value={aspect.note}
+        labelledBy={`${id}-name`}
+        saveRef={save}
+        onChange={onChange}
+        placeholder={tri(
+          lang,
+          "Uma observação curta sobre este aspecto (opcional)",
+          "A short note about this aspect (optional)",
+          "Una nota corta sobre este aspecto (opcional)",
+        )}
+      />
+    </>
   );
 }

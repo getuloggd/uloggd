@@ -31,7 +31,7 @@ import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
-import { MentionText } from "@/features/comments/components/mention-text";
+import { RichText } from "@/components/shared/rich-text/rich-text";
 import { getAuthUser } from "@/server/auth/session";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ReportAction } from "@/features/moderation/components/report-action";
@@ -410,10 +410,15 @@ export default async function ReviewPage({ params }: Props) {
                   >
                     <i style={{ width: `${aspect.rating}%` }} />
                   </div>
+                  {/* A caption: bold, italic and mentions, in the plain
+                      note's look (11px muted, 9px under the meter). */}
                   {aspect.note && (
-                    <p>
-                      <MentionText text={aspect.note} lang={lang} />
-                    </p>
+                    <RichText
+                      text={aspect.note}
+                      dialect="caption"
+                      lang={lang}
+                      className="mt-2.25 text-11 leading-[1.55] text-muted"
+                    />
                   )}
                 </article>
               ))}
