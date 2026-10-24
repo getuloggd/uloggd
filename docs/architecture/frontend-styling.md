@@ -1032,7 +1032,8 @@ of them instead of drawing a sixth look.
   instruction.
 - **The warning tone** (`text-warning`, `bg-warning/10`) is the spoiler
   accent: the cover's icon tile, the switch row's tile, the revealed mark's
-  trace and the moderation console's "Marcado como spoiler".
+  trace, the compact field's spoiler band and the moderation console's
+  "Marcado como spoiler".
 - **The inline mark** is a fine diagonal hatch in `--field-border` (3:1 in
   every theme) on a surface pill, with the same padding hidden and revealed so
   nothing reflows. Hidden it is a button named "Revelar spoiler"; revealing is
@@ -1060,29 +1061,40 @@ of them instead of drawing a sixth look.
   after it makes those pipes code, in the editor and on the page alike.
   Comments are the compact Markdown of `RichText` (bold, italic, code,
   lists, mentions): a spoiler there covers them the same way, line by line
-  in one group, and HTML the author types is always text. The editor
+  in one group, and HTML the author types is always text. A code block
+  whose code holds a spoiler (bars in a tilde fence, as the full editor
+  covers a code block, or in a fence left open) is drawn with its marks and
+  no highlighting, in a comment as on a review; before 2026-10-24 the
+  comment's block drew the covered words in the clear. The editor
   highlights exactly what the renderer covers (`shared/text/markdown/spoiler-syntax.ts`).
 - **The compact field's live formatting** (comments, captions, the bio, the
-  thought; the owner's decision of 2026-10-24, docs/architecture/
-  rich-text.md, section 3) is Discord's: the field holds the Markdown as
-  typed and draws each construct over its own characters, by decorations
-  whose utilities are in `components/shared/rich-text/source-looks.ts`. The
-  markers stay, in `text-dim`; bold is `font-semibold`, italic `italic`,
-  struck `line-through`; inline code a `bg-line` monospace chip at `text-11`
-  whose rounded ends and side padding sit on its backticks (ProseMirror
-  draws one span per run of characters, so the backticks are the chip's
-  ends); a spoiler's words on a darker band (`bg-black/30`, `bg-black/10`
-  under the light theme's dark text) with its bars dimmed on it, as Discord
-  shows a spoiler to its author; a mention semibold in `text-brand-bright`;
-  a link's words in `text-brand-bright` underlined, its address dim. Whole
-  lines take a look on their own element: a code block's lines one
-  `bg-line` monospace band rounded at its two ends (no border, no vertical
-  padding), a heading `text-13` bold, a quote a 3px `border-line-strong`
-  edge in `text-dim`, a table monospace with its head row semibold. No look
-  changes a line's height: a line in another size keeps the text's
-  `leading-[calc(var(--text-12)*1.55)]`. Emoji are Twemoji under their
-  transparent glyph, the transparency marked important since a look's
-  colour on the same run would otherwise draw the glyph over the image.
+  thought, the journal and session notes; the owner's decision of
+  2026-10-24, docs/architecture/rich-text.md, section 3) is Discord's: the
+  field holds the Markdown as typed and draws each construct over its own
+  characters, by decorations whose utilities are in
+  `components/shared/rich-text/source-looks.ts` (each carries its look as
+  `data-look`, a line's as `data-looks`). The markers stay, in `text-dim`;
+  bold is `font-semibold`, italic `italic`, struck `line-through`; inline
+  code a `bg-line` monospace chip at `text-11` whose rounded ends and side
+  padding sit on its backticks (ProseMirror draws one span per run of
+  characters, so the backticks are the chip's ends); a spoiler's words on
+  the warning band (`bg-warning/10`, the trace a revealed `SpoilerMark`
+  leaves on the page, in every theme) with its bars dimmed on it, as
+  Discord shows a spoiler to its author (it was a black band,
+  `bg-black/30` and `bg-black/10` in light, until 2026-10-24: black stays
+  for the scrims over artwork, below); a mention semibold in
+  `text-brand-bright`; a link's words in `text-brand-bright` underlined, its
+  address dim. Whole lines take a look on their own element: a code block's
+  lines one `bg-line` monospace band rounded at its two ends (no border, no
+  vertical padding), a heading `text-13` bold, a quote a 3px
+  `border-line-strong` edge in `text-dim`. A table would be monospace with
+  its head row semibold, but no field's page keeps a table today (the
+  note's drops its tags), so a note's table is only its pipes and its
+  delimiter row dimmed. No look changes a line's height: a line in another
+  size keeps the text's `leading-[calc(var(--text-12)*1.55)]`. Emoji are
+  Twemoji under their transparent glyph, the transparency marked important
+  since a look's colour on the same run would otherwise draw the glyph over
+  the image.
 - **The veil** is black and white over artwork (a scrim and a pill), never the
   theme's tokens, whose "white" is near-black in light. On a shot's own
   page (decided 2026-10-16) a spoiler is not a cover row: the picture keeps
@@ -1269,7 +1281,7 @@ anything with `data-ui`, so a migrated control owns its states. When nothing is
 left without `data-ui`, that file goes.
 
 The rich text surfaces are marked the same way for the legacy feature rules
-(rich-text.md, section 7, phase 3): `CompactField`'s root and `EmojiInput`'s
+(rich-text.md, section 7, "Phase 3, as built"): `CompactField`'s root and `EmojiInput`'s
 carry `data-compact-field`, and `RichText`'s `div` carries `data-rich-text`. A
 rule written for the plain input, textarea or paragraph they replace (a dialog
 form's `label`, `input`, `textarea` and `footer`, the play bar's `input`, the
