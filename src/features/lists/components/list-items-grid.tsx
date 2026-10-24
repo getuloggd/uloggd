@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Tooltip } from "@/components/ui/tooltip";
+import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 import { getMediaUrl } from "@/features/media/media-url";
 
 import { useListEditing } from "./list-mode";
@@ -26,6 +27,11 @@ export type ListGridItem = {
   id: string;
   igdbId: number;
   note: string | null;
+  /**
+   * The note's words as plain text, worked out on the server, for the
+   * tooltip that holds it whole (no Markdown is read in the browser).
+   */
+  noteText?: string | null;
   /** Whose pick it was, on a shared list; null elsewhere. */
   addedBy?: {
     username: string;
@@ -42,6 +48,26 @@ export type ListGridItem = {
   mine?: boolean;
 };
 type QuickGameInitial = ComponentProps<typeof QuickGameCard>["initial"];
+
+/**
+ * An item's note under its cover, on the inset well, four lines and no
+ * more. The text is a `RichText` in this wrapper, which carries the look the
+ * plain `p` had: the clamp counts the lines of the paragraphs inside it, and
+ * the vertical inset is a transparent border rather than padding, since the
+ * clamp clips at the padding edge and a fifth line peeked out under the
+ * fourth. A dimmed item's note fades with its title, as the `p` did.
+ */
+const noteClass =
+  "mt-2 line-clamp-4 rounded-8 border-y-7 border-transparent bg-inset px-2.25 text-11 leading-[1.45] text-dim [overflow-wrap:anywhere] in-data-[mark=DIM]:opacity-68";
+
+/**
+ * Inside the clamp, the note's blocks follow one another as lines: no blank
+ * line between paragraphs or extra spacer, which the clamp does not count
+ * and would have grown the box past four lines, and lists drawn as blocks,
+ * since a grid's lines are not counted either.
+ */
+const noteTextClass =
+  "[&>:not(br):not(:first-child)]:mt-0 [&>br]:hidden [&_ol]:block [&_ul]:block";
 
 /**
  * `ranked` decides the item chrome: only a ranking paints the numbered badge.
@@ -370,9 +396,16 @@ export function ListItemsGrid({
                 </div>
                 {item.note && (
                   // Clamped to four lines in the card; the whole note is in
-                  // the tooltip.
-                  <Tooltip label={item.note}>
-                    <p>{item.note}</p>
+                  // the tooltip, as plain words.
+                  <Tooltip label={item.noteText}>
+                    <div className={noteClass}>
+                      <RichText
+                        text={item.note}
+                        dialect="caption"
+                        lang={lang}
+                        className={noteTextClass}
+                      />
+                    </div>
                   </Tooltip>
                 )}
                 {/* Someone else's pick on a shared list has no tools for a

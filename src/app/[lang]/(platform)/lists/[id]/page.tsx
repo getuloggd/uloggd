@@ -51,6 +51,7 @@ import { ListDraftPublish } from "@/features/lists/components/list-draft-publish
 import { ListPlayedStats } from "@/features/lists/components/list-played-stats";
 import { listDetailPageClass } from "@/features/lists/list-detail-classes";
 import { RelativeTime } from "@/components/shared/relative-time";
+import { RichText } from "@/components/shared/rich-text/rich-text";
 import { TierlistSkeleton } from "@/features/tierlists/components/tierlist-board";
 import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
@@ -60,10 +61,19 @@ import { jsonLd, socialMetadata, SITE_URL } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 import { contentKey } from "@/shared/utils/public-id";
 import { slugTitle } from "@/shared/utils/slug-title";
 
 type Props = PageProps<"/[lang]/lists/[id]">;
+
+/**
+ * The description under the list's name, with the look the header's plain
+ * paragraph had (`.list-detail-header p`, which skips a `RichText`): at
+ * most 620px wide, 8px under the byline, 13px dim. Its paragraphs keep the
+ * lines the author wrote, as `pre-line` did for the plain text.
+ */
+const descriptionClass = "mt-2 max-w-155 text-13 leading-[1.65] text-dim";
 
 function ListAuthor({
   owner,
@@ -140,8 +150,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const list = (await getList(id))?.data;
   if (!list) return profileMetadata;
   const owner = Array.isArray(list.profiles) ? list.profiles[0] : list.profiles;
+  // The description's words, without its Markdown, or the site's own
+  // sentence when it has none.
   const description =
-    list.description ||
+    markdownPlainText(list.description, "caption") ||
     (list.kind === "TIERLIST"
       ? tri(
           lang,
@@ -394,7 +406,8 @@ async function CollectionBody({
             "@id": `${SITE_URL}/${lang}/lists/${list.public_id}`,
             url: `${SITE_URL}/${lang}/lists/${list.public_id}`,
             name: list.name,
-            description: list.description ?? undefined,
+            description:
+              markdownPlainText(list.description, "caption") || undefined,
             numberOfItems: items.length,
             itemListOrder: isRanked
               ? "https://schema.org/ItemListOrderDescending"
@@ -427,6 +440,8 @@ async function CollectionBody({
               id: item.id,
               igdbId: item.igdb_id,
               note: item.note,
+              // The tooltip's words: client code reads no Markdown.
+              noteText: markdownPlainText(item.note, "caption") || null,
               addedBy: item.added_by ?? null,
               mine: Boolean(item.mine),
               mark_mode: item.mark_mode ?? null,
@@ -538,7 +553,14 @@ export default async function ListPage({ params, searchParams }: Props) {
             owner={owner ?? null}
             lang={lang}
           />
-          {list.description && <p>{list.description}</p>}
+          {list.description && (
+            <RichText
+              text={list.description}
+              dialect="caption"
+              lang={lang}
+              className={descriptionClass}
+            />
+          )}
           <div className="list-detail-meta flex-wrap">
             <span className="list-preview-mode">
               <LayoutGrid size={13} aria-hidden /> Tierlist
@@ -674,7 +696,14 @@ export default async function ListPage({ params, searchParams }: Props) {
           owner={owner ?? null}
           lang={lang}
         />
-        {list.description && <p>{list.description}</p>}
+        {list.description && (
+          <RichText
+            text={list.description}
+            dialect="caption"
+            lang={lang}
+            className={descriptionClass}
+          />
+        )}
         <div className="list-detail-meta flex-wrap">
           <span
             className="list-preview-mode"

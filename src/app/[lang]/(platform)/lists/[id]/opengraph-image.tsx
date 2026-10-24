@@ -19,6 +19,7 @@ import { cachedCardData } from "@/server/seo/og-data";
 import { contentKey } from "@/shared/utils/public-id";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText } from "@/shared/i18n/ui-text";
+import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 
 export const alt = "Lista no uloggd";
 export const size = OG_SIZE;
@@ -137,12 +138,15 @@ export default async function Image({ params }: Props) {
   const { list, avatar, preview } = data;
   const owner = Array.isArray(list.profiles) ? list.profiles[0] : list.profiles;
   const count = Array.isArray(list.items) ? list.items.length : 0;
+  // The description's words, read before the cut so the cut never leaves a
+  // marker open.
+  const description = markdownPlainText(list.description, "caption");
 
   if (preview) {
     const author = owner?.display_name || owner?.username || "uloggd";
     return tierlistResponse({
       title: list.name,
-      body: clamp(list.description, 105),
+      body: clamp(description, 105),
       author,
       authorHandle: owner?.username ?? "uloggd",
       authorImage: avatar,
@@ -168,7 +172,7 @@ export default async function Image({ params }: Props) {
     subtitle:
       `${uiText(lang).by} ` +
       (owner?.display_name || `@${owner?.username ?? ""}`),
-    body: clamp(list.description, 140),
+    body: clamp(description, 140),
     image: avatar,
     fallbackText: owner?.display_name || owner?.username || list.name,
     imageShape: "circle",

@@ -35,6 +35,7 @@ import {
 import { StaffProvider } from "@/features/moderation/components/staff-context";
 import { createRequire } from "node:module";
 import { ListPreviewCard } from "@/features/lists/components/list-preview-card";
+import { loadRichText } from "@/components/shared/rich-text/lazy-rich-text";
 import type { AwardPreview } from "@/features/awards/awards";
 import { ActivityStream } from "@/features/activity/components/activity-stream";
 import type { SocialEntry } from "@/features/activity/types";
@@ -55,6 +56,9 @@ createRequire(import.meta.url).extensions[".css"] = (module) => {
 };
 const { AwardPreviewCard } =
   await import("@/features/awards/components/award-preview-card");
+// A list card draws its description with the lazy `RichText`, whose server
+// drawing waits for the renderer: there before the first render.
+await loadRichText();
 
 const ROOT = process.cwd();
 const LANGS = ["pt-BR", "en", "es"] as const;

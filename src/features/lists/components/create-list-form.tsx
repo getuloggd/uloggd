@@ -30,6 +30,8 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import { ListRankSwitch } from "./list-rank-switch";
 import { primaryActionClass } from "@/components/shared/page-sections";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
+import { dialectLimit } from "@/shared/text/markdown/dialects";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -38,6 +40,10 @@ import { cn } from "@/shared/utils/utils";
  */
 const formatOptionClass =
   "group grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-10 border border-line-strong bg-inset px-3.5 py-3 transition-[background-color,border-color] duration-(--motion-quick) hover:bg-hover data-checked:border-brand data-checked:bg-brand-wash";
+
+/** A list's description, counted as the database counts it. */
+const DESCRIPTION_LIMIT =
+  dialectLimit("caption", "listDescription") ?? undefined;
 
 const formatIconClass =
   "grid size-8 place-items-center rounded-8 bg-raised text-muted group-data-checked:bg-brand group-data-checked:text-white";
@@ -90,6 +96,9 @@ export function CreateListForm({
   // best-to-worst) or not, and a tierlist ranks through its tiers instead.
   const [format, setFormat] = useState<"COLLECTION" | "TIERLIST">("COLLECTION");
   const [ranked, setRanked] = useState(false);
+  // The rich text field is controlled: it starts empty each time the dialog
+  // opens, as the name's own field does.
+  const [description, setDescription] = useState("");
   // The RPC finishing is not the same as the new list being on screen; the
   // button stays busy until router.refresh() has re-rendered the grid.
   const [refreshing, startRefresh] = useTransition();
@@ -97,6 +106,7 @@ export function CreateListForm({
 
   function setDialogOpen(next: boolean) {
     setOpen(next);
+    if (next) setDescription("");
     if (!next) {
       const params = new URLSearchParams(window.location.search);
       if (!params.has("create")) return;
@@ -227,21 +237,27 @@ export function CreateListForm({
                 )}
               />
             </label>
-            <label className={fieldLabelClass}>
-              <span>{t.description}</span>
-              <textarea
-                className={fieldClass()}
-                name="description"
-                rows={3}
-                maxLength={500}
-                placeholder={tri(
-                  lang,
-                  "O que conecta os jogos desta lista?",
-                  "What connects the games in this list?",
-                  "¿Qué conecta los juegos de esta lista?",
-                )}
-              />
-            </label>
+            {/* The editor's checked text reaches `FormData` through its
+                hidden input. Mod+Enter in it submits through the form's
+                first submit button, "Criar como rascunho", as Enter in the
+                name does. */}
+            <CompactField
+              id="create-list-description"
+              name="description"
+              label={t.description}
+              value={description}
+              onChange={setDescription}
+              dialect="caption"
+              maxLength={DESCRIPTION_LIMIT}
+              lang={lang}
+              rows={3}
+              placeholder={tri(
+                lang,
+                "O que conecta os jogos desta lista?",
+                "What connects the games in this list?",
+                "¿Qué conecta los juegos de esta lista?",
+              )}
+            />
             <RadioGroup
               className="m-0 grid gap-2 border-0 p-0"
               name="format"
