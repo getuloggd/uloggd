@@ -35,6 +35,12 @@ export type SocialEntry = {
   startedOn?: string | null;
   finishedOn?: string | null;
   content?: string | null;
+  /**
+   * A screenshot's description (its `content`) as plain text, for an `alt`
+   * or a label drawn in the browser, or null when it has no words. Absent
+   * on other entries and from a replica on the build before it.
+   */
+  contentText?: string | null;
   imageUrl?: string;
   /** Cover the pictures until the viewer asks. Screenshots and sessions. */
   sensitive?: boolean;

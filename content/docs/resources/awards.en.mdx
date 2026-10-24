@@ -7,4 +7,6 @@ full: true
 
 An edition can use the catalogue, an author's list or games logged during its year. Source lists are followed live: removed games stop appearing as nominees or winners. Drafts are private. The `version` field prevents a tab from overwriting newer changes.
 
+`rules` and each category's `description` are Markdown, limited to what a caption has: bold, italic, inline code, fenced code blocks, bullet and numbered lists, and `@mentions`. Everything else, `||spoilers||` and HTML included, is shown as literal text. `rules` holds up to 5000 characters and a category's description up to 1000, counted as code points once the spaces and line breaks at either end are trimmed, and stored trimmed that way.
+
 <Resource slug="awards" />

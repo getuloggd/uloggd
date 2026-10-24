@@ -9,6 +9,7 @@ import type { SocialEntry } from "@/features/activity/types";
 import { activityRows, type ActivityRow } from "./activity-query";
 import { clipVideo, screenshotKind } from "./screenshot-kind";
 import { series } from "@/features/series/server/api/series";
+import { plainTextField } from "@/server/api/plain-text-field";
 
 export async function readActivity(
   client: PoolClient,
@@ -223,6 +224,13 @@ export async function readActivity(
             (screenshot ? row.description : review ? row.content : row.note) ??
               "",
           ) || null,
+        // A shot's words for its `alt` on the home page's gallery, which is
+        // drawn in the browser, where Markdown is not read. Only on shots and
+        // clips: nothing else in the feed needs it, and a review's reading
+        // costs more than its card is worth.
+        contentText: screenshot
+          ? plainTextField(row.description as string | null, "caption")
+          : undefined,
         imageUrl: screenshot
           ? (row.image_url as string | undefined)
           : undefined,

@@ -5,6 +5,7 @@ import {
   optionalBool,
   optionalOneOf,
   optionalText,
+  optionalTrimmedText,
   optionalUuidList,
 } from "@/server/api/body";
 import { VISIBILITIES } from "@/server/api/enums";
@@ -139,7 +140,12 @@ export const PATCH = apiRoute({
         [
           before.id,
           keep(optionalText(body, "name", 120), before.name),
-          keep(optionalText(body, "description", 1000), before.description),
+          // As update_game_list counts it: 500 code points once trimmed. An
+          // empty text takes the description away.
+          keep(
+            optionalTrimmedText(body, "description", 500),
+            before.description,
+          ),
           keep(
             optionalOneOf(body, "visibility", VISIBILITIES),
             before.visibility,

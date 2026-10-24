@@ -5,6 +5,7 @@ import {
   optionalInt,
   optionalOneOf,
   optionalText,
+  optionalTrimmedText,
 } from "@/server/api/body";
 import { MARK_COLORS, MARK_MODES } from "@/server/api/enums";
 import { LIST_ID, segmentBefore, lastSegment, UUID } from "@/server/api/path";
@@ -50,7 +51,9 @@ export const PATCH = apiRoute({
     const itemId = lastSegment(request, "item id", UUID);
     const body = await jsonBody(request);
 
-    const note = optionalText(body, "note", 500);
+    // As set_list_item_note counts it: 300 code points once trimmed. An
+    // empty text takes the note away.
+    const note = optionalTrimmedText(body, "note", 300);
     const position = optionalInt(body, "position", 0, 10_000);
     const direction = optionalOneOf(body, "direction", DIRECTIONS);
     // How the item looks in this list, and nothing about what it means: the

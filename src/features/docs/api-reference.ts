@@ -15,6 +15,7 @@ import {
   CONTACT_NAME_MAX,
 } from "@/features/contact/contact-message";
 import { COMMENT_MAX_CHARACTERS } from "@/features/comments/comments";
+import { dialectLimit } from "@/shared/text/markdown/dialects";
 
 /** Order is [pt-BR, en, es], the same as everywhere else here. */
 export type Text = readonly [string, string, string];
@@ -117,12 +118,97 @@ const SESSION_DATE_FIELDS: Text = [
 ];
 
 // One column holds every journal note, whether written on the entry or when a
-// play session is closed, so one sentence states its limit everywhere.
+// play session is closed, so one sentence states its limit everywhere. A note
+// is drawn as a review's text is (the note dialect of
+// docs/architecture/rich-text.md), and the routes count it in UTF-16 units as
+// sent, which never lets through what the column's code points refuse.
+const JOURNAL_NOTE_MAX = dialectLimit("note", "entry");
 const JOURNAL_NOTE: Text = [
-  "Markdown, até 1000 caracteres.",
-  "Markdown, up to 1000 characters.",
-  "Markdown, hasta 1000 caracteres.",
+  `Markdown, mostrado como o texto de uma avaliação (GitHub Flavored Markdown, com ||spoilers|| e @menções). Até ${JOURNAL_NOTE_MAX} unidades UTF-16 como enviado, em que um emoji conta dois; acima disso, 400 invalid_request.`,
+  `Markdown, drawn as a review's text is (GitHub Flavored Markdown, with ||spoilers|| and @mentions). Up to ${JOURNAL_NOTE_MAX} UTF-16 units as sent, where an emoji counts two; over that, 400 invalid_request.`,
+  `Markdown, mostrado como el texto de una reseña (GitHub Flavored Markdown, con ||spoilers|| y @menciones). Hasta ${JOURNAL_NOTE_MAX} unidades UTF-16 tal como se envía, en que un emoji cuenta dos; por encima, 400 invalid_request.`,
 ];
+
+// What phase 3 of docs/architecture/rich-text.md made Markdown, said on each
+// field that takes it, because a reader lands on one: a caption (a shot's or
+// a clip's description, a list's description and an item's note, an award's
+// rules and a category's description, a review aspect's note), the bio and
+// the thought. No stored text was rewritten; how it is read changed. Each
+// limit is the field's in `DIALECTS`, as the database counts it, and the
+// routes count it the same way
+// (tests/unit/features/docs/rich-text-fields-reference.test.mts).
+const CAPTION_MARKDOWN: Text = [
+  "Markdown, só com o que uma legenda tem: negrito, itálico, código em linha, blocos de código delimitados, listas com marcadores e numeradas e @menções. Todo o resto, ||spoilers|| e HTML incluídos, aparece como texto literal.",
+  "Markdown, limited to what a caption has: bold, italic, inline code, fenced code blocks, bullet and numbered lists, and @mentions. Everything else, ||spoilers|| and HTML included, is shown as literal text.",
+  "Markdown, solo con lo que tiene una leyenda: negrita, cursiva, código en línea, bloques de código delimitados, listas con viñetas y numeradas, y @menciones. Todo lo demás, ||spoilers|| y HTML incluidos, se muestra como texto literal.",
+];
+
+const BIO_MARKDOWN: Text = [
+  "Markdown, só com o que uma bio tem: negrito, itálico e @menções. Todo o resto, HTML incluído, aparece como texto literal.",
+  "Markdown, limited to what a bio has: bold, italic and @mentions. Everything else, HTML included, is shown as literal text.",
+  "Markdown, solo con lo que tiene una bio: negrita, cursiva y @menciones. Todo lo demás, HTML incluido, se muestra como texto literal.",
+];
+
+const THOUGHT_MARKDOWN: Text = [
+  "Markdown, só com o que um pensamento tem: negrito, itálico e @menções, numa linha só: uma quebra de linha é recusada. Todo o resto, HTML incluído, aparece como texto literal.",
+  "Markdown, limited to what a thought has: bold, italic and @mentions, on one line: a line break is refused. Everything else, HTML included, is shown as literal text.",
+  "Markdown, solo con lo que tiene un pensamiento: negrita, cursiva y @menciones, en una sola línea: un salto de línea se rechaza. Todo lo demás, HTML incluido, se muestra como texto literal.",
+];
+
+/** A limit in code points without the whitespace around, as stored. */
+const trimmedUpTo = (max: number | null): Text => [
+  `Até ${max} caracteres, contados como pontos de código depois de tirados os espaços e quebras de linha das pontas, e guardado assim aparado; acima disso, 400 invalid_request.`,
+  `Up to ${max} characters, counted as code points once the spaces and line breaks at either end are trimmed, and stored trimmed that way; over that, 400 invalid_request.`,
+  `Hasta ${max} caracteres, contados como puntos de código después de quitar los espacios y saltos de línea de los extremos, y se guarda así recortado; por encima, 400 invalid_request.`,
+];
+
+/** The profile route's count, which says nothing about how it stores. */
+const profileUpTo = (max: number | null): Text => [
+  `Até ${max} caracteres, contados como pontos de código depois de tirados os espaços e quebras de linha das pontas; acima disso, 400 invalid_request.`,
+  `Up to ${max} characters, counted as code points once the spaces and line breaks at either end are trimmed; over that, 400 invalid_request.`,
+  `Hasta ${max} caracteres, contados como puntos de código después de quitar los espacios y saltos de línea de los extremos; por encima, 400 invalid_request.`,
+];
+
+/** A caption field: what it holds and its own limit. */
+const caption = (field: string) =>
+  join(CAPTION_MARKDOWN, trimmedUpTo(dialectLimit("caption", field)));
+
+// The plain words beside a rich field, for what a client draws without
+// Markdown (docs/architecture/rich-text.md, section 6). Said on each read
+// that answers one.
+const DESCRIPTION_TEXT: Text = [
+  "description é Markdown, só com o que uma legenda tem (veja POST /api/v1/screenshots), e description_text são as palavras dela como texto simples, para um texto alternativo ou um rótulo, ou null quando não sobra nenhuma.",
+  "description is Markdown, limited to what a caption has (see POST /api/v1/screenshots), and description_text is its words as plain text, for an alt text or a label, or null when none are left.",
+  "description es Markdown, solo con lo que tiene una leyenda (ver POST /api/v1/screenshots), y description_text son sus palabras como texto plano, para un texto alternativo o una etiqueta, o null cuando no queda ninguna.",
+];
+
+const CONTENT_TEXT: Text = [
+  "Um shot ou clip traz também contentText, a sua descrição (content, Markdown só com o que uma legenda tem) como texto simples, para um texto alternativo, ou null quando não sobra nenhuma palavra.",
+  "A shot or clip also carries contentText, its description (content, Markdown limited to what a caption has) as plain text, for an alt text, or null when no words are left.",
+  "Un shot o clip trae también contentText, su descripción (content, Markdown solo con lo que tiene una leyenda) como texto plano, para un texto alternativo, o null cuando no queda ninguna palabra.",
+];
+
+const BIO_TEXT: Text = [
+  "bio é Markdown, só com o que uma bio tem (veja PATCH /api/v1/profile), e bio_text são as palavras dela como texto simples, para um cartão que é um link inteiro, onde o link de uma @menção não cabe, ou null quando não sobra nenhuma.",
+  "bio is Markdown, limited to what a bio has (see PATCH /api/v1/profile), and bio_text is its words as plain text, for a card that is a link as a whole, where a @mention's own link cannot go, or null when none are left.",
+  "bio es Markdown, solo con lo que tiene una bio (ver PATCH /api/v1/profile), y bio_text son sus palabras como texto plano, para una tarjeta que es un enlace entero, donde el enlace de una @mención no cabe, o null cuando no queda ninguna.",
+];
+
+const AWARD_RULES_MAX = dialectLimit("caption", "awardRules");
+const AWARD_CATEGORY_MAX = dialectLimit("caption", "awardCategory");
+const AWARD_TEXTS: Text = join(
+  [
+    "rules e a description de cada categoria são",
+    "rules and each category's description are",
+    "rules y la description de cada categoría son",
+  ],
+  CAPTION_MARKDOWN,
+  [
+    `rules vai até ${AWARD_RULES_MAX} caracteres e a description de uma categoria até ${AWARD_CATEGORY_MAX}, contados como pontos de código depois de tirados os espaços e quebras de linha das pontas, e guardados assim aparados; acima disso, 400 invalid_request.`,
+    `rules holds up to ${AWARD_RULES_MAX} characters and a category's description up to ${AWARD_CATEGORY_MAX}, counted as code points once the spaces and line breaks at either end are trimmed, and stored trimmed that way; over that, 400 invalid_request.`,
+    `rules llega hasta ${AWARD_RULES_MAX} caracteres y la description de una categoría hasta ${AWARD_CATEGORY_MAX}, contados como puntos de código después de quitar los espacios y saltos de línea de los extremos, y se guardan así recortados; por encima, 400 invalid_request.`,
+  ],
+);
 
 // A comment's body is Markdown in the comment dialect since phase 2 of
 // docs/architecture/rich-text.md: the stored text did not change, how it is
@@ -242,11 +328,14 @@ export const RESOURCES: Resource[] = [
         path: "/api/v1/awards",
         scope: "lists.write",
         bucket: "write",
-        summary: [
-          "Cria uma edição. name (1..100), year (1970..9999), mode (PERSONAL/PREDICTIONS), rules (até 5000), source (CATALOG/LIST/PLAYED_YEAR), source_list_id (UUID da sua lista se LIST), visibility, status (DRAFT/PUBLISHED), categories (1..30). Cada categoria: id UUID, name, description, max_nominees (1..20), nominees (IDs únicos), winner (ID indicado ou null). Publicar exige ao menos um indicado por categoria.",
-          "Creates an edition. name (1..100), year (1970..9999), mode (PERSONAL/PREDICTIONS), rules (up to 5000), source (CATALOG/LIST/PLAYED_YEAR), source_list_id (owned list UUID for LIST), visibility, status (DRAFT/PUBLISHED), categories (1..30). Each category: UUID id, name, description, max_nominees (1..20), nominees (unique IDs), winner (nominated ID or null). Publishing requires a nominee per category.",
-          "Crea una edición. name (1..100), year (1970..9999), mode (PERSONAL/PREDICTIONS), rules (hasta 5000), source (CATALOG/LIST/PLAYED_YEAR), source_list_id (UUID de tu lista si LIST), visibility, status (DRAFT/PUBLISHED), categories (1..30). Cada categoría: id UUID, name, description, max_nominees (1..20), nominees (IDs únicos), winner (ID nominado o null). Publicar exige un nominado por categoría.",
-        ],
+        summary: join(
+          [
+            `Cria uma edição. name (1..100), year (1970..9999), mode (PERSONAL/PREDICTIONS), rules (até ${AWARD_RULES_MAX}), source (CATALOG/LIST/PLAYED_YEAR), source_list_id (UUID da sua lista se LIST), visibility, status (DRAFT/PUBLISHED), categories (1..30). Cada categoria: id UUID, name, description (até ${AWARD_CATEGORY_MAX}), max_nominees (1..20), nominees (IDs únicos), winner (ID indicado ou null). Publicar exige ao menos um indicado por categoria.`,
+            `Creates an edition. name (1..100), year (1970..9999), mode (PERSONAL/PREDICTIONS), rules (up to ${AWARD_RULES_MAX}), source (CATALOG/LIST/PLAYED_YEAR), source_list_id (owned list UUID for LIST), visibility, status (DRAFT/PUBLISHED), categories (1..30). Each category: UUID id, name, description (up to ${AWARD_CATEGORY_MAX}), max_nominees (1..20), nominees (unique IDs), winner (nominated ID or null). Publishing requires a nominee per category.`,
+            `Crea una edición. name (1..100), year (1970..9999), mode (PERSONAL/PREDICTIONS), rules (hasta ${AWARD_RULES_MAX}), source (CATALOG/LIST/PLAYED_YEAR), source_list_id (UUID de tu lista si LIST), visibility, status (DRAFT/PUBLISHED), categories (1..30). Cada categoría: id UUID, name, description (hasta ${AWARD_CATEGORY_MAX}), max_nominees (1..20), nominees (IDs únicos), winner (ID nominado o null). Publicar exige un nominado por categoría.`,
+          ],
+          AWARD_TEXTS,
+        ),
       },
       {
         method: "GET",
@@ -350,11 +439,14 @@ export const RESOURCES: Resource[] = [
         path: "/api/v1/games/{slug}/activity",
         scope: "profile.read",
         bucket: "read",
-        summary: [
-          "Atividade visível do jogo e totais de sessões. Aceita os filtros de atividade. sessions e minutes contam as sessões fechadas; days conta os dias do calendário em que houve sessão, cada dia uma vez só, mesmo com duas sessões nele ou sessões que se sobrepõem. A sessão ao vivo ainda aberta não entra em nenhum dos três.",
-          "Visible game activity and session totals. Accepts activity filters. sessions and minutes count closed sessions; days counts the calendar days with a session in them, each day once, even with two sessions on it or sessions that overlap. A live session still open is in none of the three.",
-          "Actividad visible del juego y totales de sesiones. Acepta filtros de actividad. sessions y minutes cuentan las sesiones cerradas; days cuenta los días del calendario con alguna sesión, cada día una sola vez, aunque tenga dos sesiones o sesiones que se solapan. La sesión en vivo todavía abierta no entra en ninguno de los tres.",
-        ],
+        summary: join(
+          [
+            "Atividade visível do jogo e totais de sessões. Aceita os filtros de atividade. sessions e minutes contam as sessões fechadas; days conta os dias do calendário em que houve sessão, cada dia uma vez só, mesmo com duas sessões nele ou sessões que se sobrepõem. A sessão ao vivo ainda aberta não entra em nenhum dos três.",
+            "Visible game activity and session totals. Accepts activity filters. sessions and minutes count closed sessions; days counts the calendar days with a session in them, each day once, even with two sessions on it or sessions that overlap. A live session still open is in none of the three.",
+            "Actividad visible del juego y totales de sesiones. Acepta filtros de actividad. sessions y minutes cuentan las sesiones cerradas; days cuenta los días del calendario con alguna sesión, cada día una sola vez, aunque tenga dos sesiones o sesiones que se solapan. La sesión en vivo todavía abierta no entra en ninguno de los tres.",
+          ],
+          CONTENT_TEXT,
+        ),
       },
       {
         method: "GET",
@@ -570,9 +662,17 @@ export const RESOURCES: Resource[] = [
         ],
         body: [
           { name: "display_name", type: "string", note: upTo(60) },
-          { name: "bio", type: "string", note: upTo(500) },
+          {
+            name: "bio",
+            type: "string",
+            note: join(BIO_MARKDOWN, profileUpTo(dialectLimit("bio"))),
+          },
           { name: "pronouns", type: "string", note: upTo(30) },
-          { name: "thought", type: "string", note: upTo(100) },
+          {
+            name: "thought",
+            type: "string",
+            note: join(THOUGHT_MARKDOWN, profileUpTo(dialectLimit("thought"))),
+          },
           { name: "youtube_username", type: "string", note: upTo(60) },
           { name: "instagram_username", type: "string", note: upTo(30) },
           { name: "twitter_username", type: "string", note: upTo(15) },
@@ -1458,11 +1558,19 @@ export const RESOURCES: Resource[] = [
           {
             name: "aspects",
             type: "array",
-            note: [
-              "As partes pontuadas, até 12, cada uma com label, rating e um note opcional. São escritas na mesma transação da avaliação, então nunca existe uma avaliação com metade delas.",
-              "The scored parts, up to 12, each with a label, a rating and an optional note. They are written in the same transaction as the review, so a review never exists with half of them attached.",
-              "Las partes puntuadas, hasta 12, cada una con label, rating y un note opcional. Se escriben en la misma transacción que la reseña, así que nunca existe una reseña con la mitad de ellas.",
-            ],
+            note: join(
+              [
+                "As partes pontuadas, até 8, no máximo 5 delas com custom verdadeiro, cada uma com label (de 1 a 32 caracteres), rating (de 0 a 100) e um note opcional. São escritas na mesma transação da avaliação, então nunca existe uma avaliação com metade delas. note é",
+                "The scored parts, up to 8, at most 5 of them with custom true, each with a label (1 to 32 characters), a rating (0 to 100) and an optional note. They are written in the same transaction as the review, so a review never exists with half of them attached. note is",
+                "Las partes puntuadas, hasta 8, como máximo 5 de ellas con custom verdadero, cada una con label (de 1 a 32 caracteres), rating (de 0 a 100) y un note opcional. Se escriben en la misma transacción que la reseña, así que nunca existe una reseña con la mitad de ellas. note es",
+              ],
+              caption("aspect"),
+              [
+                "Um note vazio é nenhum.",
+                "An empty note is none.",
+                "Un note vacío es ninguno.",
+              ],
+            ),
           },
         ],
       },
@@ -2208,7 +2316,11 @@ export const RESOURCES: Resource[] = [
             required: true,
             note: upTo(100),
           },
-          { name: "description", type: "string", note: upTo(500) },
+          {
+            name: "description",
+            type: "string",
+            note: caption("listDescription"),
+          },
           {
             name: "kind",
             type: "string",
@@ -2253,7 +2365,15 @@ export const RESOURCES: Resource[] = [
         ],
         body: [
           { name: "name", type: "string", note: upTo(120) },
-          { name: "description", type: "string", note: upTo(1000) },
+          {
+            name: "description",
+            type: "string",
+            note: join(caption("listDescription"), [
+              "Um texto vazio tira a descrição.",
+              "An empty text takes the description away.",
+              "Un texto vacío quita la descripción.",
+            ]),
+          },
           {
             name: "visibility",
             type: "string",
@@ -2354,7 +2474,15 @@ export const RESOURCES: Resource[] = [
           "Anota un elemento, cambia cómo se ve en la lista, o lo mueve. Posición y dirección son dos formas de decir lo mismo, así que envía una u otra.",
         ],
         body: [
-          { name: "note", type: "string", note: upTo(500) },
+          {
+            name: "note",
+            type: "string",
+            note: join(caption("listItem"), [
+              "Um texto vazio tira a nota.",
+              "An empty text takes the note away.",
+              "Un texto vacío quita la nota.",
+            ]),
+          },
           {
             name: "mark_mode",
             type: "string",
@@ -2429,11 +2557,14 @@ export const RESOURCES: Resource[] = [
         path: "/api/v1/screenshots/{id}",
         scope: "screenshots.read",
         bucket: "read",
-        summary: [
-          "Um shot ou clip visível e seu autor. Os removidos não aparecem. kind diz qual é: shot ou clip. Traz a miniatura como a listagem do dono: thumbnail_url, thumbnail_width e thumbnail_height, ou null. Um clip traz também video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes, e o seu image_url é o pôster. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
-          "A visible shot or clip and its author. Removed ones do not appear. kind says which: shot or clip. It carries the thumbnail as the owner's listing does: thumbnail_url, thumbnail_width and thumbnail_height, or null. A clip also carries video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes, and its image_url is the poster. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
-          "Un shot o clip visible y su autor. Los eliminados no aparecen. kind dice cuál es: shot o clip. Trae la miniatura como el listado del dueño: thumbnail_url, thumbnail_width y thumbnail_height, o null. Un clip trae también video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes, y su image_url es el póster. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
-        ],
+        summary: join(
+          [
+            "Um shot ou clip visível e seu autor. Os removidos não aparecem. kind diz qual é: shot ou clip. Traz a miniatura como a listagem do dono: thumbnail_url, thumbnail_width e thumbnail_height, ou null. Um clip traz também video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes, e o seu image_url é o pôster. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+            "A visible shot or clip and its author. Removed ones do not appear. kind says which: shot or clip. It carries the thumbnail as the owner's listing does: thumbnail_url, thumbnail_width and thumbnail_height, or null. A clip also carries video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes, and its image_url is the poster. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+            "Un shot o clip visible y su autor. Los eliminados no aparecen. kind dice cuál es: shot o clip. Trae la miniatura como el listado del dueño: thumbnail_url, thumbnail_width y thumbnail_height, o null. Un clip trae también video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes, y su image_url es el póster. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
+          ],
+          DESCRIPTION_TEXT,
+        ),
       },
       {
         method: "GET",
@@ -2491,7 +2622,7 @@ export const RESOURCES: Resource[] = [
             required: true,
             note: GAME_SLUG,
           },
-          { name: "description", type: "string", note: upTo(2200) },
+          { name: "description", type: "string", note: caption("shot") },
           { name: "visibility", type: "string", note: VISIBILITY },
           {
             name: "contains_spoilers",
@@ -2537,7 +2668,15 @@ curl {{siteUrl}}/api/v1/screenshots \\
           "Cambia la descripción, los avisos, la visibilidad o comments_scope de un shot o clip. El archivo en sí (la imagen, o el video y su póster) no cambia: para reemplazarlo, publica otro y elimina este. La respuesta trae kind y, en un clip, el video.",
         ],
         body: [
-          { name: "description", type: "string", note: upTo(2200) },
+          {
+            name: "description",
+            type: "string",
+            note: join(caption("shot"), [
+              "Um texto vazio tira a descrição; sem o campo, ou com null, ela fica como está.",
+              "An empty text takes the description away; leaving the field out, or null, keeps it.",
+              "Un texto vacío quita la descripción; sin el campo, o con null, se queda como está.",
+            ]),
+          },
           {
             name: "contains_spoilers",
             type: "boolean",
@@ -3557,11 +3696,14 @@ curl {{siteUrl}}/api/v1/screenshots \\
         path: "/api/v1/activity",
         scope: "profile.read",
         bucket: "read",
-        summary: [
-          "Atividade visível. Filtros: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 a 180), offset (uma categoria). kinds=screenshot traz shots e clips. Cada um traz mediaKind (shot ou clip), imageUrl, a imagem inteira (num clip, o pôster), e thumbnailUrl com thumbnailWidth e thumbnailHeight, uma miniatura WebP de até 640 pixels de largura, ou null quando ainda não tem uma; um clip traz também videoUrl e durationMs.",
-          "Visible activity. Filters: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 to 180), offset (one kind). kinds=screenshot brings shots and clips. Each carries mediaKind (shot or clip), imageUrl, the whole picture (a clip's poster), and thumbnailUrl with thumbnailWidth and thumbnailHeight, a WebP of at most 640 pixels across, or null when it has none yet; a clip also carries videoUrl and durationMs.",
-          "Actividad visible. Filtros: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 a 180), offset (un tipo). kinds=screenshot trae shots y clips. Cada uno trae mediaKind (shot o clip), imageUrl, la imagen entera (en un clip, el póster), y thumbnailUrl con thumbnailWidth y thumbnailHeight, una miniatura WebP de hasta 640 píxeles de ancho, o null cuando todavía no tiene una; un clip trae también videoUrl y durationMs.",
-        ],
+        summary: join(
+          [
+            "Atividade visível. Filtros: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 a 180), offset (uma categoria). kinds=screenshot traz shots e clips. Cada um traz mediaKind (shot ou clip), imageUrl, a imagem inteira (num clip, o pôster), e thumbnailUrl com thumbnailWidth e thumbnailHeight, uma miniatura WebP de até 640 pixels de largura, ou null quando ainda não tem uma; um clip traz também videoUrl e durationMs.",
+            "Visible activity. Filters: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 to 180), offset (one kind). kinds=screenshot brings shots and clips. Each carries mediaKind (shot or clip), imageUrl, the whole picture (a clip's poster), and thumbnailUrl with thumbnailWidth and thumbnailHeight, a WebP of at most 640 pixels across, or null when it has none yet; a clip also carries videoUrl and durationMs.",
+            "Actividad visible. Filtros: profile, profiles, game, kinds, q, rating, spoilers, order, before, limit (1 a 180), offset (un tipo). kinds=screenshot trae shots y clips. Cada uno trae mediaKind (shot o clip), imageUrl, la imagen entera (en un clip, el póster), y thumbnailUrl con thumbnailWidth y thumbnailHeight, una miniatura WebP de hasta 640 píxeles de ancho, o null cuando todavía no tiene una; un clip trae también videoUrl y durationMs.",
+          ],
+          CONTENT_TEXT,
+        ),
       },
       {
         method: "GET",
@@ -3579,22 +3721,28 @@ curl {{siteUrl}}/api/v1/screenshots \\
         path: "/api/v1/profiles/{username}/screenshots",
         scope: "screenshots.read",
         bucket: "read",
-        summary: [
-          "A Galeria paginada (48 por página), contagens, jogos e interações. Cada item traz kind (shot ou clip), contains_spoilers e sensitive (verdadeiro quando o autor ou a verificação automática o marcou: mostre atrás de um aviso), e thumbnail_url com thumbnail_width e thumbnail_height, uma miniatura WebP de até 640 pixels de largura para a grade, ou null num shot que ainda não tem uma, e então use image_url. Um clip traz também video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes, e o seu image_url e a sua miniatura são o pôster. Quem lê a própria Galeria recebe também a visibility de cada item. kind (shots ou clips; sem ele, os dois) é a aba: a página, matching, games, total, safe_count e spoiler_count passam a ser só daquele tipo, e shot_count e clip_count contam sempre os dois, para as abas. total, safe_count e spoiler_count contam a Galeria inteira (ou a aba), e matching o que os filtros acham; um item removido pela moderação não entra em nenhum. games são todos os jogos da Galeria (ou da aba), não só os da página, em ordem de nome, cada um com igdb_id, game_slug, name (o nome no catálogo, ou null quando o catálogo já não conhece o jogo) e count, quantos itens dele quem lê pode ver. Filtros: page, q (na descrição, no nome do jogo ou no seu slug, com espaços ou hífens), spoilers (all/safe/spoilers), sort (new/old), game (um game_slug), kind (shots/clips). games=1 acrescenta catalog, a entrada do catálogo de cada jogo da página.",
-          "The paged Gallery (48 per page), counts, games and interactions. Each item carries kind (shot or clip), contains_spoilers and sensitive (true when the author or the automatic check marked it: show it behind a warning), and thumbnail_url with thumbnail_width and thumbnail_height, a WebP of at most 640 pixels across for the grid, or null on a shot that has none yet, when image_url is the one to use. A clip also carries video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes, and its image_url and thumbnail are the poster. Whoever reads their own Gallery also gets each item's visibility. kind (shots or clips; without it, both) is the tab: the page, matching, games, total, safe_count and spoiler_count are then of that kind alone, while shot_count and clip_count always count both, for the tabs. total, safe_count and spoiler_count count the whole Gallery (or the tab), and matching what the filters find; an item moderation removed is in none of them. games is every game in the Gallery (or the tab), not only the page's, ordered by name, each with igdb_id, game_slug, name (the catalogue's, or null when the catalogue no longer knows the game) and count, how many of its items the reader may see. Filters: page, q (in the description, the game's name or its slug, with spaces or hyphens), spoilers (all/safe/spoilers), sort (new/old), game (a game_slug), kind (shots/clips). games=1 adds catalog, the catalogue entry of every game on the page.",
-          "La Galería paginada (48 por página), recuentos, juegos e interacciones. Cada elemento trae kind (shot o clip), contains_spoilers y sensitive (verdadero cuando el autor o la verificación automática lo marcó: muéstralo tras un aviso), y thumbnail_url con thumbnail_width y thumbnail_height, una miniatura WebP de hasta 640 píxeles de ancho para la cuadrícula, o null en un shot que todavía no tiene una, y entonces usa image_url. Un clip trae también video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes, y su image_url y su miniatura son el póster. Quien lee su propia Galería recibe también la visibility de cada elemento. kind (shots o clips; sin él, los dos) es la pestaña: la página, matching, games, total, safe_count y spoiler_count pasan a ser solo de ese tipo, y shot_count y clip_count cuentan siempre los dos, para las pestañas. total, safe_count y spoiler_count cuentan la Galería entera (o la pestaña), y matching lo que encuentran los filtros; un elemento eliminado por moderación no entra en ninguno. games son todos los juegos de la Galería (o de la pestaña), no solo los de la página, por orden de nombre, cada uno con igdb_id, game_slug, name (el nombre del catálogo, o null cuando el catálogo ya no conoce el juego) y count, cuántos elementos suyos puede ver quien lee. Filtros: page, q (en la descripción, el nombre del juego o su slug, con espacios o guiones), spoilers (all/safe/spoilers), sort (new/old), game (un game_slug), kind (shots/clips). games=1 añade catalog, la entrada del catálogo de cada juego de la página.",
-        ],
+        summary: join(
+          [
+            "A Galeria paginada (48 por página), contagens, jogos e interações. Cada item traz kind (shot ou clip), contains_spoilers e sensitive (verdadeiro quando o autor ou a verificação automática o marcou: mostre atrás de um aviso), e thumbnail_url com thumbnail_width e thumbnail_height, uma miniatura WebP de até 640 pixels de largura para a grade, ou null num shot que ainda não tem uma, e então use image_url. Um clip traz também video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes, e o seu image_url e a sua miniatura são o pôster. Quem lê a própria Galeria recebe também a visibility de cada item. kind (shots ou clips; sem ele, os dois) é a aba: a página, matching, games, total, safe_count e spoiler_count passam a ser só daquele tipo, e shot_count e clip_count contam sempre os dois, para as abas. total, safe_count e spoiler_count contam a Galeria inteira (ou a aba), e matching o que os filtros acham; um item removido pela moderação não entra em nenhum. games são todos os jogos da Galeria (ou da aba), não só os da página, em ordem de nome, cada um com igdb_id, game_slug, name (o nome no catálogo, ou null quando o catálogo já não conhece o jogo) e count, quantos itens dele quem lê pode ver. Filtros: page, q (na descrição, no nome do jogo ou no seu slug, com espaços ou hífens), spoilers (all/safe/spoilers), sort (new/old), game (um game_slug), kind (shots/clips). games=1 acrescenta catalog, a entrada do catálogo de cada jogo da página.",
+            "The paged Gallery (48 per page), counts, games and interactions. Each item carries kind (shot or clip), contains_spoilers and sensitive (true when the author or the automatic check marked it: show it behind a warning), and thumbnail_url with thumbnail_width and thumbnail_height, a WebP of at most 640 pixels across for the grid, or null on a shot that has none yet, when image_url is the one to use. A clip also carries video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes, and its image_url and thumbnail are the poster. Whoever reads their own Gallery also gets each item's visibility. kind (shots or clips; without it, both) is the tab: the page, matching, games, total, safe_count and spoiler_count are then of that kind alone, while shot_count and clip_count always count both, for the tabs. total, safe_count and spoiler_count count the whole Gallery (or the tab), and matching what the filters find; an item moderation removed is in none of them. games is every game in the Gallery (or the tab), not only the page's, ordered by name, each with igdb_id, game_slug, name (the catalogue's, or null when the catalogue no longer knows the game) and count, how many of its items the reader may see. Filters: page, q (in the description, the game's name or its slug, with spaces or hyphens), spoilers (all/safe/spoilers), sort (new/old), game (a game_slug), kind (shots/clips). games=1 adds catalog, the catalogue entry of every game on the page.",
+            "La Galería paginada (48 por página), recuentos, juegos e interacciones. Cada elemento trae kind (shot o clip), contains_spoilers y sensitive (verdadero cuando el autor o la verificación automática lo marcó: muéstralo tras un aviso), y thumbnail_url con thumbnail_width y thumbnail_height, una miniatura WebP de hasta 640 píxeles de ancho para la cuadrícula, o null en un shot que todavía no tiene una, y entonces usa image_url. Un clip trae también video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes, y su image_url y su miniatura son el póster. Quien lee su propia Galería recibe también la visibility de cada elemento. kind (shots o clips; sin él, los dos) es la pestaña: la página, matching, games, total, safe_count y spoiler_count pasan a ser solo de ese tipo, y shot_count y clip_count cuentan siempre los dos, para las pestañas. total, safe_count y spoiler_count cuentan la Galería entera (o la pestaña), y matching lo que encuentran los filtros; un elemento eliminado por moderación no entra en ninguno. games son todos los juegos de la Galería (o de la pestaña), no solo los de la página, por orden de nombre, cada uno con igdb_id, game_slug, name (el nombre del catálogo, o null cuando el catálogo ya no conoce el juego) y count, cuántos elementos suyos puede ver quien lee. Filtros: page, q (en la descripción, el nombre del juego o su slug, con espacios o guiones), spoilers (all/safe/spoilers), sort (new/old), game (un game_slug), kind (shots/clips). games=1 añade catalog, la entrada del catálogo de cada juego de la página.",
+          ],
+          DESCRIPTION_TEXT,
+        ),
       },
       {
         method: "GET",
         path: "/api/v1/discovery/people",
         scope: "social.read",
         bucket: "read",
-        summary: [
-          "Amigos jogando e pessoas com gostos próximos. levels (o nível de cada um) está descontinuado e continua só por compatibilidade até sair na v2: o uloggd não mostra mais níveis desde 21 de outubro de 2026.",
-          "Friends playing and people with similar taste. levels (each one's level) is deprecated and remains only for compatibility until it is removed in v2: uloggd has not shown levels since 21 October 2026.",
-          "Amigos jugando y personas con gustos similares. levels (el nivel de cada uno) está obsoleto y sigue solo por compatibilidad hasta salir en la v2: uloggd ya no muestra niveles desde el 21 de octubre de 2026.",
-        ],
+        summary: join(
+          [
+            "Amigos jogando e pessoas com gostos próximos. levels (o nível de cada um) está descontinuado e continua só por compatibilidade até sair na v2: o uloggd não mostra mais níveis desde 21 de outubro de 2026.",
+            "Friends playing and people with similar taste. levels (each one's level) is deprecated and remains only for compatibility until it is removed in v2: uloggd has not shown levels since 21 October 2026.",
+            "Amigos jugando y personas con gustos similares. levels (el nivel de cada uno) está obsoleto y sigue solo por compatibilidad hasta salir en la v2: uloggd ya no muestra niveles desde el 21 de octubre de 2026.",
+          ],
+          BIO_TEXT,
+        ),
       },
       {
         method: "GET",
@@ -3612,11 +3760,14 @@ curl {{siteUrl}}/api/v1/screenshots \\
         path: "/api/v1/search/people",
         scope: "profile.read",
         bucket: "read",
-        summary: [
-          "Pessoas visíveis e relações com o solicitante. q, verified=1, sort: relevance, newest ou name; page: 1 a 100, 24 por página. Uma conta suspensa fica de fora, inclusive do total, para todos menos a equipe e ela mesma. levels está descontinuado e continua só por compatibilidade até sair na v2: o uloggd não mostra mais níveis desde 21 de outubro de 2026.",
-          "Visible people and relationships with the caller. q, verified=1, sort: relevance, newest or name; page: 1 to 100, 24 per page. A suspended account is left out, of the total too, for everyone but staff and itself. levels is deprecated and remains only for compatibility until it is removed in v2: uloggd has not shown levels since 21 October 2026.",
-          "Personas visibles y relaciones con el solicitante. q, verified=1, sort: relevance, newest o name; page: 1 a 100, 24 por página. Una cuenta suspendida queda fuera, también del total, para todos salvo el equipo y ella misma. levels está obsoleto y sigue solo por compatibilidad hasta salir en la v2: uloggd ya no muestra niveles desde el 21 de octubre de 2026.",
-        ],
+        summary: join(
+          [
+            "Pessoas visíveis e relações com o solicitante. q, verified=1, sort: relevance, newest ou name; page: 1 a 100, 24 por página. Uma conta suspensa fica de fora, inclusive do total, para todos menos a equipe e ela mesma. levels está descontinuado e continua só por compatibilidade até sair na v2: o uloggd não mostra mais níveis desde 21 de outubro de 2026.",
+            "Visible people and relationships with the caller. q, verified=1, sort: relevance, newest or name; page: 1 to 100, 24 per page. A suspended account is left out, of the total too, for everyone but staff and itself. levels is deprecated and remains only for compatibility until it is removed in v2: uloggd has not shown levels since 21 October 2026.",
+            "Personas visibles y relaciones con el solicitante. q, verified=1, sort: relevance, newest o name; page: 1 a 100, 24 por página. Una cuenta suspendida queda fuera, también del total, para todos salvo el equipo y ella misma. levels está obsoleto y sigue solo por compatibilidad hasta salir en la v2: uloggd ya no muestra niveles desde el 21 de octubre de 2026.",
+          ],
+          BIO_TEXT,
+        ),
       },
       {
         method: "GET",
@@ -3809,11 +3960,14 @@ curl {{siteUrl}}/api/v1/screenshots \\
         path: "/api/v1/profiles/{username}/connections",
         scope: "social.read",
         bucket: "read",
-        summary: [
-          "Quem segue alguém, ou quem essa pessoa segue. Paginado por created_at e não por deslocamento: a lista está sendo rolada enquanto contas seguem e deixam de seguir, e um deslocamento pularia ou repetiria uma linha toda vez que as de cima se mexessem. O cursor é o created_at do último item devolvido.",
-          "Who follows somebody, or who they follow. Paged on created_at rather than by offset: the list is being scrolled while accounts follow and unfollow, and an offset would skip or repeat a row every time the ones above it moved. The cursor is the created_at of the last item returned.",
-          "Quién sigue a alguien, o a quién sigue esa persona. Paginado por created_at y no por desplazamiento: la lista se recorre mientras hay cuentas siguiendo y dejando de seguir, y un desplazamiento saltaría o repetiría una fila cada vez que se movieran las de arriba. El cursor es el created_at del último elemento devuelto.",
-        ],
+        summary: join(
+          [
+            "Quem segue alguém, ou quem essa pessoa segue. Paginado por created_at e não por deslocamento: a lista está sendo rolada enquanto contas seguem e deixam de seguir, e um deslocamento pularia ou repetiria uma linha toda vez que as de cima se mexessem. O cursor é o created_at do último item devolvido.",
+            "Who follows somebody, or who they follow. Paged on created_at rather than by offset: the list is being scrolled while accounts follow and unfollow, and an offset would skip or repeat a row every time the ones above it moved. The cursor is the created_at of the last item returned.",
+            "Quién sigue a alguien, o a quién sigue esa persona. Paginado por created_at y no por desplazamiento: la lista se recorre mientras hay cuentas siguiendo y dejando de seguir, y un desplazamiento saltaría o repetiría una fila cada vez que se movieran las de arriba. El cursor es el created_at del último elemento devuelto.",
+          ],
+          BIO_TEXT,
+        ),
         query: [
           {
             name: "tab",

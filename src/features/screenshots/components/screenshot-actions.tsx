@@ -100,7 +100,8 @@ export function ScreenshotActions({
     setError(null);
     const { error: updateError } = await settle(
       api.patch<{ data: unknown }>(`/screenshots/${shot.id}`, {
-        description: description.trim() || null,
+        // An empty text takes the description away; null would keep it.
+        description: description.trim(),
         contains_spoilers: spoilers,
         sensitive,
         visibility,
