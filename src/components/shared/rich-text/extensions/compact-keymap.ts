@@ -107,6 +107,10 @@ function newLine(view: EditorView) {
  * reads Enter back from the change it makes to the page, as a plain Enter,
  * so Mod+Enter, which changes nothing there, never reached `handleKeyDown`,
  * and a keyboard on an Android phone or tablet could not send with it.
+ * Shift+Enter too: left to that browser it wrote two `\n` inside the line
+ * (one to break it, one to show the empty line after a trailing break),
+ * so the text gained an empty line. Only a keyboard sends Shift+Enter; a
+ * composing one is still the IME's (`handleEnter` checks).
  */
 export function compactKeymapPlugin(options: CompactKeymapOptions) {
   const handleEnter = (view: EditorView, event: KeyboardEvent) => {
@@ -153,7 +157,7 @@ export function compactKeymapPlugin(options: CompactKeymapOptions) {
       handleKeyDown: handleEnter,
       handleDOMEvents: {
         keydown(view, event) {
-          if (!event.ctrlKey && !event.metaKey) return false;
+          if (!event.ctrlKey && !event.metaKey && !event.shiftKey) return false;
           if (!handleEnter(view, event)) return false;
           // ProseMirror prevents what `handleKeyDown` takes; a DOM handler
           // prevents it itself.

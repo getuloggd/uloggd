@@ -113,7 +113,7 @@ test("a key an IME took is a composing key", () => {
   assert.equal(isComposingKey({}), false);
 });
 
-test("Mod+Enter is taken from the DOM's keydown, which Chrome for Android still delivers", () => {
+test("Mod+Enter and Shift+Enter are taken from the DOM's keydown, which Chrome for Android still delivers", () => {
   // ProseMirror drops every Enter keydown on Chrome for Android and reads a
   // plain Enter back from the page, so Mod+Enter has to be answered before
   // its handler runs, from the keydown itself.
@@ -158,12 +158,19 @@ test("Mod+Enter is taken from the DOM's keydown, which Chrome for Android still 
   assert.deepEqual(press({ ctrlKey: true }), { taken: true, prevented: true });
   assert.deepEqual(press({ metaKey: true }), { taken: true, prevented: true });
   assert.equal(sent, 2);
-  // Everything else is left to `handleKeyDown` and ProseMirror.
-  assert.deepEqual(press({}), { taken: false, prevented: false });
+  // Shift+Enter too, a new line and no send: left to that browser it wrote
+  // two `\n` inside the line.
   assert.deepEqual(press({ shiftKey: true }), {
+    taken: true,
+    prevented: true,
+  });
+  assert.equal(sent, 2);
+  assert.deepEqual(press({ shiftKey: true, keyCode: 229 }), {
     taken: false,
     prevented: false,
   });
+  // Everything else is left to `handleKeyDown` and ProseMirror.
+  assert.deepEqual(press({}), { taken: false, prevented: false });
   assert.deepEqual(press({ ctrlKey: true, keyCode: 229 }), {
     taken: false,
     prevented: false,
