@@ -7,6 +7,7 @@ import type {
   ProfileSummary,
 } from "@/features/profile/profile-types";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 
 /**
  * The card for one of somebody's workspaces: their library, their reviews,
@@ -96,7 +97,9 @@ export async function workspaceCard(
     eyebrow,
     title: profile.display_name || `@${profile.username}`,
     subtitle: `@${profile.username}`,
-    body: clamp(profile.bio, 130),
+    // The bio's words, read whole and then clamped: Markdown would show
+    // its markers on the card.
+    body: clamp(markdownPlainText(profile.bio, "bio"), 130),
     image: avatar,
     fallbackText: profile.display_name || profile.username,
     // Organizations are squared everywhere else in the interface, and a card

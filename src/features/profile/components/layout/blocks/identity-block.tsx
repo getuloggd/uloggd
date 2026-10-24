@@ -7,6 +7,7 @@ import { avatarInitial } from "@/features/profile/avatar";
 import { ProfileAvatarViewer } from "@/features/profile/components/profile-avatar-viewer";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { RelativeTime } from "@/components/shared/relative-time";
+import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { withEmoji } from "@/shared/text/emoji";
@@ -237,7 +238,14 @@ function IdentityHero({
         <div className="profile-avatar-anchor" style={flat}>
           {profile.thought && (
             <div className="profile-thought-bubble">
-              <p>{profile.thought}</p>
+              {/* The bubble's own look, carried here: the stylesheet's rule
+                  for its paragraph skips a rich text. */}
+              <RichText
+                text={profile.thought}
+                dialect="thought"
+                lang={lang}
+                className="text-11 leading-[1.45] font-[520] text-balance wrap-anywhere"
+              />
               {/* A thought, not a speech: two puffs trail down to the
                   avatar instead of a pointed tail, in the bubble's own
                   fill and line. */}
@@ -280,7 +288,12 @@ function IdentityHero({
             </div>
           </div>
           {config.bio && profile.bio && (
-            <p className="profile-bio">{withEmoji(profile.bio)}</p>
+            <RichText
+              text={profile.bio}
+              dialect="bio"
+              lang={lang}
+              className="profile-bio"
+            />
           )}
           {config.connections && <Connections bundle={bundle} lang={lang} />}
           <div
@@ -403,14 +416,20 @@ function IdentityCompact({
           </div>
         </div>
         {profile.thought && (
-          <p className="max-w-full rounded-10 border border-line bg-raised px-3 py-2 text-11 font-medium text-fg [overflow-wrap:anywhere]">
-            {profile.thought}
-          </p>
+          <RichText
+            text={profile.thought}
+            dialect="thought"
+            lang={lang}
+            className="max-w-full rounded-10 border border-line bg-raised px-3 py-2 text-11 font-medium text-fg"
+          />
         )}
         {config.bio && profile.bio && (
-          <p className="max-w-160 text-13 leading-normal whitespace-pre-line text-dim">
-            {withEmoji(profile.bio)}
-          </p>
+          <RichText
+            text={profile.bio}
+            dialect="bio"
+            lang={lang}
+            className="max-w-160 text-13 leading-normal text-dim"
+          />
         )}
         {config.connections && (
           <Connections

@@ -13,6 +13,7 @@ import { renderableImage } from "@/server/seo/og-image-source";
 import { cachedCardData } from "@/server/seo/og-data";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 import { tri, uiText } from "@/shared/i18n/ui-text";
+import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 
 export const alt = "Perfil no uloggd";
 export const size = OG_SIZE;
@@ -81,7 +82,9 @@ export default async function Image({ params }: Props) {
     eyebrow,
     title: profile.display_name || `@${profile.username}`,
     subtitle: `@${profile.username}`,
-    body: clamp(profile.bio, 130),
+    // The bio's words: the card draws text, and Markdown would show its
+    // markers. Read whole, then clamped.
+    body: clamp(markdownPlainText(profile.bio, "bio"), 130),
     image: avatar,
     fallbackText: profile.display_name || profile.username,
     // No level and no check mark here. A share card is read at a glance in a
