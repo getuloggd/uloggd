@@ -11,6 +11,7 @@ import { compactEditableClass } from "./editor-classes";
 import { typeText } from "./editor-commands";
 import { createHolder } from "./holder";
 import { extensionsFor } from "./extensions-for";
+import { submitImplicitly } from "./implicit-submit";
 import { CompactKeymap } from "./extensions/compact-keymap";
 import { RichPaste } from "./extensions/rich-paste";
 import { SelectionOnKeydown } from "./extensions/selection-on-keydown";
@@ -151,7 +152,8 @@ export function CompactEditor({
   });
 
   // Sending is a save first: the checked text, or nothing (with the
-  // notice). Without `onSubmit`, Enter submits the form the field is in.
+  // notice). Without `onSubmit`, Enter submits the form the field is in,
+  // through its first submit button, as Enter in an input would.
   useEffect(() => {
     sending.can.set(() =>
       Boolean(onSubmit ?? hiddenInput.current?.form ?? null),
@@ -159,8 +161,9 @@ export function CompactEditor({
     sending.send.set(() => {
       const result = save();
       if (!result.ok) return;
+      const form = hiddenInput.current?.form;
       if (onSubmit) onSubmit(result.text);
-      else hiddenInput.current?.form?.requestSubmit();
+      else if (form) submitImplicitly(form);
     });
   }, [onSubmit, save, hiddenInput, sending]);
 

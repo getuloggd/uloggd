@@ -104,6 +104,11 @@ function components(lang: UiLang, showSpoilers: boolean) {
  * `showSpoilers` draws every spoiler revealed, its trace still marking the
  * words: the moderation console's evidence, which labels what the author
  * covered rather than hiding it behind a click.
+ *
+ * Its element carries `data-rich-text`: a page's older stylesheet scopes
+ * the rules it wrote for the plain text (`white-space: pre-line`, a margin
+ * on every paragraph) with `:not([data-rich-text] *)`, so they never draw
+ * over the text's own utilities.
  */
 export function RichText({
   text,
@@ -116,7 +121,11 @@ export function RichText({
   if (!text.trim()) return null;
   return (
     <SpoilerGroupScope>
-      <div {...props} className={cn(richTextClass, className)}>
+      <div
+        {...props}
+        data-rich-text=""
+        className={cn(richTextClass, className)}
+      >
         <Markdown
           remarkPlugins={compactRemarkPlugins(dialect)}
           rehypePlugins={compactRehypePlugins}

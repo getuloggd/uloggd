@@ -16,11 +16,13 @@
 
 /**
  * Which writing surface a text belongs to. `review` and `showcase` are the
- * two variants of `MarkdownContent`; `comment` is today's plain text with
- * mentions and `||spoilers||` (`MentionText`), the compact dialect's first
- * surface.
+ * two variants of `MarkdownContent`; `comment`, `caption`, `bio` and
+ * `thought` are the compact dialects `RichText` draws: the comment since
+ * phase 2, and phase 3's descriptions and notes (`caption`), the profile's
+ * bio and its one-line thought.
  */
-export type CorpusDialect = "review" | "showcase" | "comment";
+export type CorpusDialect =
+  "review" | "showcase" | "comment" | "caption" | "bio" | "thought";
 
 export type CorpusEntry = {
   /** The test, seed or case the text comes from. */
@@ -426,6 +428,92 @@ const CODEC_EDGES = [
   ]),
 ];
 
+// What the browser specs write or seed as a description, a bio or a
+// thought (phase 3's fields).
+const PHASE_3_SEEDS = [
+  ...entries("tests/e2e/gallery-upload.spec.ts", "caption", [
+    "Um shot do e2e",
+    "Um clip do e2e",
+  ]),
+  ...entries("tests/e2e/control-feedback.spec.ts", "bio", [
+    "A short bio",
+    Array.from({ length: 12 }, (_, i) => `Line ${i + 1}`).join("\n"),
+    "Short again",
+  ]),
+  ...entries("tests/e2e/profile-layout.spec.ts", "bio", ["Uma bio"]),
+  ...entries("tests/e2e/responsive-overflow.spec.ts", "bio", [
+    "Uma bio longa o bastante para quebrar em várias linhas no celular, com um link https://uloggd.com/um/endereco/bem/comprido/que/nao/quebra/sozinho e mais texto depois.",
+  ]),
+  ...entries("tests/e2e/visual-regression.spec.ts", "bio", [
+    "Uma bio estável para as fotos de comparação.",
+  ]),
+  ...entries("tests/e2e/api-v1.spec.ts", "bio", ["written by a key"]),
+  ...entries("tests/e2e/profile-thought.spec.ts", "thought", [
+    "Zerando a série inteira antes do lançamento novo, sem pressa, e anotando todos os finais e segredos.",
+  ]),
+  ...entries("tests/e2e/rich-text-editor.spec.ts", "thought", [
+    "linha um linha dois",
+    `**oi** ${"b".repeat(93)}`,
+    "jogando agora",
+  ]),
+];
+
+/**
+ * One text per phase 3 dialect with what it reads and what it leaves as
+ * text, in the forms people write them. A caption reads the comment's
+ * constructs but spoilers, so `||` stays text; a bio reads bold, italic and
+ * mentions over lines and blank lines, so a list, code and a fence stay
+ * text; a thought is the bio on one line. Each also holds what no compact
+ * dialect reads (a heading's `#`, a quote, a link, HTML, an entity, an
+ * escape), emoji, and a mention's edges.
+ */
+const PHASE_3_DIALECTS = [
+  ...entries("tests/unit/shared/text/markdown/corpus.mts", "caption", [
+    [
+      "Chefe final do **modo difícil**, _sem_ dano e *sem* invocações 💀 com @ana_silva.",
+      "",
+      "- `tentativa` 12",
+      "- última, com https://example.com/guia",
+      "",
+      "1. Fase um",
+      "2. Fase dois",
+      "",
+      "```js",
+      "const fim = true; // || não é spoiler ||",
+      "```",
+      "",
+      "||isto fica texto|| e # nem título, > nem citação, [nem link](https://x.com).",
+      "",
+      "",
+      "",
+      "Três linhas em branco acima. Tom &amp; Jerry, \\*sem itálico\\*, <b>sem HTML</b>, ana@example.com.",
+    ].join("\n"),
+    "Nota do item: o **melhor** da lista, jogado em 2024 🎮",
+  ]),
+  ...entries("tests/unit/shared/text/markdown/corpus.mts", "bio", [
+    [
+      "Jogo de **tudo** um pouco, com *calma* e _sem pressa_. 🎮✨",
+      "Fale com @ana_silva ou @Bruno_99, não com joao@example.com.",
+      "",
+      "- lista fica texto",
+      "1. numerada também",
+      "`código também`",
+      "",
+      "```",
+      "e a cerca",
+      "```",
+      "",
+      "",
+      "",
+      "Três linhas em branco acima. # nem título, > nem citação, ||nem spoiler||, [nem link](https://x.com), <i>nem HTML</i>, &amp;.",
+    ].join("\n"),
+  ]),
+  ...entries("tests/unit/shared/text/markdown/corpus.mts", "thought", [
+    "Zerando **Celeste** de _novo_ com @ana 🍓 - sem `código`, ||spoiler|| ou [link](https://x.com)",
+    "1. não é lista, # nem título",
+  ]),
+];
+
 /** The corpus, in the order above. A text listed twice is kept once. */
 export const RICH_TEXT_CORPUS: readonly CorpusEntry[] = [
   ...REVIEW_MARKDOWN,
@@ -439,6 +527,8 @@ export const RICH_TEXT_CORPUS: readonly CorpusEntry[] = [
   ...LONG_SHOWCASE,
   ...MENTION_BOUNDARIES,
   ...CODEC_EDGES,
+  ...PHASE_3_SEEDS,
+  ...PHASE_3_DIALECTS,
 ].filter(
   (entry, index, all) =>
     all.findIndex(
