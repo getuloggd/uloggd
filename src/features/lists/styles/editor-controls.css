@@ -61,7 +61,13 @@
   border-bottom-color: var(--brand-blurple-bright);
   color: var(--screen-white);
 }
-.social-editor-form label {
+/* A rich text field (`CompactField`, `data-compact-field` on its root)
+   draws its own label, frame, focus ring and footer with utilities, which
+   these unlayered rules would beat, so they skip the field and everything in
+   it. `:where()` keeps each selector's specificity, so nothing else moves in
+   the cascade (frontend-styling.md, "Layers"). */
+.social-editor-form
+  label:where(:not([data-compact-field], [data-compact-field] *)) {
   display: grid;
   gap: 7px;
   color: var(--screen-dim);
@@ -69,7 +75,8 @@
   font-weight: 550;
 }
 .social-editor-form input,
-.social-editor-form textarea,
+.social-editor-form
+  textarea:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form select {
   width: 100%;
   min-height: 42px;
@@ -81,11 +88,13 @@
   color: var(--screen-white);
   font: 400 0.8125rem var(--interface-font-family);
 }
-.social-editor-form textarea {
+.social-editor-form
+  textarea:where(:not([data-compact-field], [data-compact-field] *)) {
   line-height: 1.55;
 }
 .social-editor-form input:focus,
-.social-editor-form textarea:focus,
+.social-editor-form
+  textarea:focus:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form select:focus {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
@@ -99,7 +108,8 @@
 .social-form-options {
   align-items: end;
 }
-.social-editor-form footer {
+.social-editor-form
+  footer:where(:not([data-compact-field], [data-compact-field] *)) {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -125,7 +135,9 @@
     transform: translateY(14px);
   }
 }
-.social-editor-form footer button {
+.social-editor-form
+  footer
+  button:where(:not([data-compact-field], [data-compact-field] *)) {
   /* inline-flex + nowrap so a spinner sits beside the label instead of pushing
      it onto a second line inside the button. */
   display: inline-flex;
@@ -144,7 +156,11 @@
 .social-editor-form footer button .spin {
   flex: none;
 }
-.social-editor-form footer button[type="submit"] {
+.social-editor-form
+  footer
+  button[type="submit"]:where(
+    :not([data-compact-field], [data-compact-field] *)
+  ) {
   background: var(--brand-blurple);
   color: white;
 }
@@ -381,7 +397,9 @@
   border-bottom-color: var(--brand-blurple-bright);
   color: var(--screen-white);
 }
-.social-editor-form label {
+/* These skip a rich text field too, as the first copy above says. */
+.social-editor-form
+  label:where(:not([data-compact-field], [data-compact-field] *)) {
   display: grid;
   gap: 7px;
   color: var(--screen-dim);
@@ -389,7 +407,8 @@
   font-weight: 550;
 }
 .social-editor-form input,
-.social-editor-form textarea,
+.social-editor-form
+  textarea:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form select {
   width: 100%;
   min-height: 42px;
@@ -401,11 +420,13 @@
   color: var(--screen-white);
   font: 400 0.8125rem var(--interface-font-family);
 }
-.social-editor-form textarea {
+.social-editor-form
+  textarea:where(:not([data-compact-field], [data-compact-field] *)) {
   line-height: 1.55;
 }
 .social-editor-form input:focus,
-.social-editor-form textarea:focus,
+.social-editor-form
+  textarea:focus:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form select:focus {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
@@ -419,7 +440,8 @@
 .social-form-options {
   align-items: end;
 }
-.social-editor-form footer {
+.social-editor-form
+  footer:where(:not([data-compact-field], [data-compact-field] *)) {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -445,7 +467,9 @@
     transform: translateY(14px);
   }
 }
-.social-editor-form footer button {
+.social-editor-form
+  footer
+  button:where(:not([data-compact-field], [data-compact-field] *)) {
   /* inline-flex + nowrap so a spinner sits beside the label instead of pushing
      it onto a second line inside the button. */
   display: inline-flex;
@@ -464,7 +488,11 @@
 .social-editor-form footer button .spin {
   flex: none;
 }
-.social-editor-form footer button[type="submit"] {
+.social-editor-form
+  footer
+  button[type="submit"]:where(
+    :not([data-compact-field], [data-compact-field] *)
+  ) {
   background: var(--brand-blurple);
   color: white;
 }

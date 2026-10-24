@@ -141,7 +141,11 @@ details.review-page-content > .markdown-body {
   justify-content: space-between;
   gap: 8px;
 }
-.review-page-aspects article strong {
+/* The aspect's name. A note drawn by `RichText` (`data-rich-text`) has
+   its own bold, which this would cut to one line. */
+.review-page-aspects
+  article
+  strong:where(:not([data-rich-text], [data-rich-text] *)) {
   overflow: hidden;
   color: var(--screen-white);
   font-size: 0.75rem;
@@ -168,7 +172,10 @@ details.review-page-content > .markdown-body {
   border-radius: 4px;
   background: var(--brand-blurple);
 }
-.review-page-aspects article p {
+/* The plain note; one drawn by `RichText` is spaced by its markup. */
+.review-page-aspects
+  article
+  p:where(:not([data-rich-text], [data-rich-text] *)) {
   margin: 9px 0 0;
   color: var(--screen-muted);
   font-size: 0.6875rem;

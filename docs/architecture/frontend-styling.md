@@ -1247,6 +1247,25 @@ Migrated interactive elements carry `data-ui`. The legacy global rules in
 anything with `data-ui`, so a migrated control owns its states. When nothing is
 left without `data-ui`, that file goes.
 
+The rich text surfaces are marked the same way for the legacy feature rules
+(rich-text.md, section 7, phase 3): `CompactField`'s root carries
+`data-compact-field` and `RichText`'s `div` carries `data-rich-text`. A rule
+written for the plain textarea or paragraph they replace (a dialog form's
+`label`, `textarea` and `footer`, the profile form's fields, the award
+settings, a list header's `p`, the review page's aspect `strong`) ends its
+selector with `:where(:not([data-compact-field], [data-compact-field] *))`, or
+the same with `data-rich-text`. The rule skips the marked element and
+everything inside it, so the field's and the text's utilities win there.
+`:where()` keeps the selector's specificity, so the cascade everywhere else is
+unchanged. Where only one declaration fights, it moves to a guarded rule of its
+own: `.profile-bio` keeps its look on the `div` and loses only `pre-line`.
+`rich-text-guards.test.mts` compiles the sheets with lightningcss and checks
+every guard against the markup of the places it styles. On today's markup a
+guarded rule reaches exactly what it reached before. Inside a field or a text
+it reaches nothing, and no unguarded rule in those sheets reaches in either.
+When the last plain field a rule was written for has moved, delete the rule
+rather than keep its guard.
+
 ## Checking a change
 
 - `npm run typecheck`, `npm run lint`, `npm run test:unit`.
