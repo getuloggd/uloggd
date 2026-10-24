@@ -211,6 +211,118 @@ export function removeMarker(state: EditorState): Transaction | null {
   return tr.setSelection(TextSelection.create(tr.doc, from + outer.length));
 }
 
+/**
+ * A line of code Tab acts on: its index, and where the code's own text
+ * starts on it, past a list's indent or a quote's `>` (null where the
+ * reading cannot place it).
+ */
+export type TabLine = { line: number; codeFrom: number | null };
+
+// What opens a fenced block: three backticks or three tildes.
+const FENCE_OPENING = /^(?:```|~~~)/;
+
+/**
+ * The lines of code Tab indents: the caret's line, or each line the
+ * selection covers (a selection ending at a line's start leaves that line
+ * out), when every one of them is in a fenced code block and at least one
+ * is a line of its code. Null anywhere else, where Tab leaves the field.
+ *
+ * The fences themselves are never indented: a tab before a fence makes it
+ * four columns deep, no longer a fence, and one after it goes into the
+ * fence's language. A block left open keeps every line after its fence,
+ * the empty one Enter just wrote included, as the page reads it once that
+ * line holds code. An indented code block (four spaces, the long editor's
+ * Markdown) is not a fence and keeps Tab for leaving the field.
+ */
+export function tabLines(state: EditorState): TabLine[] | null {
+  const reading = sourceReadingOf(state);
+  if (!reading) return null;
+  const { text, lineStarts } = reading;
+  const lineOf = (at: number) =>
+    lineStarts.findLastIndex((start) => start <= at);
+  const start = offsetOf(state.doc, state.selection.from);
+  const end = offsetOf(state.doc, state.selection.to);
+  const first = lineOf(start);
+  let last = lineOf(end);
+  if (last > first && lineStarts[last] === end) last -= 1;
+  const fenced = reading.codeBlocks.flatMap((block) => {
+    if (!FENCE_OPENING.test(text.slice(block.from, block.from + 3))) return [];
+    const opening = lineOf(block.from);
+    const lastCode =
+      block.closingLine !== null
+        ? block.closingLine - 1
+        : block.to >= text.length
+          ? lineStarts.length - 1
+          : lineOf(Math.max(block.from, block.to - 1));
+    return [{ block, opening, lastCode, end: block.closingLine ?? lastCode }];
+  });
+  const lines: TabLine[] = [];
+  for (let line = first; line <= last; line++) {
+    const owner = fenced.find(
+      (each) => line >= each.opening && line <= each.end,
+    );
+    if (!owner) return null;
+    if (line === owner.opening || line > owner.lastCode) continue;
+    const code = owner.block.lines[line - owner.opening - 1];
+    // A line the reading has no code for (the empty one after an open
+    // fence) starts its code at its start when the fence starts its own
+    // line, with no list or quote around it.
+    const codeFrom = code
+      ? code.from
+      : owner.block.from === lineStarts[owner.opening]
+        ? lineStarts[line]
+        : null;
+    lines.push({ line, codeFrom });
+  }
+  return lines.length > 0 ? lines : null;
+}
+
+// One level of indent at a line's code start: a tab, or up to four spaces.
+const INDENT_LEVEL = /^(?:\t| {1,4})/;
+
+/**
+ * Tab in a fenced code block: a tab at the caret (in place of words
+ * selected on one line), or one at the code's start of each line a
+ * selection covers. Shift+Tab takes one level, a tab or up to four spaces,
+ * from the code's start of each of those lines. Null where Tab is not the
+ * code's (`tabLines`).
+ */
+export function indentCode(
+  state: EditorState,
+  outdent: boolean,
+): Transaction | null {
+  const lines = tabLines(state);
+  if (!lines) return null;
+  const reading = sourceReadingOf(state);
+  if (!reading) return null;
+  const tr = state.tr;
+  const { doc } = state;
+  const start = offsetOf(doc, state.selection.from);
+  const end = offsetOf(doc, state.selection.to);
+  if (!outdent && lines.length === 1 && lineEnd(reading.text, start) >= end) {
+    const { codeFrom } = lines[0];
+    // A caret in a list's indent or before a quote's `>` writes the tab
+    // where the code starts, so the line stays in its list or quote.
+    if (codeFrom !== null && start < codeFrom)
+      return tr.insertText("\t", positionOf(doc, codeFrom));
+    return tr.insertText("\t");
+  }
+  // From the last line up, so each offset still stands where it was read.
+  for (const { codeFrom } of [...lines].reverse()) {
+    if (codeFrom === null) continue;
+    const at = positionOf(doc, codeFrom);
+    if (!outdent) {
+      tr.insertText("\t", at);
+      continue;
+    }
+    const level = INDENT_LEVEL.exec(
+      reading.text.slice(codeFrom, lineEnd(reading.text, codeFrom)),
+    );
+    if (level) tr.delete(at, at + level[0].length);
+  }
+  return tr;
+}
+
 export const compactKeymapKey = new PluginKey("compactKeymap");
 
 /** A new line at the caret: the line split in two. */
@@ -240,8 +352,26 @@ function newLine(view: EditorView) {
  * The long editor (`paragraph`) also continues a quote on Enter, writes a
  * plain line on Shift+Enter, and takes a list's or a quote's marker away
  * whole on Backspace; the compact fields keep Backspace's one character.
+ *
+ * Tab in a fenced code block indents and Shift+Tab outdents (`indentCode`,
+ * the owner's request of 2026-10-24), in every field. Anywhere else Tab is
+ * left alone and leaves the field, as a keyboard expects; while composing
+ * it is the IME's, and while a list is open it picks from the list. Read
+ * from `handleKeyDown` only: unlike Enter, Chrome for Android delivers it.
  */
 export function compactKeymapPlugin(options: CompactKeymapOptions) {
+  const handleTab = (view: EditorView, event: KeyboardEvent) => {
+    if (event.key !== "Tab") return false;
+    if (event.ctrlKey || event.metaKey || event.altKey) return false;
+    if (isComposingKey(event) || view.composing) return false;
+    if (options.suggesting()) return false;
+    const tr = indentCode(view.state, event.shiftKey);
+    if (!tr) return false;
+    // A Shift+Tab with nothing left to take still keeps the key, so it
+    // never jumps out of the field in the middle of the code.
+    if (tr.docChanged) view.dispatch(tr.scrollIntoView());
+    return true;
+  };
   const handleBackspace = (view: EditorView, event: KeyboardEvent) => {
     if (event.key !== "Backspace" || options.policy !== "paragraph")
       return false;
@@ -303,7 +433,9 @@ export function compactKeymapPlugin(options: CompactKeymapOptions) {
     key: compactKeymapKey,
     props: {
       handleKeyDown: (view, event) =>
-        handleEnter(view, event) || handleBackspace(view, event),
+        handleEnter(view, event) ||
+        handleBackspace(view, event) ||
+        handleTab(view, event),
       handleDOMEvents: {
         keydown(view, event) {
           if (event.key === "Escape" && options.suggesting()) {
