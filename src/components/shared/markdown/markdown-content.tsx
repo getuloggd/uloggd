@@ -56,6 +56,11 @@ import {
   reviewRehypePlugins,
   type MarkdownContentVariant,
 } from "@/shared/text/markdown/pipeline";
+import {
+  CALLOUT_TONES,
+  calloutType,
+  type CalloutType,
+} from "@/shared/text/markdown/block-directives";
 import { mentionTarget } from "@/shared/text/markdown/mentions";
 
 export type { MarkdownContentVariant };
@@ -137,21 +142,21 @@ function SpoilerImage({
   );
 }
 
-const alertVariants: Record<
-  string,
-  { icon: ComponentType<{ size?: number }>; tone: string }
-> = {
-  info: { icon: Info, tone: "info" },
-  note: { icon: NotebookPen, tone: "info" },
-  tip: { icon: Lightbulb, tone: "success" },
-  success: { icon: CircleCheck, tone: "success" },
-  important: { icon: Flame, tone: "warning" },
-  warning: { icon: AlertTriangle, tone: "warning" },
-  danger: { icon: OctagonAlert, tone: "danger" },
-  bug: { icon: Bug, tone: "danger" },
-  question: { icon: CircleHelp, tone: "info" },
-  example: { icon: FlaskConical, tone: "neutral" },
-  neutral: { icon: Info, tone: "neutral" },
+// Each callout type's icon. Its tone is `CALLOUT_TONES`, which the source
+// editor reads too, so a type's box and the edge the editor draws for it
+// keep the same colour.
+const alertIcons: Record<CalloutType, ComponentType<{ size?: number }>> = {
+  info: Info,
+  note: NotebookPen,
+  tip: Lightbulb,
+  success: CircleCheck,
+  important: Flame,
+  warning: AlertTriangle,
+  danger: OctagonAlert,
+  bug: Bug,
+  question: CircleHelp,
+  example: FlaskConical,
+  neutral: Info,
 };
 
 type HastElement = {
@@ -999,10 +1004,10 @@ export function MarkdownContent({
         type?: string;
         children?: ReactNode;
       }) => {
-        const variant = alertVariants[type ?? ""] ?? alertVariants.neutral;
-        const Icon = variant.icon;
+        const kind = calloutType(type);
+        const Icon = alertIcons[kind];
         return (
-          <div className="md-alert" data-tone={variant.tone}>
+          <div className="md-alert" data-tone={CALLOUT_TONES[kind]}>
             <span aria-hidden>
               <Icon size={15} />
             </span>

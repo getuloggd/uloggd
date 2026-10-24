@@ -11,24 +11,24 @@ import {
   sourceReader,
 } from "@/shared/text/markdown/source-reading";
 import { RICH_TEXT_CORPUS } from "./corpus.mts";
-import { CONSTRUCT_SAMPLES } from "./source-constructs.mts";
+import { CONSTRUCT_SAMPLES, RENDERER_SAMPLES } from "./source-constructs.mts";
 
 /**
- * The compact field draws what the page draws (docs/architecture/rich-text.md,
+ * The source field draws what the page draws (docs/architecture/rich-text.md,
  * section 3, "Compact field"): each text is read by the field
  * (`readSource`) and by the page's own steps (`readText`, then its
  * sanitizer), and the two must show the same characters with the same
  * looks. The field's markers are its syntax, which the page does not show;
  * whitespace aside, what is left of the field's text is the page's text,
  * each character bold, italic, struck, code, in a code block, covered,
- * a mention, a link, a heading, a quote or a table cell on both or on
- * neither.
+ * a mention, a link, a heading, a quote, a table cell or a game on both or
+ * on neither.
  *
- * The texts are the corpus in every dialect a compact field holds, a
- * sample of every construct the table in `source-reading.test.mts` names
- * (so a dialect that gains a construct the field draws otherwise than its
- * page fails here), and the cases the review and the edge probe of
- * 2026-10-24 found apart.
+ * The texts are the corpus in every dialect (the compact field's and the
+ * long editors'), a sample of every construct the tables in
+ * `source-constructs.mts` name (so a dialect that gains a construct the
+ * field draws otherwise than its page fails here), and the cases the
+ * review and the edge probes of 2026-10-24 found apart.
  */
 
 const FIELD_DIALECTS: DialectName[] = [
@@ -37,6 +37,8 @@ const FIELD_DIALECTS: DialectName[] = [
   "bio",
   "thought",
   "note",
+  "review",
+  "showcase",
 ];
 
 type Look =
@@ -50,14 +52,17 @@ type Look =
   | "link"
   | "heading"
   | "quote"
-  | "table";
+  | "table"
+  | "game";
 type Cell = { character: string; at?: number; looks: Set<Look> };
 
 /**
  * The page's characters and their looks, from its sanitized tree. A
  * Markdown picture (`![capa](...)`) shows its description in the field, so
  * it counts here; a picture written as HTML is its tag in the field, and
- * its description is the picture's alone.
+ * its description is the picture's alone. A showcase game is drawn from
+ * its element's attribute (`markdown-content.tsx`), which the field shows
+ * as typed, and nothing it holds is drawn; under a spoiler it is covered.
  */
 function pageCells(tree: HastNode, text: string) {
   const cells: Cell[] = [];
@@ -70,9 +75,17 @@ function pageCells(tree: HastNode, text: string) {
     if (node.type !== "element" && node.type !== "root") return;
     const tag = node.tagName ?? "";
     const next = new Set(looks);
-    if (tag === "strong" || tag === "b") next.add("strong");
+    if (tag === "game-card" || tag === "game-grid") {
+      // One a spoiler covers is the band until it is revealed, and the
+      // field draws it so (a chip's fill cannot stand on the band).
+      if (!looks.has("spoiler")) next.add("game");
+      const slugs = tag === "game-card" ? "slug" : "slugs";
+      return push(String(node.properties?.[slugs] ?? ""), next);
+    }
+    if (tag === "strong" || tag === "b" || tag === "summary")
+      next.add("strong");
     if (tag === "em" || tag === "i") next.add("em");
-    if (tag === "del" || tag === "s") next.add("strike");
+    if (tag === "del" || tag === "s" || tag === "strike") next.add("strike");
     if (tag === "code" && !inPre) next.add("code");
     if (tag === "pre") next.add("block");
     if (tag === "spoiler") next.add("spoiler");
@@ -115,6 +128,7 @@ const INLINE: Record<string, Look> = {
   spoiler: "spoiler",
   mention: "mention",
   link: "link",
+  game: "game",
 };
 const REFERENCE =
   /^&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});$/;
@@ -242,6 +256,19 @@ const FOUND_APART = [
   "| a | b |\n|---|---|\n| ||segredo|| | c |",
   "```\n    ```",
   "&#x1F600; &#128512;",
+  // The showcase, before its field drew what its page does (the probe of
+  // 2026-10-24 found 36 texts apart, the corpus's among them): the author's
+  // HTML its sanitizer keeps, the game shortcodes and their elements, a
+  // disclosure's title.
+  "um <strong>dois</strong> e <em>tres</em> e <b>quatro</b>",
+  "<details>\n<summary>Mais</summary>\n\nTexto *x*.\n\n</details>",
+  "<center>\n\n**Bem-vindo**\n\n</center>",
+  "!game(celeste) e !game:grid(a, b+)",
+  "<i>leve</i>, <s>riscado</s> e <strike>antigo</strike>",
+  '<game-card slug="celeste" variant="mini"></game-card> e <game-grid slugs=\'a, b\'></game-grid>',
+  "**!game(a_b_)** e [!game(c)](https://x.y) e ||!game(d)||",
+  "<spoiler>!game(s)</spoiler> e !game(t)",
+  "- [x] platinar\n- [ ] zerar",
 ];
 
 /**
@@ -255,14 +282,19 @@ const PAGE_FAULTS: Array<{
   why: string;
 }> = [
   ...["\\||x||", "||x\\||", "||a\\\nb||", "**||a\\||**"].map((text) => ({
-    dialects: ["comment", "note"] as DialectName[],
+    dialects: ["comment", "note", "review", "showcase"] as DialectName[],
     text,
     why: "spoiler-syntax.ts writes a spoiler's tag right after the author's backslash (`wrapSpoiler`, `coverSpoilers`), which escapes the tag: the page prints `<spoiler ...>` and the words in the clear",
   })),
   ...["~~~\n@ana\n~~~", "    @ana"].map((text) => ({
-    dialects: ["note"] as DialectName[],
+    dialects: ["note", "review", "showcase"] as DialectName[],
     text,
     why: "`processContent` writes `<mention>` into code the shield's pattern does not know (tildes, an indent), and the page prints the tags in the code",
+  })),
+  ...["~~~\n!game(celeste)\n~~~", "    !game(celeste)"].map((text) => ({
+    dialects: ["showcase"] as DialectName[],
+    text,
+    why: "`processContent` writes a game's element into code the shield's pattern does not know (tildes, an indent), and the page prints the tags in the code",
   })),
 ];
 
@@ -272,11 +304,12 @@ const faulty = (dialect: DialectName, text: string) =>
   );
 
 /**
- * What the page writes that the text does not hold: a note's footnotes
- * gathered at its end under a heading the page writes, with a link back.
+ * What the page writes that the text does not hold: a full page's
+ * footnotes (the note's, the review's, the showcase's) gathered at its end
+ * under a heading the page writes, with a link back.
  */
 const generated = (dialect: DialectName, text: string) =>
-  dialect === "note" &&
+  DIALECTS[dialect].renderer !== "compact" &&
   /\[\^[^\]\s]+\](?!:)/.test(text) &&
   /^\[\^[^\]\s]+\]:/m.test(text);
 
@@ -285,6 +318,7 @@ function cases() {
   const texts = [
     ...RICH_TEXT_CORPUS.map((entry) => entry.text),
     ...Object.values(CONSTRUCT_SAMPLES),
+    ...Object.values(RENDERER_SAMPLES),
     ...FOUND_APART,
   ];
   const seen = new Set<string>();

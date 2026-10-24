@@ -1,10 +1,45 @@
 import remarkDirective from "remark-directive";
 
 /*
- * The full renderers' directives, on their own so the compact field's live
- * formatting (`source-reading.ts`) reads a journal note's `:::` lines as
- * the page does without carrying the rest of `pipeline.ts`.
+ * The full renderers' directives, on their own so the source editors' live
+ * formatting (`source-reading.ts`) reads `:::` lines as the page does
+ * without carrying the rest of `pipeline.ts`.
  */
+
+export type CalloutTone = "info" | "success" | "warning" | "danger" | "neutral";
+
+/**
+ * The callout types (`:::tip`, `::warning[Atenção]`) and the tone each is
+ * drawn in: the showcase page's box (`markdown-content.tsx`, which keeps
+ * its icons beside these) and the source editor's edge
+ * (`source-reading.ts`) read the tone here, so the two cannot part.
+ */
+export const CALLOUT_TONES = {
+  info: "info",
+  note: "info",
+  tip: "success",
+  success: "success",
+  important: "warning",
+  warning: "warning",
+  danger: "danger",
+  bug: "danger",
+  question: "info",
+  example: "neutral",
+  neutral: "neutral",
+} as const satisfies Record<string, CalloutTone>;
+
+export type CalloutType = keyof typeof CALLOUT_TONES;
+
+/**
+ * A directive's name as its callout type: a type not named above is drawn
+ * neutral. Read as an own key, so a name such as `constructor` is not taken
+ * from the object's prototype.
+ */
+export function calloutType(name: string | null | undefined): CalloutType {
+  return name && Object.hasOwn(CALLOUT_TONES, name)
+    ? (name as CalloutType)
+    : "neutral";
+}
 
 // remark-directive also reads `:name` inside a line as an inline (text)
 // directive, and any letter or digit can start the name: "Final:Aerith

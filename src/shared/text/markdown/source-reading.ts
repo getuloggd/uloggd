@@ -2,18 +2,25 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified, type Processor } from "unified";
 import { findEmoji } from "@/shared/text/emoji-match";
-import { remarkBlockDirectives } from "./block-directives";
+import {
+  CALLOUT_TONES,
+  calloutType,
+  remarkBlockDirectives,
+  type CalloutTone,
+} from "./block-directives";
 import { markOffset, remarkDisable } from "./compact-syntax";
 import { DIALECTS, dialectHas, type DialectName } from "./dialects";
+import { GAME_SHORTCODES, type GameShortcodeKind } from "./game-shortcodes";
 import { mentionPattern } from "./mentions";
 import { CODE_PATTERN, SPOILER_PATTERN, wrapSpoiler } from "./spoiler-syntax";
 
 /**
- * The compact field's live formatting (docs/architecture/rich-text.md,
- * section 3, "Compact field", the owner's decision of 2026-10-24): the field
- * holds the Markdown as typed, every marker in it, and this reads the text
- * as the page will, so the field draws what the page draws, on the very
- * characters that ask for it.
+ * The source editors' live formatting (docs/architecture/rich-text.md,
+ * section 3, "Compact field", the owner's decisions of 2026-10-24): the
+ * field holds the Markdown as typed, every marker in it, and this reads the
+ * text as the page will, so the field draws what the page draws, on the
+ * very characters that ask for it. The compact field and the long editors
+ * (the review, the showcase, the Studio's text block) read it alike.
  *
  * Pure code with no DOM: the editor turns the answer into decorations
  * (`extensions/source-formatting.ts`), and the tests read it in Node, beside
@@ -26,10 +33,13 @@ import { CODE_PATTERN, SPOILER_PATTERN, wrapSpoiler } from "./spoiler-syntax";
  *   renderer writes the author's `<` as `&lt;` so it is never HTML; here
  *   the HTML construct is switched off instead, which reads the same and
  *   keeps the offsets the text's own;
- * - a dialect drawn by a full renderer (the journal note) is read as
- *   `pipeline.ts` reads it: GitHub Flavored Markdown and the block
- *   directives, and what the review renderer's sanitizer keeps (no table;
- *   the author's `<strong>` and `<em>`);
+ * - a dialect drawn by a full renderer (the journal note, the review, the
+ *   showcase) is read as `pipeline.ts` reads it: GitHub Flavored Markdown
+ *   and the block directives, and the author's HTML its sanitizer keeps.
+ *   The review renderer's (the note's and the review's) keeps no table and
+ *   a few tags; the showcase's keeps tables, most tags, and draws its
+ *   callouts, regions and game shortcodes, which the field draws too
+ *   (`readSource`);
  * - spoilers are found as the renderers find them (`coverSpoilers`, outside
  *   the code the shield knows), and read as the page reads them: the page
  *   parses the text with each spoiler's bars turned into its tags and every
@@ -63,7 +73,11 @@ export type InlineLook =
   /** A link's words (or an image's description, or a bare address). */
   | "link"
   /** A link's address, in its parentheses. */
-  | "url";
+  | "url"
+  /** A showcase game's slugs, between its shortcode's parentheses. */
+  | "game"
+  /** A checked checklist item's words, struck on the showcase's page. */
+  | "done";
 
 /** How a whole line looks. */
 export type LineLook =
@@ -71,10 +85,35 @@ export type LineLook =
   | "code"
   | "codeStart"
   | "codeEnd"
+  /** A heading's lines, with its level beside (`h1` to `h6`). */
   | "heading"
+  | "h1"
+  | "h2"
+  | "h3"
+  | "h4"
+  | "h5"
+  | "h6"
   | "quote"
   | "table"
-  | "tableHead";
+  | "tableHead"
+  /**
+   * A showcase callout's lines (`:::info`), with its tone beside. A line
+   * takes one box's look (a callout, a region, a disclosure), its innermost,
+   * and none inside a quote, whose own edge it keeps.
+   */
+  | "callout"
+  | "toneInfo"
+  | "toneSuccess"
+  | "toneWarning"
+  | "toneDanger"
+  | "toneNeutral"
+  /**
+   * A showcase region's lines (`<center>`, `<desktop>`, `<dark>`, `<pt>`
+   * and the rest), from its opening tag to its closing one.
+   */
+  | "region"
+  /** A showcase disclosure's lines (`<details>`). */
+  | "details";
 
 export type InlineMark = { from: number; to: number; look: InlineLook };
 
@@ -120,6 +159,35 @@ export type CodeBlockReading = {
 
 export type EmojiReading = { from: number; to: number; src: string };
 
+/**
+ * A link written in Markdown, for the long editor's link form: an inline
+ * link (`[words](address "title")`), an autolink (`<address>`) or a bare
+ * address. Reference links (`[words][name]`), pictures and the author's
+ * `<a>` are not here; they are edited by hand.
+ */
+export type LinkReading = {
+  /** The whole link: `[` to `)`, `<` to `>`, or the bare address. */
+  from: number;
+  to: number;
+  /** Inside the brackets; null for an address alone. */
+  wordsFrom: number | null;
+  wordsTo: number | null;
+  /** The address itself, without its angle brackets or its title. */
+  urlFrom: number;
+  urlTo: number;
+};
+
+/** A showcase game shortcode (`!game:grid(a, b+)`), as the page reads it. */
+export type GameReading = {
+  /** From its `!` to its closing parenthesis. */
+  from: number;
+  to: number;
+  kind: GameShortcodeKind;
+  /** What stands between the parentheses. */
+  slugsFrom: number;
+  slugsTo: number;
+};
+
 export type SourceReading = {
   text: string;
   /** Where each line starts. */
@@ -133,6 +201,9 @@ export type SourceReading = {
   codeBlocks: CodeBlockReading[];
   listItems: ListItemReading[];
   emoji: EmojiReading[];
+  links: LinkReading[];
+  /** The game shortcodes outside code; only a showcase has them. */
+  games: GameReading[];
 };
 
 type MdNode = {
@@ -140,6 +211,8 @@ type MdNode = {
   value?: string;
   lang?: string | null;
   checked?: boolean | null;
+  depth?: number;
+  name?: string;
   identifier?: string;
   data?: { directiveLabel?: boolean };
   children?: MdNode[];
@@ -212,6 +285,104 @@ export const NOTE_HTML_PLAIN: readonly string[] = [
   "ul",
 ];
 
+/**
+ * The author's HTML the showcase's page draws (the tags its sanitizer keeps,
+ * `sanitizeSchema`), named as the note's are, and held to that schema by
+ * the same test.
+ */
+export const SHOWCASE_HTML_INLINE: Readonly<Record<string, InlineLook>> = {
+  ...NOTE_HTML_INLINE,
+  b: "strong",
+  i: "emphasis",
+  s: "strike",
+  strike: "strike",
+  // The disclosure's title is semibold on the page (`.md-summary`).
+  summary: "strong",
+};
+/** The showcase's block tags that give their lines a look. */
+export const SHOWCASE_HTML_LINES: Readonly<Record<string, LineLook>> = {
+  ...NOTE_HTML_LINES,
+  // The page's regions: centred, or shown on one device, in one theme or
+  // in one language (`markdown-content.tsx`). The field marks their lines
+  // and leaves them where they are.
+  center: "region",
+  dark: "region",
+  desktop: "region",
+  en: "region",
+  es: "region",
+  light: "region",
+  mobile: "region",
+  pt: "region",
+  details: "details",
+};
+/**
+ * The showcase's tags that draw no words of their own a look could go on,
+ * or whose look on the page is a style the field does not copy (`kbd`,
+ * `sup`, `ins`, a raw `<table>` or `<alert-box>`). A game's raw tag
+ * (`<game-card slug>`) is here too: its slugs take the game look where the
+ * attribute stands, and the rest of the tag is dimmed.
+ */
+export const SHOWCASE_HTML_PLAIN: readonly string[] = [
+  "alert-box",
+  "br",
+  "dd",
+  "div",
+  "dl",
+  "dt",
+  "game-card",
+  "game-grid",
+  "hr",
+  "img",
+  "input",
+  "ins",
+  "kbd",
+  "li",
+  "ol",
+  "p",
+  "picture",
+  "q",
+  "rp",
+  "rt",
+  "ruby",
+  "samp",
+  "section",
+  "source",
+  "span",
+  "spoilerimg",
+  "sub",
+  "sup",
+  "table",
+  "tbody",
+  "td",
+  "tfoot",
+  "th",
+  "thead",
+  "tr",
+  "tt",
+  "ul",
+  "var",
+];
+
+/**
+ * The attribute of a game's raw tag that holds its slugs, and its value:
+ * double quoted, single quoted or bare.
+ */
+const GAME_TAG: Readonly<Record<string, RegExp>> = {
+  "game-card": /\sslug\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i,
+  "game-grid": /\sslugs\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i,
+};
+
+/** The line look of each callout tone. */
+const TONE_LOOK: Readonly<Record<CalloutTone, LineLook>> = {
+  info: "toneInfo",
+  success: "toneSuccess",
+  warning: "toneWarning",
+  danger: "toneDanger",
+  neutral: "toneNeutral",
+};
+
+const HEADING_LOOK: readonly LineLook[] = ["h1", "h2", "h3", "h4", "h5", "h6"];
+
 const readers = new Map<string, Processor>();
 
 /**
@@ -237,13 +408,13 @@ export function sourceReader(dialect: DialectName) {
   return reader;
 }
 
-/** A punctuation character the text does not hold, after `after`. */
-function unusedPunctuation(text: string, after = "") {
+/** A punctuation character the text does not hold, and not one `taken`. */
+function unusedPunctuation(text: string, ...taken: string[]) {
   for (let code = 0x2e18; ; code++) {
     const character = String.fromCharCode(code);
     if (
       /\p{P}/u.test(character) &&
-      character !== after &&
+      !taken.includes(character) &&
       !text.includes(character)
     )
       return character;
@@ -419,6 +590,7 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
   const code: Array<[number, number]> = [];
   const codeBlocks: CodeBlockReading[] = [];
   const listItems: ListItemReading[] = [];
+  const links: LinkReading[] = [];
   const tables: Array<[number, number]> = [];
   // Each text node where the parsed text has it: its start there, its
   // source there, and its words.
@@ -434,6 +606,15 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
       lines.set(line, looks);
     }
   };
+  // The showcase's boxes (a callout, a region, a disclosure), each with the
+  // offset it opens at, its lines and the looks of its edge. They are given
+  // to their lines once the text is read, one box per line (below).
+  const boxes: Array<{
+    from: number;
+    first: number;
+    last: number;
+    looks: readonly LineLook[];
+  }> = [];
 
   const { renderer } = DIALECTS[dialect];
   const full = renderer !== "compact";
@@ -443,8 +624,8 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
 
   // The spoilers, as the page finds them (`coverSpoilers`): pairs of bars
   // outside the code the shield's pattern knows. Bars in a fence of tildes
-  // are a spoiler on the page (how the full editor covers a code block), and
-  // so they are here.
+  // are a spoiler on the page, and so they are here: the phase 1 editor's
+  // codec covered a code block that way, and texts saved then keep it.
   const spoilers: Array<[number, number]> = [];
   const shielded = text.replace(CODE_PATTERN, (piece) =>
     "\u0000".repeat(piece.length),
@@ -508,9 +689,53 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     }
   }
 
+  // A showcase's game shortcodes, found as the page finds them
+  // (`processContent`): its four patterns in turn, outside the code the
+  // shield's pattern knows. The page makes each an element before Markdown
+  // reads the text, so nothing inside one is Markdown, and it stands in its
+  // sentence as a tag does: here it is parsed as a placeholder of its own
+  // length, a punctuation character at each end (as the tag's `<` and `>`)
+  // and letters between. One that shares a character with a spoiler's
+  // bars is left as typed.
+  const placed: GameReading[] = [];
+  if (renderer === "showcase" && shielded.includes("!game")) {
+    let rest = shielded;
+    for (const { pattern, kind } of GAME_SHORTCODES) {
+      let found = false;
+      for (const match of rest.matchAll(pattern)) {
+        found = true;
+        const from = match.index;
+        const to = from + match[0].length;
+        let free = !placed.some((game) => game.from < to && game.to > from);
+        for (let at = from; at < to && free; at++) free = !swapped.has(at);
+        if (free)
+          placed.push({
+            from,
+            to,
+            kind,
+            slugsFrom: from + match[0].indexOf("(") + 1,
+            slugsTo: to - 1,
+          });
+      }
+      // The page's next pattern reads the text with this one's elements in
+      // it. A later one can still hold an earlier one's element (`!game(a
+      // !game:mini(b) c)`), which the page nests into broken markup: the
+      // field keeps the one found first and leaves the other as typed.
+      if (found)
+        rest = rest.replace(pattern, (piece) => "\u0000".repeat(piece.length));
+    }
+    placed.sort((one, other) => one.from - other.from);
+  }
+  const stand = placed.length ? unusedPunctuation(text, bar, tag) : "";
+  for (const { from, to } of placed) {
+    swapped.set(from, stand);
+    for (let at = from + 1; at < to - 1; at++) swapped.set(at, "x");
+    swapped.set(to - 1, stand);
+  }
+
   let tree: MdNode;
   let parsed = text;
-  if (spoilers.length) {
+  if (swapped.size || covered.length) {
     let next = covered.length ? 0 : -1;
     parsed = "";
     for (let at = 0; at < text.length; at++) {
@@ -533,9 +758,28 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     }
     return offset - low;
   };
-  /** Code as the text has it: the bars back, the tags gone. */
-  const codeIn = (value: string) =>
-    spoilers.length ? value.replaceAll(bar, "|").replaceAll(tag, "") : value;
+  /**
+   * Code between `from` and `to` as the text has it: the bars back, the
+   * tags gone, and a game's placeholder its shortcode again (the page
+   * writes a game's element even in code its shield does not know).
+   */
+  const codeIn = (value: string, from: number, to: number) => {
+    let code = spoilers.length
+      ? value.replaceAll(bar, "|").replaceAll(tag, "")
+      : value;
+    if (!stand || !code.includes(stand)) return code;
+    const inside = placed.filter((game) => game.from >= from && game.to <= to);
+    const pieces = code.split(stand);
+    if (pieces.length - 1 === inside.length * 2)
+      code = pieces
+        .map((piece, index) => {
+          if (index % 2 === 0) return piece;
+          const game = inside[(index - 1) / 2];
+          return text.slice(game.from, game.to);
+        })
+        .join("");
+    return code;
+  };
   const parsedStart = (node: MdNode) =>
     (node.position?.start?.offset ?? 0) + shift;
   const parsedEnd = (node: MdNode) => (node.position?.end?.offset ?? 0) + shift;
@@ -573,6 +817,7 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     mark(from, open, "marker");
     mark(open, close, look);
     tail(close, to);
+    return { open, close };
   }
 
   /** `](address "title")` or `][reference]`: markers, the address dimmed. */
@@ -585,7 +830,32 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
   }
 
   /**
-   * The note's HTML among a node's children: each tag dimmed, and what a
+   * An inline link's address, inside `](...)`: what stands in its angle
+   * brackets, or what runs up to the space before its title.
+   */
+  function address(close: number, to: number): [number, number] {
+    if (!text.startsWith("](", close) || text[to - 1] !== ")") return [to, to];
+    const inner = close + 2;
+    const from =
+      inner + (/^\s*/.exec(text.slice(inner, to - 1))?.[0].length ?? 0);
+    if (text[from] === "<") {
+      const bracket = text.indexOf(">", from);
+      return [from + 1, bracket === -1 || bracket > to - 1 ? to - 1 : bracket];
+    }
+    const space = /\s/.exec(text.slice(from, to - 1));
+    return [from, space ? from + space.index : to - 1];
+  }
+
+  /** The author's HTML the dialect's page keeps, by the look it draws. */
+  const kept =
+    renderer === "review"
+      ? { inline: NOTE_HTML_INLINE, lines: NOTE_HTML_LINES }
+      : renderer === "showcase"
+        ? { inline: SHOWCASE_HTML_INLINE, lines: SHOWCASE_HTML_LINES }
+        : null;
+
+  /**
+   * The author's HTML among a node's children: each tag dimmed, and what a
    * pair of the tags its page keeps holds drawn as their Markdown would be.
    */
   function html(children: MdNode[], parentEnd: number) {
@@ -599,11 +869,28 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
         .matchAll(HTML_TAG)) {
         const from = toText(at + found.index);
         const to = toText(at + found.index + found[0].length);
-        mark(from, to, "marker");
         const [, closing, rawName] = TAG_NAME.exec(found[0]) ?? [];
         const name = rawName?.toLowerCase() ?? "";
-        if (renderer !== "review") continue;
-        if (!(name in NOTE_HTML_INLINE) && !(name in NOTE_HTML_LINES)) continue;
+        // A game's raw tag draws its slugs, where its attribute holds them.
+        const slugs =
+          renderer === "showcase" && !closing && Object.hasOwn(GAME_TAG, name)
+            ? GAME_TAG[name].exec(found[0])
+            : null;
+        if (slugs) {
+          const value = slugs[1] ?? slugs[2] ?? slugs[3] ?? "";
+          const valueTo =
+            found.index + slugs.index + slugs[0].length - (slugs[3] ? 0 : 1);
+          const slugsFrom = toText(at + valueTo - value.length);
+          const slugsTo = toText(at + valueTo);
+          mark(from, slugsFrom, "marker");
+          mark(slugsFrom, slugsTo, "game");
+          mark(slugsTo, to, "marker");
+        } else mark(from, to, "marker");
+        // A spoiler picture is covered on the page: its tag sits on the band.
+        if (full && name === "spoilerimg") mark(from, to, "spoiler");
+        if (!kept) continue;
+        const inline = Object.hasOwn(kept.inline, name);
+        if (!inline && !Object.hasOwn(kept.lines, name)) continue;
         // `<spoiler/>` opens a spoiler: HTML reads the slash of an element
         // that is not void as nothing.
         if (!closing) {
@@ -613,13 +900,16 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
         const index = open.findLastIndex((each) => each.name === name);
         if (index === -1) continue;
         const [opened] = open.splice(index);
-        if (name in NOTE_HTML_INLINE)
-          mark(opened.to, from, NOTE_HTML_INLINE[name]);
+        if (inline) mark(opened.to, from, kept.inline[name]);
         else {
-          const look = NOTE_HTML_LINES[name];
+          const look = kept.lines[name];
           const first = lineOf(opened.from);
           const last = lastLine(from, to);
-          lineLook(first, last, look);
+          if (look === "region" || look === "details")
+            boxes.push({ from: opened.from, first, last, looks: [look] });
+          else lineLook(first, last, look);
+          const level = /^h([1-6])$/.exec(name)?.[1];
+          if (level) lineLook(first, last, HEADING_LOOK[Number(level) - 1]);
           if (look === "code") {
             lineLook(first, first, "codeStart");
             lineLook(last, last, "codeEnd");
@@ -630,8 +920,8 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     // A phrasing tag never closed holds the rest of its paragraph, where the
     // HTML parser closes it.
     for (const opened of open)
-      if (opened.name in NOTE_HTML_INLINE)
-        mark(opened.to, parentEnd, NOTE_HTML_INLINE[opened.name]);
+      if (kept && Object.hasOwn(kept.inline, opened.name))
+        mark(opened.to, parentEnd, kept.inline[opened.name]);
   }
 
   function visit(node: MdNode) {
@@ -679,6 +969,10 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
         const first = lineOf(from);
         const last = lastLine(from, to);
         lineLook(first, last, "heading");
+        // Its level: the number of `#`, or 1 and 2 for a setext heading's
+        // `=` and `-`.
+        const level = HEADING_LOOK[(node.depth ?? 1) - 1];
+        if (level) lineLook(first, last, level);
         if (text[from] === "#") {
           const hashes = /^#{1,6}/.exec(text.slice(from))?.[0].length ?? 1;
           mark(from, from + hashes, "marker");
@@ -724,26 +1018,59 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
           contentFrom += box[0].length;
         }
         const spaces = /^[ \t]*/.exec(text.slice(contentFrom))?.[0] ?? "";
+        const wordsFrom = Math.min(
+          contentFrom + spaces.length,
+          lineEnd(lineOf(from)),
+        );
         listItems.push({
           from,
           to,
           prefix: text.slice(lineStarts[lineOf(from)], from),
           bullet,
-          contentFrom: Math.min(
-            contentFrom + spaces.length,
-            lineEnd(lineOf(from)),
-          ),
+          contentFrom: wordsFrom,
           task: Boolean(box),
         });
+        // The showcase's page mutes and strikes a ticked item, what it
+        // holds included (`content.css`); the review's drops the box.
+        if (box && node.checked && renderer === "showcase")
+          mark(wordsFrom, to, "done");
         break;
       }
       case "link":
-        if (text[from] === "[") bracketed(node, "link");
-        else if (text[from] === "<") {
+        if (text[from] === "[") {
+          const { open, close } = bracketed(node, "link");
+          const [urlFrom, urlTo] = address(close, to);
+          links.push({
+            from,
+            to,
+            wordsFrom: open,
+            wordsTo: close,
+            urlFrom,
+            urlTo,
+          });
+        } else if (text[from] === "<") {
           mark(from, from + 1, "marker");
           mark(from + 1, to - 1, "link");
           mark(to - 1, to, "marker");
-        } else mark(from, to, "link");
+          links.push({
+            from,
+            to,
+            wordsFrom: null,
+            wordsTo: null,
+            urlFrom: from + 1,
+            urlTo: to - 1,
+          });
+        } else {
+          mark(from, to, "link");
+          links.push({
+            from,
+            to,
+            wordsFrom: null,
+            wordsTo: null,
+            urlFrom: from,
+            urlTo: to,
+          });
+        }
         break;
       case "linkReference":
         bracketed(node, "link");
@@ -830,6 +1157,18 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
           /^[ \t]*:{3,}[ \t]*$/.test(lineText(last))
         )
           mark(lineStarts[last], lineEnd(last), "marker");
+        // The showcase's page draws a callout in its type's tone; the
+        // review's sanitizer drops the box and keeps its words.
+        if (renderer === "showcase")
+          boxes.push({
+            from,
+            first,
+            last,
+            looks: [
+              "callout",
+              TONE_LOOK[CALLOUT_TONES[calloutType(node.name)]],
+            ],
+          });
         break;
       }
       case "text": {
@@ -860,7 +1199,7 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     const first = lineOf(from);
     const last = lastLine(from, to);
     const fence = /^(`{3,}|~{3,})/.exec(text.slice(from))?.[0];
-    const value = codeIn(node.value ?? "");
+    const value = codeIn(node.value ?? "", from, to);
     const values = value.split("\n");
     let contentFirst = first;
     let contentLast = last;
@@ -929,8 +1268,36 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     tree.children.forEach(visit);
   }
 
+  // One edge per line, the innermost box's: two boxes' edges on one line
+  // would fight over its width, style and tone (a callout inside a
+  // `<center>` would lose its tone to the region's dashed edge). Boxes nest,
+  // so of those that hold a line, the one that opens last is inside the
+  // others. A quote's edge is also what Enter and the toolbar read, so it
+  // stays on every line it holds, and no box draws an edge there.
+  if (boxes.length) {
+    const edges = new Map<number, readonly LineLook[]>();
+    boxes.sort((one, other) => one.from - other.from);
+    for (const { first, last, looks } of boxes)
+      for (let line = first; line <= last; line++) edges.set(line, looks);
+    for (const [line, looks] of edges)
+      if (!lines.get(line)?.has("quote"))
+        for (const look of looks) lineLook(line, line, look);
+  }
+
   const inCode = (from: number, to = from + 1) =>
     code.some(([begin, finish]) => from < finish && to > begin);
+
+  // The games: the shortcode dimmed, its slugs a chip. One in code the
+  // shield's pattern does not know (a fence of tildes, an indent) is code
+  // on the page, where its element is written out as text.
+  const games: GameReading[] = [];
+  for (const game of placed) {
+    if (inCode(game.from, game.to)) continue;
+    mark(game.from, game.slugsFrom, "marker");
+    mark(game.slugsFrom, game.slugsTo, "game");
+    mark(game.slugsTo, game.to, "marker");
+    games.push(game);
+  }
 
   // A table's pipes, outside its inline code.
   for (const [from, to] of tables)
@@ -973,10 +1340,16 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     if (!inCode(from, to)) emoji.push({ from, to, src: match.src });
   }
 
+  // A game a spoiler covers (its bars, its tag) is covered on the page: its
+  // slugs stay on the band, where the chip's fill would fight the band's.
+  const bands = marks.filter(({ look }) => look === "spoiler");
+  const covers = (from: number, to: number) =>
+    bands.some((band) => band.from <= from && band.to >= to);
   // One mark per range and look (a quote inside a quote marks its line's
   // `>` twice), in reading order.
   const seen = new Set<string>();
   const unique = marks.filter(({ from, to, look }) => {
+    if (look === "game" && covers(from, to)) return false;
     const key = `${from}:${to}:${look}`;
     if (seen.has(key)) return false;
     seen.add(key);
@@ -993,5 +1366,7 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     codeBlocks,
     listItems,
     emoji,
+    links,
+    games,
   };
 }
