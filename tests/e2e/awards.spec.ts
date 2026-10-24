@@ -292,9 +292,10 @@ test.describe("custom game awards", () => {
     ]);
     // The frame's 1px edge and 5px inside it, top and bottom.
     expect(cover!.height).toBeGreaterThan(frame!.height - 14);
-    // Its note is the rules, drawn as the page draws them.
+    // Its note is the rules, drawn as the page draws them. The visible card:
+    // a navigation can leave the page before it in the document, hidden.
     const note = page
-      .locator(".award-preview")
+      .locator(".award-preview:visible")
       .filter({ hasText: "My test awards" })
       .locator("[data-rich-text]");
     await expect(note.locator("strong")).toHaveText("zerei");
