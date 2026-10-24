@@ -155,7 +155,11 @@ export function EmojiPicker({
         onEmojiSelect: (emoji: { native?: string }) => {
           if (emoji.native) select(emoji.native);
         },
-        autoFocus,
+        // emoji-mart focuses its search box on mount with a bare focus(),
+        // which scrolled the page to the top when the picker opened from a
+        // comment field low on a list's page (2026-10-24). The box is
+        // focused here instead, once drawn, without scrolling.
+        autoFocus: false,
         perLine,
         maxFrequentRows: 2,
         emojiButtonRadius: "6px",
@@ -174,6 +178,10 @@ export function EmojiPicker({
         drawn = new MutationObserver(() => {
           if (!shadow.querySelector("#root")) return;
           drawn?.disconnect();
+          if (autoFocus)
+            shadow
+              .querySelector<HTMLInputElement>('input[type="search"]')
+              ?.focus({ preventScroll: true });
           ready();
         });
         drawn.observe(shadow, { childList: true });
