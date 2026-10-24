@@ -144,6 +144,12 @@ test.describe("custom game awards", () => {
     await create
       .getByLabel("Nome da premiação", { exact: true })
       .fill("My test awards");
+    // The rules are rich text (the caption dialect): bold typed as its
+    // Markdown, drawn bold on the page and on the card.
+    await fillRichText(
+      create.getByRole("textbox", { name: "Suas regras", exact: true }),
+      "Só jogos que **zerei**",
+    );
     await create
       .getByRole("combobox", { name: "Modelo inicial", exact: true })
       .click();
@@ -158,6 +164,15 @@ test.describe("custom game awards", () => {
     await page
       .getByLabel("Nome da categoria", { exact: true })
       .fill("Favorite story");
+    // Named by a label only a screen reader reads, which names the editor
+    // that takes the textarea's place too.
+    await fillRichText(
+      page.getByRole("textbox", {
+        name: "Descrição da categoria",
+        exact: true,
+      }),
+      "O _melhor_ enredo",
+    );
     await page
       .getByRole("button", { name: "Adicionar indicado", exact: true })
       .click();
@@ -193,6 +208,21 @@ test.describe("custom game awards", () => {
         shared.getByRole("heading", { name: "Favorite story", exact: true }),
       ).toBeVisible();
       await expect(shared.locator(".awards-winner")).toBeVisible();
+      // The rules and the description as rich text, never their markers,
+      // the rules in the header paragraph's look (13px, 620px at most),
+      // which its older rule no longer gives a rich text.
+      const rules = shared.locator(".list-detail-header [data-rich-text]");
+      await expect(rules.locator("strong")).toHaveText("zerei");
+      await expect(rules).toHaveText("Só jogos que zerei");
+      expect(
+        await rules.evaluate((text) => {
+          const style = getComputedStyle(text);
+          return [style.fontSize, style.maxWidth, style.whiteSpace];
+        }),
+      ).toEqual(["13px", "620px", "normal"]);
+      const description = shared.locator(".awards-category [data-rich-text]");
+      await expect(description.locator("em")).toHaveText("melhor");
+      await expect(description).toHaveText("O melhor enredo");
       // The edition opens on its title: the eyebrow over it ("2026 · Meus
       // vencedores") is gone, the year is a fact under the author, and the
       // category is numbered in the site's count badge, lilac with white
@@ -240,6 +270,12 @@ test.describe("custom game awards", () => {
       `/api/v1/awards/${pathname.split("/").at(-1)}`,
     );
     expect(read.ok()).toBe(true);
+    // Stored as Markdown, as the editor wrote it.
+    const stored = ((await read.json()) as AwardAnswer).data;
+    expect(stored.rules).toBe("Só jogos que **zerei**");
+    expect(stored.categories[0].description).toMatch(
+      /^O ([*_])melhor\1 enredo$/,
+    );
     // On the shelf, the card is drawn by who won: the winner's cover as
     // tall as the frame, with the category's number in the same badge.
     await page.goto(`/pt-BR/awards/${owner.username}`);
@@ -256,6 +292,13 @@ test.describe("custom game awards", () => {
     ]);
     // The frame's 1px edge and 5px inside it, top and bottom.
     expect(cover!.height).toBeGreaterThan(frame!.height - 14);
+    // Its note is the rules, drawn as the page draws them.
+    const note = page
+      .locator(".award-preview")
+      .filter({ hasText: "My test awards" })
+      .locator("[data-rich-text]");
+    await expect(note.locator("strong")).toHaveText("zerei");
+    await expect(note).toHaveText("Só jogos que zerei");
   });
 
   test("a published edition can be liked and commented on, and its owner hears about it", async ({

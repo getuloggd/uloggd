@@ -1,10 +1,17 @@
 "use client";
+import { useId } from "react";
 import { CalendarDays, Library, List, Medal, Telescope } from "lucide-react";
 import { AwardSelect } from "./award-select";
 import { AwardSourcePicker } from "./award-source-picker";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
+import type { SaveRef } from "@/components/shared/rich-text/notices";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import { awardModeLabel, type AwardDocument } from "@/features/awards/awards";
+import {
+  AWARD_LIMITS,
+  awardModeLabel,
+  type AwardDocument,
+} from "@/features/awards/awards";
 
 export function AwardSettings({
   doc,
@@ -12,13 +19,23 @@ export function AwardSettings({
   sourceName,
   onSourceName,
   lang,
+  rulesSave,
+  disabled = false,
 }: {
   doc: AwardDocument;
   onChange: (doc: AwardDocument) => void;
   sourceName: string | null;
   onSourceName: (name: string) => void;
   lang: UiLang;
+  /**
+   * Receives the rules' checked save: both forms keep the edition in state
+   * and send it themselves, so each takes the rules from it.
+   */
+  rulesSave?: SaveRef;
+  /** While the form around it is sending (a fieldset reaches no editor). */
+  disabled?: boolean;
 }) {
+  const rulesId = useId();
   return (
     <div className="awards-settings">
       <label>
@@ -147,21 +164,34 @@ export function AwardSettings({
           )}
         </p>
       )}
-      <label>
-        <span>{tri(lang, "Suas regras", "Your rules", "Tus reglas")}</span>
-        <textarea
-          rows={3}
-          maxLength={5000}
-          value={doc.rules}
-          placeholder={tri(
-            lang,
-            "Ex.: Só jogos que zerei; remakes contam; um vencedor por categoria.",
-            "E.g. Only games I finished; remakes count; one winner per category.",
-            "Ej.: Solo juegos terminados; se permiten remakes; un ganador por categoría.",
-          )}
-          onChange={(e) => onChange({ ...doc, rules: e.target.value })}
-        />
-      </label>
+      {/* The rules are rich text (the caption dialect), drawn so on the
+          edition's page and its card. The field draws its own label, in the
+          look of the labels around it (13px, the muted colour, weight 500),
+          which the form's own label rules no longer reach. Named, so
+          Mod+Enter in it sends the form, as Enter in the name does. */}
+      <CompactField
+        id={rulesId}
+        name="rules"
+        dialect="caption"
+        maxLength={AWARD_LIMITS.rules}
+        lang={lang}
+        rows={3}
+        value={doc.rules}
+        onChange={(rules) => onChange({ ...doc, rules })}
+        label={
+          <span className="text-13 font-medium text-muted">
+            {tri(lang, "Suas regras", "Your rules", "Tus reglas")}
+          </span>
+        }
+        placeholder={tri(
+          lang,
+          "Ex.: Só jogos que zerei; remakes contam; um vencedor por categoria.",
+          "E.g. Only games I finished; remakes count; one winner per category.",
+          "Ej.: Solo juegos terminados; se permiten remakes; un ganador por categoría.",
+        )}
+        saveRef={rulesSave}
+        disabled={disabled}
+      />
       <div className="awards-field">
         <span>
           {tri(

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Dialog from "@/components/ui/dialog";
 import {
@@ -29,6 +29,7 @@ import {
 import { AwardSettings } from "./award-settings";
 import { AwardSelect } from "./award-select";
 import { primaryActionClass } from "@/components/shared/page-sections";
+import type { SaveRef } from "@/components/shared/rich-text/notices";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
@@ -40,6 +41,7 @@ export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
   const [sourceName, setSourceName] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const rulesSave: SaveRef = useRef<SaveRef["current"]>(null);
   const router = useRouter();
   const title = tri(lang, "Nova premiação", "New awards", "Nueva premiación");
   function start() {
@@ -61,11 +63,18 @@ export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
   }
   async function create() {
     if (!doc || pending) return;
+    // The rules as their editor checked them; a text it refuses is not
+    // sent, and the field says why.
+    const rules = rulesSave.current
+      ? rulesSave.current()
+      : { ok: true, text: doc.rules };
+    if (!rules.ok) return;
     setError(null);
     setPending(true);
     try {
       const value = parseAward({
         ...doc,
+        rules: rules.text,
         categories: awardPreset(
           preset as "personal" | "tga" | "blank",
           lang,
@@ -156,6 +165,8 @@ export function AwardCreate({ lang, year }: { lang: UiLang; year: number }) {
                   sourceName={sourceName}
                   onSourceName={setSourceName}
                   lang={lang}
+                  rulesSave={rulesSave}
+                  disabled={pending}
                 />
                 <div className="awards-field">
                   <span>

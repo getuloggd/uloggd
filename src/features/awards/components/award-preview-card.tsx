@@ -17,6 +17,7 @@ import {
   VISIBILITY_MARKS,
 } from "@/components/shared/card-caption";
 import { Reactions } from "@/components/shared/reactions";
+import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 import { tabCountClass } from "@/components/ui/tabs";
 import { cn } from "@/shared/utils/utils";
 import "@/features/awards/styles/award-preview.css";
@@ -258,8 +259,17 @@ export function AwardPreviewCard({
             : tri(lang, "categorias", "categories", "categorías")}
         </span>
       </CardFacts>
+      {/* The rules as the edition draws them (the caption dialect), cut at
+          the note's two lines. Outside the card's link, so a mention is a
+          link of its own. Lazy: the shelf and the search draw cards on the
+          client too. */}
       {award.rules && (
-        <span className={cardNoteClass}>{withEmoji(award.rules)}</span>
+        <RichText
+          text={award.rules}
+          dialect="caption"
+          lang={lang}
+          className={cardNoteClass}
+        />
       )}
     </article>
   );

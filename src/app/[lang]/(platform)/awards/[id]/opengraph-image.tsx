@@ -12,6 +12,7 @@ import { cachedCardData } from "@/server/seo/og-data";
 import { contentKey } from "@/shared/utils/public-id";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 import { tri } from "@/shared/i18n/ui-text";
+import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 
 export const alt = "Premiação no uloggd";
 export const size = OG_SIZE;
@@ -114,7 +115,9 @@ export default async function Image({ params }: Props) {
     eyebrow: `${label.toUpperCase()} · ${award.year}`,
     title: award.name,
     subtitle: tri(lang, `por ${author}`, `by ${author}`, `por ${author}`),
-    body: clamp(award.rules, 140),
+    // The rules' words, read as the page draws them (the caption dialect),
+    // before the cut, so no marker shows and none is left open.
+    body: clamp(markdownPlainText(award.rules, "caption"), 140),
     image: cover,
     fallbackText: award.name,
     imageShape: "rounded",
