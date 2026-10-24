@@ -1,6 +1,21 @@
 import type { RefObject } from "react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
+
+/**
+ * What an editor's save gives: the text to store, or a refusal. A source
+ * editor holds the text as typed and never refuses; the refusal is the
+ * full editor's codec's (`saveMarkdown`), whose own type has this shape
+ * until that codec goes, so a ref typed with either fits `SaveRef`.
+ */
+export type SaveResult =
+  | { ok: true; text: string }
+  | {
+      ok: false;
+      /** The best attempt, which does not read back as the document. */
+      text: string;
+      /** The document's top-level block types, for the report. */
+      blocks: string[];
+    };
 
 /**
  * The editors' short notices: a change past the limit, a blocked save, a

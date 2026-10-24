@@ -1,14 +1,20 @@
 "use client";
 
 import type { AnyExtension } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
 import { useEditor } from "@tiptap/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
 import { DIALECTS, type DialectName } from "@/shared/text/markdown/dialects";
 import { createHolder } from "./holder";
-import { sourceJSON, sourceText } from "./extensions/source-document";
+import {
+  offsetOf,
+  positionOf,
+  sourceJSON,
+  sourceText,
+} from "./extensions/source-document";
+import { SOURCE_REREAD } from "./extensions/source-formatting";
 import { SOURCE_LIMIT_SKIP, SourceInput } from "./extensions/source-input";
-import type { RichNotice, SaveRef } from "./notices";
+import type { RichNotice, SaveRef, SaveResult } from "./notices";
 
 /**
  * A text as the editor's lines. A one-line field never holds a line break,
@@ -21,15 +27,16 @@ function lines(dialect: DialectName, value: string) {
 }
 
 /**
- * The compact field's text kept in step with its editor
- * (docs/architecture/rich-text.md, section 3, "Compact field"). The editor
- * holds the text as typed, a line per line, so there is nothing to write
- * back: every change hands `onChange` the editor's lines joined, the very
- * characters typed.
+ * A source editor's text kept in step with its editor, the compact field's
+ * and the long editor's (docs/architecture/rich-text.md, section 3,
+ * "Compact field"). The editor holds the text as typed, a line per line, so
+ * there is nothing to write back: every change hands `onChange` the
+ * editor's lines joined, the very characters typed.
  *
  * - a `value` that is not what the editor last handed out (a form reset, a
  *   draft restored) is loaded again, outside the undo history and the
- *   limit;
+ *   limit, the caret kept where it was in the text when the field has the
+ *   focus;
  * - the limit refuses a change past it (`SourceInput`), with a short
  *   notice;
  * - `save()` gives the text: it is always what was typed, so it is never
@@ -111,15 +118,34 @@ export function useSourceEditor({
     [setup],
   );
 
-  // A value from outside (a reset, a restored draft) is loaded again.
+  // A value from outside (a reset, a restored draft, the Studio's undo) is
+  // loaded again, and drawn at once, long or not: nobody is typing in it.
+  // A field with the focus keeps its caret where it stood in the text; the
+  // new document would otherwise put it at the end.
   useEffect(() => {
     if (!editor || editor.isDestroyed || value === held.emitted.get()) return;
     held.emitted.set(value);
+    const { doc, selection } = editor.state;
+    const caret = editor.isFocused
+      ? [offsetOf(doc, selection.anchor), offsetOf(doc, selection.head)]
+      : null;
     editor
       .chain()
       .setMeta(SOURCE_LIMIT_SKIP, true)
+      .setMeta(SOURCE_REREAD, true)
       .setMeta("addToHistory", false)
       .setContent(lines(dialect, value), { emitUpdate: false })
+      .command(({ tr }) => {
+        if (caret)
+          tr.setSelection(
+            TextSelection.create(
+              tr.doc,
+              positionOf(tr.doc, caret[0]),
+              positionOf(tr.doc, caret[1]),
+            ),
+          );
+        return true;
+      })
       .run();
   }, [editor, value, dialect, held]);
 

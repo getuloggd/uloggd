@@ -1,9 +1,19 @@
 import { Extension } from "@tiptap/core";
 import type { Slice } from "@tiptap/pm/model";
-import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
-import { measureText, type DialectName } from "@/shared/text/markdown/dialects";
+import {
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type EditorState,
+} from "@tiptap/pm/state";
+import {
+  DIALECTS,
+  measureText,
+  type DialectName,
+} from "@/shared/text/markdown/dialects";
 import { allowsLength } from "../length";
-import { sourceSlice, sourceText } from "./source-document";
+import { offsetOf, sourceSlice, sourceText } from "./source-document";
+import { sourceReadingOf } from "./source-formatting";
 
 /**
  * A transaction carrying this meta is let through whatever its length: the
@@ -23,13 +33,65 @@ export function htmlText(html: string) {
   return (body.textContent ?? "").replace(/\n$/, "");
 }
 
+// The control characters a stored text never keeps (`bodyText` in the
+// Studio, the layout's rules): all but tab and the line breaks.
+const CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/gu;
+
 /**
- * A paste's text as the field writes it: line endings as `\n`, and in a
- * one-line field every line break (with the spaces around it) a space.
+ * A paste's text as the field writes it: line endings as `\n`, no control
+ * character (a form would take it out again, and the text then came back
+ * as if loaded from outside), and in a one-line field every line break
+ * (with the spaces around it) a space.
  */
 export function pastedText(text: string, multiline: boolean) {
-  const lines = text.replace(/\r\n?/g, "\n");
+  const lines = text.replace(/\r\n?/g, "\n").replace(CONTROLS, "");
   return multiline ? lines : lines.replace(/[ \t]*\n+[ \t]*/g, " ");
+}
+
+// An address a paste over words makes their link, as CodeMirror's
+// `pasteURLAsLink` did: a web address or an email one, alone.
+const ADDRESS = /^(?:https?:\/\/|mailto:|www\.)\S+$/i;
+
+/**
+ * A pasted address over selected words, as their link: `[words](address)`.
+ * Only where the page draws Markdown links (the review renderer's dialects
+ * and the showcase), over words on one line, and never where the page would
+ * not read a link: in code, inside a link already, or across the edge of a
+ * formatted run (`**a b**` with only `b` selected).
+ */
+function linkOver(state: EditorState, text: string, dialect: DialectName) {
+  const address = text.trim();
+  const { selection } = state;
+  if (DIALECTS[dialect].renderer === "compact" || !ADDRESS.test(address))
+    return null;
+  if (selection.empty || !selection.$from.sameParent(selection.$to))
+    return null;
+  const reading = sourceReadingOf(state);
+  if (!reading) return null;
+  const from = offsetOf(state.doc, selection.from);
+  const to = offsetOf(state.doc, selection.to);
+  const meets = (start: number, end: number) => start < to && end > from;
+  const crosses = (start: number, end: number) =>
+    (start < from && end > from && end < to) ||
+    (start > from && start < to && end > to);
+  if (
+    reading.code.some(([start, end]) => meets(start, end)) ||
+    reading.marks.some(
+      ({ look, from: start, to: end }) =>
+        (look === "link" || look === "url") && meets(start, end),
+    ) ||
+    reading.spans.some(({ from: start, to: end }) => crosses(start, end))
+  )
+    return null;
+  // A bare `www.` address would be a path on the page.
+  const href = /^www\./i.test(address) ? `https://${address}` : address;
+  const close = `](${href})`;
+  const tr = state.tr
+    .insertText(close, selection.to)
+    .insertText("[", selection.from);
+  return tr.setSelection(
+    TextSelection.create(tr.doc, selection.to + 1 + close.length),
+  );
 }
 
 export type SourceInputOptions = {
@@ -50,7 +112,10 @@ export const sourceInputKey = new PluginKey("sourceInput");
  *   a code editor's coloured spans are left behind, and the text comes in
  *   as typed (a paste with only HTML gives that HTML's text). A drop too:
  *   its plain text (or its HTML's), pasted at the text nearest the
- *   pointer, and a drag inside the field moves the lines as text.
+ *   pointer, and a drag inside the field moves the lines as text. Control
+ *   characters are left out of all of them (`pastedText`).
+ * - An address pasted over selected words makes them its link
+ *   (`linkOver`), where the page draws one; a drop never does.
  * - A copy is the text as stored, a line per line (the editor's own
  *   `clipboardTextSerializer`, told to join the lines with `\n`).
  * - A change whose text would pass the limit, as the dialect counts it
@@ -111,9 +176,15 @@ export function sourceInputPlugin(options: SourceInputOptions) {
         const html = plain ? "" : data.getData("text/html");
         const text = plain || (html ? htmlText(html) : "");
         if (!text) return false;
+        const { state } = view;
+        const tr =
+          linkOver(
+            state,
+            pastedText(text, options.multiline),
+            options.dialect,
+          ) ?? state.tr.replaceSelection(slice(text, state.schema));
         view.dispatch(
-          view.state.tr
-            .replaceSelection(slice(text, view.state.schema))
+          tr
             .scrollIntoView()
             .setMeta("paste", true)
             .setMeta("uiEvent", "paste"),
@@ -170,7 +241,7 @@ export function sourceInputPlugin(options: SourceInputOptions) {
   });
 }
 
-/** The compact field's input rules of its own: paste, copy, the limit. */
+/** The source editors' input rules of their own: paste, copy, the limit. */
 export const SourceInput = Extension.create<SourceInputOptions>({
   name: "sourceInput",
 
