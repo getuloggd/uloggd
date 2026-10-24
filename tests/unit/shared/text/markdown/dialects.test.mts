@@ -81,11 +81,21 @@ test("the dialects hold what section 3 gives them", () => {
     "strike",
   ]);
   assert.deepEqual(marks("showcase"), marks("review"));
-  assert.deepEqual(marks("comment"), ["bold", "code", "italic", "spoiler"]);
+  // Strikethrough in every dialect (owner decision, 2026-10-24): the
+  // compact ones read GitHub's `~~x~~` alone, not the rest of GFM.
+  assert.deepEqual(marks("comment"), [
+    "bold",
+    "code",
+    "italic",
+    "spoiler",
+    "strike",
+  ]);
   assert.deepEqual(marks("note"), marks("comment"));
-  assert.deepEqual(marks("caption"), ["bold", "code", "italic"]);
-  assert.deepEqual(marks("bio"), ["bold", "italic"]);
-  assert.deepEqual(marks("thought"), ["bold", "italic"]);
+  assert.deepEqual(marks("caption"), ["bold", "code", "italic", "strike"]);
+  assert.deepEqual(marks("bio"), ["bold", "italic", "strike"]);
+  assert.deepEqual(marks("thought"), ["bold", "italic", "strike"]);
+  for (const name of DIALECT_NAMES)
+    assert.equal(dialectHas(name, "strike"), true, name);
   // The caption is the comment without spoilers; the note keeps the set.
   assert.deepEqual(DIALECTS.caption.blocks, DIALECTS.comment.blocks);
   assert.deepEqual(DIALECTS.caption.inline, DIALECTS.comment.inline);

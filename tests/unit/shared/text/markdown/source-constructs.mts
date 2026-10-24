@@ -172,13 +172,13 @@ export const CONSTRUCTS: Record<
   // its own; nothing to draw.
   content: { sample: "um parágrafo", expect: [] },
   lineEnding: { sample: "um\ndois", expect: [] },
+  // Two tildes: the compact dialects read no single one (owner decision,
+  // 2026-10-24), the full renderers read both (`compact-strike.test.mts`).
   strikethrough: {
-    sample: "~~riscado~~ e ~um~",
+    sample: "~~riscado~~ e mais",
     expect: [
       ["~~", "marker"],
       ["riscado", "strike"],
-      ["~", "marker"],
-      ["um", "strike"],
     ],
   },
   // The note's page keeps no table (the review renderer's sanitizer drops

@@ -8,7 +8,11 @@ import {
   remarkBlockDirectives,
   type CalloutTone,
 } from "./block-directives";
-import { markOffset, remarkDisable } from "./compact-syntax";
+import {
+  markOffset,
+  remarkCompactStrike,
+  remarkDisable,
+} from "./compact-syntax";
 import { DIALECTS, dialectHas, type DialectName } from "./dialects";
 import { GAME_SHORTCODES, type GameShortcodeKind } from "./game-shortcodes";
 import { mentionPattern } from "./mentions";
@@ -29,10 +33,11 @@ import { CODE_PATTERN, SPOILER_PATTERN, wrapSpoiler } from "./spoiler-syntax";
  * The reading is the dialect's own:
  *
  * - a compact dialect (comment, caption, bio, thought) is read as
- *   `compact.ts` reads it, with the dialect's constructs switched off. The
- *   renderer writes the author's `<` as `&lt;` so it is never HTML; here
- *   the HTML construct is switched off instead, which reads the same and
- *   keeps the offsets the text's own;
+ *   `compact.ts` reads it, with the dialect's constructs switched off and
+ *   GitHub's strikethrough alone (`~~x~~`, two tildes) added. The renderer
+ *   writes the author's `<` as `&lt;` so it is never HTML; here the HTML
+ *   construct is switched off instead, which reads the same and keeps the
+ *   offsets the text's own;
  * - a dialect drawn by a full renderer (the journal note, the review, the
  *   showcase) is read as `pipeline.ts` reads it: GitHub Flavored Markdown
  *   and the block directives, and the author's HTML its sanitizer keeps.
@@ -234,8 +239,10 @@ export function writesFormat(dialect: DialectName, format: SpanFormat) {
     case "strong":
     case "emphasis":
       return !disabled.includes("attention");
+    // A full renderer reads it with the rest of GitHub's syntax, a compact
+    // one alone, where the dialect holds the mark (`remarkCompactStrike`).
     case "strike":
-      return full && DIALECTS[dialect].gfm;
+      return full ? DIALECTS[dialect].gfm : dialectHas(dialect, "strike");
     case "code":
       return !disabled.includes("codeText");
     case "spoiler":
@@ -402,6 +409,7 @@ export function sourceReader(dialect: DialectName) {
       : unified()
           .use(remarkParse)
           .use(remarkDisable, DIALECTS[dialect].disabledConstructs)
+          .use(remarkCompactStrike, dialect)
     ).freeze() as unknown as Processor;
     readers.set(key, reader);
   }

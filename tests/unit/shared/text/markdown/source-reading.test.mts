@@ -166,9 +166,10 @@ test("every construct a field's reading accepts has its row in the table", () =>
 });
 
 test("each dialect reads what it says it reads", () => {
-  // The compact dialects read what `dialects.ts` leaves on; the note reads
-  // as its page (the review renderer) does, GitHub's syntax and the
-  // directives included.
+  // The compact dialects read what `dialects.ts` leaves on, and GitHub's
+  // strikethrough alone (owner decision, 2026-10-24); the note reads as its
+  // page (the review renderer) does, GitHub's syntax and the directives
+  // included.
   assert.deepEqual(acceptedConstructs("comment"), [
     "attention",
     "characterEscape",
@@ -180,6 +181,7 @@ test("each dialect reads what it says it reads", () => {
     "labelEnd",
     "lineEnding",
     "list",
+    "strikethrough",
   ]);
   assert.deepEqual(
     acceptedConstructs("caption"),
@@ -193,6 +195,7 @@ test("each dialect reads what it says it reads", () => {
     "hardBreakEscape",
     "labelEnd",
     "lineEnding",
+    "strikethrough",
   ]);
   assert.deepEqual(acceptedConstructs("thought"), acceptedConstructs("bio"));
   assert.deepEqual(acceptedConstructs("note"), NOTE_CONSTRUCTS);
@@ -382,7 +385,8 @@ test("a list item knows its marker, its prefix and where its words start", () =>
 test("the shortcuts write only what the page reads", () => {
   assert.equal(writesFormat("comment", "strong"), true);
   assert.equal(writesFormat("comment", "code"), true);
-  assert.equal(writesFormat("comment", "strike"), false);
+  assert.equal(writesFormat("comment", "strike"), true);
+  assert.equal(writesFormat("thought", "strike"), true);
   assert.equal(writesFormat("bio", "code"), false);
   assert.equal(writesFormat("thought", "emphasis"), true);
   assert.equal(writesFormat("note", "strike"), true);

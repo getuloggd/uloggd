@@ -114,7 +114,12 @@ export type Dialect = {
    * read (`pipeline.ts`); a dialect drawn by one of them disables nothing.
    */
   disabledConstructs: readonly string[];
-  /** Whether GitHub Flavored Markdown is read (tables, strikethrough...). */
+  /**
+   * Whether GitHub Flavored Markdown is read whole (tables, task lists,
+   * addresses linked by themselves, footnotes, strikethrough). A compact
+   * dialect reads none of it but the strikethrough, where it holds the
+   * `strike` mark (`remarkCompactStrike`, owner decision of 2026-10-24).
+   */
   gfm: boolean;
   renderer: DialectRenderer;
   /** Whether an image keeps a width and a height (the review drops them). */
@@ -140,7 +145,10 @@ const COMPACT_DISABLED = [
   "codeIndented",
 ] as const;
 
-/** The bio and the thought are bold, italic, mentions and emoji only. */
+/**
+ * The bio and the thought are bold, italic, strikethrough, mentions and
+ * emoji only.
+ */
 const INLINE_ONLY_DISABLED = [
   ...COMPACT_DISABLED,
   "list",
@@ -220,7 +228,9 @@ const SHOWCASE: Dialect = {
 
 const COMMENT: Dialect = {
   name: "comment",
-  marks: ["bold", "italic", "code", "spoiler"],
+  // `~~words~~` with two tildes, as Discord writes it (owner decision,
+  // 2026-10-24): the caption and the note keep it with the rest of the set.
+  marks: ["bold", "italic", "strike", "code", "spoiler"],
   blocks: [
     "paragraph",
     "codeBlock",
@@ -293,7 +303,7 @@ const NOTE: Dialect = {
 
 const BIO: Dialect = {
   name: "bio",
-  marks: ["bold", "italic"],
+  marks: ["bold", "italic", "strike"],
   blocks: ["paragraph", "sourceBlock"],
   inline: ["hardBreak", "mention", "sourceInline"],
   disabledConstructs: INLINE_ONLY_DISABLED,

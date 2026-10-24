@@ -111,9 +111,9 @@ test("a tool is offered only where the dialect holds what it makes", () => {
       assert.ok(toolAvailable(dialect, tool), `${dialect}: ${tool}`);
     }
   }
-  // A comment's bar, were it to have one: no strike, link, quote or picture.
+  // A comment's bar, were it to have one: no link, quote or picture.
   assert.deepEqual(toolbarFor("comment").groups, [
-    ["bold", "italic"],
+    ["bold", "italic", "strikethrough"],
     ["code"],
     ["ul", "ol"],
     ["mention", "spoiler"],

@@ -180,6 +180,7 @@ export const compactSanitizeSchema = {
     "br",
     "strong",
     "em",
+    "del",
     "code",
     "pre",
     "ul",
