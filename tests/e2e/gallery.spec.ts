@@ -347,9 +347,9 @@ test.describe("the gallery", () => {
     await expect(
       main.locator(".screenshot-game-title:visible"),
     ).toHaveAttribute("href", "/pt-BR/game/e2e-game-1");
-    await expect(main.locator(".screenshot-game + p")).toHaveText(
-      "the moment it clicked",
-    );
+    await expect(
+      main.locator(".screenshot-game + [data-rich-text]"),
+    ).toHaveText("the moment it clicked");
     await expect(main.locator(".content-like").first()).toBeVisible();
   });
 
@@ -755,9 +755,9 @@ test.describe("the gallery", () => {
     expect(await open.boundingBox()).toEqual(before);
     // In the card under the game, where every plain item has it, not in a
     // box of its own under the picture.
-    await expect(main.locator(".screenshot-game + p")).toHaveText(
-      "the final boss falls",
-    );
+    await expect(
+      main.locator(".screenshot-game + [data-rich-text]"),
+    ).toHaveText("the final boss falls");
     await expect(main.locator("article").first()).not.toContainText(
       "the final boss falls",
     );
@@ -816,7 +816,9 @@ test.describe("the gallery", () => {
     await expect(
       player.getByRole("button", { name: "Reproduzir" }),
     ).toBeVisible();
-    await expect(page.locator(".screenshot-game + p")).toHaveText("the twist");
+    await expect(
+      page.locator(".screenshot-game + [data-rich-text]"),
+    ).toHaveText("the twist");
 
     // The sensitive one's page: its cover, and no player until it opens.
     await page.goto(`/pt-BR/clip/${sensitive.public_id}`);
@@ -882,9 +884,9 @@ test.describe("the gallery", () => {
     await expect(
       page.getByRole("button", { name: "Abrir shot em tela cheia" }),
     ).toHaveCount(0);
-    await expect(main.locator(".screenshot-game + p")).toHaveText(
-      "a shot whose file is gone",
-    );
+    await expect(
+      main.locator(".screenshot-game + [data-rich-text]"),
+    ).toHaveText("a shot whose file is gone");
   });
 
   /**
@@ -942,9 +944,9 @@ test.describe("the gallery", () => {
     const frame = await gone.locator("..").boundingBox();
     expect(Math.abs(frame!.width / frame!.height - 16 / 9)).toBeLessThan(0.02);
     await expect(main.locator("video")).toHaveCount(0);
-    await expect(main.locator(".screenshot-game + p")).toHaveText(
-      "a clip whose file is gone",
-    );
+    await expect(
+      main.locator(".screenshot-game + [data-rich-text]"),
+    ).toHaveText("a clip whose file is gone");
   });
 
   test("a clip whose file is gone says so in the viewer", async ({ page }) => {

@@ -143,15 +143,19 @@ test("the thought saves on Enter, through the form's save button, on one line", 
     await expect(bubble).toHaveCSS("font-size", "11px");
     await expect(bubble).toHaveCSS("font-weight", "520");
     await expect(bubble).toHaveCSS("overflow-wrap", "anywhere");
-    expect(
-      await bubble.evaluate((node) => {
-        const style = getComputedStyle(node);
-        return (
-          style.getPropertyValue("text-wrap-style") ||
-          style.getPropertyValue("text-wrap")
-        );
-      }),
-    ).toContain("balance");
+    // Polled: the renderer's chunk may swap the server's drawing for its own
+    // element in between, and the element it replaced has no style.
+    await expect
+      .poll(() =>
+        bubble.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return (
+            style.getPropertyValue("text-wrap-style") ||
+            style.getPropertyValue("text-wrap")
+          );
+        }),
+      )
+      .toContain("balance");
   } finally {
     await destroyAccount(account);
   }

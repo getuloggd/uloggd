@@ -214,12 +214,12 @@ test.describe("custom game awards", () => {
       const rules = shared.locator(".list-detail-header [data-rich-text]");
       await expect(rules.locator("strong")).toHaveText("zerei");
       await expect(rules).toHaveText("Só jogos que zerei");
-      expect(
-        await rules.evaluate((text) => {
-          const style = getComputedStyle(text);
-          return [style.fontSize, style.maxWidth, style.whiteSpace];
-        }),
-      ).toEqual(["13px", "620px", "normal"]);
+      // Asked again until they hold: the renderer's chunk swaps the
+      // server's drawing for its own element when it arrives, and a style
+      // read from the element it replaced is empty.
+      await expect(rules).toHaveCSS("font-size", "13px");
+      await expect(rules).toHaveCSS("max-width", "620px");
+      await expect(rules).toHaveCSS("white-space", "normal");
       const description = shared.locator(".awards-category [data-rich-text]");
       await expect(description.locator("em")).toHaveText("melhor");
       await expect(description).toHaveText("O melhor enredo");

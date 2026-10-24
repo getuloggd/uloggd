@@ -471,7 +471,9 @@ test.describe("a list's description and its items' notes", () => {
   }) => {
     const owner = await createAccount("listwait");
     accounts.push(owner);
-    const context = await browser.newContext();
+    // No service worker: once it controls the page it answers the chunks
+    // itself, where `page.route` never sees them to hold them.
+    const context = await browser.newContext({ serviceWorkers: "block" });
     await signIn(context, owner);
     const page = await context.newPage();
     const editor = await holdEditor(page);
