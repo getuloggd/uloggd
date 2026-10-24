@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { dialogHeaderBarClass } from "@/components/ui/dialog-skin";
+import { compactFrameClass } from "@/components/shared/rich-text/editor-classes";
 import {
   reviewStudioDialogClass,
   reviewStudioHeaderClass,
@@ -421,7 +422,7 @@ test("contains intrinsic review-editor width inside the mobile sheet", async ({
   // The studio's own popup and header classes (the dialog skin's phone
   // sheet), so the sheet measured is the one the editor opens in.
   await page.evaluate(
-    ({ popup, header }) => {
+    ({ popup, header, frame }) => {
       const fixture = document.createElement("div");
       fixture.className = popup;
       fixture.setAttribute("data-testid", "review-sheet-fixture");
@@ -434,7 +435,7 @@ test("contains intrinsic review-editor width inside the mobile sheet", async ({
           <button><svg></svg><span>Detalhes</span></button>
         </nav>
         <div class="review-editor-section">
-          <label class="review-title-field"><span>Título <small>15/80</small></span><input value="Primeira Zerada" /></label>
+          <div class="review-title-field grid min-w-0 gap-1.75"><span class="flex items-center justify-between gap-2"><label for="fixture-title">Título</label><small>15/80</small></span><div data-compact-field class="relative min-w-0"><div class="${frame}"><input id="fixture-title" value="Primeira Zerada" /></div><button type="button" class="absolute inset-y-0 right-1 my-auto">e</button></div></div>
           <div class="review-writing-field">
             <header><b>Sua avaliação</b><small>Markdown básico · menções e spoilers</small></header>
             <div class="md-editor" data-variant="review">
@@ -451,6 +452,8 @@ test("contains intrinsic review-editor width inside the mobile sheet", async ({
     {
       popup: reviewStudioDialogClass,
       header: `${dialogHeaderBarClass} ${reviewStudioHeaderClass}`,
+      // The title is an `EmojiInput`: the compact field's frame.
+      frame: compactFrameClass,
     },
   );
 

@@ -1,0 +1,221 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as Dialog from "@/components/ui/dialog";
+import { RichText } from "@/components/shared/rich-text/rich-text";
+import {
+  ReviewStudioForm,
+  type ReviewAspect,
+} from "@/features/reviews/components/review-studio-form";
+import type { UiLang } from "@/shared/i18n/ui-text";
+
+/**
+ * A review's aspect notes and title in phase 3 of the rich text rollout
+ * (docs/architecture/rich-text.md): each note is a caption field of its
+ * own, named after its aspect, whose editor gives the form its checked
+ * save; the page draws the note as a caption; the title is a plain line
+ * with the emoji button, named by a label beside it.
+ */
+
+const aspect = (label: string, note: string, index: number): ReviewAspect => ({
+  id: `aspect-${index}`,
+  label,
+  rating: 80,
+  note,
+});
+
+// In the dialog it opens in, whose cancel button is the dialog's close.
+function form(lang: UiLang, aspects: ReviewAspect[]) {
+  return renderToStaticMarkup(
+    createElement(
+      Dialog.Root,
+      { open: true },
+      createElement(ReviewStudioForm, {
+        lang,
+        platforms: [],
+        initial: {
+          rating: null,
+          ratingMode: "stars_5",
+          recommended: null,
+          content: "",
+          spoilers: false,
+          visibility: "PUBLIC",
+          title: "Primeira zerada",
+          mastered: false,
+          replay: false,
+          startedOn: "",
+          finishedOn: "",
+          platform: "",
+          aspects,
+        },
+        submitLabel: "Publicar",
+        busyLabel: "Publicando",
+        successLabel: "Publicada",
+        onPerform: async () => true,
+      }),
+    ),
+  );
+}
+
+const attribute = (tag: string, name: string) =>
+  new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? null;
+
+/** Each note's textarea, with the words its label gives it. */
+function notes(markup: string) {
+  return [...markup.matchAll(/<textarea\b[^>]*>/g)].map(([tag]) => {
+    const labelledBy = attribute(tag, "aria-labelledby");
+    const label = labelledBy
+      ? new RegExp(`<span id="${labelledBy}" hidden="">([^<]*)</span>`).exec(
+          markup,
+        )?.[1]
+      : undefined;
+    return { tag, label };
+  });
+}
+
+test("every aspect's note is a caption field named after its aspect, kept while another tab shows", () => {
+  const aspects = [
+    aspect("Gameplay", "Um **ótimo** combate", 0),
+    aspect("Narrativa", "", 1),
+    aspect("Visual", "", 2),
+    aspect("Áudio", "", 3),
+    aspect("Performance", "", 4),
+    aspect("Conteúdo", "", 5),
+    aspect("Mundo", "", 6),
+    aspect("  ", "", 7),
+  ];
+  const markup = form("pt-BR", aspects);
+  // The composer opens on the review's tab; the aspects' panel is there,
+  // hidden, so each note's editor can give its save when the review goes.
+  assert.match(
+    markup,
+    /<div class="review-editor-section review-aspects-section" id="review-panel-aspects" role="tabpanel"[^>]*hidden=""/,
+  );
+  const fields = notes(markup);
+  assert.equal(fields.length, 8);
+  assert.deepEqual(
+    fields.map(({ label }) => label),
+    [
+      "Observação sobre Gameplay",
+      "Observação sobre Narrativa",
+      "Observação sobre Visual",
+      "Observação sobre Áudio",
+      "Observação sobre Performance",
+      "Observação sobre Conteúdo",
+      "Observação sobre Mundo",
+      "Observação sobre este aspecto",
+    ],
+  );
+  // Each its own field: ids apart, no textarea named by a placeholder alone.
+  const ids = fields.map(({ tag }) => attribute(tag, "id"));
+  assert.equal(new Set(ids).size, 8);
+  for (const { tag } of fields) {
+    assert.equal(attribute(tag, "aria-label"), null, tag);
+    assert.match(
+      tag,
+      /placeholder="Uma observação curta sobre este aspecto \(opcional\)"/,
+    );
+    // The editor's checked text is what is sent: no `name` for FormData.
+    assert.equal(attribute(tag, "name"), null, tag);
+    // Counted in code points by the field, not in UTF-16 by the browser.
+    assert.equal(attribute(tag, "maxLength"), null, tag);
+  }
+  assert.match(markup, />Um \*\*ótimo\*\* combate<\/textarea>/);
+  // The counter is the database's: 240 code points of the stored text.
+  assert.match(markup, /<small[^>]*>20\/240<\/small>/);
+  assert.equal((markup.match(/\/240<\/small>/g) ?? []).length, 8);
+
+  for (const [lang, words] of [
+    ["en", "Note on Gameplay"],
+    ["es", "Observación sobre Gameplay"],
+  ] as const)
+    assert.equal(
+      notes(form(lang, [aspect("Gameplay", "", 0)]))[0].label,
+      words,
+    );
+});
+
+test("the title is a plain line with the emoji button, named by the label beside it", () => {
+  const markup = form("pt-BR", []);
+  const input = /<input[^>]*placeholder="Dê um título[^"]*"[^>]*>/.exec(
+    markup,
+  )?.[0];
+  assert.ok(input, "no title input");
+  const id = attribute(input, "id");
+  assert.ok(id, "the title has no id for its label");
+  assert.equal(attribute(input, "value"), "Primeira zerada");
+  assert.equal(attribute(input, "maxLength"), "80");
+  // A label around it would read the emoji button's name into the title's.
+  assert.doesNotMatch(markup, /<label class="review-title-field"/);
+  assert.match(markup, new RegExp(`<label for="${id}"[^>]*>Título</label>`));
+  // `EmojiInput`: the compact field's frame, its mark and the emoji button.
+  const frame = markup.slice(
+    markup.lastIndexOf("<div data-compact-field", markup.indexOf(input)),
+    markup.indexOf(input),
+  );
+  assert.match(frame, /^<div data-compact-field=""/);
+  const after = markup.slice(markup.indexOf(input) + input.length);
+  assert.match(after, /^<\/div><button[^>]*aria-label="Inserir emoji"/);
+  // The counter describes it.
+  const counter = attribute(input, "aria-describedby");
+  assert.match(markup, new RegExp(`<small id="${counter}"[^>]*>15/80</small>`));
+});
+
+test("a note is sent as its editor saves it, and one it refuses sends nothing", async () => {
+  const source = await readFile(
+    "src/features/reviews/components/review-studio-form.tsx",
+    "utf8",
+  );
+  // Each note hands its own `saveRef` to the form, by the aspect's id.
+  assert.match(source, /<CompactField[^>]*\ssaveRef=\{save\}/);
+  assert.match(source, /kept\.set\(aspect\.id, save\);/);
+  // The send reads each one, sends its text and stops at a refusal.
+  const submit = source.slice(
+    source.indexOf("async function submit()"),
+    source.indexOf("setPending(true);"),
+  );
+  assert.match(submit, /noteSaves\.current\.get\(aspect\.id\)\?\.current/);
+  assert.match(
+    submit,
+    /if \(!result\.ok\) \{\s*setReviewSection\("aspects"\);\s*return;\s*\}/,
+  );
+  assert.match(source, /note: notes\[index\]\.trim\(\) \|\| null,/);
+});
+
+test("the review page draws a note as a caption, in the plain note's look", async () => {
+  const page = await readFile(
+    "src/app/[lang]/(platform)/review/[id]/page.tsx",
+    "utf8",
+  );
+  assert.doesNotMatch(page, /MentionText/);
+  const call =
+    /<RichText\s+text=\{aspect\.note\}\s+dialect="caption"\s+lang=\{lang\}\s+className="([^"]+)"\s*\/>/.exec(
+      page,
+    );
+  assert.ok(call, "the note is not drawn by RichText as a caption");
+  // `.review-page-aspects article p` drew it: 11px at 1.55, muted, 9px above.
+  assert.deepEqual(call[1].split(" ").sort(), [
+    "leading-[1.55]",
+    "mt-2.25",
+    "text-11",
+    "text-muted",
+  ]);
+
+  const drawn = renderToStaticMarkup(
+    createElement(RichText, {
+      text: "Um **ótimo** combate com @ana, e # sem título",
+      dialect: "caption",
+      lang: "pt-BR",
+      className: call[1],
+    }),
+  );
+  assert.match(drawn, /<strong>ótimo<\/strong>/);
+  assert.match(
+    drawn,
+    /<a class="user-mention" href="\/pt-BR\/u\/ana">@ana<\/a>/,
+  );
+  assert.match(drawn, /# sem título/);
+  assert.match(drawn, /^<div data-rich-text="" class="[^"]*mt-2\.25/);
+});
