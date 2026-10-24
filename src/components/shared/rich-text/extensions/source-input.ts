@@ -1,6 +1,6 @@
 import { Extension } from "@tiptap/core";
 import type { Slice } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { measureText, type DialectName } from "@/shared/text/markdown/dialects";
 import { allowsLength } from "../length";
 import { sourceSlice, sourceText } from "./source-document";
@@ -49,8 +49,8 @@ export const sourceInputKey = new PluginKey("sourceInput");
  * - A paste is its plain text, never its HTML: a web page's formatting and
  *   a code editor's coloured spans are left behind, and the text comes in
  *   as typed (a paste with only HTML gives that HTML's text). A drop too:
- *   its plain text (or its HTML's) in place of what ProseMirror parsed,
- *   and a drag inside the field moves the lines as text.
+ *   its plain text (or its HTML's), pasted at the text nearest the
+ *   pointer, and a drag inside the field moves the lines as text.
  * - A copy is the text as stored, a line per line (the editor's own
  *   `clipboardTextSerializer`, told to join the lines with `\n`).
  * - A change whose text would pass the limit, as the dialect counts it
@@ -60,9 +60,6 @@ export const sourceInputKey = new PluginKey("sourceInput");
 export function sourceInputPlugin(options: SourceInputOptions) {
   const slice = (text: string, schema: Parameters<typeof sourceSlice>[0]) =>
     sourceSlice(schema, pastedText(text, options.multiline));
-  // The text a drop from outside the field brought, read from the drop
-  // before ProseMirror parses its HTML, for `transformPasted` to use.
-  let dropped: string | null = null;
   return new Plugin({
     key: sourceInputKey,
     filterTransaction(tr, state) {
@@ -75,6 +72,36 @@ export function sourceInputPlugin(options: SourceInputOptions) {
       if (allowsLength(before, after, max)) return true;
       options.onRefuse();
       return false;
+    },
+    // A line never holds a line break, yet one can come from the browser
+    // rather than from a key the editor handled: on Chrome for Android
+    // ProseMirror leaves Enter to the browser and reads back what it did,
+    // and a Shift+Enter there (or a keyboard's own correction) writes `\n`
+    // inside the line, where every look after it would shift (`positionOf`).
+    // It becomes the break it means: a line of its own, or a space in a
+    // one-line field, as a paste's would. Never while a keyboard is still
+    // composing a word, whose line a split would redraw under it: the next
+    // change after the composition finds the break all the same.
+    appendTransaction(transactions, _before, state) {
+      if (!transactions.some((tr) => tr.docChanged)) return null;
+      if (transactions.some((tr) => tr.getMeta("composition") !== undefined))
+        return null;
+      const breaks: number[] = [];
+      state.doc.descendants((node, position) => {
+        const text = node.text ?? "";
+        for (
+          let at = text.indexOf("\n");
+          at !== -1;
+          at = text.indexOf("\n", at + 1)
+        )
+          breaks.push(position + at);
+      });
+      if (!breaks.length) return null;
+      const tr = state.tr;
+      for (const at of breaks.reverse())
+        if (options.multiline) tr.delete(at, at + 1).split(at);
+        else tr.insertText(" ", at, at + 1);
+      return tr;
     },
     props: {
       handlePaste(view, event) {
@@ -96,25 +123,48 @@ export function sourceInputPlugin(options: SourceInputOptions) {
       clipboardTextParser: (text, $context): Slice =>
         slice(text, $context.doc.type.schema),
       handleDOMEvents: {
+        // A drop from outside the field goes in as a paste would, at the
+        // text nearest the pointer. Left to ProseMirror, its HTML kept its
+        // line breaks inside a line (a line keeps its spaces, `whitespace:
+        // "pre"`), whose `\n` then shifted every look after it; and its
+        // lines were set beside the line under the pointer when the pointer
+        // was past the text (below the last line, in the padding), leaving
+        // an empty line before or after them.
         drop(view, event) {
           const data = event.dataTransfer;
-          dropped = null;
-          if (!data || view.dragging) return false;
+          // ProseMirror asks this before it checks that the field is
+          // editable, so a field turned off takes no drop.
+          if (!data || view.dragging || !view.editable) return false;
           const plain = data.getData("text/plain");
           const html = plain ? "" : data.getData("text/html");
-          dropped = plain || (html ? htmlText(html) : null);
-          return false;
+          const text = plain || (html ? htmlText(html) : "");
+          if (!text) return false;
+          event.preventDefault();
+          const { doc, selection } = view.state;
+          const found = view.posAtCoords({
+            left: event.clientX,
+            top: event.clientY,
+          });
+          view.focus();
+          view.dispatch(
+            view.state.tr
+              .setSelection(
+                TextSelection.near(doc.resolve(found?.pos ?? selection.from)),
+              )
+              .replaceSelection(slice(text, view.state.schema))
+              .scrollIntoView()
+              .setMeta("uiEvent", "drop"),
+          );
+          return true;
         },
       },
-      // What ProseMirror parsed for a drop (or a paste `handlePaste` did not
-      // take) becomes text again: a drop's HTML kept its line breaks inside
-      // a line (a line keeps its spaces, `whitespace: "pre"`), whose `\n`
-      // then shifted every look after it, and lost its `<br>`.
+      // What ProseMirror parsed for a paste `handlePaste` did not take, or
+      // for a drag inside the field, becomes text again: the lines it moves.
       transformPasted(pasted, view): Slice {
-        const text =
-          dropped ?? pasted.content.textBetween(0, pasted.content.size, "\n");
-        dropped = null;
-        return slice(text, view.state.schema);
+        return slice(
+          pasted.content.textBetween(0, pasted.content.size, "\n"),
+          view.state.schema,
+        );
       },
     },
   });

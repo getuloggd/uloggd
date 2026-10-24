@@ -440,19 +440,68 @@ test("a drop is its text too: what ProseMirror parsed from HTML becomes lines ag
     dropped.doc.forEach((line) => assert.ok(!line.textContent.includes("\n")));
 
     // A drop from outside the field brings its plain text, which wins over
-    // what ProseMirror made of its HTML.
+    // its HTML, pasted into the text nearest the pointer: here the pointer
+    // is past the text (position 0, before the line), and the words still
+    // land inside the line, with no empty line beside them.
     const drop = plugin.props.handleDOMEvents!.drop!;
     const data: Record<string, string> = {
       "text/plain": "um\r\ndois",
       "text/html": "<p>outra coisa</p>",
     };
-    drop.call(plugin, view, {
+    let after = state;
+    let prevented = false;
+    const outside = (editable: boolean) =>
+      ({
+        state,
+        dragging: null,
+        editable,
+        posAtCoords: () => ({ pos: 0, inside: -1 }),
+        focus: () => {},
+        dispatch: (tr: typeof state.tr) => {
+          after = state.apply(tr);
+        },
+      }) as unknown as EditorView;
+    const event = {
       dataTransfer: { getData: (type: string) => data[type] ?? "" },
-    } as unknown as DragEvent);
-    const plain = state.apply(
-      state.tr.replaceSelection(transform.call(plugin, parsed, view, false)),
+      clientX: 0,
+      clientY: 0,
+      preventDefault: () => {
+        prevented = true;
+      },
+    } as unknown as DragEvent;
+    // A field turned off takes none (ProseMirror asks before it checks).
+    assert.equal(drop.call(plugin, outside(false), event), false);
+    assert.ok(!prevented);
+    assert.equal(after, state);
+    assert.equal(drop.call(plugin, outside(true), event), true);
+    assert.ok(prevented);
+    assert.equal(sourceText(after.doc), multiline ? "um\ndois" : "um dois");
+  }
+});
+
+test("a line break the browser wrote inside a line becomes a line, or a space", () => {
+  // On Chrome for Android ProseMirror leaves Enter to the browser, and a
+  // Shift+Enter there wrote `\n` inside the line, shifting every look
+  // after it (`positionOf` counts a line's edges, not a `\n` in it).
+  for (const dialect of ["comment", "thought"] as const) {
+    const { multiline } = DIALECTS[dialect];
+    const plugin = sourceInputPlugin({
+      dialect,
+      multiline,
+      max: () => null,
+      onRefuse: () => {},
+    });
+    const state = atEnd(start(dialect, "linha", [plugin]));
+    const broken = state.applyTransaction(state.tr.insertText("\num **x**"));
+    const { doc, selection } = broken.state;
+    assert.equal(
+      sourceText(doc),
+      multiline ? "linha\num **x**" : "linha um **x**",
     );
-    assert.equal(sourceText(plain.doc), multiline ? "um\ndois" : "um dois");
+    doc.forEach((line) => assert.ok(!line.textContent.includes("\n")));
+    assert.equal(doc.childCount, multiline ? 2 : 1);
+    // The caret stays after what was typed.
+    assert.equal(offsetOf(doc, selection.head), "linha\num **x**".length);
   }
 });
 
