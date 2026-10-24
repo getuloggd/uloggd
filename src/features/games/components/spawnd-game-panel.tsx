@@ -427,7 +427,7 @@ export function SpawndGamePanel({
 
   return (
     <section
-      className="mx-auto grid w-full max-w-320 min-w-0 gap-4"
+      className="grid w-full min-w-0 gap-4"
       aria-labelledby="spawnd-panel-title"
     >
       {canEmbed ? (
@@ -709,7 +709,7 @@ export function SpawndGamePanel({
               {text.whatIsSpawnd}
             </h3>
           </header>
-          <p className="m-0 text-13 leading-[1.65] text-pretty text-dim">
+          <p className="m-0 max-w-[68ch] text-13 leading-[1.65] text-pretty text-dim">
             {text.explanation}
           </p>
           <ul className="m-0 mt-4 grid list-none gap-2.5 border-t border-line p-0 pt-4">
