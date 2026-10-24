@@ -188,12 +188,16 @@ test("sharing and the list's members open on the skin, with the old frame gone",
   assert.match(members, /<Avatar person=\{person\} size="md" \/>/);
   assert.match(members, /className=\{statusPillClass\(\)\}/);
   assert.doesNotMatch(members, /list-members|<img\b/);
-  // A person's name once (no "@name" beside "@name" for an account with no
-  // display name), the verified check as every listed name has it, the
-  // owner's included, and the site's thin scrollbar rather than the
+  // A person's name once: the name over the handle, or for an account with
+  // no display name the handle alone (never "@name" over "@name" nor "name"
+  // over "@name"); the verified check as every listed name has it, the
+  // owner's included; and the site's thin scrollbar rather than the
   // system's (2026-10-24).
-  assert.match(members, /\{person\.display_name \|\| person\.username\}/);
-  assert.doesNotMatch(members, /`@\$\{person\.username\}`/);
+  assert.match(
+    members,
+    /\{person\.display_name \|\| `@\$\{person\.username\}`\}/,
+  );
+  assert.match(members, /\{person\.display_name && \(\s*<small/);
   assert.match(
     members,
     /\{person\.verified && <VerifiedMark size=\{14\} \/>\}/,

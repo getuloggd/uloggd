@@ -17,6 +17,7 @@ import { statusPillClass } from "@/components/ui/status-pill";
 import type { ListCollaborator } from "@/features/activity/content-types";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 /**
  * Everybody who builds a shared list, behind the "and N more" the line under
@@ -103,11 +104,11 @@ export function ListMembersDialog({
                 key={person.profile_id}
                 className="flex items-center gap-2 rounded-9 pr-2 transition-colors duration-(--motion-quick) hover:bg-hover"
               >
-                {/* The name over the handle, as a person's card has them:
-                    the name once (an account with no display name shows
-                    its username, never "@name" twice), with the verified
-                    check beside it as everywhere a name is listed. A
-                    picture, not the profile's button: the row is a link. */}
+                {/* The name over the handle, as a person's card has them,
+                    with the verified check beside it as everywhere a name
+                    is listed (a picture, not the profile's button: the row
+                    is a link). An account with no display name is its
+                    handle alone, said once, on the name's line. */}
                 <Link
                   href={`/${lang}/u/${person.username}`}
                   className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 rounded-9 px-2 py-1.5 text-fg no-underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright"
@@ -116,15 +117,22 @@ export function ListMembersDialog({
                   <span className="row-span-2">
                     <Avatar person={person} size="md" />
                   </span>
-                  <b className="flex min-w-0 items-center gap-1 self-end text-13 leading-[1.3] font-[620]">
+                  <b
+                    className={cn(
+                      "flex min-w-0 items-center gap-1 text-13 leading-[1.3] font-[620]",
+                      person.display_name ? "self-end" : "row-span-2",
+                    )}
+                  >
                     <span className="min-w-0 truncate">
-                      {person.display_name || person.username}
+                      {person.display_name || `@${person.username}`}
                     </span>
                     {person.verified && <VerifiedMark size={14} />}
                   </b>
-                  <small className="min-w-0 self-start truncate text-11 leading-[1.4] text-muted">
-                    @{person.username}
-                  </small>
+                  {person.display_name && (
+                    <small className="min-w-0 self-start truncate text-11 leading-[1.4] text-muted">
+                      @{person.username}
+                    </small>
+                  )}
                 </Link>
                 {person.owner && (
                   <em className={statusPillClass()}>
