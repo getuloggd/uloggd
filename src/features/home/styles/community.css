@@ -322,6 +322,13 @@
   color: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color var(--motion-quick) var(--ease-out);
+}
+/* A person's name answers the pointer as every name on the site does
+   (controls.css, `strong > a[href*="/u/"]`): this one is no strong, so
+   that rule never reached it and the name stood still (2026-10-24). */
+.home-playing-person .home-playing-identity > a:is(:hover, :focus-visible) {
+  color: var(--brand-blurple-bright);
 }
 .home-playing-person > span > a {
   margin-top: 2px;
