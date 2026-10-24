@@ -20,6 +20,7 @@ export function ListCollaboratorsLine({
     username: string;
     display_name: string | null;
     avatar_url?: string | null;
+    verified?: boolean;
   } | null;
   lang: UiLang;
 }) {

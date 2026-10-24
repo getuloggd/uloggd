@@ -12,8 +12,10 @@ import {
   dialogPopupClass,
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
+import { popupScrollClass } from "@/components/ui/popup-bounds";
 import { statusPillClass } from "@/components/ui/status-pill";
 import type { ListCollaborator } from "@/features/activity/content-types";
+import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -31,6 +33,7 @@ export function ListMembersDialog({
     username: string;
     display_name: string | null;
     avatar_url?: string | null;
+    verified?: boolean;
   } | null;
   people: ListCollaborator[];
   rest: number;
@@ -39,7 +42,14 @@ export function ListMembersDialog({
   const t = uiText(lang);
   const everyone = [
     ...(owner
-      ? [{ ...owner, profile_id: "owner", verified: false, owner: true }]
+      ? [
+          {
+            ...owner,
+            profile_id: "owner",
+            verified: Boolean(owner.verified),
+            owner: true,
+          },
+        ]
       : []),
     ...people.map((person) => ({ ...person, owner: false })),
   ];
@@ -81,23 +91,38 @@ export function ListMembersDialog({
             </Dialog.Close>
           </header>
           {/* The rows reach the dialog's edges by the inset of their own
-              padding, so the faces line up with the title above. */}
-          <ul className="-mx-2 grid max-h-[min(60dvh,420px)] gap-0.5 overflow-y-auto overscroll-contain">
+              padding, so the faces line up with the title above. The
+              site's thin scrollbar, as a popup's, not the system's. */}
+          <ul
+            className={popupScrollClass(
+              "-mx-2 grid max-h-[min(60dvh,420px)] content-start gap-0.5",
+            )}
+          >
             {everyone.map((person) => (
               <li
                 key={person.profile_id}
                 className="flex items-center gap-2 rounded-9 pr-2 transition-colors duration-(--motion-quick) hover:bg-hover"
               >
+                {/* The name over the handle, as a person's card has them:
+                    the name once (an account with no display name shows
+                    its username, never "@name" twice), with the verified
+                    check beside it as everywhere a name is listed. A
+                    picture, not the profile's button: the row is a link. */}
                 <Link
                   href={`/${lang}/u/${person.username}`}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-9 px-2 py-1.75 text-fg no-underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright"
+                  className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 rounded-9 px-2 py-1.5 text-fg no-underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright"
                   data-ui
                 >
-                  <Avatar person={person} size="md" />
-                  <b className="min-w-0 truncate text-13 font-[620]">
-                    {person.display_name || `@${person.username}`}
+                  <span className="row-span-2">
+                    <Avatar person={person} size="md" />
+                  </span>
+                  <b className="flex min-w-0 items-center gap-1 self-end text-13 leading-[1.3] font-[620]">
+                    <span className="min-w-0 truncate">
+                      {person.display_name || person.username}
+                    </span>
+                    {person.verified && <VerifiedMark size={14} />}
                   </b>
-                  <small className="min-w-0 truncate text-12 text-muted">
+                  <small className="min-w-0 self-start truncate text-11 leading-[1.4] text-muted">
                     @{person.username}
                   </small>
                 </Link>
