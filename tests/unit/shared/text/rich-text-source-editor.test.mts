@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
-import type { Schema } from "@tiptap/pm/model";
+import { Fragment, Slice, type Schema } from "@tiptap/pm/model";
 import { EditorState, TextSelection, type Plugin } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import {
   compactKeymapPlugin,
   type CompactKeymapOptions,
@@ -409,6 +410,50 @@ test("a paste is its text, flowing into the line at the caret", () => {
     pastedText("linha um\n  linha dois", false),
     "linha um linha dois",
   );
+});
+
+test("a drop is its text too: what ProseMirror parsed from HTML becomes lines again", () => {
+  for (const dialect of ["comment", "thought"] as const) {
+    const { multiline } = DIALECTS[dialect];
+    const plugin = sourceInputPlugin({
+      dialect,
+      multiline,
+      max: () => null,
+      onRefuse: () => {},
+    });
+    const state = start(dialect, "", [plugin]);
+    const { schema } = state;
+    // A drop's HTML parsed by ProseMirror: its own line breaks stay inside
+    // one line (a line keeps its spaces, `whitespace: "pre"`), which shifted
+    // every look after them and stored a line break in a thought.
+    const parsed = new Slice(
+      Fragment.from(schema.nodes.line.create(null, schema.text("**a**\nb"))),
+      0,
+      0,
+    );
+    const transform = plugin.props.transformPasted!;
+    const view = { state, dragging: null } as unknown as EditorView;
+    const dropped = state.apply(
+      state.tr.replaceSelection(transform.call(plugin, parsed, view, false)),
+    );
+    assert.equal(sourceText(dropped.doc), multiline ? "**a**\nb" : "**a** b");
+    dropped.doc.forEach((line) => assert.ok(!line.textContent.includes("\n")));
+
+    // A drop from outside the field brings its plain text, which wins over
+    // what ProseMirror made of its HTML.
+    const drop = plugin.props.handleDOMEvents!.drop!;
+    const data: Record<string, string> = {
+      "text/plain": "um\r\ndois",
+      "text/html": "<p>outra coisa</p>",
+    };
+    drop.call(plugin, view, {
+      dataTransfer: { getData: (type: string) => data[type] ?? "" },
+    } as unknown as DragEvent);
+    const plain = state.apply(
+      state.tr.replaceSelection(transform.call(plugin, parsed, view, false)),
+    );
+    assert.equal(sourceText(plain.doc), multiline ? "um\ndois" : "um dois");
+  }
 });
 
 test("the limit counts the stored text, markers and all, and refuses what passes it", () => {

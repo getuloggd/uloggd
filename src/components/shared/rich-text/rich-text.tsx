@@ -35,6 +35,10 @@ const textOf = (node: HastElement | ElementContent): string =>
       ? node.children.map(textOf).join("")
       : "";
 
+const holdsSpoiler = (node: HastElement | ElementContent): boolean =>
+  node.type === "element" &&
+  (node.tagName === "spoiler" || node.children.some(holdsSpoiler));
+
 function components(lang: UiLang, showSpoilers: boolean) {
   return {
     mention: ({ children }: { children?: ReactNode }) => {
@@ -71,11 +75,17 @@ function components(lang: UiLang, showSpoilers: boolean) {
         decoding="async"
       />
     ),
-    pre: ({ node }: { node?: HastElement }) => {
+    pre: ({ node, children }: { node?: HastElement; children?: ReactNode }) => {
       const code = node?.children.find(
         (child): child is HastElement =>
           child.type === "element" && child.tagName === "code",
       );
+      // A spoiler over code (bars in a fence of tildes, as the full editor
+      // writes one) is covered there as everywhere: the block is drawn with
+      // its marks, unhighlighted. Read as text alone, its words were drawn
+      // in the clear, and its bars gone.
+      if (code && holdsSpoiler(code))
+        return <CodeBlock code="" language={null} drawn={children} />;
       // The fence's language, when it is a name (`ts`, `c++`, `c#`).
       const classes = code?.properties?.className;
       const language =

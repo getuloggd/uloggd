@@ -6,7 +6,7 @@ import { remarkBlockDirectives } from "./block-directives";
 import { markOffset, remarkDisable } from "./compact-syntax";
 import { DIALECTS, dialectHas, type DialectName } from "./dialects";
 import { mentionPattern } from "./mentions";
-import { CODE_PATTERN, spoilerRanges } from "./spoiler-syntax";
+import { CODE_PATTERN, SPOILER_PATTERN, wrapSpoiler } from "./spoiler-syntax";
 
 /**
  * The compact field's live formatting (docs/architecture/rich-text.md,
@@ -16,7 +16,8 @@ import { CODE_PATTERN, spoilerRanges } from "./spoiler-syntax";
  * characters that ask for it.
  *
  * Pure code with no DOM: the editor turns the answer into decorations
- * (`extensions/source-formatting.ts`), and the tests read it in Node.
+ * (`extensions/source-formatting.ts`), and the tests read it in Node, beside
+ * the page's own reading of the same texts (`source-reading-parity`).
  *
  * The reading is the dialect's own:
  *
@@ -27,9 +28,18 @@ import { CODE_PATTERN, spoilerRanges } from "./spoiler-syntax";
  *   keeps the offsets the text's own;
  * - a dialect drawn by a full renderer (the journal note) is read as
  *   `pipeline.ts` reads it: GitHub Flavored Markdown and the block
- *   directives;
- * - spoilers and mentions are found as the renderers find them
- *   (`spoilerRanges`, `mentionPattern`), outside code.
+ *   directives, and what the review renderer's sanitizer keeps (no table;
+ *   the author's `<strong>` and `<em>`);
+ * - spoilers are found as the renderers find them (`coverSpoilers`, outside
+ *   the code the shield knows), and read as the page reads them: the page
+ *   parses the text with each spoiler's bars turned into its tags and every
+ *   line of it after the first starting with the tag (`wrapSpoiler`), so no
+ *   such line starts a list item, a quote, a heading, a fence or a table.
+ *   The text is parsed with a punctuation character in each tag's place,
+ *   and the offsets mapped back to the text's;
+ * - mentions are found as the renderers find them: in a compact text in
+ *   the parsed words (`&#64;ana` is one, `x\@ana` is not), in a note in the
+ *   text with its code set aside (`processContent`).
  *
  * Every offset is a UTF-16 index into the text, end exclusive.
  */
@@ -130,6 +140,8 @@ type MdNode = {
   value?: string;
   lang?: string | null;
   checked?: boolean | null;
+  identifier?: string;
+  data?: { directiveLabel?: boolean };
   children?: MdNode[];
   position?: { start?: { offset?: number }; end?: { offset?: number } };
 };
@@ -158,6 +170,48 @@ export function writesFormat(dialect: DialectName, format: SpanFormat) {
   }
 }
 
+/**
+ * The author's HTML the note's page draws (the tags the review renderer's
+ * sanitizer keeps, `reviewSanitizeSchema`): a pair of these tags gives what
+ * it holds the look its Markdown would. Named here rather than read from the
+ * schema, which would bring the sanitizer into the field's chunk; a test
+ * holds the three lists to the schema.
+ */
+export const NOTE_HTML_INLINE: Readonly<Record<string, InlineLook>> = {
+  a: "link",
+  code: "code",
+  del: "strike",
+  em: "emphasis",
+  mention: "mention",
+  spoiler: "spoiler",
+  strong: "strong",
+};
+/** The note's block tags that give their lines a look. */
+export const NOTE_HTML_LINES: Readonly<Record<string, LineLook>> = {
+  blockquote: "quote",
+  h1: "heading",
+  h2: "heading",
+  h3: "heading",
+  h4: "heading",
+  h5: "heading",
+  h6: "heading",
+  pre: "code",
+};
+/**
+ * The note's tags that draw no words of their own a look could go on
+ * (structure, a rule, a picture): their tags are dimmed, as every tag is.
+ */
+export const NOTE_HTML_PLAIN: readonly string[] = [
+  "br",
+  "hr",
+  "img",
+  "li",
+  "ol",
+  "p",
+  "spoilerimg",
+  "ul",
+];
+
 const readers = new Map<string, Processor>();
 
 /**
@@ -183,17 +237,159 @@ export function sourceReader(dialect: DialectName) {
   return reader;
 }
 
+/** A punctuation character the text does not hold, after `after`. */
+function unusedPunctuation(text: string, after = "") {
+  for (let code = 0x2e18; ; code++) {
+    const character = String.fromCharCode(code);
+    if (
+      /\p{P}/u.test(character) &&
+      character !== after &&
+      !text.includes(character)
+    )
+      return character;
+  }
+}
+
 // A list item's marker, and a checklist's box after it.
 const BULLET = /^(?:[*+-]|\d{1,9}[.)])/;
 const TASK_BOX = /^[ \t]+(\[[ xX]\])/;
 // A backslash escape, and a character reference (`&amp;`, `&#35;`).
 const ESCAPE = /\\[!-/:-@[-`{-~]/g;
+const ESCAPABLE = /^[!-/:-@[-`{-~]$/;
 const REFERENCE =
   /&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});/g;
-// An HTML tag or comment, in a note (the page reads HTML there).
-const HTML_TAG = /<\/?[A-Za-z][^<>]*>|<!--[\s\S]*?-->/g;
+const REFERENCE_AT = new RegExp(REFERENCE.source, "y");
+// An HTML tag, in a note (the page reads HTML there), and a tag's name; and
+// what the page's HTML parser drops whole, closed or running to the end of
+// its node: a comment, a declaration (`<!DOCTYPE>`), a CDATA section and a
+// processing instruction (`<?php`).
+const HTML_TAG =
+  /<\/?[A-Za-z][^<>]*>|<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<![A-Za-z][^>]*(?:>|$)|<\?[^>]*(?:>|$)/g;
+const TAG_NAME = /^<(\/?)([A-Za-z][A-Za-z0-9-]*)/;
 // A pipe that ends a table cell: one not escaped.
 const CELL_PIPE = /(?<!\\)\|/g;
+// A quote marker as the spoiler cover reads one (`spoiler-syntax.ts`).
+const QUOTE_MARKER = /^ {0,3}>[ \t]?/;
+
+/** The quote markers a line starts with, `depth` of them at most. */
+function quotePrefix(line: string, depth = Infinity) {
+  let prefix = "";
+  for (let level = 0; level < depth; level++) {
+    const marker = QUOTE_MARKER.exec(line.slice(prefix.length));
+    if (!marker) break;
+    prefix += marker[0];
+  }
+  return prefix;
+}
+
+/**
+ * Where the page writes the author's `<` on a covered line as text, its own
+ * cover (`wrapSpoiler`) asked: what the HTML parser would end the spoiler at
+ * (a block's tag, one closing what opened before it, one not closed on the
+ * line). A spoiler picture written `<spoilerimg ... />` is made a pair
+ * before (`processContent`), so it is kept.
+ */
+function textedTags(line: string) {
+  const plain = line.replace(/<spoilerimg\b[^>]*?\s*\/>/gi, (picture) =>
+    " ".repeat(picture.length),
+  );
+  if (!plain.includes("<")) return [];
+  const wrapped = wrapSpoiler(plain);
+  const inner = wrapped.slice(
+    wrapped.indexOf(">") + 1,
+    wrapped.lastIndexOf("</spoiler>"),
+  );
+  const found: number[] = [];
+  for (let at = 0, out = 0; at < plain.length; at++, out++)
+    if (plain[at] === "<" && inner.startsWith("&lt;", out)) {
+      found.push(at);
+      out += 3;
+    }
+  return found;
+}
+
+/** Whether the character at `at` follows a backslash that escapes it. */
+function escapedAt(text: string, at: number) {
+  let backslashes = 0;
+  while (text[at - 1 - backslashes] === "\\") backslashes++;
+  return backslashes % 2 === 1;
+}
+
+/** A node's words, its children's included. */
+const wordsOf = (node: MdNode): string =>
+  node.value ?? (node.children ?? []).map(wordsOf).join("");
+
+const references = new Map<string, string>();
+
+/** A character reference as Markdown reads it (`&#64;` is `@`). */
+function decodeReference(raw: string, reader: Processor) {
+  let value = references.get(raw);
+  if (value === undefined) {
+    value = wordsOf(reader.parse(raw) as unknown as MdNode);
+    references.set(raw, value);
+  }
+  return value;
+}
+
+/**
+ * Where each character of a text node's words stands in its source: the
+ * words lose the backslash of an escape and read a reference as its
+ * character, so `@ana\_bob` holds the name `ana_bob`.
+ */
+function wordOffsets(
+  slice: string,
+  words: string,
+  from: number,
+  reader: Processor,
+) {
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let at = 0;
+  for (let index = 0; index < words.length;) {
+    if (at >= slice.length) {
+      starts[index] = ends[index] = from + slice.length;
+      index++;
+      continue;
+    }
+    if (
+      slice[at] === "\\" &&
+      ESCAPABLE.test(slice[at + 1] ?? "") &&
+      slice[at + 1] === words[index]
+    ) {
+      starts[index] = from + at;
+      ends[index] = from + at + 2;
+      at += 2;
+      index++;
+      continue;
+    }
+    if (slice[at] === "&") {
+      REFERENCE_AT.lastIndex = at;
+      const reference = REFERENCE_AT.exec(slice)?.[0];
+      const decoded = reference ? decodeReference(reference, reader) : "";
+      if (
+        reference &&
+        decoded !== reference &&
+        words.startsWith(decoded, index)
+      ) {
+        for (let unit = 0; unit < decoded.length; unit++) {
+          starts[index + unit] = from + at;
+          ends[index + unit] = from + at + reference.length;
+        }
+        at += reference.length;
+        index += decoded.length;
+        continue;
+      }
+    }
+    if (slice[at] === words[index]) {
+      starts[index] = from + at;
+      ends[index] = from + at + 1;
+      index++;
+    }
+    // Anything else is the source's alone: a quote's `>`, an indent.
+    at++;
+  }
+  return { starts, ends };
+}
 
 /** Reads a text as the dialect's page does (see the module comment). */
 export function readSource(text: string, dialect: DialectName): SourceReading {
@@ -224,7 +420,9 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
   const codeBlocks: CodeBlockReading[] = [];
   const listItems: ListItemReading[] = [];
   const tables: Array<[number, number]> = [];
-  const textRuns: Array<[number, number]> = [];
+  // Each text node where the parsed text has it: its start there, its
+  // source there, and its words.
+  const textRuns: Array<[number, string, string]> = [];
 
   const mark = (from: number, to: number, look: InlineLook) => {
     if (to > from) marks.push({ from, to, look });
@@ -237,11 +435,112 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     }
   };
 
-  const full = DIALECTS[dialect].renderer !== "compact";
+  const { renderer } = DIALECTS[dialect];
+  const full = renderer !== "compact";
   const shift = markOffset(text);
-  const tree = sourceReader(dialect).parse(text) as unknown as MdNode;
-  const start = (node: MdNode) => (node.position?.start?.offset ?? 0) + shift;
-  const end = (node: MdNode) => (node.position?.end?.offset ?? 0) + shift;
+  const reader = sourceReader(dialect);
+  const parse = (source: string) => reader.parse(source) as unknown as MdNode;
+
+  // The spoilers, as the page finds them (`coverSpoilers`): pairs of bars
+  // outside the code the shield's pattern knows. Bars in a fence of tildes
+  // are a spoiler on the page (how the full editor covers a code block), and
+  // so they are here.
+  const spoilers: Array<[number, number]> = [];
+  const shielded = text.replace(CODE_PATTERN, (piece) =>
+    "\u0000".repeat(piece.length),
+  );
+  if (readsSpoilers(dialect))
+    for (const match of shielded.matchAll(SPOILER_PATTERN))
+      spoilers.push([match.index, match.index + match[0].length]);
+
+  // The text the page parses differs from the text where a spoiler is
+  // (`coverSpoilers`), and is parsed as the page has it, offsets mapped
+  // back: its bars are the spoiler's tags (punctuation, as the tags' `<` and
+  // `>` are, and no table's pipe), or nothing beside a blank line; each line
+  // after its first starts with the tag, after the quote markers the
+  // spoiler opened in, so it starts no list item, quote, heading, fence or
+  // table; and in a note the author's HTML a covered line cannot hold is
+  // text (`inlineHtmlOnly`). Two punctuation characters the text does not
+  // hold stand for the bars and for the rest.
+  const bar = spoilers.length ? unusedPunctuation(text) : "";
+  const tag = spoilers.length ? unusedPunctuation(text, bar) : "";
+  const covered: number[] = [];
+  const swapped = new Map<number, string>();
+  /** A covered line's words: the band, and the HTML the page leaves text. */
+  const cover = (from: number, to: number) => {
+    mark(from, to, "spoiler");
+    if (full)
+      for (const at of textedTags(shielded.slice(from, to)))
+        swapped.set(from + at, tag);
+  };
+  for (const [from, to] of spoilers) {
+    const innerFrom = from + 2;
+    const innerTo = to - 2;
+    mark(from, innerFrom, "spoilerOpen");
+    mark(innerTo, to, "spoilerClose");
+    spans.push({ format: "spoiler", from, to, innerFrom, innerTo });
+    const lineBefore = shielded.slice(lineStarts[lineOf(from)], from);
+    const quotes = quotePrefix(lineBefore).match(/>/g)?.length ?? 0;
+    let line = lineOf(innerFrom);
+    const firstEnd = Math.min(lineEnd(line), innerTo);
+    const opens = Boolean(text.slice(innerFrom, firstEnd).trim());
+    if (opens) cover(innerFrom, firstEnd);
+    let closes = opens && lineOf(innerTo) === lineOf(innerFrom);
+    for (
+      line++;
+      line < lineStarts.length && lineStarts[line] <= innerTo;
+      line++
+    ) {
+      const begin = lineStarts[line];
+      const words = text.slice(begin, Math.min(lineEnd(line), innerTo));
+      const prefix = quotePrefix(words, quotes).length;
+      closes = Boolean(words.slice(prefix).trim());
+      if (!closes) continue;
+      covered.push(begin + prefix);
+      cover(begin + prefix, begin + words.length);
+    }
+    for (const [at, kept] of [
+      [from, opens],
+      [innerTo, closes],
+    ] as const) {
+      swapped.set(at, kept ? bar : " ");
+      swapped.set(at + 1, kept ? bar : " ");
+    }
+  }
+
+  let tree: MdNode;
+  let parsed = text;
+  if (spoilers.length) {
+    let next = covered.length ? 0 : -1;
+    parsed = "";
+    for (let at = 0; at < text.length; at++) {
+      if (next !== -1 && covered[next] === at) {
+        parsed += tag;
+        next = next + 1 < covered.length ? next + 1 : -1;
+      }
+      parsed += swapped.get(at) ?? text[at];
+    }
+    tree = parse(parsed);
+  } else tree = parse(text);
+  /** An offset in the parsed text as one in the text. */
+  const toText = (offset: number) => {
+    let low = 0;
+    let high = covered.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (covered[middle] + middle < offset) low = middle + 1;
+      else high = middle;
+    }
+    return offset - low;
+  };
+  /** Code as the text has it: the bars back, the tags gone. */
+  const codeIn = (value: string) =>
+    spoilers.length ? value.replaceAll(bar, "|").replaceAll(tag, "") : value;
+  const parsedStart = (node: MdNode) =>
+    (node.position?.start?.offset ?? 0) + shift;
+  const parsedEnd = (node: MdNode) => (node.position?.end?.offset ?? 0) + shift;
+  const start = (node: MdNode) => toText(parsedStart(node));
+  const end = (node: MdNode) => toText(parsedEnd(node));
 
   /** Markers around the children, the children in `look`. */
   function wrapped(node: MdNode, look: InlineLook, format?: SpanFormat) {
@@ -285,6 +584,56 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     } else mark(from, to, "marker");
   }
 
+  /**
+   * The note's HTML among a node's children: each tag dimmed, and what a
+   * pair of the tags its page keeps holds drawn as their Markdown would be.
+   */
+  function html(children: MdNode[], parentEnd: number) {
+    const open: Array<{ name: string; from: number; to: number }> = [];
+    for (const child of children) {
+      if (child.type !== "html") continue;
+      // Read where it was parsed: a `<` the page leaves text is no tag.
+      const at = parsedStart(child);
+      for (const found of parsed
+        .slice(at, parsedEnd(child))
+        .matchAll(HTML_TAG)) {
+        const from = toText(at + found.index);
+        const to = toText(at + found.index + found[0].length);
+        mark(from, to, "marker");
+        const [, closing, rawName] = TAG_NAME.exec(found[0]) ?? [];
+        const name = rawName?.toLowerCase() ?? "";
+        if (renderer !== "review") continue;
+        if (!(name in NOTE_HTML_INLINE) && !(name in NOTE_HTML_LINES)) continue;
+        // `<spoiler/>` opens a spoiler: HTML reads the slash of an element
+        // that is not void as nothing.
+        if (!closing) {
+          open.push({ name, from, to });
+          continue;
+        }
+        const index = open.findLastIndex((each) => each.name === name);
+        if (index === -1) continue;
+        const [opened] = open.splice(index);
+        if (name in NOTE_HTML_INLINE)
+          mark(opened.to, from, NOTE_HTML_INLINE[name]);
+        else {
+          const look = NOTE_HTML_LINES[name];
+          const first = lineOf(opened.from);
+          const last = lastLine(from, to);
+          lineLook(first, last, look);
+          if (look === "code") {
+            lineLook(first, first, "codeStart");
+            lineLook(last, last, "codeEnd");
+          }
+        }
+      }
+    }
+    // A phrasing tag never closed holds the rest of its paragraph, where the
+    // HTML parser closes it.
+    for (const opened of open)
+      if (opened.name in NOTE_HTML_INLINE)
+        mark(opened.to, parentEnd, NOTE_HTML_INLINE[opened.name]);
+  }
+
   function visit(node: MdNode) {
     const from = start(node);
     const to = end(node);
@@ -300,8 +649,18 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
         break;
       case "inlineCode": {
         const ticks = /^`+/.exec(text.slice(from))?.[0].length ?? 1;
-        mark(from, from + ticks, "codeOpen");
-        mark(from + ticks, to - ticks, "code");
+        // A fence inside a spoiler is code spans on the page, a line each,
+        // and the line that opens it (its language) is left out there
+        // (`codeLines`): here it is one span, its first line the fence's.
+        const head = text.slice(lineStarts[lineOf(from)], from);
+        const opening =
+          ticks >= 3 &&
+          lastLine(from, to) > lineOf(from) &&
+          /^(?:[ \t]*>)*[ \t]*$/.test(head)
+            ? lineEnd(lineOf(from))
+            : from + ticks;
+        mark(from, opening, "codeOpen");
+        mark(opening, to - ticks, "code");
         mark(to - ticks, to, "codeClose");
         code.push([from, to]);
         spans.push({
@@ -339,8 +698,12 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
         lineLook(first, last, "quote");
         for (let line = first; line <= last; line++) {
           const at = line === first ? from : lineStarts[line];
+          // On a spoiler's line, a `>` after its tag is its words.
+          const tagged = covered.find(
+            (each) => each >= at && each <= lineEnd(line),
+          );
           const markers = /^[ \t]*((?:>[ \t]?)+)/.exec(
-            text.slice(at, lineEnd(line)),
+            text.slice(at, tagged ?? lineEnd(line)),
           );
           if (markers) {
             const begin = at + markers[0].length - markers[1].length;
@@ -404,14 +767,15 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
         mark(to - 1, to, "marker");
         return;
       case "footnoteDefinition": {
+        // A note no call names is not drawn on the page.
+        if (!called.has(node.identifier ?? "")) {
+          mark(from, to, "marker");
+          return;
+        }
         const label = /^\[\^[^\]]*\]:/.exec(text.slice(from))?.[0].length ?? 0;
         mark(from, from + label, "marker");
         break;
       }
-      case "html":
-        for (const tag of text.slice(from, to).matchAll(HTML_TAG))
-          mark(from + tag.index, from + tag.index + tag[0].length, "marker");
-        return;
       case "thematicBreak":
         mark(from, to, "marker");
         return;
@@ -419,21 +783,47 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
         if (text[from] === "\\") mark(from, from + 1, "marker");
         return;
       case "table": {
+        // The review renderer's sanitizer keeps no table: a note's page
+        // draws the cells' words one after the other, so only the pipes and
+        // the row under the head are the table's here.
         const first = lineOf(from);
         const last = lastLine(from, to);
-        lineLook(first, last, "table");
-        lineLook(first, first, "tableHead");
+        if (renderer !== "review") {
+          lineLook(first, last, "table");
+          lineLook(first, first, "tableHead");
+        }
         // The row under the head (`|---|:---:|`) is all syntax.
         if (last > first)
           mark(lineStarts[first + 1], lineEnd(first + 1), "marker");
         tables.push([from, to]);
-        break;
+        // A row's cells past the head's are not drawn on the page (a `|`
+        // in code splits a cell there too): dimmed, as syntax.
+        const columns = node.children?.[0]?.children?.length ?? 0;
+        for (const row of node.children ?? [])
+          row.children?.forEach((cell, index) => {
+            if (index < columns) visit(cell);
+            else mark(start(cell), end(cell), "marker");
+          });
+        return;
       }
       case "containerDirective":
       case "leafDirective": {
         const first = lineOf(from);
         const last = lastLine(from, to);
-        mark(from, lineEnd(first), "marker");
+        // Its label (`::tip[Dica]`) is words on the page; the rest of its
+        // first line is syntax.
+        const label =
+          node.type === "leafDirective"
+            ? node.children
+            : node.children?.[0]?.data?.directiveLabel
+              ? node.children[0].children
+              : undefined;
+        const head = label?.[0];
+        const tail = label?.at(-1);
+        if (head && tail && start(head) < lineEnd(first)) {
+          mark(from, start(head), "marker");
+          mark(end(tail), lineEnd(first), "marker");
+        } else mark(from, lineEnd(first), "marker");
         if (
           node.type === "containerDirective" &&
           last > first &&
@@ -444,8 +834,10 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
       }
       case "text": {
         const slice = text.slice(from, to);
-        textRuns.push([from, to]);
-        if (slice !== node.value) {
+        const words = node.value ?? "";
+        const at = parsedStart(node);
+        textRuns.push([at, parsed.slice(at, parsedEnd(node)), words]);
+        if (parsed.slice(at, parsedEnd(node)) !== words) {
           for (const escape of slice.matchAll(ESCAPE))
             mark(from + escape.index, from + escape.index + 1, "marker");
           for (const reference of slice.matchAll(REFERENCE))
@@ -458,24 +850,37 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
         return;
       }
     }
-    node.children?.forEach(visit);
+    if (node.children) {
+      html(node.children, to);
+      node.children.forEach(visit);
+    }
   }
 
   function codeBlock(node: MdNode, from: number, to: number) {
     const first = lineOf(from);
     const last = lastLine(from, to);
     const fence = /^(`{3,}|~{3,})/.exec(text.slice(from))?.[0];
+    const value = codeIn(node.value ?? "");
+    const values = value.split("\n");
     let contentFirst = first;
     let contentLast = last;
     let closingLine: number | null = null;
     if (fence) {
       mark(from, lineEnd(first), "marker");
       contentFirst = first + 1;
-      // The closing fence, after the containers' markers on its line.
+      // A closed fence holds one line fewer than the lines after its
+      // opening one: the last is the fence that closes it. Read from the
+      // code, not from the line's look: a line of backticks indented four
+      // spaces past the fence's own indent is code, not its end.
       const closing = new RegExp(
         `^(?:[ \\t]*>)*[ \\t]*\\${fence[0]}{${fence.length},}[ \\t]*$`,
       );
-      if (last > first && closing.test(lineText(last))) {
+      const closed =
+        last > first &&
+        (value === ""
+          ? closing.test(lineText(last))
+          : values.length === last - first - 1);
+      if (closed) {
         closingLine = last;
         contentLast = last - 1;
         mark(lineStarts[last], lineEnd(last), "marker");
@@ -487,19 +892,18 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     code.push([lineStarts[first], lineEnd(last)]);
     // Each line of the code where it stands: the code's line is the end of
     // the source line, after the indent and the containers' markers.
-    const values = (node.value ?? "").split("\n");
     const sourceLines: number[] = [];
     for (let line = contentFirst; line <= contentLast; line++)
       sourceLines.push(line);
     const codeLines =
       sourceLines.length === values.length
-        ? values.map((value, index) => {
+        ? values.map((each, index) => {
             const line = sourceLines[index];
             const source = lineText(line);
-            return source.endsWith(value)
+            return source.endsWith(each)
               ? {
-                  from: lineStarts[line] + source.length - value.length,
-                  text: value,
+                  from: lineStarts[line] + source.length - each.length,
+                  text: each,
                 }
               : null;
           })
@@ -513,7 +917,17 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
     });
   }
 
-  tree.children?.forEach(visit);
+  // The footnotes a call names.
+  const called = new Set<string>();
+  const calls = (node: MdNode) => {
+    if (node.type === "footnoteReference") called.add(node.identifier ?? "");
+    node.children?.forEach(calls);
+  };
+  calls(tree);
+  if (tree.children) {
+    html(tree.children, text.length);
+    tree.children.forEach(visit);
+  }
 
   const inCode = (from: number, to = from + 1) =>
     code.some(([begin, finish]) => from < finish && to > begin);
@@ -525,35 +939,32 @@ export function readSource(text: string, dialect: DialectName): SourceReading {
       if (!inCode(at)) mark(at, at + 1, "marker");
     }
 
-  if (readsSpoilers(dialect))
-    for (const [from, to] of spoilerRanges(text)) {
-      mark(from, from + 2, "spoilerOpen");
-      mark(from + 2, to - 2, "spoiler");
-      mark(to - 2, to, "spoilerClose");
-      spans.push({
-        format: "spoiler",
-        from,
-        to,
-        innerFrom: from + 2,
-        innerTo: to - 2,
-      });
+  // Mentions. A compact page finds them in the parsed words of each text
+  // (`remarkMentions`), so an escape or a reference in a name is read as
+  // its character. A note's page finds them in the text with its code set
+  // aside (`processContent`), never after a backslash that escapes the `@`.
+  if (full) {
+    const searched = text.replace(CODE_PATTERN, (piece) =>
+      "\u0000".repeat(piece.length),
+    );
+    for (const match of searched.matchAll(mentionPattern()))
+      if (!escapedAt(text, match.index) && !inCode(match.index))
+        mark(match.index, match.index + match[0].length, "mention");
+  } else
+    for (const [from, slice, words] of textRuns) {
+      const found = [...words.matchAll(mentionPattern())];
+      if (!found.length) continue;
+      const offsets =
+        slice === words ? null : wordOffsets(slice, words, from, reader);
+      for (const match of found) {
+        const last = match.index + match[0].length - 1;
+        mark(
+          toText(offsets ? offsets.starts[match.index] : from + match.index),
+          toText(offsets ? offsets.ends[last] : from + last + 1),
+          "mention",
+        );
+      }
     }
-
-  // Mentions: in a compact text, as `remarkMentions` finds them in the
-  // tree's text; a full renderer finds them in the text with its code set
-  // aside (`processContent`).
-  const mentionRuns: Array<[number, number, string]> = full
-    ? [
-        [
-          0,
-          text.length,
-          text.replace(CODE_PATTERN, (piece) => "\u0000".repeat(piece.length)),
-        ],
-      ]
-    : textRuns.map(([from, to]) => [from, to, text.slice(from, to)]);
-  for (const [from, , value] of mentionRuns)
-    for (const match of value.matchAll(mentionPattern()))
-      mark(from + match.index, from + match.index + match[0].length, "mention");
 
   const emoji: EmojiReading[] = [];
   for (const match of findEmoji(text)) {

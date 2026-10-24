@@ -37,13 +37,18 @@ function draw(nodes: readonly (Root | RootContent)[]): ReactNode[] {
  * it. One whose name the highlighter does not know (a fence of `foo`) loads
  * it all the same, since only the highlighter knows its languages, and then
  * stays plain.
+ *
+ * `drawn` is the block already drawn, its code element and what it holds:
+ * a spoiler over the code keeps its mark, and the block is not highlighted.
  */
 export function CodeBlock({
   code,
   language,
+  drawn,
 }: {
   code: string;
   language: string | null;
+  drawn?: ReactNode;
 }) {
   const [highlighted, setHighlighted] = useState<{
     code: string;
@@ -51,7 +56,7 @@ export function CodeBlock({
   } | null>(null);
 
   useEffect(() => {
-    if (!language) return;
+    if (!language || drawn) return;
     let active = true;
     void import("@/shared/text/markdown/highlight").then(
       ({ codeLanguage, highlightCode }) => {
@@ -65,8 +70,9 @@ export function CodeBlock({
     return () => {
       active = false;
     };
-  }, [code, language]);
+  }, [code, language, drawn]);
 
+  if (drawn) return <pre className={codeBlockClass}>{drawn}</pre>;
   return (
     <pre className={codeBlockClass}>
       <code className={language ? `language-${language}` : undefined}>

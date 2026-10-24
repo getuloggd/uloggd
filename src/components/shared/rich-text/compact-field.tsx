@@ -23,6 +23,7 @@ import { compactFrameClass } from "./editor-classes";
 import { EmojiButton } from "./emoji-button";
 import { enterAction, isComposingKey } from "./enter-policy";
 import { keepsShell, type ShellFocus } from "./handover";
+import { submitImplicitly } from "./implicit-submit";
 import { fitText } from "./length";
 import { insertAtCaret } from "./insert-at-caret";
 import { noticeText, type RichNotice, type SaveRef } from "./notices";
@@ -241,12 +242,13 @@ export function CompactField({
   }
 
   // The textarea follows the dialect's Enter as far as it can: Mod+Enter
-  // and, where Enter sends, Enter on a fine pointer send; a one-line field
-  // submits its form by itself.
+  // and, where Enter sends, Enter on a fine pointer send, to `onSubmit` or
+  // else through the form's own submit button, as the editor does.
   function keyDown(
     event: KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>,
   ) {
-    if (event.key !== "Enter" || !onSubmit) return;
+    if (event.key !== "Enter") return;
+    const form = event.currentTarget.form;
     const action = enterAction({
       policy: DIALECTS[dialect].enter,
       shift: event.shiftKey,
@@ -257,11 +259,12 @@ export function CompactField({
       inList: false,
       inCode: false,
       finePointer: window.matchMedia("(pointer: fine)").matches,
-      canSend: true,
+      canSend: Boolean(onSubmit ?? form),
     });
     if (action !== "send") return;
     event.preventDefault();
-    onSubmit(value);
+    if (onSubmit) onSubmit(value);
+    else if (form) submitImplicitly(form);
   }
 
   const shellProps = {

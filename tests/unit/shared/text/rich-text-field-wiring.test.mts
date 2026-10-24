@@ -148,6 +148,13 @@ test("Enter in the editor submits through the form's first submit button", async
   const editor = await readFile(`${RICH}/compact-editor.tsx`, "utf8");
   assert.match(editor, /else if \(form\) submitImplicitly\(form\);/);
   assert.doesNotMatch(editor, /requestSubmit\(/);
+  // So does the textarea before the editor comes: Mod+Enter in a field with
+  // no `onSubmit` did nothing there, where the editor submitted the form.
+  const shell = await readFile(`${RICH}/compact-field.tsx`, "utf8");
+  assert.match(shell, /canSend: Boolean\(onSubmit \?\? form\)/);
+  assert.match(shell, /else if \(form\) submitImplicitly\(form\);/);
+  assert.doesNotMatch(shell, /!onSubmit\) return;/);
+  assert.doesNotMatch(shell, /requestSubmit\(/);
 });
 
 const input = (props: Partial<EmojiInputProps>) =>

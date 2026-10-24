@@ -48,8 +48,9 @@ export const sourceInputKey = new PluginKey("sourceInput");
  *
  * - A paste is its plain text, never its HTML: a web page's formatting and
  *   a code editor's coloured spans are left behind, and the text comes in
- *   as typed (a paste with only HTML gives that HTML's text). A drop of
- *   text too.
+ *   as typed (a paste with only HTML gives that HTML's text). A drop too:
+ *   its plain text (or its HTML's) in place of what ProseMirror parsed,
+ *   and a drag inside the field moves the lines as text.
  * - A copy is the text as stored, a line per line (the editor's own
  *   `clipboardTextSerializer`, told to join the lines with `\n`).
  * - A change whose text would pass the limit, as the dialect counts it
@@ -59,6 +60,9 @@ export const sourceInputKey = new PluginKey("sourceInput");
 export function sourceInputPlugin(options: SourceInputOptions) {
   const slice = (text: string, schema: Parameters<typeof sourceSlice>[0]) =>
     sourceSlice(schema, pastedText(text, options.multiline));
+  // The text a drop from outside the field brought, read from the drop
+  // before ProseMirror parses its HTML, for `transformPasted` to use.
+  let dropped: string | null = null;
   return new Plugin({
     key: sourceInputKey,
     filterTransaction(tr, state) {
@@ -91,6 +95,27 @@ export function sourceInputPlugin(options: SourceInputOptions) {
       },
       clipboardTextParser: (text, $context): Slice =>
         slice(text, $context.doc.type.schema),
+      handleDOMEvents: {
+        drop(view, event) {
+          const data = event.dataTransfer;
+          dropped = null;
+          if (!data || view.dragging) return false;
+          const plain = data.getData("text/plain");
+          const html = plain ? "" : data.getData("text/html");
+          dropped = plain || (html ? htmlText(html) : null);
+          return false;
+        },
+      },
+      // What ProseMirror parsed for a drop (or a paste `handlePaste` did not
+      // take) becomes text again: a drop's HTML kept its line breaks inside
+      // a line (a line keeps its spaces, `whitespace: "pre"`), whose `\n`
+      // then shifted every look after it, and lost its `<br>`.
+      transformPasted(pasted, view): Slice {
+        const text =
+          dropped ?? pasted.content.textBetween(0, pasted.content.size, "\n");
+        dropped = null;
+        return slice(text, view.state.schema);
+      },
     },
   });
 }

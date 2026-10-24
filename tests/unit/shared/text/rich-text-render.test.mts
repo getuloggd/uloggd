@@ -323,6 +323,26 @@ test("its element carries the hook the older stylesheets scope with", () => {
   );
 });
 
+test("a spoiler over code is covered in its code block, as on a review", () => {
+  // Bars in a fence of tildes (how the full editor covers a code block) or
+  // in a fence left open: the code block drew its code's text alone, the
+  // covered words in the clear and the bars gone (`if (a  b  c) {}`).
+  for (const text of [
+    "~~~js\nif (a || b || c) {}\n~~~",
+    "```js\nif (a || b || c) {}",
+    "Antes\n\n~~~\n||segredo||\n~~~\n\ndepois.",
+  ]) {
+    const html = draw(text);
+    assert.match(
+      html,
+      /<pre class="[^"]*"><code[^>]*>[^]*<span role="button"[^>]*data-spoiler="hidden"/,
+      text,
+    );
+  }
+  // Code with no spoiler is the plain block it was.
+  assert.doesNotMatch(draw("~~~\nif (a | b) {}\n~~~"), /data-spoiler/);
+});
+
 test("it draws on the server, a code block as plain monospace", async () => {
   assert.equal(typeof window, "undefined");
   // A known language keeps its name for the client, which colours it; the
@@ -347,7 +367,8 @@ test("it draws on the server, a code block as plain monospace", async () => {
   );
   assert.match(block, /^"use client";/);
   assert.match(block, /import\("@\/shared\/text\/markdown\/highlight"\)/);
-  assert.match(block, /if \(!language\) return;/);
+  // Nor for a block drawn with a spoiler over its code.
+  assert.match(block, /if \(!language \|\| drawn\) return;/);
   assert.doesNotMatch(block, /^import[^;]*["']lowlight["']/m);
   assert.doesNotMatch(block, /^import[^;]*highlight["'];/m);
 });

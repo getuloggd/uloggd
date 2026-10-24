@@ -152,6 +152,25 @@ async function paste(target: Locator, data: Record<string, string>) {
   }, data);
 }
 
+/** Drops `data` from outside the page onto the middle of `target`. */
+async function drop(target: Locator, data: Record<string, string>) {
+  await target.evaluate((element, entries) => {
+    const transfer = new DataTransfer();
+    for (const [type, value] of Object.entries(entries))
+      transfer.setData(type, value);
+    const box = element.getBoundingClientRect();
+    element.dispatchEvent(
+      new DragEvent("drop", {
+        dataTransfer: transfer,
+        clientX: box.left + 8,
+        clientY: box.top + box.height / 2,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }, data);
+}
+
 /** Whether the element drawn at the middle of `target` belongs to it. */
 async function onTop(target: Locator) {
   return target.evaluate((element) => {
@@ -541,6 +560,43 @@ test("a paste reads Markdown text through the codec and HTML through the schema"
   await expectSent(thought, 1, "linha um linha dois");
 });
 
+test("a drop into a comment is its text, a line per line, its looks in place", async ({
+  page,
+}) => {
+  await openHarness(page);
+  const comment = region(page, "Comentário");
+  const text = await compactEditor(comment);
+  // HTML alone: its line breaks inside a paragraph and its `<br>` are
+  // lines, never a break held inside one line, which shifted every look
+  // after it, nor words run together.
+  await drop(text, { "text/html": "<p>**um**<br>dois</p><p>a\nb</p>" });
+  const lines = text.locator("[data-line]");
+  await expect(lines).toHaveText(["**um**", "dois", "a", "b"]);
+  await expect(text.locator('[data-look="strong"]')).toHaveText("um");
+  await comment.getByRole("button", { name: "Enviar" }).click();
+  await expectSent(comment, 1, "**um**\ndois\na\nb");
+
+  // With plain text beside it, the plain text.
+  await text.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await expect(lines).toHaveText([""]);
+  await drop(text, {
+    "text/plain": "*leve*\ntrês",
+    "text/html": "<p><b>outra</b> coisa</p>",
+  });
+  await expect(lines).toHaveText(["*leve*", "três"]);
+  await expect(text.locator('[data-look="emphasis"]')).toHaveText("leve");
+
+  // A one-line field takes the lines as spaces.
+  const thought = region(page, "Pensamento");
+  const line = await compactEditor(thought);
+  await drop(line, { "text/html": "<p>linha um</p><p>linha dois</p>" });
+  await expect(line).toHaveText("linha um linha dois");
+  await thought.getByRole("button", { name: "Salvar" }).click();
+  await expectSent(thought, 1, "linha um linha dois");
+});
+
 test("the counter measures the stored text and the limit holds", async ({
   page,
 }) => {
@@ -715,6 +771,22 @@ test.describe("Enter under a mouse", () => {
     // Mod+Enter sends from anywhere.
     await page.keyboard.press("ControlOrMeta+Enter");
     await expectSent(comment, 2, "- um\n- dois");
+
+    // A line inside a spoiler starts with the spoiler's tag on the page, so
+    // it is no list item: its dash is covered with the words, and Enter
+    // sends rather than writing a marker.
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("||Plot:");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("- Aerith morre||");
+    await expect(text.locator('[data-look="marker"]')).toHaveCount(0);
+    await expect(text.locator('[data-look="spoiler"]')).toHaveText([
+      "Plot:",
+      "- Aerith morre",
+    ]);
+    await page.keyboard.press("Enter");
+    await expectSent(comment, 3, "||Plot:\n- Aerith morre||");
 
     // The thought, one line: Enter submits its form.
     const thought = region(page, "Pensamento");

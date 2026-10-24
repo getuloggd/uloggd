@@ -47,6 +47,13 @@ const CONTENT_TRANSFORMS: Array<{
 
 export type MarkdownContentVariant = "showcase" | "review";
 
+/** Whether the character at `at` follows a backslash that escapes it. */
+function escapedAt(text: string, at: number) {
+  let backslashes = 0;
+  while (text[at - 1 - backslashes] === "\\") backslashes++;
+  return backslashes % 2 === 1;
+}
+
 export function processContent(
   content: string,
   variant: MarkdownContentVariant,
@@ -73,7 +80,14 @@ export function processContent(
     /<spoilerimg\b([^>]*?)\s*\/>/gi,
     "<spoilerimg$1></spoilerimg>",
   );
-  result = result.replace(mentionPattern(), "<mention>$1</mention>");
+  // An `@` the author escaped (`\@ana`) is an `@`, as Markdown reads it: the
+  // tag written after that backslash was escaped in its turn, and the page
+  // drew `<mention>ana` as text.
+  result = result.replace(
+    mentionPattern(),
+    (mention, name: string, at: number, whole: string) =>
+      escapedAt(whole, at) ? mention : `<mention>${name}</mention>`,
+  );
   // Code inside a spoiler is covered with it; the rest goes back as it was.
   result = coverSpoilers(result, code);
   return restoreCode(result, code);

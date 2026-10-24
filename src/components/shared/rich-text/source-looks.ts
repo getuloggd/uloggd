@@ -20,11 +20,12 @@ import { cn } from "@/shared/utils/utils";
 const lineHeight = "leading-[calc(var(--text-12)*1.55)]";
 
 /**
- * A spoiler as Discord shows it to its author: the words readable on a
- * darker band. Black under the dark themes' light text, a grey wash under
- * the light theme's dark text.
+ * A spoiler as its author sees it, as Discord shows one: the words readable
+ * on a band, the warning trace a revealed spoiler leaves on the page
+ * (`SpoilerMark`), in every theme. Black stays for scrims over artwork
+ * (`frontend-styling.md`).
  */
-const spoilerFill = "bg-black/30 [[data-theme=light]_&]:bg-black/10";
+const spoilerFill = "bg-warning/10";
 
 /** Inline code's chip: the editors' `bg-line`, in the monospace face. */
 const codeChip = "bg-line font-mono text-11";

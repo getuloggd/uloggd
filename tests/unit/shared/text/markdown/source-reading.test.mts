@@ -6,7 +6,11 @@ import {
   DIALECTS,
   type DialectName,
 } from "@/shared/text/markdown/dialects";
+import { reviewSanitizeSchema } from "@/shared/text/markdown/pipeline";
 import {
+  NOTE_HTML_INLINE,
+  NOTE_HTML_LINES,
+  NOTE_HTML_PLAIN,
   readSource,
   readsSpoilers,
   sourceReader,
@@ -15,6 +19,7 @@ import {
   type LineLook,
   type SourceReading,
 } from "@/shared/text/markdown/source-reading";
+import { CONSTRUCTS } from "./source-constructs.mts";
 
 /**
  * The compact field's live formatting (docs/architecture/rich-text.md,
@@ -28,230 +33,6 @@ import {
 const FIELD_DIALECTS = DIALECT_NAMES.filter(
   (name) => name !== "review" && name !== "showcase",
 );
-
-type Expect = Array<[string, InlineLook] | [`line ${number}`, LineLook]>;
-
-/**
- * Every construct a field's reading can accept, with a text that uses it
- * and how it must be drawn: `[characters, look]` (some run of exactly those
- * characters has the look) or `[line n, look]`. The same table is in
- * docs/architecture/rich-text.md, section 3. A construct with no row fails
- * the test below, so a dialect cannot gain one the field leaves undrawn.
- */
-const CONSTRUCTS: Record<
-  string,
-  {
-    sample: string;
-    expect: Expect;
-    /** What only this construct draws, when the sample needs others too. */
-    own?: Expect;
-  }
-> = {
-  attention: {
-    sample: "**forte** e *leve* e _também_",
-    expect: [
-      ["**", "marker"],
-      ["forte", "strong"],
-      ["*", "marker"],
-      ["leve", "emphasis"],
-      ["_", "marker"],
-      ["também", "emphasis"],
-    ],
-  },
-  codeText: {
-    sample: "use `x = 1` aqui",
-    expect: [
-      ["`", "codeOpen"],
-      ["x = 1", "code"],
-      ["`", "codeClose"],
-    ],
-  },
-  codeFenced: {
-    sample: "```js\nconst a = 1;\n```",
-    expect: [
-      ["```js", "marker"],
-      ["```", "marker"],
-      ["line 0", "codeStart"],
-      ["line 1", "code"],
-      ["line 2", "codeEnd"],
-    ],
-  },
-  codeIndented: {
-    sample: "texto\n\n    código",
-    expect: [["line 2", "code"]],
-  },
-  list: {
-    sample: "- um\n- dois\n\n1. primeiro\n2) segundo",
-    expect: [
-      ["-", "marker"],
-      ["1.", "marker"],
-      ["2)", "marker"],
-    ],
-  },
-  headingAtx: {
-    sample: "## Título ##",
-    expect: [
-      ["##", "marker"],
-      ["line 0", "heading"],
-    ],
-  },
-  setextUnderline: {
-    sample: "Título\n===",
-    expect: [
-      ["===", "marker"],
-      ["line 0", "heading"],
-      ["line 1", "heading"],
-    ],
-  },
-  blockQuote: {
-    sample: "> citação\n> > dentro",
-    expect: [
-      ["> ", "marker"],
-      ["> > ", "marker"],
-      ["line 0", "quote"],
-      ["line 1", "quote"],
-    ],
-  },
-  thematicBreak: {
-    sample: "antes\n\n---\n\ndepois",
-    expect: [["---", "marker"]],
-  },
-  htmlFlow: {
-    sample: "<div>\nbloco\n</div>",
-    expect: [
-      ["<div>", "marker"],
-      ["</div>", "marker"],
-    ],
-  },
-  htmlText: {
-    sample: "um <b>dois</b>",
-    expect: [
-      ["<b>", "marker"],
-      ["</b>", "marker"],
-    ],
-  },
-  labelStartLink: {
-    sample: "[site](https://example.com)",
-    expect: [
-      ["[", "marker"],
-      ["site", "link"],
-      ["](", "marker"],
-      ["https://example.com", "url"],
-      [")", "marker"],
-    ],
-  },
-  labelStartImage: {
-    sample: "![capa](https://example.com/a.png)",
-    expect: [
-      ["![", "marker"],
-      ["capa", "link"],
-      ["https://example.com/a.png", "url"],
-    ],
-  },
-  // The end of a link or an image: drawn with them (above), and nothing
-  // where their starts are switched off.
-  labelEnd: {
-    sample: "[site](https://example.com)",
-    expect: [["](", "marker"]],
-  },
-  autolink: {
-    sample: "<https://example.com>",
-    expect: [
-      ["<", "marker"],
-      ["https://example.com", "link"],
-      [">", "marker"],
-    ],
-  },
-  definition: {
-    sample: "[r]: https://example.com",
-    expect: [["[r]: https://example.com", "marker"]],
-  },
-  characterEscape: {
-    sample: "\\*sem itálico\\*",
-    expect: [["\\", "marker"]],
-  },
-  characterReference: {
-    sample: "a &amp; b",
-    expect: [["&amp;", "marker"]],
-  },
-  hardBreakEscape: {
-    sample: "linha\\\noutra",
-    expect: [["\\", "marker"]],
-  },
-  // A paragraph's text and a line break: the text as written, a line of
-  // its own; nothing to draw.
-  content: { sample: "um parágrafo", expect: [] },
-  lineEnding: { sample: "um\ndois", expect: [] },
-  strikethrough: {
-    sample: "~~riscado~~ e ~um~",
-    expect: [
-      ["~~", "marker"],
-      ["riscado", "strike"],
-      ["~", "marker"],
-      ["um", "strike"],
-    ],
-  },
-  table: {
-    sample: "| a | b |\n| - | :-: |\n| 1 | 2 |",
-    expect: [
-      ["|", "marker"],
-      ["| - | :-: |", "marker"],
-      ["line 0", "tableHead"],
-      ["line 0", "table"],
-      ["line 2", "table"],
-    ],
-  },
-  tasklistCheck: {
-    sample: "- [ ] zerar\n- [x] platinar",
-    expect: [
-      ["-", "marker"],
-      ["[ ]", "marker"],
-      ["[x]", "marker"],
-    ],
-    own: [
-      ["[ ]", "marker"],
-      ["[x]", "marker"],
-    ],
-  },
-  wwwAutolink: {
-    sample: "veja www.example.com",
-    expect: [["www.example.com", "link"]],
-  },
-  protocolAutolink: {
-    sample: "veja https://example.com",
-    expect: [["https://example.com", "link"]],
-  },
-  emailAutolink: {
-    sample: "escreva para ana@example.com",
-    expect: [["ana@example.com", "link"]],
-  },
-  gfmFootnoteCall: {
-    sample: "texto[^1]\n\n[^1]: nota",
-    expect: [
-      ["[^", "marker"],
-      ["1", "link"],
-    ],
-  },
-  gfmPotentialFootnoteCall: {
-    sample: "texto[^1]\n\n[^1]: nota",
-    expect: [["1", "link"]],
-  },
-  gfmFootnoteDefinition: {
-    sample: "[^1]: nota",
-    expect: [["[^1]:", "marker"]],
-  },
-  directiveContainer: {
-    sample: ":::info\ncaixa\n:::",
-    expect: [
-      [":::info", "marker"],
-      [":::", "marker"],
-    ],
-  },
-  directiveLeaf: {
-    sample: "::info",
-    expect: [["::info", "marker"]],
-  },
-};
 
 /** The note's reading: CommonMark, GitHub's syntax, the block directives. */
 const NOTE_CONSTRUCTS = [
@@ -585,4 +366,172 @@ test("the shortcuts write only what the page reads", () => {
   assert.equal(writesFormat("note", "strike"), true);
   assert.equal(writesFormat("caption", "spoiler"), false);
   assert.equal(DIALECTS.note.renderer, "review");
+});
+
+/** Each line's looks, as `[line, looks]`. */
+const lineLooks = (reading: SourceReading) =>
+  [...reading.lines].map(([line, looks]) => [line, [...looks].sort()]);
+
+test("a line inside a spoiler starts no block: the page starts it with the spoiler's tag", () => {
+  for (const dialect of ["comment", "note"] as const) {
+    // A list item: no marker dimmed, no item for Enter to continue, the
+    // dash covered with the words.
+    for (const text of [
+      "Antes ||Plot:\n- Aerith dies|| depois.",
+      "||a\n1. b||",
+      "x ||a\n  - b||",
+    ]) {
+      const reading = readSource(text, dialect);
+      assert.deepEqual(reading.listItems, [], `${dialect}: ${text}`);
+      assert.deepEqual(
+        runs(text, dialect, "marker"),
+        [],
+        `${dialect}: ${text}`,
+      );
+    }
+    assert.deepEqual(
+      runs("Antes ||Plot:\n- Aerith dies|| depois.", dialect, "spoiler"),
+      ["Plot:", "- Aerith dies"],
+    );
+    // The item the spoiler opens in is an item; the next line is not.
+    const item = readSource("- ||a\n- b||", dialect);
+    assert.equal(item.listItems.length, 1, dialect);
+    // A fence inside a spoiler is code spans on the page: here one span,
+    // no code band, its language with the fence.
+    const fence = "||Plot twist:\n```js\nboss = Aerith\n```\nShe dies.||";
+    const fenced = readSource(fence, dialect);
+    assert.deepEqual(lineLooks(fenced), [], dialect);
+    assert.deepEqual(fenced.codeBlocks, [], dialect);
+    assert.deepEqual(runs(fence, dialect, "codeOpen"), ["```js"]);
+    assert.deepEqual(runs(fence, dialect, "code"), ["\nboss = Aerith\n"]);
+    assert.deepEqual(runs(fence, dialect, "spoiler"), [
+      "Plot twist:",
+      "```js",
+      "boss = Aerith",
+      "```",
+      "She dies.",
+    ]);
+  }
+  // A note's heading, quote and table inside a spoiler are its words.
+  for (const text of [
+    "||Intro\n# heading||",
+    "||Intro\n> quoted secret||",
+    "||a\n| b | c |\n|---|---|\n| 1 | 2 |||",
+  ]) {
+    const reading = readSource(text, "note");
+    assert.deepEqual(lineLooks(reading), [], text);
+    assert.deepEqual(runs(text, "note", "marker"), [], text);
+  }
+  // The quote markers the spoiler opened in stay outside its band, as the
+  // page keeps them before the tag.
+  assert.deepEqual(runs("> ||q\n> r||", "comment", "spoiler"), ["q", "r"]);
+  assert.deepEqual(runs("> ||q\n> r||", "note", "spoiler"), ["q", "r"]);
+  assert.deepEqual(
+    runs("> quote ||secret\n> > deeper secret||", "note", "spoiler"),
+    ["secret", "> deeper secret"],
+  );
+});
+
+test("bars in code the shield does not know are a spoiler, on the page and in the field", () => {
+  // A fence of tildes (how the full editor covers a code block), a fence
+  // still open, a fence in a list item that never closes: the page finds
+  // spoilers before Markdown, with the shield's pattern, and covers these
+  // inside the code (the comment's code block too, since 2026-10-24). The
+  // field draws the band where the page will cover; a backtick fence that
+  // closes keeps its bars.
+  for (const dialect of ["comment", "note"] as const) {
+    assert.deepEqual(
+      runs("~~~js\nif (a || b || c) {}\n~~~", dialect, "spoiler"),
+      [" b "],
+    );
+    assert.deepEqual(runs("```js\nif (a || b || c) {}", dialect, "spoiler"), [
+      " b ",
+    ]);
+    assert.deepEqual(
+      runs("```js\nif (a || b || c) {}\n```", dialect, "spoiler"),
+      [],
+    );
+  }
+});
+
+test("a mention is found where the page finds it: in a compact text's words, in a note's text", () => {
+  const mentions = (text: string, dialect: DialectName = "comment") =>
+    runs(text, dialect, "mention");
+  // An escape or a reference is its character in the words.
+  assert.deepEqual(mentions("@ana\\_bob"), ["@ana\\_bob"]);
+  assert.deepEqual(mentions("&#64;ana"), ["&#64;ana"]);
+  assert.deepEqual(mentions("x\\@ana"), []);
+  assert.deepEqual(mentions("a&#95;@ana"), []);
+  for (const dialect of ["caption", "bio", "thought"] as const)
+    assert.deepEqual(mentions("oi &#64;ana", dialect), ["&#64;ana"], dialect);
+  // A note's page reads the text itself: an escaped `@` is an `@`, and
+  // code of any kind holds no mention.
+  assert.deepEqual(mentions("\\@ana e \\\\@bia", "note"), ["@bia"]);
+  assert.deepEqual(mentions("~~~\n@ana\n~~~", "note"), []);
+  assert.deepEqual(mentions("    @ana", "note"), []);
+});
+
+test("a note draws its author's HTML as the page keeps it", () => {
+  // The three lists name every tag the review renderer's sanitizer keeps,
+  // and only those: a tag the schema gains must be drawn or named here.
+  const kept = new Set(reviewSanitizeSchema.tagNames);
+  const named = [
+    ...Object.keys(NOTE_HTML_INLINE),
+    ...Object.keys(NOTE_HTML_LINES),
+    ...NOTE_HTML_PLAIN,
+  ];
+  assert.deepEqual([...new Set(named)].sort(), [...kept].sort());
+  for (const [tag, look] of Object.entries(NOTE_HTML_INLINE)) {
+    const text = `a <${tag}>dentro</${tag}> b`;
+    assert.deepEqual(runs(text, "note", look), ["dentro"], tag);
+    assert.deepEqual(
+      runs(text, "note", "marker"),
+      [`<${tag}>`, `</${tag}>`],
+      tag,
+    );
+    // In a compact text the author's HTML is text.
+    assert.deepEqual(readSource(text, "comment").marks, [], tag);
+  }
+  for (const [tag, look] of Object.entries(NOTE_HTML_LINES)) {
+    const reading = readSource(`<${tag}>dentro</${tag}>`, "note");
+    assert.ok(reading.lines.get(0)?.has(look), tag);
+  }
+  // A tag the page drops leaves its words plain.
+  assert.deepEqual(
+    readSource("<b>x</b>", "note").marks.map((mark) => mark.look),
+    ["marker", "marker"],
+  );
+});
+
+test("a note's table is drawn as one only where its page keeps a table", () => {
+  const text = "| a | b |\n|---|---|\n| 1 | 2 |";
+  const drawsTable = readSource(text, "note").lines.size > 0;
+  assert.equal(
+    drawsTable,
+    reviewSanitizeSchema.tagNames.includes("table"),
+    "the note's page and field must agree on tables",
+  );
+  // The cells' words stay plain; the pipes and the row under the head are
+  // syntax. A cell past the head's is not drawn on the page: syntax too.
+  const extra = "| a | b |\n|---|:-:|\n| `|` | **c** |";
+  assert.deepEqual(runs(extra, "note", "strong"), []);
+  assert.ok(runs(extra, "note", "marker").includes("| **c** |"));
+});
+
+test("a fence closes only where the page closes it", () => {
+  // Four spaces past the fence's indent, a line of backticks is code.
+  const indented = readSource("```\n    ```", "note");
+  assert.equal(indented.codeBlocks[0].closingLine, null);
+  assert.deepEqual(runs("```\n    ```", "note", "marker"), ["```"]);
+  // A fence with no code, and one in a list item, close.
+  assert.equal(readSource("```\n```", "comment").codeBlocks[0].closingLine, 1);
+  assert.equal(
+    readSource("- ```\n  x\n  ```", "comment").codeBlocks[0].closingLine,
+    2,
+  );
+  assert.equal(
+    readSource("10. a\n    ```\n    x\n    ```", "note").codeBlocks[0]
+      .closingLine,
+    3,
+  );
 });
