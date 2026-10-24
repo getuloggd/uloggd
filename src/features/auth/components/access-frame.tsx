@@ -51,6 +51,22 @@ export function AccessBackdrop({ art }: { art: AccessArt | null }) {
  * The game's picture filling what holds it (a `relative` or `absolute`
  * box), or the accent's gradient without one. The picture is marked
  * (`data-access-art`) so the welcome can leave its decoration off it.
+ *
+ * The picture is landscape (a 1080p artwork or screenshot) and the box is
+ * tall in the card's left half and in the welcome, so covering it showed
+ * only the picture's middle, and some pictures read badly cut there (the
+ * owner's request of 2026-10-24). It is drawn whole at the box's height,
+ * in its own proportions, and pans very slowly from one side to the other
+ * and back, a minute a way (`ambient-pan` in `styles/motion.css`): about
+ * 12px a second on average in a 1440px window's panel, the pace of the
+ * panel's own waves, easing to rest at each edge. The loop starts half a
+ * way in, with the picture centred where it is drawn, so nothing moves
+ * into place; the reduced-motion stop in `reset.css` ends it there, still
+ * and centred, and no fill mode holds it at an edge. Where the box is
+ * wider than the picture at its height (the 80px band up to 1024px), the
+ * picture covers it as before and the pan has no distance to go. The box
+ * is the pan's query container (`@container`): its width is what the pan
+ * measures.
  */
 export function AccessArtFill({
   art,
@@ -67,16 +83,23 @@ export function AccessArtFill({
       />
     );
   return (
-    <Image
-      src={art.image}
-      alt=""
-      fill
-      sizes="(min-width: 1024px) 560px, 100vw"
-      unoptimized
-      loading="eager"
-      className={cn("object-cover", className)}
-      data-access-art
-    />
+    <span
+      className={cn("absolute inset-0 @container overflow-hidden", className)}
+      aria-hidden
+    >
+      {/* The size is the picture's proportions until it loads (IGDB's
+          1080p), then its own; unoptimized, so no other copy is asked for. */}
+      <Image
+        src={art.image}
+        alt=""
+        width={1920}
+        height={1080}
+        unoptimized
+        loading="eager"
+        className="absolute top-0 left-1/2 h-full w-auto max-w-none min-w-full -translate-x-1/2 animate-[ambient-pan_60s_ease-in-out_-30s_infinite_alternate] object-cover"
+        data-access-art
+      />
+    </span>
   );
 }
 

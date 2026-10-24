@@ -14,6 +14,7 @@ import {
   shouldWelcome,
 } from "@/features/auth/welcome.ts";
 import {
+  AccessArtFill,
   AccessBackdrop,
   AccessPanel,
 } from "@/features/auth/components/access-frame.tsx";
@@ -176,6 +177,126 @@ test("the frame draws the accent's gradient until a picture arrives", () => {
     renderToStaticMarkup(createElement(AccessBackdrop, { art: null })),
     /<img/,
   );
+});
+
+test("the picture pans slowly across its box and back, and rests centred", async () => {
+  // The owner's request of 2026-10-24: a landscape picture covering a tall
+  // box showed only its middle, so it is drawn at the box's height and
+  // travels from one edge to the other, very slowly, for as long as the
+  // page is open, without entering, and still under reduced motion.
+  const art = {
+    name: "Hollow Knight",
+    image: "https://images.igdb.com/igdb/image/upload/t_1080p/abc.jpg",
+    backdrop:
+      "https://images.igdb.com/igdb/image/upload/t_screenshot_med/abc.jpg",
+  };
+  const picture = (html: string) => {
+    const tag = /<img [^>]*data-access-art="[^>]*>/.exec(html)?.[0];
+    assert.ok(tag, "the picture is drawn");
+    return {
+      tag,
+      classes: /class="([^"]*)"/.exec(tag)![1].split(" "),
+      at: html.indexOf(tag),
+    };
+  };
+
+  // The panel's and the welcome's (`WelcomeArt` draws the fill alone).
+  const panel = renderToStaticMarkup(
+    createElement(AccessPanel, { art, lang: "pt-BR" }),
+  );
+  const welcome = renderToStaticMarkup(createElement(AccessArtFill, { art }));
+  for (const html of [panel, welcome]) {
+    const { classes } = picture(html);
+    const loops = classes.filter((one) => one.startsWith("animate-"));
+    assert.equal(loops.length, 1, classes.join(" "));
+    const [name, duration, timing, delay, ...rest] = /^animate-\[(.+)\]$/
+      .exec(loops[0])![1]
+      .split("_");
+    assert.equal(name, "ambient-pan");
+    // Very slow: 45 to 75 seconds a way.
+    const seconds = Number(/^(\d+)s$/.exec(duration)![1]);
+    assert.ok(seconds >= 45 && seconds <= 75, duration);
+    // Back and forth for good, easing to rest at each edge, and started
+    // half a way in: ease-in-out is symmetric, so half its time is half
+    // its way, the picture centred where it is drawn.
+    assert.equal(timing, "ease-in-out");
+    assert.equal(delay, `-${seconds / 2}s`);
+    assert.deepEqual(rest, ["infinite", "alternate"]);
+    // Drawn whole at the box's height, centred, and covering a box wider
+    // than it (the band up to 1024px), where the pan has nowhere to go.
+    for (const one of [
+      "absolute",
+      "top-0",
+      "left-1/2",
+      "-translate-x-1/2",
+      "h-full",
+      "w-auto",
+      "max-w-none",
+      "min-w-full",
+      "object-cover",
+    ])
+      assert.ok(classes.includes(one), `${one} in ${classes.join(" ")}`);
+    assert.doesNotMatch(picture(html).tag, /\bdata-nimg="fill"/);
+    // Its box fills what holds it, measures the pan (`50cqw`) and clips it.
+    const box = /<span class="([^"]*)" aria-hidden="true"><img /
+      .exec(html)?.[1]
+      .split(" ");
+    assert.ok(box, "the picture has a box of its own");
+    for (const one of ["absolute", "inset-0", "@container", "overflow-hidden"])
+      assert.ok(box.includes(one), `${one} in ${box.join(" ")}`);
+  }
+  // In the panel, behind its content and under the scrim that keeps the
+  // top row and the name readable, which stays as it was.
+  assert.match(
+    panel,
+    /<span class="[^"]*\B-z-1\b[^"]*" aria-hidden="true"><img /,
+  );
+  assert.ok(picture(panel).at < panel.indexOf("rgb(0_0_0/0.5)"));
+
+  // The keyframe goes from the picture's left edge at the box's left to its
+  // right edge at the box's right, mirror images around the centre it is
+  // drawn at: transform only, so nothing is painted again as it moves.
+  const motion = (await read("src/styles/motion.css")).replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+  assert.match(
+    motion,
+    /@keyframes ambient-pan \{\s*from \{\s*transform: translate3d\(calc\(50% - 50cqw\), 0, 0\);\s*\}\s*to \{\s*transform: translate3d\(calc\(50cqw - 50%\), 0, 0\);\s*\}\s*\}/,
+  );
+
+  // Reduced motion (the site's switch and the system's setting) ends every
+  // animation at once; with no fill mode the picture is left at its own
+  // place, centred, not held at an edge.
+  const reset = (await read("src/styles/reset.css")).replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+  assert.match(
+    reset,
+    /:root\[data-reduce-motion="true"\] \*,[^{]*\{[^}]*animation-duration: 0\.01ms !important;[^}]*animation-iteration-count: 1 !important;/,
+  );
+  assert.match(
+    reset,
+    /@media \(prefers-reduced-motion: reduce\) \{\s*\*,[^{]*\{[^}]*animation-duration: 0\.01ms !important;[^}]*animation-iteration-count: 1 !important;/,
+  );
+  for (const html of [panel, welcome])
+    assert.doesNotMatch(
+      picture(html).tag,
+      /animate-\[[^\]]*_(?:forwards|backwards|both)\b/,
+    );
+
+  // Only the panel's picture moves: the blurred page behind it stays still,
+  // and the gradient without a picture is as it was.
+  assert.doesNotMatch(
+    renderToStaticMarkup(createElement(AccessBackdrop, { art })),
+    /ambient-pan/,
+  );
+  for (const bare of [
+    renderToStaticMarkup(createElement(AccessPanel, { art: null, lang: "en" })),
+    renderToStaticMarkup(createElement(AccessArtFill, { art: null })),
+  ])
+    assert.doesNotMatch(bare, /ambient-pan|<img [^>]*data-access-art/);
 });
 
 test("the welcome opens for a first visit only", () => {

@@ -135,11 +135,14 @@ test("its loops move only what the compositor moves, so nothing is painted again
 test("its loops rest where the parts are drawn, and never fade them out", async () => {
   const sheet = keyframes(await read("src/styles/motion.css"));
   const names = [...sheet.keys()].filter((name) => name.startsWith("ambient-"));
+  // The decoration's loops, and the sign-in picture's pan (held to its own
+  // rest in access-frame.test.mts: it rests half a way in, centred).
   assert.deepEqual(names.sort(), [
     "ambient-drift",
     "ambient-float",
     "ambient-flow-x",
     "ambient-flow-y",
+    "ambient-pan",
     "ambient-press",
     "ambient-sway",
   ]);

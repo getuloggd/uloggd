@@ -1166,7 +1166,11 @@ keyframe's name or on its selector), when a keyframe outlives its last use,
 and when a component painted with the page starts from transparent. Keep it
 green; never loosen it to let an entrance through.
 
-**The one exception: ambient decoration** (the owner's request of
+**The one exception: ambient motion.** Two kinds of loop run because a
+page is shown: the decoration below, and the sign-in picture's pan after
+it. Both are held to the same rules.
+
+**The ambient decoration** (the owner's request of
 2026-10-22, on the sign-in card's empty gradient: "vaziozão assim fica
 feio"). Where the accent's gradient or wash stands alone, `AmbientBackdrop`
 (`components/shared/ambient-backdrop.tsx`) draws thin waves flowing slowly
@@ -1218,10 +1222,32 @@ the top wave's box is placed, its lowest ring always above the wave;
 words: the pad at the top right, half the room's height, the waves high on
 the left and passing under it on the right. A game's
 picture is never decorated: it is the panel's and the welcome's whole
-point. The ambient keyframes may be named by that component alone
+point. The decoration's keyframes may be named by that component alone
 (`no-page-entrance-animation.test.mts`), and `ambient-backdrop.test.mts`
 holds the rest of the above. A new place for it is a new scene in the
 component, never these keyframes on a page's frame, hero or cards.
+
+**The sign-in picture's pan** (the owner's request of 2026-10-24: a
+landscape picture covering the panel's tall box showed only its middle,
+and some read badly cut there). `AccessArtFill`
+(`features/auth/components/access-frame.tsx`), the sign-in panel's and
+the welcome's picture, draws it whole at its box's height and pans it
+from one edge to the other and back (`ambient-pan` in `styles/motion.css`,
+60 seconds a way, ease-in-out, alternate), under the decoration's rules:
+
+- transform only, measured against the picture's box (its `@container`),
+  so the distance is whatever the picture is wider than the box, and
+  nothing where the box is wider (the band up to 1024px), where the
+  picture covers it as before;
+- the loop starts half a way in (`-30s`), so the first frame is the
+  picture centred where it is drawn and nothing moves into place; with no
+  fill mode, the reduced-motion stop leaves it there, still and centred;
+- only that picture moves: the blurred page behind the card stays still,
+  and without a picture the gradient is as it was.
+
+`ambient-pan` may be named by `AccessArtFill` alone
+(`no-page-entrance-animation.test.mts`), and `access-frame.test.mts`
+holds the rest.
 
 ## Layers: why a utility sometimes does nothing
 

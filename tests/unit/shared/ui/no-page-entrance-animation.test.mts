@@ -415,17 +415,29 @@ test("nothing keyed on the address animates", async () => {
   assert.deepEqual(found, []);
 });
 
-test("the one loop drawn with a page is the ambient decoration, and it stays there", async () => {
+test("the loops drawn with a page are the ambient decoration and the sign-in picture's pan, and they stay there", async () => {
   // The owner's exception of 2026-10-22: the decoration over the accent's
   // gradient (the sign-in pages, the welcome, Contato's panel) moves from
   // the page's first paint. It is allowed by name, as a loop that is never
   // an entrance (ambient-backdrop.test.mts holds its frames to that), and
   // only there: a page frame, a hero or a card that took these keyframes
   // would be a page moving because it rendered.
+  //
+  // The owner's request of 2026-10-24 adds one loop of the same kind: the
+  // sign-in picture's slow pan (`ambient-pan`), under the same guards
+  // (transform only, its first frame where the picture is drawn, stopped
+  // by reduced motion; access-frame.test.mts holds it to that), on that
+  // picture alone. Each loop keeps to its own component: the pan to
+  // `AccessArtFill`, the decoration's loops to `AmbientBackdrop`.
   const loops = keyframesIn(
     [...(await stylesheets()).values()].join("\n"),
   ).filter((name) => name.startsWith("ambient-"));
   assert.ok(loops.length > 0);
+  assert.ok(loops.includes("ambient-pan"));
+  const home = (name: string) =>
+    name === "ambient-pan"
+      ? "src/features/auth/components/access-frame.tsx"
+      : "src/components/shared/ambient-backdrop.tsx";
   const elsewhere: string[] = [];
   for (const texts of [await stylesheets(), await scriptStrings()])
     for (const [file, text] of texts)
@@ -433,7 +445,7 @@ test("the one loop drawn with a page is the ambient decoration, and it stays the
         if (
           named(name).test(text) &&
           file !== "src/styles/motion.css" &&
-          file !== "src/components/shared/ambient-backdrop.tsx"
+          file !== home(name)
         )
           elsewhere.push(`${file}: ${name}`);
   assert.deepEqual(elsewhere, []);
