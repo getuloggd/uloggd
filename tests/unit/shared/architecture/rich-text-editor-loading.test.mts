@@ -167,8 +167,13 @@ test("the comments draw through the lazy boundary, which loads the renderer on d
     "utf8",
   );
   assert.match(lazy, /import\("\.\/rich-text"\)/);
-  // The server's drawing kept while the chunk is on its way.
-  assert.match(lazy, /dangerouslySetInnerHTML=\{\{ __html: "" \}\}/);
+  // The server's drawing kept while the chunk is on its way, by an empty
+  // inner HTML that is one object for every render: React 19 writes the
+  // inner HTML again whenever the prop is another object, so an object
+  // written in the markup wiped the drawing on the first render after
+  // hydration.
+  assert.match(lazy, /^const serverDrawing = \{ __html: "" \};\r?$/m);
+  assert.match(lazy, /dangerouslySetInnerHTML=\{serverDrawing\}/);
   for (const file of [
     "src/features/comments/components/comment-parts.tsx",
     "src/features/moderation/components/report-target.tsx",
@@ -183,6 +188,65 @@ test("the comments draw through the lazy boundary, which loads the renderer on d
       file,
     );
   }
+});
+
+/*
+ * No comment is drawn empty while the renderer's chunk comes (docs/
+ * architecture/rich-text.md, section 6, "`RichText`, loading"). A profile
+ * opened from a link drew its wall on the client with no server drawing to
+ * keep, so every body was an empty element until the chunk arrived, and the
+ * words then pushed the page down; a failed download left them empty for the
+ * page's life. The browser's side of this is `tests/e2e/comment-text-loading.
+ * spec.ts`; what the source can show is held here.
+ */
+test("no comment shows an empty body while the renderer comes", async () => {
+  const read = (file: string) => readFile(path.join(ROOT, file), "utf8");
+  const lazy = await read(`${RICH}/lazy-rich-text.tsx`);
+  // A failed download is dropped, so the next caller asks for it again.
+  assert.match(
+    lazy,
+    /\(error: unknown\) => \{\s*loading = null;\s*failed = true;/,
+  );
+  // Only the server's own drawing is an element with nothing inside; a text
+  // drawn on the client before the chunk is a placeholder line, or says it
+  // could not load.
+  assert.equal(lazy.match(/dangerouslySetInnerHTML/g)?.length, 1);
+  assert.match(
+    lazy,
+    /if \(hydrated && drawnText === text\)\s*return \(\s*<div\s+key="server"/,
+  );
+  assert.match(lazy, /status === "failed"[\s\S]*?uiText\(lang\)\.couldNotLoad/);
+  assert.match(lazy, /aria-busy="true"[\s\S]*?skeleton-block/);
+
+  // The wall and the console ask for the chunk as their code is read in the
+  // browser (at the top level, not in a component), so it is usually there
+  // before they draw a comment. A checkout on Windows ends lines with CRLF.
+  for (const file of [
+    "src/features/comments/components/profile-comments.tsx",
+    "src/features/moderation/components/moderation-console.tsx",
+  ])
+    assert.match(
+      await read(file),
+      /^if \(typeof window !== "undefined"\) loadRichText\(\)\.catch\(\(\) => \{\}\);\r?$/m,
+      file,
+    );
+  // Drawn on the client, the wall waits with its loading state, and the
+  // content thread with its rows.
+  const wall = await read(
+    "src/features/comments/components/profile-comments.tsx",
+  );
+  assert.match(wall, /const texts = useRichTextStatus\(\);/);
+  assert.match(
+    wall,
+    /\) : waiting \? \(\s*<>\s*<PendingComment lang=\{lang\} \/>\s*<PendingComment lang=\{lang\} \/>/,
+  );
+  const thread = await read(
+    "src/features/comments/components/content-comments.tsx",
+  );
+  assert.match(
+    thread,
+    /Promise\.all\(\[\s*api\.get<[^>]*>\([^)]*\),\s*loadRichText\(\),\s*\]\)/,
+  );
 });
 
 test("the chunks load on demand, the editor made on the client only", async () => {

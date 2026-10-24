@@ -39,6 +39,13 @@ import { seedOpenReportCount, useOpenReportCount } from "./open-reports";
 import { QueueView } from "./queue-view";
 import { TriageHelp } from "./triage-help";
 
+// The comments' renderer, for the reported comments and the accounts' texts
+// the console draws: asked for as soon as the console's code is read in the
+// browser, so a console opened from a link, or a case read later through the
+// router, usually draws its comment at once. One that comes before it is a
+// placeholder line until it does (`RichText`).
+if (typeof window !== "undefined") loadRichText().catch(() => {});
+
 /**
  * The moderation console: its title, the four views (reports, accounts,
  * audit, Arcade) and what they share, the open count in the tab's title and
@@ -76,12 +83,6 @@ export function ModerationConsole({
   const mainRef = useRef<HTMLElement>(null);
   const queueRef = useRef<HTMLElement>(null);
   const { actorRole, viewerId } = data;
-  // The comments' renderer, for the reported comments and the accounts'
-  // texts the console draws: asked for once the console is up, so a case
-  // read later through the router draws its comment at once.
-  useEffect(() => {
-    loadRichText().catch(() => {});
-  }, []);
 
   /**
    * Which of the three jobs is on screen. In the address, so a reload, a link

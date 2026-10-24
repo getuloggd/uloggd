@@ -57,13 +57,21 @@ import {
   useCommentSave,
 } from "./comment-parts";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
-import { loadRichText } from "@/components/shared/rich-text/lazy-rich-text";
+import {
+  loadRichText,
+  useRichTextStatus,
+} from "@/components/shared/rich-text/lazy-rich-text";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { AnimatePresence } from "motion/react";
+
+// The comments' renderer, asked for as soon as the wall's code is read in
+// the browser: a wall drawn on the client (a profile opened from a link)
+// waits for it, and by the time it is drawn the chunk is usually there.
+if (typeof window !== "undefined") loadRichText().catch(() => {});
 
 export type ProfileComment = {
   id: string;
@@ -122,6 +130,12 @@ export function ProfileComments({
     () => buildCommentTree(comments) as CommentNode[],
     [comments],
   );
+  // Hydrated, each comment keeps the server's drawing until the renderer
+  // comes. Drawn on the client (a profile opened from a link), the wall
+  // waits for the renderer with its loading state, as a content thread waits
+  // for it with its rows, so no comment shows an empty body.
+  const texts = useRichTextStatus();
+  const waiting = tree.length > 0 && texts !== "ready";
   const [body, setBody] = useState("");
   // The author's own spoiler mark for each form: the new comment, the reply
   // and the edit. An edit sends it only when changed, so saving new words
@@ -896,19 +910,43 @@ export function ProfileComments({
         </p>
       )}
 
-      {error && !errorTarget && (
+      {error && !errorTarget ? (
         <p className="profile-comments-error" role="alert">
           {error}
         </p>
+      ) : (
+        waiting &&
+        texts === "failed" && (
+          <p className="profile-comments-error" role="alert">
+            {t.couldNotLoad}
+          </p>
+        )
       )}
 
       <div className="profile-comment-list">
         {pending === "create" && <PendingComment lang={lang} />}
-        {/* Exit animations need the tree wrapped, since React removes a deleted
-             comment before any transition on it could run. */}
-        <AnimatePresence initial={false}>
-          {tree.map((comment) => renderComment(comment))}
-        </AnimatePresence>
+        {waiting && texts === "failed" ? (
+          // The renderer's download failed: the way forward is to ask again,
+          // as a content thread whose first read failed does.
+          <button
+            type="button"
+            className="profile-comments-retry"
+            onClick={() => void loadRichText().catch(() => {})}
+          >
+            {tri(lang, "Tentar de novo", "Try again", "Intentar de nuevo")}
+          </button>
+        ) : waiting ? (
+          <>
+            <PendingComment lang={lang} />
+            <PendingComment lang={lang} />
+          </>
+        ) : (
+          // Exit animations need the tree wrapped, since React removes a
+          // deleted comment before any transition on it could run.
+          <AnimatePresence initial={false}>
+            {tree.map((comment) => renderComment(comment))}
+          </AnimatePresence>
+        )}
         {!tree.length && (
           <div className="profile-comments-empty">
             <MessageCircle size={20} />
