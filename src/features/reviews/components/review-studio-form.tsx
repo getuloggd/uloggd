@@ -21,7 +21,7 @@ import {
   Hash,
   Heart,
   LoaderCircle,
-  Map as MapIcon,
+  Map,
   Plus,
   RotateCcw,
   Signal,
@@ -32,20 +32,11 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type Dispatch,
-  type RefObject,
-  type SetStateAction,
-} from "react";
+import { useEffect, useId, useState } from "react";
 import { StarRating } from "@/features/library/components/star-rating";
 import { MarkdownEditor } from "@/components/shared/markdown/lazy-markdown-editor";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
 import { EmojiInput } from "@/components/shared/rich-text/emoji-input";
-import type { SaveRef } from "@/components/shared/rich-text/notices";
 import { dialectLimit } from "@/shared/text/markdown/dialects";
 import type { JourneyOption } from "@/features/journal/components/journey-calendar";
 import {
@@ -205,9 +196,6 @@ export function ReviewStudioForm({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const titleId = useId();
-  // Each aspect's note puts its editor's checked save here, by the aspect's
-  // id: the review is sent from this form's state, not from `FormData`.
-  const noteSaves = useRef(new Map<string, SaveRef>());
   const drafts = useComposerDraft<ReviewFormInitial>({
     kind: "review",
     game: draftGame ?? { id: 0, slug: "" },
@@ -268,20 +256,6 @@ export function ReviewStudioForm({
       setReviewSection("details");
       return;
     }
-    // Each note as its editor saves it (the text as typed while it is still
-    // a textarea). One it cannot save as it looks says so under itself, so
-    // nothing is sent and its tab is shown.
-    const rated = aspects.filter(({ label }) => label.trim());
-    const notes: string[] = [];
-    for (const aspect of rated) {
-      const save = noteSaves.current.get(aspect.id)?.current;
-      const result = save ? save() : { ok: true, text: aspect.note };
-      if (!result.ok) {
-        setReviewSection("aspects");
-        return;
-      }
-      notes.push(result.text);
-    }
     setPending(true);
     setError(null);
     setSuccess(null);
@@ -300,12 +274,17 @@ export function ReviewStudioForm({
         finished_on: finishedOn || null,
         platform,
         journey_id: journeyId,
-        aspects: rated.map(({ label, rating, custom }, index) => ({
-          label: label.trim(),
-          rating,
-          note: notes[index].trim() || null,
-          custom: Boolean(custom),
-        })),
+        // A note as typed, Markdown and all: its field hands over every
+        // change, so the state is what the editor holds, even once its tab
+        // has closed.
+        aspects: aspects
+          .filter(({ label }) => label.trim())
+          .map(({ label, rating, note, custom }) => ({
+            label: label.trim(),
+            rating,
+            note: note.trim() || null,
+            custom: Boolean(custom),
+          })),
       },
       commentsScope,
     );
@@ -531,15 +510,9 @@ export function ReviewStudioForm({
         </div>
       )}
 
-      {/* Kept while another tab shows, hidden, so every note's editor is
-          there to give its checked save when the review is sent. */}
-      <AspectEditor
-        hidden={reviewSection !== "aspects"}
-        aspects={aspects}
-        onChange={setAspects}
-        saves={noteSaves}
-        lang={lang}
-      />
+      {reviewSection === "aspects" && (
+        <AspectEditor aspects={aspects} onChange={setAspects} lang={lang} />
+      )}
 
       {reviewSection === "details" && (
         <div
@@ -913,7 +886,7 @@ function JourneySelect({
         })}
         data-ui
       >
-        <MapIcon size={14} aria-hidden />
+        <Map size={14} aria-hidden />
         <Select.Value />
         <Select.Icon />
       </Select.Trigger>
@@ -1039,17 +1012,18 @@ const aspectPresets: Record<UiLang, string[]> = {
 /** A note's limit, as `create_review` counts it (held to it in dialects.test). */
 const ASPECT_NOTE_MAX = dialectLimit("caption", "aspect") ?? undefined;
 
-function AspectEditor({
-  hidden,
+/**
+ * The aspects' tab, drawn only while it is open: each note hands its text
+ * to `onChange` as it is typed, so nothing is lost when another tab takes
+ * its place. Exported for its unit test, which cannot click the tab.
+ */
+export function AspectEditor({
   aspects,
   onChange,
-  saves,
   lang,
 }: {
-  hidden: boolean;
   aspects: ReviewAspect[];
-  onChange: Dispatch<SetStateAction<ReviewAspect[]>>;
-  saves: RefObject<Map<string, SaveRef>>;
+  onChange: (aspects: ReviewAspect[]) => void;
   lang: UiLang;
 }) {
   const available = aspectPresets[lang].filter(
@@ -1063,11 +1037,9 @@ function AspectEditor({
       { id: crypto.randomUUID(), label, rating: 50, note: "", custom },
     ]);
   }
-  // From the list as it is when React applies it: a send that saves several
-  // notes at once hands each its checked text in turn.
   function update(id: string, patch: Partial<ReviewAspect>) {
-    onChange((current) =>
-      current.map((aspect) =>
+    onChange(
+      aspects.map((aspect) =>
         aspect.id === id ? { ...aspect, ...patch } : aspect,
       ),
     );
@@ -1079,7 +1051,6 @@ function AspectEditor({
       role="tabpanel"
       aria-labelledby="review-tab-aspects"
       data-section="aspects"
-      hidden={hidden}
     >
       <header>
         <div>
@@ -1218,7 +1189,6 @@ function AspectEditor({
               />
               <AspectNote
                 aspect={aspect}
-                saves={saves}
                 lang={lang}
                 onChange={(note) => update(aspect.id, { note })}
               />
@@ -1233,29 +1203,18 @@ function AspectEditor({
 /**
  * An aspect's note: a caption (bold, italic, mentions) of up to 240
  * characters, named after its aspect by a hidden label, as the card shows
- * the aspect's name above it. Its editor's checked save goes in `saves`
- * under the aspect's id for as long as the note is on the page.
+ * the aspect's name above it.
  */
 function AspectNote({
   aspect,
-  saves,
   lang,
   onChange,
 }: {
   aspect: ReviewAspect;
-  saves: RefObject<Map<string, SaveRef>>;
   lang: UiLang;
   onChange: (note: string) => void;
 }) {
   const id = useId();
-  const save = useRef<SaveRef["current"]>(null);
-  useEffect(() => {
-    const kept = saves.current;
-    kept.set(aspect.id, save);
-    return () => {
-      kept.delete(aspect.id);
-    };
-  }, [saves, aspect.id]);
   const name =
     aspect.label.trim() ||
     tri(lang, "este aspecto", "this aspect", "este aspecto");
@@ -1277,7 +1236,6 @@ function AspectNote({
         rows={2}
         value={aspect.note}
         labelledBy={`${id}-name`}
-        saveRef={save}
         onChange={onChange}
         placeholder={tri(
           lang,

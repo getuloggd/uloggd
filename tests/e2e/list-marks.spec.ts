@@ -590,7 +590,11 @@ test.describe("a list's description and its items' notes", () => {
     await expect(edited).toHaveAttribute("contenteditable", "true", {
       timeout: 15_000,
     });
-    await expect(edited.locator("strong")).toHaveText("forte");
+    // The saved Markdown, markers and all, its bold drawn over its words.
+    await expect(edited.locator("[data-line]")).toHaveText([
+      "Uma lista **forte**",
+    ]);
+    await expect(edited.locator('[data-look="strong"]')).toHaveText("forte");
     await fillRichText(edited, "Mudada no editor");
     const patched = answer(page, "PATCH", LIST_PATCH);
     await settings.getByRole("button", { name: "Salvar", exact: true }).click();

@@ -13,9 +13,9 @@ import { fillRichText } from "./fixtures/rich-text";
  * (docs/architecture/rich-text.md): the title is a plain line named
  * "Título" alone, with the emoji button beside it; each aspect's note is a
  * caption field named after its aspect, which axe finds named; the note
- * goes as its editor saves it, Markdown and all, even when the review is
- * sent from another tab; and the review's page draws it bold, in the plain
- * note's look.
+ * goes as typed, Markdown and all, even when the review is sent from
+ * another tab; and the review's page draws it bold, in the plain note's
+ * look.
  */
 test.describe("review aspect notes", () => {
   test.skip(!canSignIn, "needs a database fixture connection");
@@ -55,7 +55,9 @@ test.describe("review aspect notes", () => {
         name: "Observação sobre Gameplay",
       });
       await fillRichText(note, "Um **ótimo** combate");
-      await expect(note.locator("strong")).toHaveText("ótimo");
+      // The field holds the Markdown as typed and draws the bold over its
+      // own characters, markers and all.
+      await expect(note.locator('[data-look="strong"]')).toHaveText("ótimo");
 
       const panel = page.locator("#review-panel-aspects");
       const results = await new AxeBuilder({ page })
@@ -73,8 +75,8 @@ test.describe("review aspect notes", () => {
           .join("\n"),
       ).toEqual([]);
 
-      // Sent from the review's own tab: the notes are hidden then, and their
-      // editors still give the form what they save.
+      // Sent from the review's own tab: the aspects' panel is gone then, and
+      // the note is sent as it was typed.
       await page.getByRole("tab", { name: "Avaliação" }).click();
       await expect(panel).toBeHidden();
       const sent = page.waitForRequest(
