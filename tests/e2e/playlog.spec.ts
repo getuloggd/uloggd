@@ -58,7 +58,10 @@ test.describe("playlog", () => {
     await expect(bar).toContainText("E2E Game 01");
 
     await bar.locator(".play-bar-identity").click();
-    const field = bar.locator('.play-bar-add input[type="text"]');
+    // The line is named for the kind pressed beside it, a note by default.
+    const field = bar
+      .locator(".play-bar-add")
+      .getByRole("textbox", { name: "Anotação", exact: true });
     await field.fill("cheguei na segunda area");
     await bar.locator('.play-bar-add button[type="submit"]').click();
     await expect(bar.locator(".play-bar-events")).toContainText(

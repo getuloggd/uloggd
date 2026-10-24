@@ -74,6 +74,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { getCommunityGameRatings } from "@/features/games/server/community-ratings";
 import type { Copy } from "@/features/library/library-copies";
 import { E2E_ENABLED } from "@/server/testing/e2e";
+import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 import { cn } from "@/shared/utils/utils";
 
 type Props = PageProps<"/[lang]/game/[slug]">;
@@ -302,6 +303,10 @@ export default async function GamePage({ params, searchParams }: Props) {
       createdAt: entry.created_at,
       minutes: entry.minutes,
       note: entry.note,
+      // The note's words for the day's list of entries, which draws no
+      // Markdown: read here, since the browser never reads it
+      // (docs/architecture/rich-text.md, section 6).
+      noteText: markdownPlainText(entry.note, "note") || null,
       marksStart: entry.marks_start,
       marksFinish: entry.marks_finish,
       spoilers: entry.contains_spoilers,

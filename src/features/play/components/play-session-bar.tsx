@@ -7,8 +7,6 @@ import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import { playtimeClock } from "@/features/play/playtime";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SafeImage } from "@/features/media/components/safe-image";
-import { CompactField } from "@/components/shared/rich-text/compact-field";
-import { EmojiInput } from "@/components/shared/rich-text/emoji-input";
 import type { SaveRef } from "@/components/shared/rich-text/notices";
 import { PlaySessionShot } from "./play-session-shot";
 import {
@@ -20,6 +18,7 @@ import {
   Square,
   Trash2,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -44,6 +43,44 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
 import { dialectLimit } from "@/shared/text/markdown/dialects";
 import { requestMineralCheck } from "@/features/wallet/mineral-check";
+
+/*
+ * The bar is in every platform page's layout and shows only while a session
+ * is open, so the two fields it writes in (the compact field, and the line
+ * with the emoji button and its popover) are a chunk of their own, asked for
+ * as soon as a session is there rather than with every page
+ * (docs/architecture/rich-text.md, section 8).
+ */
+const loadCompactField = () =>
+  import("@/components/shared/rich-text/compact-field");
+const loadEmojiInput = () =>
+  import("@/components/shared/rich-text/emoji-input");
+
+const CompactField = dynamic(
+  () => loadCompactField().then((module) => module.CompactField),
+  { ssr: false },
+);
+
+const EmojiInput = dynamic(
+  () => loadEmojiInput().then((module) => module.EmojiInput),
+  {
+    ssr: false,
+    // Holds the line's column, so the send button stays where it is.
+    loading: () => <span aria-hidden className="min-h-8" />,
+  },
+);
+
+/** The three things a line can be, as their buttons and the line say them. */
+function kindLabel(kind: "NOTE" | "PROGRESS" | "STOP", lang: UiLang) {
+  switch (kind) {
+    case "NOTE":
+      return tri(lang, "Anotação", "Note", "Nota");
+    case "PROGRESS":
+      return tri(lang, "Onde cheguei", "Progress", "Progreso");
+    case "STOP":
+      return tri(lang, "Parei aqui", "Stopped here", "Paré aquí");
+  }
+}
 
 /**
  * The one session somebody has open, wherever they are on the site.
@@ -179,6 +216,15 @@ export function PlaySessionBar({
       document.removeEventListener("visibilitychange", wake);
     };
   }, [session]);
+
+  // The fields' chunk, once a session is on screen: by the time the bar is
+  // opened or the session is closed, its fields are there.
+  const hasSession = Boolean(session);
+  useEffect(() => {
+    if (!hasSession) return;
+    void loadEmojiInput().catch(() => {});
+    void loadCompactField().catch(() => {});
+  }, [hasSession]);
 
   const addEvent = useCallback(
     async (text: string, as: "NOTE" | "PROGRESS" | "STOP") => {
@@ -428,7 +474,7 @@ export function PlaySessionBar({
                     data-on={kind === "NOTE" ? "" : undefined}
                     aria-pressed={kind === "NOTE"}
                     onClick={() => setKind("NOTE")}
-                    aria-label={tri(lang, "Anotação", "Note", "Nota")}
+                    aria-label={kindLabel("NOTE", lang)}
                   >
                     <Pencil size={13} aria-hidden />
                   </button>
@@ -437,12 +483,7 @@ export function PlaySessionBar({
                     data-on={kind === "PROGRESS" ? "" : undefined}
                     aria-pressed={kind === "PROGRESS"}
                     onClick={() => setKind("PROGRESS")}
-                    aria-label={tri(
-                      lang,
-                      "Onde cheguei",
-                      "Progress",
-                      "Progreso",
-                    )}
+                    aria-label={kindLabel("PROGRESS", lang)}
                   >
                     <MapPin size={13} aria-hidden />
                   </button>
@@ -454,12 +495,7 @@ export function PlaySessionBar({
                     data-on={kind === "STOP" ? "" : undefined}
                     aria-pressed={kind === "STOP"}
                     onClick={() => setKind("STOP")}
-                    aria-label={tri(
-                      lang,
-                      "Parei aqui",
-                      "Stopped here",
-                      "Paré aquí",
-                    )}
+                    aria-label={kindLabel("STOP", lang)}
                   >
                     <Flag size={13} aria-hidden />
                   </button>
@@ -487,12 +523,14 @@ export function PlaySessionBar({
                 </div>
                 {/* One plain line with the emoji button: what is typed is
                     what the playlog shows (docs/architecture/rich-text.md,
-                    section 4), on the bar's 32px row. */}
+                    section 4), on the bar's 32px row. Named for the kind
+                    pressed beside it; the placeholder is only an example. */}
                 <EmojiInput
                   ref={field}
                   lang={lang}
                   inputClassName="py-1.5"
                   type="text"
+                  aria-label={kindLabel(kind, lang)}
                   value={draft}
                   maxLength={kind === "NOTE" ? 500 : 80}
                   onChange={(change) => setDraft(change.target.value)}

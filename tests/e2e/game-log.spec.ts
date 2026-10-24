@@ -168,16 +168,20 @@ test.describe("game log composer", () => {
       .first()
       .click();
 
-    const note = `escrito pelo teste ${Date.now().toString(36)}`;
+    // Written with formatting: the day's list shows the note's words, read
+    // on the server, never its Markdown.
+    const tag = Date.now().toString(36);
+    const note = `escrito pelo teste ${tag}`;
     await fillRichText(
       page.getByRole("textbox", { name: "O que rolou na sessão" }),
-      note,
+      `escrito pelo **teste** ${tag}`,
     );
     await page.getByRole("button", { name: /salvar sessão/i }).click();
 
     // Saving lands back on the day, which now holds what was written.
     const sheet = page.locator(".journey-day-sheet");
     await expect(sheet).toContainText(note, { timeout: 20_000 });
+    await expect(sheet.locator(".journey-day-entries")).not.toContainText("**");
 
     // And the journey counts it. No control says "voltar": the way out of
     // the day is named for where it goes, as an icon in the heading and as

@@ -65,6 +65,37 @@ const STEPS = {
 
 type Step = keyof typeof STEPS;
 
+/**
+ * A session as the day lists it. `noteText` is its note's words, read on the
+ * server by the game page (`markdownPlainText`, the note dialect), since the
+ * list draws no Markdown and the browser never reads it
+ * (docs/architecture/rich-text.md, section 6). Null or absent when no words
+ * are left, or for a session the page has not read yet.
+ */
+type ListedSession = JourneySession & { noteText?: string | null };
+
+/**
+ * A session draft's title in the drafts list, which draws a title as it is:
+ * the start of the note when it reads the same as plain words, or else the
+ * journey's name, as a shot's draft does (`shotDraftTitle`). The note is
+ * Markdown in the note dialect and its words are worked out on the server
+ * only, so a note holding a marker (emphasis, code, a spoiler's bars, a
+ * link's brackets, a tag or an entity, a heading, a quote, a list, a rule or
+ * an indented code line at the start of a line) gives way to the journey.
+ */
+export function sessionDraftTitle(note: string, journeyTitle: string) {
+  const words = note.replace(/\s+/g, " ").trim();
+  if (
+    !words ||
+    /[*_`~\\&|<>[\]]|^(?: {4}|\t)|^\s*(?:#{1,6}(?:\s|$)|[-+]\s|\d+[.)]\s|[-=]{2,}\s*$)/m.test(
+      note,
+    )
+  )
+    return journeyTitle;
+  // Cut by code points, so an emoji at the cut is never split in two.
+  return Array.from(words).slice(0, 80).join("").trimEnd();
+}
+
 /** The heading's way out of a step: an icon button named for where it goes. */
 function StepHeadingButton({
   to,
@@ -131,7 +162,7 @@ export function JourneyDaySheet({
   onRemoveDay,
 }: {
   day: string;
-  sessions: JourneySession[];
+  sessions: ListedSession[];
   journeyTitle: string;
   lang: UiLang;
   pending: boolean;
@@ -204,14 +235,24 @@ export function JourneyDaySheet({
                 >
                   <b>{clock ?? String(index + 1).padStart(2, "0")}</b>
                   <span>
+                    {/* The note's words, never its Markdown. A note with
+                        none left (only a spoiler, code or emoji) still says
+                        it has one. */}
                     <strong>
-                      {session.note?.trim() ||
-                        tri(
-                          lang,
-                          "Registro sem anotação",
-                          "Entry without a note",
-                          "Registro sin nota",
-                        )}
+                      {session.noteText ||
+                        (session.note?.trim()
+                          ? tri(
+                              lang,
+                              "Registro com anotação",
+                              "Entry with a note",
+                              "Registro con nota",
+                            )
+                          : tri(
+                              lang,
+                              "Registro sem anotação",
+                              "Entry without a note",
+                              "Registro sin nota",
+                            ))}
                     </strong>
                     <small>
                       {[
@@ -450,7 +491,7 @@ export function JourneyEntryEditor({
   function saveDraft() {
     const keeping = snapshot;
     void drafts
-      .save(note.trim().slice(0, 80) || journeyTitle, {
+      .save(sessionDraftTitle(note, journeyTitle), {
         day,
         journeyId,
         hours,

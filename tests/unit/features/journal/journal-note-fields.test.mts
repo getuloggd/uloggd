@@ -4,7 +4,11 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { JourneyEntryEditor } from "@/features/journal/components/journey-day-editor.tsx";
+import {
+  JourneyDaySheet,
+  JourneyEntryEditor,
+  sessionDraftTitle,
+} from "@/features/journal/components/journey-day-editor.tsx";
 import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 
 /**
@@ -111,6 +115,163 @@ test("the note written while a session runs stays one plain line with the emoji 
   );
   assert.doesNotMatch(form, /<input\b/);
   assert.doesNotMatch(form, /<CompactField\b/);
+  // Named for the kind pressed beside it, as its button is, not by its
+  // placeholder alone.
+  assert.match(
+    form,
+    /<EmojiInput\s[\s\S]*?aria-label=\{kindLabel\(kind, lang\)\}[\s\S]*?\/>/,
+  );
+  for (const kind of ["NOTE", "PROGRESS", "STOP"])
+    assert.match(
+      form,
+      new RegExp(`aria-label=\\{kindLabel\\("${kind}", lang\\)\\}`),
+      kind,
+    );
+  const names = /function kindLabel\([\s\S]*?\n\}/.exec(bar)?.[0] ?? "";
+  for (const words of [
+    'tri(lang, "Anotação", "Note", "Nota")',
+    'tri(lang, "Onde cheguei", "Progress", "Progreso")',
+    'tri(lang, "Parei aqui", "Stopped here", "Paré aquí")',
+  ])
+    assert.ok(names.includes(words), words);
+});
+
+test("the bar, in every platform page's layout, loads its fields only once a session is open", async () => {
+  const bar = await read("src/features/play/components/play-session-bar.tsx");
+  // Neither field is imported up front: each is a chunk of its own,
+  // asked for when a session is there.
+  assert.doesNotMatch(
+    bar,
+    /^import\s[^;]*\bfrom\s+"@\/components\/shared\/rich-text\/(?:compact-field|emoji-input)"/m,
+  );
+  assert.match(
+    bar,
+    /const CompactField = dynamic\(\s*\(\) => loadCompactField\(\)\.then\(\(module\) => module\.CompactField\),\s*\{ ssr: false \},?\s*\)/,
+  );
+  assert.match(
+    bar,
+    /const EmojiInput = dynamic\(\s*\(\) => loadEmojiInput\(\)\.then\(\(module\) => module\.EmojiInput\),/,
+  );
+  assert.match(
+    bar,
+    /if \(!hasSession\) return;\s*void loadEmojiInput\(\)\.catch\(\(\) => \{\}\);\s*void loadCompactField\(\)\.catch\(\(\) => \{\}\);/,
+  );
+});
+
+function daySheet(lang: "pt-BR" | "en" | "es") {
+  const session = (
+    id: number,
+    note: string | null,
+    noteText: string | null,
+  ) => ({
+    id: `3f6b5c1e-0000-4000-8000-00000000000${id}`,
+    start: "2026-10-05",
+    end: null,
+    startedAt: null,
+    createdAt: "2026-10-05T12:00:00Z",
+    minutes: 30,
+    note,
+    noteText,
+    marksStart: false,
+    marksFinish: false,
+    spoilers: false,
+    visibility: "PUBLIC" as const,
+    commentsScope: "EVERYONE" as const,
+    journeyId: null,
+  });
+  return renderToStaticMarkup(
+    createElement(JourneyDaySheet, {
+      day: "2026-10-05",
+      sessions: [
+        session(
+          1,
+          "Derrotei o **chefe** da `torre`",
+          "Derrotei o chefe da torre",
+        ),
+        session(2, "||tudo é spoiler||", null),
+        session(3, null, null),
+      ],
+      journeyTitle: "Primeira run",
+      lang,
+      pending: false,
+      onBack: () => {},
+      onEdit: () => {},
+      onCreate: () => {},
+      onRemoveDay: async () => true,
+    }),
+  );
+}
+
+test("the day's list of entries draws a note's words, read on the server, never its Markdown", async () => {
+  for (const [lang, withNote, without] of [
+    ["pt-BR", "Registro com anotação", "Registro sem anotação"],
+    ["en", "Entry with a note", "Entry without a note"],
+    ["es", "Registro con nota", "Registro sin nota"],
+  ] as const) {
+    const html = daySheet(lang);
+    const titles = Array.from(
+      html.matchAll(/<strong>([^<]*)<\/strong>/g),
+      (match) => match[1],
+    );
+    // A note with words, one with none left (all spoiler), and none.
+    assert.ok(titles.includes("Derrotei o chefe da torre"), lang);
+    assert.ok(titles.includes(withNote), lang);
+    assert.ok(titles.includes(without), lang);
+    assert.doesNotMatch(html, /\*\*|`|\|\||tudo é spoiler/, lang);
+  }
+  // The game page reads the words, in the note dialect the page draws it in.
+  const page = await read("src/app/[lang]/(platform)/game/[slug]/page.tsx");
+  assert.match(
+    page,
+    /noteText: markdownPlainText\(entry\.note, "note"\) \|\| null,/,
+  );
+});
+
+test("a session draft's title is never Markdown: the note's words when they read the same, otherwise the journey", async () => {
+  assert.equal(
+    sessionDraftTitle("Derrotei o chefe", "Primeira run"),
+    "Derrotei o chefe",
+  );
+  assert.equal(
+    sessionDraftTitle("  linha um\n\nlinha dois ", "Primeira run"),
+    "linha um linha dois",
+  );
+  assert.equal(sessionDraftTitle("", "Primeira run"), "Primeira run");
+  assert.equal(sessionDraftTitle(" \n ", "Primeira run"), "Primeira run");
+  for (const marked of [
+    "Derrotei o **chefe**",
+    "_quase_ lá",
+    "o `código`",
+    "um \\* solto",
+    "o chefe é ||o pai||",
+    "[a ponte](https://example.com)",
+    "<b>forte</b>",
+    "AT&amp;T",
+    "# Torre",
+    "> citado",
+    "- um\n- dois",
+    "texto\n1. primeiro",
+    "Torre\n===",
+    "texto\n\n    código",
+  ])
+    assert.equal(
+      sessionDraftTitle(marked, "Primeira run"),
+      "Primeira run",
+      marked,
+    );
+  // A number or a hash that starts no heading reads as words.
+  assert.equal(sessionDraftTitle("#1 do ranking", "R"), "#1 do ranking");
+  // A mention reads the same as plain words.
+  assert.equal(sessionDraftTitle("com @ana", "R"), "com @ana");
+  // Eighty code points, an emoji never cut in half.
+  const long = "🎮".repeat(100);
+  assert.equal(sessionDraftTitle(long, "R"), "🎮".repeat(80));
+  // The day's session saves its draft under that title.
+  const day = await read(
+    "src/features/journal/components/journey-day-editor.tsx",
+  );
+  assert.match(day, /\.save\(sessionDraftTitle\(note, journeyTitle\), \{/);
+  assert.doesNotMatch(day, /note\.trim\(\)\.slice\(0, 80\)/);
 });
 
 test("the entry's share card and description read the note's words, not its Markdown", async () => {
