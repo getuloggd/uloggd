@@ -36,13 +36,13 @@ const pt: Record<LegalDocument, LegalContent> = {
     title: "Política de Cookies",
     intro:
       "Esta política descreve os cookies e armazenamentos realmente utilizados pelo uloggd.",
-    updated: "Última atualização: 13 de outubro de 2026",
+    updated: "Última atualização: 24 de outubro de 2026",
     sections: [
       {
         title: "1. Uso atual",
         paragraphs: [
           "Atualmente, o uloggd usa cookies estritamente necessários da própria aplicação para manter a sessão de autenticação. O Cloudflare Turnstile pode usar dados técnicos e armazenamento necessário para prevenção de abuso. A interface também pode usar armazenamento local para preferências funcionais.",
-          "O player opcional do spawnd.gg não é carregado automaticamente. Ao selecionar “Carregar e jogar”, seu navegador se conecta ao spawnd, que pode usar armazenamento e dados técnicos conforme a própria política.",
+          "O player opcional do spawnd.gg não é carregado automaticamente. Ao selecionar “Jogar agora”, seu navegador se conecta ao spawnd, que pode usar armazenamento e dados técnicos conforme a própria política.",
           "Os jogos do Arcade são carregados do site de cada desenvolvedor, nunca do uloggd, e só depois que você escolhe Jogar. Dentro de um jogo, o site do desenvolvedor e os serviços de terceiros que ele usa podem usar cookies e armazenamento no seu navegador conforme as próprias políticas; o uloggd não controla nem lê esses dados. O que um jogo guarda no armazenamento do navegador enquanto roda no uloggd fica separado do que ele guarda no próprio site e é apagado quando você limpa os dados do uloggd no navegador. Os cookies não ficam separados assim: em alguns navegadores, como o Chrome, os cookies do desenvolvedor e dos terceiros dele são os mesmos dentro do jogo e no site do próprio desenvolvedor, o que pode permitir que o jogo reconheça seu navegador entre os dois sites.",
         ],
       },
@@ -347,13 +347,13 @@ const en: Record<LegalDocument, LegalContent> = {
     title: "Cookie Policy",
     intro:
       "This policy describes the cookies and storage uloggd actually uses.",
-    updated: "Last updated: October 13, 2026",
+    updated: "Last updated: October 24, 2026",
     sections: [
       {
         title: "1. Current use",
         paragraphs: [
           "uloggd currently uses strictly necessary application cookies to maintain authentication sessions. Cloudflare Turnstile may use technical data and necessary storage to prevent abuse. The interface may also use local storage for functional preferences.",
-          "The optional spawnd.gg player is not loaded automatically. When you select “Load and play,” your browser connects to spawnd, which may use storage and technical data under its own policy.",
+          "The optional spawnd.gg player is not loaded automatically. When you select “Play now,” your browser connects to spawnd, which may use storage and technical data under its own policy.",
           "Arcade games load from each developer's own site, never from uloggd, and only after you choose Play. Inside a game, the developer's site and the third-party services it uses may use cookies and storage in your browser under their own policies; uloggd neither controls nor reads that data. What a game keeps in browser storage while it runs on uloggd stays separate from what it keeps on its own site and is deleted when you clear uloggd's data in your browser. Cookies are not kept apart in the same way: in some browsers, such as Chrome, the cookies of the developer and its third parties are the same inside the game and on the developer's own site, which can let the game recognize your browser across the two sites.",
         ],
       },
