@@ -5,6 +5,7 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import { visit } from "unist-util-visit";
 import { rehypeEmoji } from "@/shared/text/rehype-emoji";
 import { remarkBlockDirectives } from "./block-directives";
+import { GAME_SHORTCODES } from "./game-shortcodes";
 import { mentionPattern } from "./mentions";
 import {
   coverSpoilers,
@@ -20,30 +21,6 @@ import {
  * React in it, so the rich text editor's codec (docs/architecture/rich-text.md)
  * reads a text through exactly the steps the page does.
  */
-
-// Ported from the legacy uloggd markdown editor: shortcut syntax becomes
-// custom elements that survive sanitization and render as rich components.
-const CONTENT_TRANSFORMS: Array<{
-  pattern: RegExp;
-  replace: string;
-}> = [
-  {
-    pattern: /!game:mini\(([^)\n]+)\)/g,
-    replace: '<game-card slug="$1" variant="mini"></game-card>',
-  },
-  {
-    pattern: /!game:grid-auto\(([^)\n]+)\)/g,
-    replace: '<game-grid slugs="$1" auto="true"></game-grid>',
-  },
-  {
-    pattern: /!game:grid\(([^)\n]+)\)/g,
-    replace: '<game-grid slugs="$1"></game-grid>',
-  },
-  {
-    pattern: /!game\(([^)\n]+)\)/g,
-    replace: '<game-card slug="$1"></game-card>',
-  },
-];
 
 export type MarkdownContentVariant = "showcase" | "review";
 
@@ -71,7 +48,7 @@ export function processContent(
     (run) => `\n\n${"<br />\n\n".repeat(run.length - 2)}`,
   );
   if (variant === "showcase")
-    for (const { pattern, replace } of CONTENT_TRANSFORMS)
+    for (const { pattern, replace } of GAME_SHORTCODES)
       result = result.replace(pattern, replace);
   // `<spoilerimg ... />` is not a void element in HTML, so the parser took
   // the slash for nothing and everything after it became the picture's
