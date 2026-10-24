@@ -513,7 +513,10 @@ never the tracking violet. */
   background: rgb(239 83 92 / 0.08);
   color: var(--danger-text);
 }
-.review-aspect-list textarea {
+/* Not an aspect's note drawn as a rich text field (`data-compact-field`),
+   which has its own frame: see `.social-editor-form` in editor-controls.css. */
+.review-aspect-list
+  textarea:where(:not([data-compact-field], [data-compact-field] *)) {
   min-height: 64px;
   padding: 8px 9px;
   font-size: 0.75rem;

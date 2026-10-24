@@ -45,7 +45,13 @@
   color: var(--screen-muted);
   font: 500 0.6875rem var(--interface-font-family);
 }
-.profile-details-form label {
+/* A rich text field (`CompactField`, `data-compact-field` on its root)
+   draws its own label, frame and focus ring with utilities, which these
+   unlayered rules would beat, so they skip the field and everything in it.
+   `:where()` keeps each selector's specificity, so nothing else moves in
+   the cascade (frontend-styling.md, "Layers"). */
+.profile-details-form
+  label:where(:not([data-compact-field], [data-compact-field] *)) {
   display: grid;
   gap: 7px;
   color: var(--screen-dim);
@@ -67,8 +73,10 @@
 .profile-thought-field > small {
   margin-top: -2px;
 }
-.profile-details-form input,
-.profile-details-form textarea {
+.profile-details-form
+  input:where(:not([data-compact-field], [data-compact-field] *)),
+.profile-details-form
+  textarea:where(:not([data-compact-field], [data-compact-field] *)) {
   width: 100%;
   border: 1px solid var(--field-border);
   border-radius: 8px;
@@ -77,17 +85,21 @@
   color: var(--screen-white);
   font-size: 0.75rem;
 }
-.profile-details-form input {
+.profile-details-form
+  input:where(:not([data-compact-field], [data-compact-field] *)) {
   height: 42px;
   padding: 0 11px;
 }
-.profile-details-form textarea {
+.profile-details-form
+  textarea:where(:not([data-compact-field], [data-compact-field] *)) {
   min-height: 116px;
   padding: 10px 11px;
   line-height: 1.55;
 }
-.profile-details-form input:focus,
-.profile-details-form textarea:focus {
+.profile-details-form
+  input:focus:where(:not([data-compact-field], [data-compact-field] *)),
+.profile-details-form
+  textarea:focus:where(:not([data-compact-field], [data-compact-field] *)) {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
@@ -539,7 +551,9 @@ header[data-context-actions] .profile-secondary-actions {
   animation: profile-thought-float 4.8s cubic-bezier(0.45, 0, 0.55, 1) 700ms
     infinite;
 }
-.profile-thought-bubble p {
+/* The thought drawn by `RichText` (`data-rich-text`) is sized by its
+   markup; these were for the plain paragraph. */
+.profile-thought-bubble p:where(:not([data-rich-text], [data-rich-text] *)) {
   overflow-wrap: anywhere;
   font-size: 0.6875rem;
   font-weight: 520;
@@ -571,7 +585,12 @@ header[data-context-actions] .profile-secondary-actions {
   color: var(--screen-dim);
   font-size: 0.8125rem;
   line-height: 1.55;
-  /* A bio written across three lines is three lines. */
+}
+/* A bio written across three lines is three lines. Not once `RichText`
+   draws it (`data-rich-text`, on the element with this class or around
+   it): its paragraphs keep the lines, and `pre-line` would turn the line
+   breaks between them into blank lines. */
+.profile-bio:where(:not([data-rich-text], [data-rich-text] *)) {
   white-space: pre-line;
 }
 .profile-connections-summary {

@@ -154,8 +154,14 @@
   gap: 18px;
   padding: 20px !important;
 }
+/* A rich text field (`CompactField`, `data-compact-field` on its root)
+   draws its own label, frame, focus ring and pending look with utilities,
+   which these unlayered rules would beat, so they skip the field and
+   everything in it. `:where()` keeps each selector's specificity, so nothing
+   else moves in the cascade (frontend-styling.md, "Layers"). */
 .awards-field,
-.awards-settings label {
+.awards-settings
+  label:where(:not([data-compact-field], [data-compact-field] *)) {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -163,7 +169,9 @@
   min-width: 0;
 }
 .awards-field > span,
-.awards-settings label > span {
+.awards-settings
+  label
+  > span:where(:not([data-compact-field], [data-compact-field] *)) {
   color: var(--screen-muted);
   font-weight: 500;
 }
@@ -176,9 +184,11 @@
   gap: 14px;
 }
 .awards-settings input,
-.awards-settings textarea,
+.awards-settings
+  textarea:where(:not([data-compact-field], [data-compact-field] *)),
 .awards-category input,
-.awards-category textarea {
+.awards-category
+  textarea:where(:not([data-compact-field], [data-compact-field] *)) {
   width: 100%;
   min-width: 0;
   border: 1px solid var(--field-border);
@@ -190,16 +200,19 @@
   line-height: 1.5;
   resize: none;
 }
-.awards-category textarea {
+.awards-category
+  textarea:where(:not([data-compact-field], [data-compact-field] *)) {
   margin-top: 8px;
 }
 .awards-category-header input {
   font-weight: 600;
 }
 .awards-settings input:focus,
-.awards-settings textarea:focus,
+.awards-settings
+  textarea:focus:where(:not([data-compact-field], [data-compact-field] *)),
 .awards-category input:focus,
-.awards-category textarea:focus {
+.awards-category
+  textarea:focus:where(:not([data-compact-field], [data-compact-field] *)) {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
@@ -207,9 +220,11 @@
 /* While a save is pending, as the shared field (`fieldClass`): back in the
    well, which in light is the grey of a disabled control, and faded. */
 .awards-settings input:disabled,
-.awards-settings textarea:disabled,
+.awards-settings
+  textarea:disabled:where(:not([data-compact-field], [data-compact-field] *)),
 .awards-category input:disabled,
-.awards-category textarea:disabled {
+.awards-category
+  textarea:disabled:where(:not([data-compact-field], [data-compact-field] *)) {
   cursor: not-allowed;
   background: var(--console-inset);
   opacity: 0.6;
