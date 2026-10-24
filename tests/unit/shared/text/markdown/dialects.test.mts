@@ -192,20 +192,46 @@ test("the limits are the ones their owners enforce", async () => {
     "src/app/api/v1/journal/sessions/[id]/route.ts",
     String.raw`optionalText\(body, "note", ${written(dialectLimit("note", "session"))}\)`,
   );
-  // And every form that writes one: the journey's day, an entry's edit
-  // (PATCH journal/entries) and a session's close (PATCH journal/sessions).
-  await holds(
-    "src/features/journal/components/journey-day-editor.tsx",
-    String.raw`id="diary-note"[\s\S]{0,200}maxLength=\{${written(dialectLimit("note", "entry"))}\}`,
-  );
-  await holds(
-    "src/features/activity/components/activity-entry-actions.tsx",
-    String.raw`name="note"\s+maxLength=\{${written(dialectLimit("note", "entry"))}\}`,
-  );
-  await holds(
-    "src/features/play/components/play-session-bar.tsx",
-    String.raw`value=\{note\}\s+maxLength=\{${written(dialectLimit("note", "session"))}\}`,
-  );
+  // And every form that writes one, a compact field in the note dialect
+  // with its field's limit (phase 3): the journey's day and an entry's edit
+  // (PATCH journal/entries, both reading the note from `FormData`) and a
+  // session's close (PATCH journal/sessions, no form).
+  for (const { path, id, field, named } of [
+    {
+      path: "src/features/journal/components/journey-day-editor.tsx",
+      id: 'id="diary-note"',
+      field: "entry",
+      named: true,
+    },
+    {
+      path: "src/features/activity/components/activity-entry-actions.tsx",
+      id: "id={`entry-note-${id}`}",
+      field: "entry",
+      named: true,
+    },
+    {
+      path: "src/features/play/components/play-session-bar.tsx",
+      id: 'id="play-close-note"',
+      field: "session",
+      named: false,
+    },
+  ]) {
+    const text = await source(path);
+    const fields = [...text.matchAll(/<CompactField\b[\s\S]*?\/>/g)]
+      .map(([element]) => element)
+      .filter((element) => element.includes(id));
+    assert.equal(fields.length, 1, `${path} writes its note in a CompactField`);
+    assert.match(fields[0], /\bdialect="note"/, path);
+    assert.match(
+      fields[0],
+      new RegExp(
+        String.raw`\bmaxLength=\{dialectLimit\("note", "${field}"\) \?\? undefined\}`,
+      ),
+      path,
+    );
+    if (named) assert.match(fields[0], /\bname="note"/, path);
+    assert.doesNotMatch(text, /<textarea\b/, `${path} keeps a plain textarea`);
+  }
   // A dialect with a limit per field has none of its own.
   assert.equal(dialectLimit("caption"), null);
   assert.equal(dialectLimit("note"), null);
