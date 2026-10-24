@@ -77,9 +77,9 @@ test("a playable demo opens on a player frame with the game's art, not on the pl
   const title = tagWith(html, 'id="spawnd-panel-title"');
   assert.match(title, /@xl\/demo:text-24/);
   assert.doesNotMatch(title, /(^|[\s"])sm:/);
-  // Its cap reads the small viewport: a phone's toolbar sliding away must
-  // not resize a demo that is running.
-  assert.match(html, /max-w-\[calc\(min\(78svh,720px\)\*16\/9\)\]/);
+  // The tab's whole width (the owner, 2026-10-24), its height by 16:9, and
+  // nothing sized by the dynamic viewport, which a phone's toolbar moves.
+  assert.doesNotMatch(html, /max-w-\[calc\(/);
   assert.doesNotMatch(html, /dvh/);
 
   const art = tagWith(html, "data-spawnd-art");

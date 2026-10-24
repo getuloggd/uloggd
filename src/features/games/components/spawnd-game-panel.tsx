@@ -431,11 +431,10 @@ export function SpawndGamePanel({
       aria-labelledby="spawnd-panel-title"
     >
       {canEmbed ? (
-        // As tall as a window can show whole, so a wide screen gets a player
-        // and not a 900px block; centred at that size. The small viewport
-        // (`svh`), not the dynamic one: a phone's toolbar sliding away would
-        // otherwise resize a demo that is running.
-        <div className="mx-auto w-full min-w-0 max-w-[calc(min(78svh,720px)*16/9)]">
+        // The tab's whole width, as every other tab's content (the owner,
+        // 2026-10-24: a frame centred at a height cap left grey bands at
+        // its sides). Its height follows the width, 16:9.
+        <div className="w-full min-w-0">
           <div
             className={cn(screenClass, "@container/demo aspect-video")}
             data-tone="dark"
