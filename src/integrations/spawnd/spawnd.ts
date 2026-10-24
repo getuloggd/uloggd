@@ -73,6 +73,32 @@ const gamesBySteamAppId = new Map<number, SpawndCatalogGame>(
     .map((game) => [game.steam_app_id as number, game]),
 );
 
+/**
+ * Under the end-to-end harness, one fixture game has a playable demo, so the
+ * game page's player can be tested (`tests/e2e/game-spawnd.spec.ts`): E2E
+ * Game 14, a page no other spec visits, so the hero's demo link changes
+ * nobody else's page. Its addresses are spawnd's real paths; the spec routes
+ * them to a stub, and nothing here asks spawnd anything.
+ */
+const e2eDemo: SpawndCatalogGame = {
+  spawnd_id: 900_014,
+  igdb_id: 900_014,
+  steam_app_id: null,
+  name: "E2E Game 14",
+  slug: "e2e-game-14",
+  description: null,
+  embed_description: "Deterministic demo fixture used by browser tests.",
+  game_type: "demo",
+  status: "active",
+  released: true,
+  release_date: null,
+  platforms: ["windows"],
+  game_url: `${SPAWND_ORIGIN}/pt/games/e2e-game-14`,
+  embed_url: `${SPAWND_ORIGIN}/pt/games/embed/900014`,
+  stores: {},
+  wishlist_url: null,
+};
+
 function getLocale(lang: SupportedLanguage) {
   return tri(lang, "pt", "en", "es");
 }
@@ -81,6 +107,7 @@ function fromFile({ igdbId, steamAppId, lang }: GetSpawndGameParams) {
   const locale = getLocale(lang);
 
   const game =
+    (E2E_ENABLED && igdbId === e2eDemo.igdb_id ? e2eDemo : null) ??
     gamesByIgdbId[String(igdbId)] ??
     (steamAppId ? (gamesBySteamAppId.get(steamAppId) ?? null) : null);
 

@@ -13,8 +13,6 @@
   a[class*="edit-link"],
   .page-links a,
   .not-found-actions a,
-  .spawnd-panel-primary a,
-  .spawnd-player-error-actions a,
   .journey-manage a
 ):where(:not([data-ui])) {
   transition:
@@ -35,8 +33,6 @@
     a[class*="edit-link"],
     .page-links a,
     .not-found-actions a,
-    .spawnd-panel-primary a,
-    .spawnd-player-error-actions a,
     .journey-manage a
   ):where(:not([data-ui])):hover {
   border-color: var(--control-hover-border);
@@ -49,8 +45,6 @@
     a[class*="edit-link"],
     .page-links a,
     .not-found-actions a,
-    .spawnd-panel-primary a,
-    .spawnd-player-error-actions a,
     .journey-manage a
   ):where(:not([data-ui])):active {
   filter: brightness(var(--hover-press, 0.94));
@@ -74,8 +68,6 @@
   a[class*="edit-link"],
   .page-links a,
   .not-found-actions a,
-  .spawnd-panel-primary a,
-  .spawnd-player-error-actions a,
   .journey-manage a,
   .profile-social-links a
 ):where(:not([data-ui])) {
@@ -99,8 +91,6 @@
     a[class*="edit-link"],
     .page-links a,
     .not-found-actions a,
-    .spawnd-panel-primary a,
-    .spawnd-player-error-actions a,
     .journey-manage a,
     .profile-social-links a
   ):where(:not([data-ui])):hover {
@@ -134,8 +124,6 @@
       .home-highlight-shot-image,
       .profile-social-jump,
       .not-found-actions a,
-      .spawnd-panel-primary a,
-      .spawnd-player-error-actions a,
       .journey-manage a,
       .screenshot-gallery-meta a,
       .activity-read-more,
@@ -210,7 +198,6 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
     a.year-genre-name,
     .cookie-banner-copy a,
     .cookie-modal > footer a,
-    .spawnd-facts dd a,
     .markdown-body a:not(.md-gc-quick a),
     .user-mention,
     .profile-connections-summary a,
@@ -229,8 +216,6 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
     a[class*="edit-link"],
     .page-links a,
     .not-found-actions a,
-    .spawnd-panel-primary a,
-    .spawnd-player-error-actions a,
     .journey-manage a,
     .profile-social-links a
   ):where(:not([data-ui])):focus-visible {
@@ -245,8 +230,6 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
     a[class*="edit-link"],
     .page-links a,
     .not-found-actions a,
-    .spawnd-panel-primary a,
-    .spawnd-player-error-actions a,
     .journey-manage a,
     .profile-social-links a
   )
@@ -273,8 +256,6 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
     a[class*="edit-link"],
     .page-links a,
     .not-found-actions a,
-    .spawnd-panel-primary a,
-    .spawnd-player-error-actions a,
     .journey-manage a
   ):where(:not([data-ui])):focus-visible {
   outline: 2px solid var(--brand-blurple);
@@ -295,8 +276,6 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
     a[class*="edit-link"],
     .page-links a,
     .not-found-actions a,
-    .spawnd-panel-primary a,
-    .spawnd-player-error-actions a,
     .journey-manage a
   ) {
     animation: none !important;

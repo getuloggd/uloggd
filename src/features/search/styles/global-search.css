@@ -659,8 +659,7 @@ a.year-genre-name,
 .list-preview-owner b,
 .list-preview-owner small,
 .game-detail-filter-link,
-.profile-connections-summary a,
-.spawnd-facts dd a {
+.profile-connections-summary a {
   text-decoration-line: underline !important;
   text-decoration-color: var(--underline-quiet);
   text-decoration-thickness: 1px;

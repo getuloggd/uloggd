@@ -941,6 +941,8 @@ export default async function GamePage({ params, searchParams }: Props) {
             embedUrl={spawnd.embedUrl}
             catalogUrl={spawnd.catalogUrl}
             game={spawnd.game}
+            heroUrl={game.heroUrl}
+            coverUrl={game.coverUrl}
           />
         }
         community={

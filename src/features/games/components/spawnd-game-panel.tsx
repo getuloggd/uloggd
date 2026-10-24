@@ -1,20 +1,26 @@
 "use client";
 
+import Image from "next/image";
 import {
   Clock3,
   ExternalLink,
-  Gamepad2,
   Globe2,
   LoaderCircle,
+  Maximize2,
   Monitor,
+  Play,
   RotateCcw,
   ShoppingBag,
   Sparkles,
   Zap,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { sectionTitleClass } from "@/components/shared/page-sections";
+import { buttonClass } from "@/components/ui/button";
+import { gamePanelRowClass } from "@/features/games/components/game-ui";
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 /** What the catalogue knows about one game, as `lib/spawnd.ts` hands it over. */
 export type SpawndGame = {
@@ -51,6 +57,10 @@ type SpawndGamePanelProps = {
     | "temporarily_unavailable"
     | "removed"
     | "unknown";
+  /** The page's own picture of the game (an artwork or a screenshot). */
+  heroUrl?: string | null;
+  /** Its cover, for a game with no picture of its own. */
+  coverUrl?: string | null;
 };
 
 type PlayerState = "idle" | "loading" | "loaded" | "error";
@@ -68,17 +78,90 @@ const STORES: Record<string, string> = {
   itch: "itch.io",
 };
 
+type WebkitDocument = Document & { webkitFullscreenEnabled?: boolean };
+type WebkitElement = HTMLElement & { webkitRequestFullscreen?: () => void };
+
+const subscribeNever = () => () => {};
+// An element can fill the screen almost everywhere; an iPhone only lets a
+// video, so the button is not drawn there rather than doing nothing.
+const canFullscreen = () => {
+  const page = document as WebkitDocument;
+  return Boolean(page.fullscreenEnabled || page.webkitFullscreenEnabled);
+};
+
+/** The game page's panels (`.game-surface`), as utilities. */
+const cardClass = "min-w-0 rounded-12 border border-edge bg-panel p-5";
+
+/**
+ * The frame the demo plays in and the banner without one: black, the media
+ * tiles' hairline inside the edge, the art clipped to the corners. `clip`
+ * rather than `hidden`, so on a very narrow phone what the frame holds can
+ * still make it taller than 16:9 instead of being cut.
+ */
+const screenClass =
+  "relative isolate grid w-full min-w-0 overflow-clip rounded-12 bg-black text-fg outline-1 -outline-offset-1 outline-white/8";
+
+/**
+ * The buttons over the frame: the regular size in a phone's frame, where two
+ * large ones side by side would wrap onto a second row and make it taller
+ * than 16:9, and the large one once the frame is a desktop's.
+ */
+function frameButtonClass(tone: "primary" | "neutral") {
+  return buttonClass({
+    tone,
+    size: "md",
+    className:
+      "@xl/demo:min-h-11 @xl/demo:gap-2 @xl/demo:rounded-10 @xl/demo:px-4 @xl/demo:text-13",
+  });
+}
+
+/**
+ * The game's picture under a scrim, so the words over it read in every theme
+ * (they are in the dark tone). A cover is a small portrait picture, so
+ * without anything wider it is blurred into a wash of its colours rather than
+ * blown up and cropped.
+ */
+function DemoArt({
+  heroUrl,
+  coverUrl,
+  scrim,
+}: {
+  heroUrl: string | null;
+  coverUrl: string | null;
+  scrim: string;
+}) {
+  const url = heroUrl ?? coverUrl;
+  return (
+    <>
+      {url && (
+        <Image
+          src={url}
+          alt=""
+          fill
+          sizes="(max-width: 620px) 100vw, 1280px"
+          className={cn(
+            "object-cover",
+            !heroUrl && "scale-125 blur-2xl saturate-150",
+          )}
+          data-spawnd-art
+        />
+      )}
+      <span aria-hidden className={cn("absolute inset-0", scrim)} />
+    </>
+  );
+}
+
 /**
  * The demo, and everything the catalogue knows about it.
  *
- * The panel used to say "there is a demo" or "there is not" and stop there,
- * while the file behind it carried which platforms the demo runs on, whether
- * the full game is out yet, where it is sold and where to wishlist it. A
- * reader deciding whether to spend twenty minutes on a demo wants those, and
- * every one of them was already on disk.
+ * A playable demo is a player: a 16:9 frame with the game's picture in it,
+ * the one button that loads spawnd's player, and nothing from spawnd until
+ * that button is pressed. Under it, what the catalogue says about the demo
+ * and what spawnd is. A game without a playable demo gets a shorter banner
+ * saying why, over the same picture.
  *
- * The copy used to be two objects, Portuguese or English, so a Spanish reader
- * got the English one. It goes through `tri` like the rest of the site now.
+ * The tab used to open on a flat grey box with a small icon and a button in
+ * colours of its own, which read as a placeholder, not as a game.
  */
 export function SpawndGamePanel({
   lang,
@@ -89,33 +172,22 @@ export function SpawndGamePanel({
   catalogUrl,
   game,
   status = available ? "active" : "unknown",
+  heroUrl = null,
+  coverUrl = null,
 }: SpawndGamePanelProps) {
   const href = available && gameUrl ? gameUrl : catalogUrl;
   const [playerState, setPlayerState] = useState<PlayerState>("idle");
-  const shell = useRef<HTMLDivElement>(null);
-  // The player's origin is only worth a connection once the player is about
-  // to be seen. No provider script is loaded anywhere; the iframe itself only
-  // exists after somebody asks for it.
-  useEffect(() => {
-    const node = shell.current;
-    if (!node || !available || typeof IntersectionObserver === "undefined")
-      return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        observer.disconnect();
-        if (document.querySelector('link[data-preconnect="spawnd"]')) return;
-        const link = document.createElement("link");
-        link.rel = "preconnect";
-        link.href = "https://www.spawnd.gg";
-        link.dataset.preconnect = "spawnd";
-        document.head.append(link);
-      },
-      { rootMargin: "400px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [available]);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const fullscreen = useSyncExternalStore(
+    subscribeNever,
+    canFullscreen,
+    () => false,
+  );
+  // Nothing reaches spawnd.gg before the click: no provider script, no
+  // iframe, and no preconnect either. The panel used to preconnect once the
+  // frame came into view, which opened a connection to the provider before
+  // the reader asked for anything, against the cookie policy's word that the
+  // player stays blocked until that explicit action (2026-10-24).
 
   const canEmbed = available && Boolean(embedUrl);
   const playerVisible = playerState === "loading" || playerState === "loaded";
@@ -129,6 +201,25 @@ export function SpawndGamePanel({
     .map((one) => PLATFORMS[one])
     .filter(Boolean);
   const stores = Object.entries(game?.stores ?? {});
+  // Only when it goes somewhere the stores do not: for most of the catalogue
+  // the wishlist is the Steam page already listed, and a second link to it is
+  // a second link to it.
+  const wishlistUrl =
+    game?.wishlistUrl && !stores.some(([, url]) => url === game.wishlistUrl)
+      ? game.wishlistUrl
+      : null;
+  // spawnd's own words about the game: under the player, or in the banner
+  // when there is no player to put them under.
+  const factsDescription = canEmbed ? (game?.description ?? null) : null;
+  const facts =
+    available &&
+    Boolean(
+      factsDescription ||
+      knownStatus ||
+      platforms.length ||
+      stores.length ||
+      wishlistUrl,
+    );
 
   const text = {
     embeddedTitle: tri(
@@ -137,24 +228,22 @@ export function SpawndGamePanel({
       `${gameName} demo on spawnd`,
       `Demo de ${gameName} en spawnd`,
     ),
-    consentTitle: tri(
+    runsInBrowser: tri(
       lang,
-      "Jogue sem sair do uloggd",
-      "Play without leaving uloggd",
-      "Juega sin salir de uloggd",
+      "Roda no navegador, sem instalar nada",
+      "Runs in your browser, nothing to install",
+      "Funciona en el navegador, sin instalar nada",
     ),
-    consentDescription: tri(
+    // A privacy notice, not a slogan: nothing of spawnd's is on the page
+    // until the button below it is pressed.
+    consent: tri(
       lang,
-      "O player é fornecido pelo spawnd.gg. Ao carregá-lo, seu navegador se conectará ao serviço externo.",
-      "The player is provided by spawnd.gg. Loading it will connect your browser to the external service.",
-      "El reproductor lo provee spawnd.gg. Al cargarlo, tu navegador se conectará al servicio externo.",
+      "A demo é servida pelo spawnd.gg. Ao jogar, seu navegador se conecta a esse serviço externo.",
+      "The demo is served by spawnd.gg. Playing connects your browser to that external service.",
+      "La demo la sirve spawnd.gg. Al jugar, tu navegador se conecta a ese servicio externo.",
     ),
-    loadPlayer: tri(
-      lang,
-      "Carregar e jogar",
-      "Load and play",
-      "Cargar y jugar",
-    ),
+    playNow: tri(lang, "Jogar agora", "Play now", "Jugar ahora"),
+    fullscreen: tri(lang, "Tela cheia", "Full screen", "Pantalla completa"),
     loading: tri(
       lang,
       "Carregando demo...",
@@ -241,7 +330,6 @@ export function SpawndGamePanel({
       "Explore demos",
       "Explorar demos",
     ),
-    howItWorks: tri(lang, "COMO FUNCIONA", "HOW IT WORKS", "CÓMO FUNCIONA"),
     whatIsSpawnd: tri(
       lang,
       "O que é o spawnd?",
@@ -266,7 +354,8 @@ export function SpawndGamePanel({
       "Runs directly in your browser",
       "Se ejecuta directamente en el navegador",
     ),
-    facts: tri(lang, "A DEMO", "THE DEMO", "LA DEMO"),
+    aboutDemo: tri(lang, "Sobre a demo", "About the demo", "Sobre la demo"),
+    status: tri(lang, "Situação", "Status", "Situación"),
     released: tri(
       lang,
       "Jogo completo já lançado",
@@ -301,31 +390,60 @@ export function SpawndGamePanel({
     setPlayerState("loading");
   }
 
+  function enterFullscreen() {
+    const node = frame.current as WebkitElement | null;
+    if (!node) return;
+    const enter = node.requestFullscreen ?? node.webkitRequestFullscreen;
+    Promise.resolve(enter?.call(node)).catch(() => {});
+  }
+
+  const openLink = (size: "sm" | "frame") =>
+    gameUrl && (
+      <a
+        className={
+          size === "sm"
+            ? buttonClass({ tone: "neutral", size: "sm" })
+            : frameButtonClass("neutral")
+        }
+        href={gameUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-ui
+      >
+        {text.openExternally}
+        <ExternalLink size={size === "sm" ? 13 : 15} aria-hidden />
+      </a>
+    );
+
+  // What sits over the picture: centred, one column, never wider than a
+  // line can be read across. Sized by the frame (`@container/demo`), not by
+  // the window: the frame is 16:9, so its width says how tall it is, and a
+  // landscape phone's wide window over a short frame would otherwise get the
+  // desktop's sizes and push the frame past 16:9.
+  const overlayClass =
+    "relative z-1 flex w-full max-w-[34rem] flex-col items-center gap-2 place-self-center px-4 py-3 text-center @xl/demo:gap-3 @xl/demo:px-8 @xl/demo:py-8";
+  const overlayTitleClass =
+    "m-0 line-clamp-2 text-17 leading-tight font-[680] tracking-[-0.02em] text-balance text-fg @xl/demo:text-24";
+
   return (
     <section
-      className="spawnd-tab-content"
+      className="mx-auto grid w-full max-w-320 min-w-0 gap-4"
       aria-labelledby="spawnd-panel-title"
     >
-      {canEmbed && (
-        <div className="spawnd-player-shell" ref={shell}>
-          {playerVisible && embedUrl ? (
-            <>
-              {playerState === "loading" && (
-                <div
-                  className="spawnd-player-loading"
-                  role="status"
-                  aria-live="polite"
-                >
-                  <LoaderCircle
-                    size={24}
-                    className="spawnd-player-spinner"
-                    aria-hidden
-                  />
-                  <span>{text.loading}</span>
-                </div>
-              )}
-
+      {canEmbed ? (
+        // As tall as a window can show whole, so a wide screen gets a player
+        // and not a 900px block; centred at that size. The small viewport
+        // (`svh`), not the dynamic one: a phone's toolbar sliding away would
+        // otherwise resize a demo that is running.
+        <div className="mx-auto w-full min-w-0 max-w-[calc(min(78svh,720px)*16/9)]">
+          <div
+            className={cn(screenClass, "@container/demo aspect-video")}
+            data-tone="dark"
+            data-spawnd-frame={playerState}
+          >
+            {playerVisible && embedUrl && (
               <iframe
+                ref={frame}
                 src={embedUrl}
                 title={text.embeddedTitle}
                 allow={[
@@ -340,129 +458,222 @@ export function SpawndGamePanel({
                 referrerPolicy="strict-origin-when-cross-origin"
                 loading="lazy"
                 allowFullScreen
+                className="absolute inset-0 size-full border-0"
                 onLoad={() => setPlayerState("loaded")}
                 onError={() => setPlayerState("error")}
               />
-            </>
-          ) : playerState === "error" ? (
-            <div className="spawnd-player-consent">
-              <Gamepad2 size={28} aria-hidden />
+            )}
 
-              <div>
-                <h2>{text.playerError}</h2>
-                <p>{text.playerErrorDescription}</p>
+            {playerState !== "loaded" && (
+              <DemoArt
+                heroUrl={heroUrl}
+                coverUrl={coverUrl}
+                scrim="bg-linear-to-b from-black/50 via-black/60 to-black/85"
+              />
+            )}
+
+            {playerState === "idle" && (
+              <div className={overlayClass}>
+                <SpawndLogo className="h-4 @min-[22rem]/demo:h-5 @xl/demo:h-7.5" />
+                <h2 id="spawnd-panel-title" className={overlayTitleClass}>
+                  {text.availableTitle}
+                </h2>
+                <p className="m-0 hidden text-13 text-dim @md/demo:block">
+                  {text.runsInBrowser}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 @xl/demo:mt-1">
+                  <button
+                    type="button"
+                    className={frameButtonClass("primary")}
+                    onClick={loadPlayer}
+                    data-ui
+                  >
+                    <Play size={15} fill="currentColor" aria-hidden />
+                    {text.playNow}
+                  </button>
+                  {openLink("frame")}
+                </div>
+                <p className="m-0 max-w-[26rem] text-11 leading-normal text-pretty text-muted">
+                  {text.consent}
+                </p>
               </div>
+            )}
 
-              <div className="spawnd-player-error-actions">
-                <button type="button" onClick={loadPlayer}>
-                  <RotateCcw size={15} aria-hidden />
-                  {text.retry}
-                </button>
+            {playerState === "loading" && (
+              <div
+                className="relative z-1 flex flex-col items-center gap-2.5 place-self-center text-13 font-semibold text-dim"
+                role="status"
+                aria-live="polite"
+              >
+                <LoaderCircle
+                  size={28}
+                  className="animate-spin text-fg"
+                  aria-hidden
+                />
+                {text.loading}
+              </div>
+            )}
 
-                {gameUrl && (
-                  <a href={gameUrl} target="_blank" rel="noopener noreferrer">
-                    {text.openExternally}
-                    <ExternalLink size={15} aria-hidden />
-                  </a>
+            {playerState === "error" && (
+              <div className={overlayClass}>
+                <div role="alert" className="grid gap-2">
+                  <h2 id="spawnd-panel-title" className={overlayTitleClass}>
+                    {text.playerError}
+                  </h2>
+                  <p className="m-0 text-12 leading-normal text-pretty text-dim @xl/demo:text-13">
+                    {text.playerErrorDescription}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 @xl/demo:mt-1">
+                  <button
+                    type="button"
+                    className={frameButtonClass("primary")}
+                    onClick={loadPlayer}
+                    data-ui
+                  >
+                    <RotateCcw size={15} aria-hidden />
+                    {text.retry}
+                  </button>
+                  {openLink("frame")}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Under the frame while the player is up: what is playing, and
+              the two ways out of the page's own size. */}
+          {playerVisible && (
+            <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="flex min-w-0 flex-1 basis-56 items-center gap-2">
+                <span aria-hidden className="flex-none">
+                  <SpawndLogo compact className="h-4 w-3" />
+                </span>
+                <h2
+                  id="spawnd-panel-title"
+                  className="m-0 truncate text-13 font-semibold text-fg"
+                >
+                  {text.embeddedTitle}
+                </h2>
+              </div>
+              <div className="flex flex-none flex-wrap items-center gap-2">
+                {fullscreen && (
+                  <button
+                    type="button"
+                    className={buttonClass({ tone: "neutral", size: "sm" })}
+                    onClick={enterFullscreen}
+                    data-ui
+                  >
+                    <Maximize2 size={13} aria-hidden />
+                    {text.fullscreen}
+                  </button>
                 )}
+                {openLink("sm")}
               </div>
-            </div>
-          ) : (
-            <div className="spawnd-player-consent">
-              <Gamepad2 size={28} aria-hidden />
-
-              <div>
-                <h2>{text.consentTitle}</h2>
-                <p>{text.consentDescription}</p>
-              </div>
-
-              <button type="button" onClick={loadPlayer}>
-                <Zap size={15} aria-hidden />
-                {text.loadPlayer}
-              </button>
             </div>
           )}
         </div>
-      )}
-
-      <div className="spawnd-panel game-surface">
-        <div className="spawnd-panel-primary">
-          <span className="spawnd-mark" aria-hidden>
-            <SpawndLogo compact />
-          </span>
-
-          <div>
-            <SpawndLogo />
-
-            <h2 id="spawnd-panel-title">
+      ) : (
+        <div className={screenClass} data-tone="dark" data-spawnd-banner>
+          <DemoArt
+            heroUrl={heroUrl}
+            coverUrl={coverUrl}
+            scrim="bg-linear-to-t from-black/85 via-black/65 to-black/45 sm:bg-linear-to-r"
+          />
+          <div className="relative z-1 flex min-h-52 min-w-0 flex-col items-start justify-end gap-2.5 p-5 sm:min-h-60 sm:justify-center sm:gap-3 sm:p-8">
+            <SpawndLogo className="h-6" />
+            <h2
+              id="spawnd-panel-title"
+              className="m-0 max-w-[36rem] text-20 leading-tight font-[680] tracking-[-0.02em] text-balance text-fg sm:text-24"
+            >
               {available ? text.availableTitle : text.unavailableTitle}
             </h2>
-
-            <p>
+            <p className="m-0 max-w-[36rem] text-13 leading-relaxed text-pretty text-dim">
               {available
                 ? (game?.description ?? text.availableDescription)
                 : text.unavailableDescription}
             </p>
-
-            <a href={href} target="_blank" rel="noopener noreferrer">
+            <a
+              className={buttonClass({
+                tone: available ? "primary" : "neutral",
+                size: "md",
+                className: "mt-1",
+              })}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-ui
+            >
               {available ? text.playOnSpawnd : text.exploreDemos}
-
-              <ExternalLink size={15} aria-hidden />
+              <ExternalLink size={14} aria-hidden />
             </a>
           </div>
         </div>
+      )}
 
-        {/* Everything the catalogue already knew and the panel never said. */}
-        {available && game && (
-          <div className="spawnd-facts">
-            <header>
-              <span>{text.facts}</span>
+      <div className={cn("grid min-w-0 gap-4", facts && "md:grid-cols-2")}>
+        {/* Everything the catalogue already knew about the demo. */}
+        {facts && game && (
+          <section className={cardClass} aria-labelledby="spawnd-facts-title">
+            <header className={gamePanelRowClass}>
+              <h3 id="spawnd-facts-title" className={sectionTitleClass}>
+                {text.aboutDemo}
+              </h3>
             </header>
-
-            <dl>
+            {factsDescription && (
+              <p className="m-0 text-13 leading-[1.65] text-pretty text-dim">
+                {factsDescription}
+              </p>
+            )}
+            <dl className={cn("m-0 grid", factsDescription && "mt-4")}>
               {knownStatus && (
-                <div>
-                  <dt>
+                <div className="grid gap-1 border-t border-line py-3 last:pb-0">
+                  <dt className="flex items-center gap-1.5 text-11 text-muted [&>svg]:flex-none">
                     {released ? (
-                      <Sparkles size={14} aria-hidden />
+                      <Sparkles size={13} aria-hidden />
                     ) : (
-                      <Clock3 size={14} aria-hidden />
+                      <Clock3 size={13} aria-hidden />
                     )}
-                    {tri(lang, "Situação", "Status", "Situación")}
+                    {text.status}
                   </dt>
-                  <dd>
+                  <dd className="m-0 text-12 text-fg">
                     {released ? text.released : text.upcoming}
                     {/* Steam's own wording, which is the only place this
                         comes from: "Q4 2026" and "To be announced" are
                         answers, and paraphrasing them would invent one. */}
-                    {game.releaseDate && <small>{game.releaseDate}</small>}
+                    {game.releaseDate && (
+                      <span className="text-muted"> · {game.releaseDate}</span>
+                    )}
                   </dd>
                 </div>
               )}
 
               {platforms.length > 0 && (
-                <div>
-                  <dt>
-                    <Monitor size={14} aria-hidden />
+                <div className="grid gap-1 border-t border-line py-3 last:pb-0">
+                  <dt className="flex items-center gap-1.5 text-11 text-muted [&>svg]:flex-none">
+                    <Monitor size={13} aria-hidden />
                     {text.runsOn}
                   </dt>
-                  <dd>{platforms.join(" · ")}</dd>
+                  <dd className="m-0 text-12 text-fg">
+                    {platforms.join(" · ")}
+                  </dd>
                 </div>
               )}
 
               {stores.length > 0 && (
-                <div>
-                  <dt>
-                    <ShoppingBag size={14} aria-hidden />
+                <div className="grid gap-2 border-t border-line py-3 last:pb-0">
+                  <dt className="flex items-center gap-1.5 text-11 text-muted [&>svg]:flex-none">
+                    <ShoppingBag size={13} aria-hidden />
                     {text.buy}
                   </dt>
-                  <dd>
+                  <dd className="m-0 flex min-w-0 flex-wrap gap-2">
                     {stores.map(([store, url]) => (
                       <a
                         key={store}
+                        className={buttonClass({ tone: "neutral", size: "sm" })}
                         href={url}
                         target="_blank"
                         rel="noopener noreferrer nofollow"
+                        data-ui
                       >
                         {STORES[store] ?? store}
                         <ExternalLink size={12} aria-hidden />
@@ -473,44 +684,53 @@ export function SpawndGamePanel({
               )}
             </dl>
 
-            {/* Only when it goes somewhere the stores above do not: for most
-                of the catalogue the wishlist is the Steam page already
-                listed, and a second link to it is a second link to it. */}
-            {game.wishlistUrl &&
-              !stores.some(([, url]) => url === game.wishlistUrl) && (
-                <a
-                  className="spawnd-wishlist"
-                  href={game.wishlistUrl}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                >
-                  {text.wishlist}
-                  <ExternalLink size={13} aria-hidden />
-                </a>
-              )}
-          </div>
+            {wishlistUrl && (
+              <a
+                className={buttonClass({
+                  tone: "neutral",
+                  size: "sm",
+                  className: "mt-3",
+                })}
+                href={wishlistUrl}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                data-ui
+              >
+                {text.wishlist}
+                <ExternalLink size={12} aria-hidden />
+              </a>
+            )}
+          </section>
         )}
 
-        <div className="spawnd-explainer">
-          <header>
-            <span>{text.howItWorks}</span>
-            <h3>{text.whatIsSpawnd}</h3>
+        <section className={cardClass} aria-labelledby="spawnd-explainer-title">
+          <header className={gamePanelRowClass}>
+            <h3 id="spawnd-explainer-title" className={sectionTitleClass}>
+              {text.whatIsSpawnd}
+            </h3>
           </header>
-
-          <p>{text.explanation}</p>
-
-          <ul>
-            <li>
-              <Zap size={15} aria-hidden />
+          <p className="m-0 text-13 leading-[1.65] text-pretty text-dim">
+            {text.explanation}
+          </p>
+          <ul className="m-0 mt-4 grid list-none gap-2.5 border-t border-line p-0 pt-4">
+            <li className="flex items-center gap-2.5 text-12 text-dim">
+              <Zap
+                size={15}
+                className="flex-none text-brand-bright"
+                aria-hidden
+              />
               {text.noInstallation}
             </li>
-
-            <li>
-              <Globe2 size={15} aria-hidden />
+            <li className="flex items-center gap-2.5 text-12 text-dim">
+              <Globe2
+                size={15}
+                className="flex-none text-brand-bright"
+                aria-hidden
+              />
               {text.browser}
             </li>
           </ul>
-        </div>
+        </section>
       </div>
     </section>
   );
