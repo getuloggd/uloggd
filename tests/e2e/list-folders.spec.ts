@@ -191,6 +191,14 @@ test.describe("list folders", () => {
         timeout: 30_000,
       },
     );
+
+    // And an empty set takes it out of all of them: the settings dialog
+    // sends one for a list in no folder, and a refusal failed its save.
+    const unfiled = await context.request.patch(`/api/v1/lists/${list.id}`, {
+      data: { folder_ids: [] },
+    });
+    expect(unfiled.status(), await unfiled.text()).toBe(200);
+    expect((await unfiled.json()).data.folders).toHaveLength(0);
   });
 
   test("a shelf with nothing on it can still be labelled", async ({

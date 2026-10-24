@@ -177,22 +177,27 @@ export function optionalUuid(body: Record<string, unknown>, field: string) {
   return value;
 }
 
+/**
+ * A list of ids, `least` to `most` of them. A field whose empty list means
+ * something (a list's folders: `[]` takes it out of all of them) passes 0.
+ */
 export function optionalUuidList(
   body: Record<string, unknown>,
   field: string,
   most: number,
+  least = 1,
 ) {
   const value = body[field];
   if (value === undefined || value === null) return null;
   if (
     !Array.isArray(value) ||
-    value.length === 0 ||
+    value.length < least ||
     value.length > most ||
     value.some((one) => typeof one !== "string" || !UUID_TEXT.test(one))
   )
     throw new ApiFailure(
       "invalid_request",
-      `${field} must be a list of 1 to ${most} ids.`,
+      `${field} must be a list of ${least} to ${most} ids.`,
     );
   return value as string[];
 }

@@ -177,8 +177,10 @@ export const PATCH = apiRoute({
       // The whole set arrives at once and replaces what was there, which is
       // what a row of checkboxes means. The database refuses a folder that is
       // not the caller's, so nothing here repeats that check: repeating it is
-      // how the two drift apart.
-      const folders = optionalUuidList(body, "folder_ids", 40);
+      // how the two drift apart. An empty set takes the list out of every
+      // folder, as the reference says, and is what the settings dialog sends
+      // for a list in none: refused, it failed every save of such a list.
+      const folders = optionalUuidList(body, "folder_ids", 40, 0);
       if (folders) {
         await client.query(
           `delete from public.list_folder_items
