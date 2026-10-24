@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   ArrowUp,
   ArrowDown,
@@ -32,6 +32,9 @@ import {
 import { emptyStateClass } from "@/components/shared/empty-state";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { ShareButton } from "@/components/shared/share-button";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
+import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
+import type { SaveRef } from "@/components/shared/rich-text/notices";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import * as Dialog from "@/components/ui/dialog";
 import {
@@ -56,6 +59,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { listDetailPageClass } from "@/features/lists/list-detail-classes";
 import {
+  AWARD_LIMITS,
   awardModeLabel,
   newAwardCategory,
   parseAward,
@@ -106,6 +110,10 @@ export function AwardDetail({
   const [settings, setSettings] = useState(false);
   const [settingsDoc, setSettingsDoc] = useState<AwardDocument>(initial.data);
   const [settingsName, setSettingsName] = useState(sourceName);
+  const settingsRulesSave: SaveRef = useRef<SaveRef["current"]>(null);
+  // Each category's description field puts its checked save here, under
+  // the category's id, while it is on the page.
+  const descriptionSaves = useRef(new Map<string, SaveRef>());
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [invalid, setInvalid] = useState(initial.invalid_ids.length > 0);
   useEffect(() => {
@@ -156,9 +164,25 @@ export function AwardDetail({
     if (pending) return;
     setError(null);
     setMessage(null);
+    // Each description as its editor checked it; one it refuses keeps the
+    // edition from being sent, and that field says why.
+    const descriptions = new Map<string, string>();
+    for (const [id, field] of descriptionSaves.current) {
+      const result = field.current?.();
+      if (!result) continue;
+      if (!result.ok) return;
+      descriptions.set(id, result.text);
+    }
     setPending(true);
     try {
-      const value = parseAward({ ...doc, status });
+      const value = parseAward({
+        ...doc,
+        status,
+        categories: doc.categories.map((category) => ({
+          ...category,
+          description: descriptions.get(category.id) ?? category.description,
+        })),
+      });
       const answer = await api.patch<{ data: AwardRecord }>(
         `/awards/${saved.public_id}`,
         { ...value, version: saved.version },
@@ -256,7 +280,17 @@ export function AwardDetail({
             <VerifiedBadge lang={lang} profileId={initial.author.id} />
           )}
         </span>
-        {doc.rules && <p className="wrap-anywhere">{doc.rules}</p>}
+        {/* Rich text (the caption dialect), in the look the header's
+            paragraph rule (`.list-detail-header p`) gives a list's
+            description, which skips a rich text. */}
+        {doc.rules && (
+          <RichText
+            text={doc.rules}
+            dialect="caption"
+            lang={lang}
+            className="mt-2 max-w-155 text-13 leading-[1.65] text-dim"
+          />
+        )}
         {/* Each fact with its mark, wrapping onto a second line on a phone
             rather than squeezing the list's name beside the count. */}
         <div className="list-detail-meta flex-wrap">
@@ -484,27 +518,13 @@ export function AwardDetail({
                         updateCategory(category.id, { name: e.target.value })
                       }
                     />
-                    <textarea
-                      rows={1}
-                      maxLength={1000}
+                    <AwardCategoryDescription
+                      category={category}
+                      saves={descriptionSaves}
                       disabled={pending}
-                      aria-label={tri(
-                        lang,
-                        "Descrição da categoria",
-                        "Category description",
-                        "Descripción de la categoría",
-                      )}
-                      placeholder={tri(
-                        lang,
-                        "Descrição ou regra específica (opcional)",
-                        "Description or specific rule (optional)",
-                        "Descripción o regla específica (opcional)",
-                      )}
-                      value={category.description}
-                      onChange={(e) =>
-                        updateCategory(category.id, {
-                          description: e.target.value,
-                        })
+                      lang={lang}
+                      onChange={(description) =>
+                        updateCategory(category.id, { description })
                       }
                     />
                   </>
@@ -516,9 +536,12 @@ export function AwardDetail({
                       {category.name}
                     </h2>
                     {category.description && (
-                      <p className="m-0 mt-1 max-w-160 text-13 leading-normal whitespace-pre-wrap wrap-anywhere text-muted">
-                        {category.description}
-                      </p>
+                      <RichText
+                        text={category.description}
+                        dialect="caption"
+                        lang={lang}
+                        className="mt-1 max-w-160 text-13 leading-normal text-muted"
+                      />
                     )}
                   </>
                 )}
@@ -862,8 +885,15 @@ export function AwardDetail({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                // The rules as their editor checked them; a text it refuses
+                // is not applied, and the field says why.
+                const rules = settingsRulesSave.current
+                  ? settingsRulesSave.current()
+                  : { ok: true, text: settingsDoc.rules };
+                if (!rules.ok) return;
                 setDoc({
                   ...settingsDoc,
+                  rules: rules.text,
                   categories: eligibilityChanged
                     ? settingsDoc.categories.map((c) => ({
                         ...c,
@@ -882,6 +912,7 @@ export function AwardDetail({
                 sourceName={settingsName}
                 onSourceName={setSettingsName}
                 lang={lang}
+                rulesSave={settingsRulesSave}
               />
               {eligibilityChanged &&
                 doc.categories.some((c) => c.nominees.length > 0) && (
@@ -980,6 +1011,69 @@ export function AwardDetail({
         </Dialog.Portal>
       </Dialog.Root>
     </main>
+  );
+}
+
+/**
+ * A category's description in the editor: rich text (the caption dialect),
+ * under the category's name. Its words were only an `aria-label`, which the
+ * editor that takes the textarea's place would not carry, so it is named by
+ * a label of its own that only a screen reader reads, as an edited
+ * comment's field is (`CommentInlineForm`). Its checked save goes in
+ * `saves` under the category's id, for the edition's save to read.
+ */
+function AwardCategoryDescription({
+  category,
+  saves,
+  disabled,
+  lang,
+  onChange,
+}: {
+  category: AwardCategory;
+  saves: RefObject<Map<string, SaveRef>>;
+  disabled: boolean;
+  lang: UiLang;
+  onChange: (description: string) => void;
+}) {
+  const save: SaveRef = useRef<SaveRef["current"]>(null);
+  useEffect(() => {
+    const fields = saves.current;
+    fields.set(category.id, save);
+    return () => {
+      fields.delete(category.id);
+    };
+  }, [saves, category.id]);
+  const id = `award-category-${category.id}-description`;
+  return (
+    <>
+      <span id={`${id}-label`} hidden>
+        {tri(
+          lang,
+          "Descrição da categoria",
+          "Category description",
+          "Descripción de la categoría",
+        )}
+      </span>
+      <CompactField
+        id={id}
+        labelledBy={`${id}-label`}
+        dialect="caption"
+        maxLength={AWARD_LIMITS.categoryDescription}
+        lang={lang}
+        rows={1}
+        value={category.description}
+        onChange={onChange}
+        placeholder={tri(
+          lang,
+          "Descrição ou regra específica (opcional)",
+          "Description or specific rule (optional)",
+          "Descripción o regla específica (opcional)",
+        )}
+        saveRef={save}
+        disabled={disabled}
+        className="mt-2"
+      />
+    </>
   );
 }
 
