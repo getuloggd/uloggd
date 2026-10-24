@@ -64,8 +64,10 @@
 /* A rich text field (`CompactField`, `data-compact-field` on its root)
    draws its own label, frame, focus ring and footer with utilities, which
    these unlayered rules would beat, so they skip the field and everything in
-   it. `:where()` keeps each selector's specificity, so nothing else moves in
-   the cascade (frontend-styling.md, "Layers"). */
+   it. `EmojiInput` (a review's title) carries the same mark on its frame, so
+   the `input` rules skip its input too. `:where()` keeps each selector's
+   specificity, so nothing else moves in the cascade (frontend-styling.md,
+   "Layers"). */
 .social-editor-form
   label:where(:not([data-compact-field], [data-compact-field] *)) {
   display: grid;
@@ -74,7 +76,8 @@
   font-size: 0.6875rem;
   font-weight: 550;
 }
-.social-editor-form input,
+.social-editor-form
+  input:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form
   textarea:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form select {
@@ -92,7 +95,8 @@
   textarea:where(:not([data-compact-field], [data-compact-field] *)) {
   line-height: 1.55;
 }
-.social-editor-form input:focus,
+.social-editor-form
+  input:focus:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form
   textarea:focus:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form select:focus {
@@ -406,7 +410,8 @@
   font-size: 0.6875rem;
   font-weight: 550;
 }
-.social-editor-form input,
+.social-editor-form
+  input:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form
   textarea:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form select {
@@ -424,7 +429,8 @@
   textarea:where(:not([data-compact-field], [data-compact-field] *)) {
   line-height: 1.55;
 }
-.social-editor-form input:focus,
+.social-editor-form
+  input:focus:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form
   textarea:focus:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form select:focus {

@@ -15,8 +15,10 @@ import {
  * unlayered rules were written for a plain textarea or a plain paragraph,
  * and unlayered rules beat the utilities those components are drawn with
  * (frontend-styling.md, "Layers"). So a rule that would reach into one ends
- * with a guard that skips the element carrying the mark and everything in
- * it: `data-compact-field` on the field's root, `data-rich-text` on the
+ * with a guard (before its pseudo-element, which has to come last) that
+ * skips the element carrying the mark and everything in it:
+ * `data-compact-field` on the field's root and on `EmojiInput`'s, which
+ * takes a plain input's place in the same forms, `data-rich-text` on the
  * text's `div`. `:where()` keeps each selector's specificity as it was.
  *
  * Nothing may look different while no element carries a mark, so the
@@ -103,11 +105,23 @@ const GUARDS = new Map(
   }),
 );
 
-/** The guard a selector ends with, and the selector without it. */
+/**
+ * The guard a selector ends with, or that comes right before its trailing
+ * pseudo-element (`input:where(...)::placeholder`: a pseudo-element has to
+ * end the selector), and the selector without it.
+ */
 function unguard(selector: Selector) {
-  const last = JSON.stringify(selector[selector.length - 1]);
+  const end =
+    selector[selector.length - 1]?.type === "pseudo-element"
+      ? selector.length - 1
+      : selector.length;
+  const last = JSON.stringify(selector[end - 1]);
   for (const [mark, guard] of GUARDS)
-    if (last === guard) return { mark, original: selector.slice(0, -1) };
+    if (last === guard)
+      return {
+        mark,
+        original: [...selector.slice(0, end - 1), ...selector.slice(end)],
+      };
   return null;
 }
 
@@ -452,6 +466,14 @@ function field({
   }<div class="relative min-w-0"><div class="flex min-w-0">${text}</div><button type="button" data-ui>emoji</button></div><div role="status"></div><footer class="flex flex-wrap items-center gap-x-3 gap-y-2"><small>0/1000</small>${action}</footer></div>`;
 }
 
+/**
+ * `EmojiInput` (emoji-input.tsx): a plain input in the compact field's
+ * frame, the emoji button beside it, the mark on its root.
+ */
+function emojiInput(placeholder: string) {
+  return `<div class="relative min-w-0" data-compact-field><div class="flex min-w-0"><input type="text" placeholder="${placeholder}"></div><button type="button" data-ui>emoji</button></div>`;
+}
+
 /** `RichText` (rich-text.tsx): its `div`, with what the compact reading draws. */
 function richText(className = "") {
   return `<div class="min-w-0 ${className}" data-rich-text><p>Primeira linha</p><p>Com <strong>negrito</strong>, <em>itálico</em>, <code>código</code>, <a class="user-mention" href="/pt-BR/u/ana">@ana</a> e <img class="twemoji" alt="🎮"></p><ul><li>um item</li></ul></div>`;
@@ -491,6 +513,31 @@ const PLACES: Place[] = [
       <header><input aria-label="Aspecto"><output>80</output><button type="button">x</button></header>
       <input type="range">${field({ label: "Nota sobre Gameplay" })}
     </article></div></form>`,
+  },
+  {
+    // review-studio-form.tsx: the title, an `EmojiInput` named by its label.
+    name: "a review's title",
+    today: `<form class="social-editor-form"><div class="review-editor-section">
+      <label class="review-title-field"><span>Título <small>0/80</small></span><input placeholder="Dê um título"></label>
+    </div></form>`,
+    phase3: `<form class="social-editor-form"><div class="review-editor-section">
+      <div class="review-title-field"><span><label for="review-title">Título</label> <small>0/80</small></span>${emojiInput("Dê um título")}</div>
+    </div></form>`,
+  },
+  {
+    // play-session-bar.tsx: the note, where you got to or where you stopped,
+    // an `EmojiInput` between the kinds and the send button.
+    name: "a session's note",
+    today: `<form class="play-bar-add">
+      <div class="play-bar-kinds" role="group"><button type="button" data-on>N</button><button type="button">P</button><button type="button">S</button><button type="button">Shot</button><input type="file" hidden></div>
+      <input type="text" placeholder="O que aconteceu agora">
+      <button type="submit" disabled><span>Anotar</span></button>
+    </form>`,
+    phase3: `<form class="play-bar-add">
+      <div class="play-bar-kinds" role="group"><button type="button" data-on>N</button><button type="button">P</button><button type="button">S</button><button type="button">Shot</button><input type="file" hidden></div>
+      ${emojiInput("O que aconteceu agora")}
+      <button type="submit" disabled><span>Anotar</span></button>
+    </form>`,
   },
   {
     // profile-settings-panel.tsx: the thought (one line) and the bio.
@@ -593,7 +640,7 @@ async function sheets() {
 const where = (rule: Found) =>
   `${rule.file}:${rule.line} ${show(rule.selector)}`;
 
-test("every guard is written one way, at the end of its selector", async () => {
+test("every guard is written one way, at the end of its selector or before its pseudo-element", async () => {
   const wrong = (await sheets())
     .filter((rule) => mentionsMark(rule.selector))
     .filter((rule) => {

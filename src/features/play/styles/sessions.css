@@ -275,7 +275,12 @@
   background: var(--state-completed-soft-bg);
   color: var(--state-completed-text);
 }
-.play-bar-add input {
+/* The note as `EmojiInput` (`data-compact-field` on its frame) draws its own
+   frame, placeholder and focus ring with utilities, which these unlayered
+   rules would beat, so they skip it and everything in it. The guard sits
+   before a pseudo-element, which has to end the selector. `:where()` keeps
+   each selector's specificity (frontend-styling.md, "Layers"). */
+.play-bar-add input:where(:not([data-compact-field], [data-compact-field] *)) {
   min-width: 0;
   min-height: 32px;
   padding: 0 10px;
@@ -285,10 +290,14 @@
   color: var(--screen-white);
   font-size: 0.75rem;
 }
-.play-bar-add input::placeholder {
+.play-bar-add
+  input:where(:not([data-compact-field], [data-compact-field] *))::placeholder {
   color: var(--screen-muted);
 }
-.play-bar-add input:focus-visible {
+.play-bar-add
+  input:focus-visible:where(
+    :not([data-compact-field], [data-compact-field] *)
+  ) {
   border-color: var(--brand-blurple);
   outline: 2px solid var(--brand-blurple);
   outline-offset: 2px;
