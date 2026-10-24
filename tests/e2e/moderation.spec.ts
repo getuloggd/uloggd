@@ -5,6 +5,7 @@ import {
   destroyAccount,
   fileReport,
   fixtureQuery,
+  giveScreenshot,
   makeStaff,
   signIn,
   type TestAccount,
@@ -1198,5 +1199,110 @@ test.describe("moderation", () => {
     await expect(caseRow(page, offender.username)).toBeHidden({
       timeout: 15_000,
     });
+  });
+
+  /**
+   * A bio, a list's description and a shot's caption are quoted as their
+   * pages draw them (phase 3 of docs/architecture/rich-text.md): a moderator
+   * read `**` where the reader saw bold. A moderator's own note stays as it
+   * was typed.
+   */
+  test("a reported bio, list and shot are quoted as their pages draw them", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const moderator = await staffed(context);
+    const offender = await createAccount("quoted");
+    accounts.push(offender);
+    await fixtureQuery(
+      offender,
+      "update public.profiles set bio=$2 where id=$1",
+      [offender.id, "Gosto de **RPG** e de _luta_"],
+    );
+    await fileReport(moderator, offender, { details: "bio" });
+
+    const theirs = await browser.newContext();
+    await signIn(theirs, offender);
+    const made = await theirs.request.post("/api/v1/lists", {
+      data: {
+        name: "Lista citada",
+        description: "Os **melhores** do ano",
+        visibility: "PUBLIC",
+      },
+    });
+    expect(made.status(), await made.text()).toBe(201);
+    const list = (await made.json()).data as { id: string };
+    await theirs.close();
+    await fileReport(moderator, offender, {
+      details: "lista",
+      contentType: "LIST",
+      contentId: list.id,
+    });
+    const shot = await giveScreenshot(offender, {
+      game: 1,
+      description: "Olha esse _chefe_ aqui",
+    });
+    await fileReport(moderator, offender, {
+      details: "shot",
+      contentType: "SCREENSHOT",
+      contentId: shot.id,
+    });
+
+    const quoted = [
+      { kind: "PROFILE", tag: "strong", words: "RPG", raw: "**RPG**" },
+      { kind: "LIST", tag: "strong", words: "melhores", raw: "**melhores**" },
+      { kind: "SCREENSHOT", tag: "em", words: "chefe", raw: "_chefe_" },
+    ];
+    for (const { kind, tag, words, raw } of quoted) {
+      await page.goto(
+        `/pt-BR/moderation?kind=${kind}&find=${offender.username}`,
+      );
+      const view = await openCase(page, offender.username);
+      await expect(
+        view.locator(`blockquote [data-rich-text] ${tag}`, { hasText: words }),
+        kind,
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(view.locator("blockquote"), kind).not.toContainText(raw);
+    }
+
+    // The removal's confirmation quotes the shot the same way.
+    await caseView(page)
+      .getByRole("button", { name: /^remover shot$/i })
+      .click();
+    const dialog = page.locator("[data-moderation-dialog]");
+    await expect(
+      dialog.locator("blockquote [data-rich-text] em", { hasText: "chefe" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    // And so does the account's content.
+    await page.goto(`/pt-BR/moderation?view=accounts&q=${offender.username}`);
+    const card = page.locator("[data-account-card]").first();
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await card.getByRole("button", { name: /conteúdo/i }).click();
+    const row = card
+      .locator("[data-written-row]")
+      .filter({ hasText: "Olha esse" });
+    await expect(
+      row.locator("[data-rich-text] em", { hasText: "chefe" }),
+    ).toBeVisible({ timeout: 15_000 });
+
+    // A moderator's note is text for another moderator: as typed.
+    await page.goto(`/pt-BR/moderation?kind=PROFILE&find=${offender.username}`);
+    const profile = await openCase(page, offender.username);
+    await profile.getByRole("button", { name: /nota interna/i }).click();
+    await profile.locator("textarea").fill("**nota** interna");
+    await profile.getByRole("button", { name: /^resolver$/i }).click();
+    await expect(caseRow(page, offender.username)).toBeHidden({
+      timeout: 15_000,
+    });
+    await page.goto(
+      `/pt-BR/moderation?status=RESOLVED&kind=PROFILE&find=${offender.username}`,
+    );
+    const decided = await openCase(page, offender.username);
+    await expect(decided).toContainText("**nota** interna");
   });
 });
