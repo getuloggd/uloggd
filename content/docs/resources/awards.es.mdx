@@ -7,4 +7,6 @@ full: true
 
 Una edición puede usar el catálogo, una lista del autor o juegos registrados durante su año. Las listas base se siguen en vivo: los juegos eliminados dejan de aparecer como nominados o ganadores. Los borradores son privados. El campo `version` impide que una pestaña sobrescriba cambios más recientes.
 
+`rules` y la `description` de cada categoría son Markdown, solo con lo que tiene una leyenda: negrita, cursiva, código en línea, bloques de código delimitados, listas con viñetas y numeradas, y `@menciones`. Todo lo demás, `||spoilers||` y HTML incluidos, se muestra como texto literal. `rules` tiene hasta 5000 caracteres y la descripción de una categoría hasta 1000, contados como puntos de código después de quitar los espacios y saltos de línea de los extremos, y se guardan así recortadas.
+
 <Resource slug="awards" />

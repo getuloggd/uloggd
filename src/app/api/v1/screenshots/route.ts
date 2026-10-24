@@ -67,7 +67,10 @@ export const GET = apiRoute({
 
 const ACCEPTED = IMAGE_MIME_TYPES;
 const MAX_INPUT_BYTES = MAX_IMAGE_INPUT_BYTES;
+// As screenshots_description_check counts it: code points of the trimmed
+// text (`field` trims), where an emoji is one.
 const MAX_DESCRIPTION = 2200;
+const codePoints = (text: string) => [...text].length;
 const PER_HOUR = 20;
 
 function field(form: FormData, name: string) {
@@ -168,7 +171,7 @@ async function publishVideo(
     throw new ApiFailure("invalid_request", "igdb_id must be a whole number.");
   if (!/^[a-z0-9-]{1,80}$/.test(slug))
     throw new ApiFailure("invalid_request", "game_slug must be a game slug.");
-  if (description.length > MAX_DESCRIPTION)
+  if (codePoints(description) > MAX_DESCRIPTION)
     throw new ApiFailure(
       "invalid_request",
       `description must be at most ${MAX_DESCRIPTION} characters.`,
@@ -270,7 +273,7 @@ export const POST = apiRoute({
       );
     if (!/^[a-z0-9-]{1,80}$/.test(slug))
       throw new ApiFailure("invalid_request", "game_slug must be a game slug.");
-    if (description.length > MAX_DESCRIPTION)
+    if (codePoints(description) > MAX_DESCRIPTION)
       throw new ApiFailure(
         "invalid_request",
         `description must be at most ${MAX_DESCRIPTION} characters.`,

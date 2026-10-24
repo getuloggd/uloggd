@@ -42,6 +42,31 @@ export function optionalText(
   return value;
 }
 
+/**
+ * Text measured as the database measures it: without the whitespace around
+ * it, in code points (`char_length`) rather than UTF-16 units, where an
+ * emoji is two. It answers the trimmed text, and that is the one to hand the
+ * database: its own `trim` takes only spaces, so a text sent with a line
+ * break at its end would be counted there with the break, and refused, when
+ * here it was not. An empty or blank text answers "", which the caller reads
+ * as taking the field away; absent or null answers null.
+ */
+export function optionalTrimmedText(
+  body: Record<string, unknown>,
+  field: string,
+  max: number,
+) {
+  const value = body[field];
+  if (value === undefined || value === null) return null;
+  const text = typeof value === "string" ? value.trim() : null;
+  if (text === null || [...text].length > max)
+    throw new ApiFailure(
+      "invalid_request",
+      `${field} must be text of at most ${max} characters.`,
+    );
+  return text;
+}
+
 export function optionalBool(body: Record<string, unknown>, field: string) {
   const value = body[field];
   if (value === undefined || value === null) return null;

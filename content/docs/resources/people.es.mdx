@@ -19,6 +19,16 @@ lecturas públicas. La consulta acepta el nombre actual o un alias de los
 La búsqueda de personas deja fuera las cuentas suspendidas, para todos salvo
 el equipo y la propia cuenta, la misma regla que oculta lo que publicaron.
 
+Una `bio` es Markdown, solo con negrita, cursiva y `@menciones` (ver Perfil).
+Las lecturas que traen personas para una tarjeta
+(`GET /api/v1/profiles/{username}/connections`, `GET /api/v1/search/people`
+y `GET /api/v1/discovery/people`) traen también `bio_text`, las palabras de
+la bio como texto plano, para una tarjeta que es un enlace entero, donde el
+enlace de una `@mención` no cabe, o `null` cuando no queda ninguna. Del mismo
+modo, un shot o clip de la Galería de alguien trae `description_text`, y uno
+de `GET /api/v1/activity` trae `contentText`: la descripción como texto
+plano, para un texto alternativo.
+
 Los niveles están obsoletos. uloggd dejó de mostrarlos el 21 de octubre de
 2026: la actividad sigue sumando puntos por detrás, pero solo sirven para
 sortear minerales. `standing`, `levels`, el `level` de cada grant y

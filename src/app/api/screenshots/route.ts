@@ -44,6 +44,8 @@ export const runtime = "nodejs";
 
 const acceptedTypes = IMAGE_MIME_TYPES;
 const maxInputBytes = MAX_IMAGE_INPUT_BYTES;
+// As screenshots_description_check counts it: code points of the trimmed
+// text, where an emoji is one, as the API's own route counts.
 const maxDescription = 2200;
 
 /** What a shot and a clip are published with, beside the file. */
@@ -65,7 +67,7 @@ function publishFields(input: FormData) {
       Number.isSafeInteger(gameId) &&
       gameId > 0 &&
       /^[a-z0-9-]{1,80}$/.test(gameSlug) &&
-      description.length <= maxDescription &&
+      [...description].length <= maxDescription &&
       VISIBILITIES.includes(visibility as Visibility) &&
       isCommentScope(commentsScope),
   };

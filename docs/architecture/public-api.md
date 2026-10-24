@@ -226,6 +226,20 @@ with the same meaning, until v2, and the reference and the developers'
 versioning page (`content/docs/(start)/versioning*.mdx`) say so. There is no
 per-field `Deprecation` header; that header is for v1 as a whole.
 
+### Rich text fields
+
+A field people write with formatting is Markdown in its dialect
+(`docs/architecture/rich-text.md`, section 3), and the reference says which
+constructs it draws and that the rest is literal text. Its limit is the
+database's, counted as the database counts it (code points, after trimming
+where the database trims), and the route refuses past it with its own words
+before anything is written. Where a client has to show such a field without
+drawing Markdown (an `alt`, a label, a card that is a link as a whole), the
+read answers its words beside it as `<field>_text` (`contentText` in the
+camelCase activity feed), worked out on the server, or `null` when none are
+left. On a `PATCH`, an empty text empties such a field where it may be
+empty, and `null` or leaving it out keeps it.
+
 ### Levels, deprecated on 2026-10-21
 
 The owner removed levels from uloggd to invest in the minerals instead: nothing

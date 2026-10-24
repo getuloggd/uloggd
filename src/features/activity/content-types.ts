@@ -62,6 +62,12 @@ export type ScreenshotRecord = ContentRecord & {
   thumbnail_width: number | null;
   thumbnail_height: number | null;
   description: string | null;
+  /**
+   * The description's words as plain text, or null when it has none. Only
+   * in `GET /api/v1/screenshots/{id}`, and absent from a replica on the
+   * build before it: read a missing one as null.
+   */
+  description_text?: string | null;
   sensitive: boolean;
   width: number;
   height: number;
