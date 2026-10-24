@@ -29,7 +29,14 @@ export const popupPositionerClass = (className?: string) =>
 export const popupScrollClass = (className?: string) =>
   cn(
     "min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain scroll-py-1.25",
-    "[scrollbar-color:var(--shell-line-strong)_transparent] [scrollbar-width:thin]",
+    // Chromium and Safari draw the bar from these: a 4px rounded thumb in
+    // the line's colour on no track, and no arrow buttons, which a thin
+    // standard bar still drew at both ends on Windows (2026-10-24). They
+    // stop applying in a browser that also has the standard properties
+    // set, so those go only where the webkit bar does not exist (Firefox).
+    "[&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-button]:hidden [&::-webkit-scrollbar-track]:bg-transparent",
+    "[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-(--shell-line-strong) [&::-webkit-scrollbar-thumb]:bg-clip-padding",
+    "supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:var(--shell-line-strong)_transparent] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin]",
     className,
   );
 

@@ -100,8 +100,14 @@ test("the positioner is never taller than the room Base UI measured, and the pop
     "overflow-x-hidden",
     "overscroll-contain",
     "scroll-py-1.25",
-    "[scrollbar-width:thin]",
-    "[scrollbar-color:var(--shell-line-strong)_transparent]",
+    // The webkit bar without arrow buttons; the standard thin bar only
+    // where there is no webkit bar, since setting it turns the webkit one
+    // off (the arrows came back on Windows).
+    "[&::-webkit-scrollbar]:w-2",
+    "[&::-webkit-scrollbar-button]:hidden",
+    "[&::-webkit-scrollbar-thumb]:bg-(--shell-line-strong)",
+    "supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin]",
+    "supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:var(--shell-line-strong)_transparent]",
   );
   // The positioner keeps its own hook beside the bounds.
   has(popupPositionerClass("ui-select-positioner"), "ui-select-positioner");
