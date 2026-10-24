@@ -50,7 +50,7 @@ function RatingBadge({
   return (
     <span
       className={cn(
-        "grid flex-none place-items-center overflow-hidden border border-control bg-inset",
+        "grid flex-none grid-cols-1 grid-rows-1 place-items-center overflow-hidden border border-control bg-inset",
         className,
       )}
     >
@@ -60,6 +60,9 @@ function RatingBadge({
           alt=""
           width={pixels}
           height={pixels}
+          // The frame's one row and column give the picture a height to
+          // be 100% of: in an auto row it did not resolve, so a tall badge
+          // (ESRB) kept its own and the frame cut its top and bottom.
           className="size-full object-contain"
         />
       ) : (
@@ -331,7 +334,7 @@ export function GameAgeRatings({
             </header>
             {tabs && (
               <div
-                className={tabBarClass({ className: "flex-none" })}
+                className={tabBarClass({ wrap: true, className: "flex-none" })}
                 role="tablist"
                 aria-label={tri(
                   lang,

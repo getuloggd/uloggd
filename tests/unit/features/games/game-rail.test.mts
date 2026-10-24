@@ -315,3 +315,22 @@ test("the dialog shows the badge, the board, what it means and what the board sa
   assert.doesNotMatch(pegi, /Content descriptors|Why it got|untranslated/);
   assert.match(pegi, /PEGI website/);
 });
+
+test("a rating's badge fits its frame whatever its shape, and the dialog's tabs wrap", async () => {
+  // The ESRB badge is tall (242 by 363): as a grid item sized `size-full`
+  // its height did not resolve in an auto row, so it kept its own and the
+  // 56px frame cut its top and bottom (2026-10-23). The frame has one
+  // fixed row and column now, inside its padding. On
+  // a 390px phone four ratings ran past the tab strip's edge with nothing
+  // saying so; a short set wraps, as moderation's statuses do.
+  const source = await readFile(
+    path.join("src", "features", "games", "components", "game-age-ratings.tsx"),
+    "utf8",
+  );
+  assert.match(
+    source,
+    /"grid flex-none grid-cols-1 grid-rows-1 place-items-center overflow-hidden/,
+  );
+  assert.match(source, /className="size-full object-contain"/);
+  assert.match(source, /tabBarClass\(\{ wrap: true,/);
+});

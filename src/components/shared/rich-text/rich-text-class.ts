@@ -7,8 +7,10 @@ import { listClass } from "./editor-classes";
  * own). Blocks are a line apart, as the blank line that separates them in
  * the text; a spacer (`br`, a further blank line) is one more line, so a
  * text keeps the spacing it was written with. Bold is the text's bright
- * step, as in Markdown; code sits on the inset well, a block scrolling
- * sideways inside its own box.
+ * step, as in Markdown; inline code sits on the line step (`bg-line`), as
+ * in the editors: the inset well was the dark page's own colour, so the
+ * chip vanished and its padding read as stray spaces (2026-10-23); a
+ * block scrolls sideways inside its own box.
  *
  * A module of its own: the lazy boundary (`lazy-rich-text.tsx`) draws the
  * same element without the renderer, and `editor-classes.ts`, which every
@@ -18,7 +20,7 @@ export const richTextClass = cn(
   "min-w-0 [overflow-wrap:anywhere]",
   "[&>:not(br):not(:first-child)]:mt-[1lh]",
   "[&_strong]:font-semibold [&_strong]:text-fg",
-  "[&_code]:rounded-5 [&_code]:bg-inset [&_code]:px-1.25 [&_code]:py-px [&_code]:text-12 [&_code]:text-fg",
+  "[&_code]:rounded-5 [&_code]:bg-line [&_code]:px-1.25 [&_code]:py-px [&_code]:text-12 [&_code]:text-fg",
   "[&_pre_code]:rounded-none [&_pre_code]:bg-transparent [&_pre_code]:p-0",
   listClass,
 );
