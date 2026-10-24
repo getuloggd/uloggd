@@ -107,8 +107,10 @@ test.describe("review aspect notes", () => {
       const review = (await response.json()).data;
 
       await page.goto(`/pt-BR/review/${review.public_id}`);
+      // The visible note: a refresh can leave the page it replaced in the
+      // document, hidden, and a style read there is empty.
       const drawn = page.locator(
-        ".review-page-aspects article [data-rich-text]",
+        ".review-page-aspects article [data-rich-text]:visible",
       );
       await expect(drawn.locator("strong")).toHaveText("ótimo");
       await expect(drawn).toHaveText("Um ótimo combate");
