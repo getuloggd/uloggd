@@ -1,33 +1,31 @@
 "use client";
 
-import type { AnyExtension, Node } from "@tiptap/core";
-import { Placeholder } from "@tiptap/extensions";
+import type { AnyExtension } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
+import { Placeholder, UndoRedo } from "@tiptap/extensions";
 import { Tiptap } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { DIALECTS, type DialectName } from "@/shared/text/markdown/dialects";
-import { selectionForOffset } from "./caret";
 import { compactEditableClass } from "./editor-classes";
 import { typeText } from "./editor-commands";
 import { createHolder } from "./holder";
-import { extensionsFor } from "./extensions-for";
 import { submitImplicitly } from "./implicit-submit";
 import { CompactKeymap } from "./extensions/compact-keymap";
-import { RichPaste } from "./extensions/rich-paste";
 import { SelectionOnKeydown } from "./extensions/selection-on-keydown";
-import { TopLevelSources } from "./extensions/top-level-sources";
-import { TwemojiDecorations } from "./extensions/twemoji-decorations";
+import { positionOf, sourceDocument } from "./extensions/source-document";
+import { inSourceCode, SourceFormatting } from "./extensions/source-formatting";
+import { SourceMentions } from "./extensions/source-mentions";
+import { SourceShortcuts } from "./extensions/source-shortcuts";
 import {
   createMentionStore,
   mentionSuggestion,
   mentionSuggestionKey,
+  sourceMentionOptions,
 } from "./mention-suggestion";
 import { MentionSuggestions } from "./mention-suggestions";
-import { withNodeViews } from "./node-views/attach";
-import { RichEditorContext } from "./node-views/editor-context";
-import { SourceBlockView, SourceInlineView } from "./node-views/source-view";
 import type { RichNotice, SaveRef } from "./notices";
-import { useMarkdownEditor } from "./use-markdown-editor";
+import { useSourceEditor } from "./use-source-editor";
 
 /** What the field around the editor can ask of it. */
 export type CompactEditorApi = {
@@ -54,7 +52,7 @@ export type CompactEditorProps = {
   disabled?: boolean;
   /** The text's minimum height (a CSS length). */
   minHeight?: string;
-  /** Sends the checked text (a comment), or the form is submitted. */
+  /** Sends the text (a comment), or the form is submitted. */
   onSubmit?: (text: string) => void;
   onReady: (api: CompactEditorApi) => void;
   onNotice: (notice: RichNotice | null) => void;
@@ -63,13 +61,15 @@ export type CompactEditorProps = {
 
 /**
  * The compact editor (docs/architecture/rich-text.md, section 3): the chunk
- * `CompactField` loads and swaps its plain field for. Live formatting as
- * the dialect allows it (in a comment `# ` stays text), fenced code
- * highlighted, Enter as the dialect's policy says, the `@` people list,
- * Twemoji drawn over the emoji, and a hidden input for `FormData`.
- *
- * Only the source atoms' views come with it: no compact dialect has
- * pictures, games or boxes.
+ * `CompactField` loads and swaps its plain field for. A source editor, as
+ * Discord's (the owner's decision of 2026-10-24): the text is the Markdown
+ * as typed, every marker kept, and the formatting is drawn live over it as
+ * the dialect's page reads it (`SourceFormatting`): `**bold**` keeps its
+ * asterisks, dimmed, and the word between them is bold. Fenced code is
+ * highlighted, Enter does what the dialect's policy says, `@` lists people
+ * and writes the name picked, Ctrl+B, I and E wrap the selection in the
+ * markers, emoji are drawn as Twemoji, and a hidden input carries the text
+ * for `FormData`.
  */
 export function CompactEditor({
   name,
@@ -93,9 +93,9 @@ export function CompactEditor({
     send: createHolder<() => void>(() => {}),
     can: createHolder<() => boolean>(() => false),
   }));
-  const latest = useRef({ onReady, onNotice, value });
+  const latest = useRef({ onReady, onNotice });
   useEffect(() => {
-    latest.current = { onReady, onNotice, value };
+    latest.current = { onReady, onNotice };
   });
 
   const [mentions] = useState(() => ({
@@ -103,22 +103,20 @@ export function CompactEditor({
     key: mentionSuggestionKey(),
   }));
   const [extensions] = useState<AnyExtension[]>(() => [
-    ...withNodeViews(extensionsFor(dialect), {
-      sourceBlock: SourceBlockView,
-      sourceInline: SourceInlineView,
-    }).map((extension) =>
-      extension.name === "mention"
-        ? (extension as Node).configure({
-            suggestion: mentionSuggestion(mentions.store, mentions.key),
-          })
-        : extension,
-    ),
-    TwemojiDecorations,
+    ...sourceDocument(DIALECTS[dialect].multiline),
+    SourceFormatting.configure({ dialect }),
+    SourceShortcuts.configure({ dialect }),
+    SourceMentions.configure({
+      suggestion: mentionSuggestion(
+        mentions.store,
+        mentions.key,
+        sourceMentionOptions(inSourceCode),
+      ),
+    }),
+    UndoRedo,
     Placeholder.configure({
       placeholder: ({ editor }) => (editor.isEmpty ? (placeholder ?? "") : ""),
     }),
-    RichPaste.configure({ dialect }),
-    TopLevelSources,
     SelectionOnKeydown,
     CompactKeymap.configure({
       policy: DIALECTS[dialect].enter,
@@ -129,7 +127,7 @@ export function CompactEditor({
     }),
   ]);
 
-  const { editor, notice, save, hiddenInput } = useMarkdownEditor({
+  const { editor, notice, save, hiddenInput } = useSourceEditor({
     dialect,
     value,
     onChange,
@@ -151,9 +149,9 @@ export function CompactEditor({
     },
   });
 
-  // Sending is a save first: the checked text, or nothing (with the
-  // notice). Without `onSubmit`, Enter submits the form the field is in,
-  // through its first submit button, as Enter in an input would.
+  // Sending reads the text first. Without `onSubmit`, Enter submits the
+  // form the field is in, through its first submit button, as Enter in an
+  // input would.
   useEffect(() => {
     sending.can.set(() =>
       Boolean(onSubmit ?? hiddenInput.current?.form ?? null),
@@ -177,12 +175,10 @@ export function CompactEditor({
     latest.current.onReady({
       insert: (text) => typeText(editor, text),
       focus: () => editor.commands.focus(),
+      // The text is the stored text, so an offset in it is a place in it.
       place: (offset, focus) => {
-        const selection = selectionForOffset(
-          editor.state.doc,
-          latest.current.value,
-          offset,
-        );
+        const { doc } = editor.state;
+        const selection = TextSelection.create(doc, positionOf(doc, offset));
         editor.view.dispatch(editor.state.tr.setSelection(selection));
         if (focus) editor.view.focus();
       },
@@ -191,19 +187,17 @@ export function CompactEditor({
 
   if (!editor) return null;
   return (
-    <RichEditorContext.Provider value={{ lang, dialect }}>
-      <Tiptap editor={editor}>
-        {name && (
-          <input type="hidden" name={name} value={value} ref={hiddenInput} />
-        )}
-        <Tiptap.Content className="min-w-0 flex-1" />
-        <MentionSuggestions
-          editor={editor}
-          store={mentions.store}
-          pluginKey={mentions.key}
-          lang={lang}
-        />
-      </Tiptap>
-    </RichEditorContext.Provider>
+    <Tiptap editor={editor}>
+      {name && (
+        <input type="hidden" name={name} value={value} ref={hiddenInput} />
+      )}
+      <Tiptap.Content className="min-w-0 flex-1" />
+      <MentionSuggestions
+        editor={editor}
+        store={mentions.store}
+        pluginKey={mentions.key}
+        lang={lang}
+      />
+    </Tiptap>
   );
 }

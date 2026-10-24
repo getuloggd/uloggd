@@ -1062,6 +1062,27 @@ of them instead of drawing a sixth look.
   lists, mentions): a spoiler there covers them the same way, line by line
   in one group, and HTML the author types is always text. The editor
   highlights exactly what the renderer covers (`shared/text/markdown/spoiler-syntax.ts`).
+- **The compact field's live formatting** (comments, captions, the bio, the
+  thought; the owner's decision of 2026-10-24, docs/architecture/
+  rich-text.md, section 3) is Discord's: the field holds the Markdown as
+  typed and draws each construct over its own characters, by decorations
+  whose utilities are in `components/shared/rich-text/source-looks.ts`. The
+  markers stay, in `text-dim`; bold is `font-semibold`, italic `italic`,
+  struck `line-through`; inline code a `bg-line` monospace chip at `text-11`
+  whose rounded ends and side padding sit on its backticks (ProseMirror
+  draws one span per run of characters, so the backticks are the chip's
+  ends); a spoiler's words on a darker band (`bg-black/30`, `bg-black/10`
+  under the light theme's dark text) with its bars dimmed on it, as Discord
+  shows a spoiler to its author; a mention semibold in `text-brand-bright`;
+  a link's words in `text-brand-bright` underlined, its address dim. Whole
+  lines take a look on their own element: a code block's lines one
+  `bg-line` monospace band rounded at its two ends (no border, no vertical
+  padding), a heading `text-13` bold, a quote a 3px `border-line-strong`
+  edge in `text-dim`, a table monospace with its head row semibold. No look
+  changes a line's height: a line in another size keeps the text's
+  `leading-[calc(var(--text-12)*1.55)]`. Emoji are Twemoji under their
+  transparent glyph, the transparency marked important since a look's
+  colour on the same run would otherwise draw the glyph over the image.
 - **The veil** is black and white over artwork (a scrim and a pill), never the
   theme's tokens, whose "white" is near-black in light. On a shot's own
   page (decided 2026-10-16) a spoiler is not a cover row: the picture keeps

@@ -24,8 +24,10 @@ const HEAVY_LOCAL = [
   "src/shared/text/markdown/highlight.ts",
   `${RICH}/extensions/`,
   `${RICH}/use-markdown-editor.ts`,
+  `${RICH}/use-source-editor.ts`,
   `${RICH}/full-editor.tsx`,
   `${RICH}/compact-editor.tsx`,
+  "src/shared/text/markdown/source-reading.ts",
 ];
 
 // A static import or re-export (never `import type`, never `import()`).
@@ -446,10 +448,61 @@ test("the chunks load on demand, the editor made on the client only", async () =
   assert.match(compact, /ssr: false/);
   // The server's field, which works without the editor.
   assert.match(compact, /<textarea \{\.\.\.shellProps\}/);
+  // Each editor is made by its hook, on the client only: the full editor
+  // through the codec's, the compact field (a source editor) through its
+  // own, which carries no codec.
+  for (const hook of ["use-markdown-editor.ts", "use-source-editor.ts"])
+    assert.match(await read(hook), /immediatelyRender: false/, hook);
+  assert.match(await read("full-editor.tsx"), /useMarkdownEditor\(\{/);
+  const editor = await read("compact-editor.tsx");
+  assert.match(editor, /useSourceEditor\(\{/);
+  assert.doesNotMatch(editor, /useMarkdownEditor|extensionsFor|codec/);
+});
+
+/*
+ * The compact field is a source editor (docs/architecture/rich-text.md,
+ * section 3, the owner's decision of 2026-10-24): its chunk reads the text
+ * with the dialect's reading and draws decorations, and needs neither the
+ * codec nor the full editor's schema, node views or paste. What its chunk
+ * loads statically must reach none of them, so the chunk is smaller than
+ * the editor it replaced, not larger.
+ */
+test("the compact editor's chunk carries no codec and no full editor", async () => {
+  const { files, packages } = await staticGraph(`${RICH}/compact-editor.tsx`);
+  for (const file of files)
+    assert.ok(
+      ![
+        "src/shared/text/markdown/codec/",
+        "src/shared/text/markdown/pipeline.ts",
+        "src/shared/text/markdown/compact.ts",
+        "src/shared/text/markdown/highlight.ts",
+        `${RICH}/extensions-for.ts`,
+        `${RICH}/use-markdown-editor.ts`,
+        `${RICH}/node-views/`,
+        `${RICH}/extensions/rich-paste.ts`,
+        `${RICH}/extensions/source-atoms.ts`,
+        `${RICH}/extensions/top-level-sources.ts`,
+      ].some((heavy) => file.startsWith(heavy)),
+      `the compact editor loads ${file}`,
+    );
+  for (const name of packages)
+    assert.ok(
+      ![
+        /^@tiptap\/starter-kit$/,
+        /^@tiptap\/extension-/,
+        /^remark-rehype$/,
+        /^rehype-/,
+        /^lowlight$/,
+        /^highlight\.js/,
+      ].some((pattern) => pattern.test(name)),
+      `the compact editor loads ${name}`,
+    );
+  // The highlighter only when a fence names a language, by `import()`.
   assert.match(
-    await read("use-markdown-editor.ts"),
-    /immediatelyRender: false/,
+    await readFile(
+      path.join(ROOT, RICH, "extensions/source-formatting.ts"),
+      "utf8",
+    ),
+    /import\("@\/shared\/text\/markdown\/highlight"\)/,
   );
-  for (const editor of ["full-editor.tsx", "compact-editor.tsx"])
-    assert.match(await read(editor), /useMarkdownEditor\(\{/, editor);
 });

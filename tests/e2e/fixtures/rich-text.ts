@@ -10,6 +10,11 @@ import { expect, type Locator } from "@playwright/test";
  * Shift+Enter, which breaks the line in every dialect that has lines, since
  * Enter sends a comment on a computer. A thought takes one line.
  *
+ * The field is a source editor (the owner's decision of 2026-10-24): it
+ * holds the Markdown as typed, markers and all, so `text` is written and
+ * stored exactly as given. Shift+Enter adds a plain line even in a list
+ * (Enter would write the next item's marker), so a list is typed whole.
+ *
  * `field` is the field's textbox found by its label,
  * `page.getByRole("textbox", { name: "Inicie uma conversa" })`, which names
  * the textarea and the editor alike. The field's whole box (label, frame,
