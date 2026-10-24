@@ -1,16 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   ArrowDownAZ,
   Clock3,
-  FilePen,
   Heart,
   History,
-  Layers3,
   LoaderCircle,
   Plus,
-  Trophy,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -36,22 +34,24 @@ import {
   collectionToolbarClass,
 } from "@/features/lists/collection-toolbar-classes";
 
-type Status = "ALL" | "PUBLISHED" | "DRAFT";
 type Sort = "recent" | "oldest" | "name" | "likes";
-type Filters = { status: Status; sort: Sort; q: string };
+type Filters = { sort: Sort; q: string };
 type Page = { data: AwardPreview[]; has_more: boolean; matching: number };
 
-const DEFAULTS: Filters = { status: "ALL", sort: "recent", q: "" };
+const DEFAULTS: Filters = { sort: "recent", q: "" };
 
 /**
  * A shelf of award editions, with the same toolbar a shelf of lists has.
  *
- * The panel with the search and the selects, the heading and the count, and
- * a grid of cards the same size as list cards. `username` is whose shelf;
- * without it this is the community's published editions. The status select
- * is the owner's alone: nobody else can see a draft, so offering them the
- * choice would be offering an empty page. The search reads the editions'
- * names, as the read always could (`q`); the shelf had no field for it.
+ * The panel with the search and the order, the heading and the count, and a
+ * grid of cards the same size as list cards. `username` is whose shelf;
+ * without it this is the community's published editions. Published editions
+ * only, on the owner's own shelf too: a draft waits on `/drafts` with every
+ * other draft, so the owner's "Status" select (Todos, Publicadas, Rascunhos)
+ * offered a second home for them, and without drafts it had nothing left to
+ * choose. `drafts` is how many the owner has there, for the empty shelf to
+ * point at them. The search reads the editions' names, as the read always
+ * could (`q`); the shelf had no field for it.
  */
 export function AwardsCollection({
   lang,
@@ -60,6 +60,7 @@ export function AwardsCollection({
   heading,
   initial,
   grandTotal,
+  drafts = 0,
 }: {
   lang: UiLang;
   username: string | null;
@@ -67,6 +68,7 @@ export function AwardsCollection({
   heading: string;
   initial: Page;
   grandTotal: number;
+  drafts?: number;
 }) {
   const t = uiText(lang);
   const [filters, setFilters] = useState<Filters>(DEFAULTS);
@@ -85,7 +87,7 @@ export function AwardsCollection({
   const [retry, setRetry] = useState(0);
 
   // Types into the search freely and asks once the typing pauses, as the
-  // lists' search does; the selects ask at once.
+  // lists' search does; the order asks at once.
   useEffect(() => {
     const handle = window.setTimeout(() => {
       if (query.trim() !== filters.q)
@@ -98,7 +100,7 @@ export function AwardsCollection({
     const params = new URLSearchParams({
       page: String(at),
       sort: next.sort,
-      ...(next.status !== "ALL" ? { status: next.status } : {}),
+      status: "PUBLISHED",
       ...(next.q ? { q: next.q } : {}),
     });
     if (username) params.set("username", username);
@@ -152,24 +154,8 @@ export function AwardsCollection({
     }
   }
 
-  const filtersActive =
-    filters.status !== DEFAULTS.status ||
-    filters.sort !== DEFAULTS.sort ||
-    Boolean(filters.q);
+  const filtersActive = filters.sort !== DEFAULTS.sort || Boolean(filters.q);
 
-  const statusOptions = [
-    { value: "ALL" as const, label: t.all, icon: Layers3 },
-    {
-      value: "PUBLISHED" as const,
-      label: tri(lang, "Publicadas", "Published", "Publicadas"),
-      icon: Trophy,
-    },
-    {
-      value: "DRAFT" as const,
-      label: tri(lang, "Rascunhos", "Drafts", "Borradores"),
-      icon: FilePen,
-    },
-  ];
   const sortOptions = [
     {
       value: "recent" as const,
@@ -263,13 +249,6 @@ export function AwardsCollection({
           )}
         />
         <div className={collectionFiltersClass}>
-          {owner &&
-            filter(
-              tri(lang, "Status", "Status", "Estado"),
-              filters.status,
-              statusOptions,
-              (status) => setFilters((prev) => ({ ...prev, status })),
-            )}
           {filter(t.sort, filters.sort, sortOptions, (sort) =>
             setFilters((prev) => ({ ...prev, sort })),
           )}
@@ -332,26 +311,43 @@ export function AwardsCollection({
 
         {!rows.length && !loading && !error && (
           <p className="lists-search-empty">
-            {filtersActive
-              ? tri(
+            {filtersActive ? (
+              tri(
+                lang,
+                "Nenhuma premiação corresponde a este filtro.",
+                "No awards match this filter.",
+                "Ningún premio coincide con este filtro.",
+              )
+            ) : owner && drafts > 0 ? (
+              // Drafts are not "nothing made yet": they wait on the
+              // drafts page, and the empty shelf says where.
+              <>
+                {tri(
                   lang,
-                  "Nenhuma premiação corresponde a este filtro.",
-                  "No awards match this filter.",
-                  "Ningún premio coincide con este filtro.",
-                )
-              : owner
-                ? tri(
-                    lang,
-                    "Você ainda não criou uma premiação. Comece pelo botão acima.",
-                    "You have not made any awards yet. Start with the button above.",
-                    "Todavía no creaste ningún premio. Empieza con el botón de arriba.",
-                  )
-                : tri(
-                    lang,
-                    "Nenhuma premiação publicada ainda.",
-                    "No published awards yet.",
-                    "Todavía no hay premios publicados.",
-                  )}
+                  "Você ainda não publicou nenhuma premiação. As que você começou estão nos ",
+                  "You have not published any awards yet. The ones you started are in ",
+                  "Todavía no publicaste ningún premio. Los que empezaste están en ",
+                )}
+                <Link className="text-link" href={`/${lang}/drafts`}>
+                  {tri(lang, "seus rascunhos", "your drafts", "tus borradores")}
+                </Link>
+                .
+              </>
+            ) : owner ? (
+              tri(
+                lang,
+                "Você ainda não criou uma premiação. Comece pelo botão acima.",
+                "You have not made any awards yet. Start with the button above.",
+                "Todavía no creaste ningún premio. Empieza con el botón de arriba.",
+              )
+            ) : (
+              tri(
+                lang,
+                "Nenhuma premiação publicada ainda.",
+                "No published awards yet.",
+                "Todavía no hay premios publicados.",
+              )
+            )}
           </p>
         )}
       </div>

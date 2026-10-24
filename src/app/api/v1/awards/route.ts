@@ -88,13 +88,15 @@ export const GET = apiRoute({
             await client.query<{
               total: number;
               published: number;
+              public: number;
               drafts: number;
               categories: number;
             }>(
               `select count(*)::integer as total,
                  count(*) filter (where a.status='PUBLISHED')::integer as published,
+                 count(*) filter (where a.status='PUBLISHED' and a.visibility='PUBLIC')::integer as public,
                  count(*) filter (where a.status='DRAFT')::integer as drafts,
-                 coalesce(sum(jsonb_array_length(a.categories)),0)::integer as categories
+                 coalesce(sum(jsonb_array_length(a.categories)) filter (where a.status='PUBLISHED'),0)::integer as categories
                from public.game_awards a join public.profiles p on p.id=a.profile_id
                where p.username=$1`,
               [owner],

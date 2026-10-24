@@ -434,6 +434,19 @@ test.describe("custom game awards", () => {
           await anonymous.request.get(`/api/v1/awards/${award.public_id}`)
         ).status(),
       ).toBe(404);
+      // The shelf shows published editions only, so its numbers leave the
+      // draft out, its categories included; the draft is still counted for
+      // the drafts page's pointer.
+      const shelf = await context.request.get(
+        `/api/v1/awards?username=${owner.username}&status=PUBLISHED`,
+      );
+      expect(shelf.ok()).toBe(true);
+      expect((await shelf.json()).totals).toMatchObject({
+        published: 0,
+        public: 0,
+        drafts: 1,
+        categories: 0,
+      });
       const invalid = await context.request.patch(
         `/api/v1/awards/${award.public_id}`,
         {

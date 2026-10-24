@@ -221,7 +221,13 @@ export function AwardDetail({
     setError(null);
     try {
       await api.delete(`/awards/${saved.public_id}`);
-      router.replace(`/${lang}/awards/${initial.author.username}`);
+      // A draft came from the drafts page and the shelf shows none, so a
+      // deleted draft goes back to the drafts.
+      router.replace(
+        saved.status === "DRAFT"
+          ? `/${lang}/drafts`
+          : `/${lang}/awards/${initial.author.username}`,
+      );
     } catch {
       setError(
         tri(

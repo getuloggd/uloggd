@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { FilePen, Layers3, Trophy, Users } from "lucide-react";
+import { Globe2, Layers3, Trophy } from "lucide-react";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import { getPublicProfile } from "@/features/profile/server/profiles";
 import { getAuthUser } from "@/server/auth/session";
@@ -22,6 +22,7 @@ type Shelf = {
   totals?: {
     total: number;
     published: number;
+    public: number;
     drafts: number;
     categories: number;
   };
@@ -32,9 +33,18 @@ type Shelf = {
  *
  * The page every other shelf here is: the owner's banner behind the header,
  * their avatar, the title, what the page is for, the button that makes a new
- * one, and the numbers on the right; then the shelf with its
- * selects. It was a page of its own, with its own hero, its own tabs and its
+ * one, and the numbers on the right; then the shelf with its search and
+ * order. It was a page of its own, with its own hero, its own tabs and its
  * own cards, which is why it read as a different site.
+ *
+ * Published editions only, for the owner as for anybody: drafts live on
+ * `/drafts` with every other draft. So the shelf asks for PUBLISHED, and the
+ * numbers count the published editions this viewer can read (the read's
+ * "categories" sums those alone), which for the owner includes their private
+ * ones, as the shelf below lists them. The owner's hero counted drafts in
+ * "Premiações" and had a "Rascunhos" number of its own; a visitor's had
+ * "Publicadas", the same number as "Premiações" twice. The third is how many
+ * are public, as the lists hero has "Públicas".
  */
 export async function AwardsShelf({
   lang,
@@ -48,7 +58,7 @@ export async function AwardsShelf({
     getAuthUser(),
     settleServer(
       serverApi.get<Shelf>(
-        `/awards?username=${encodeURIComponent(username)}&page=1`,
+        `/awards?username=${encodeURIComponent(username)}&page=1&status=PUBLISHED`,
       ),
     ),
   ]);
@@ -59,6 +69,7 @@ export async function AwardsShelf({
   const totals = shelf.data?.totals ?? {
     total: 0,
     published: 0,
+    public: 0,
     drafts: 0,
     categories: 0,
   };
@@ -100,24 +111,18 @@ export async function AwardsShelf({
           {
             icon: <Trophy size={14} />,
             label: awardsLabel(lang),
-            value: owner ? totals.total : totals.published,
+            value: totals.published,
           },
           {
             icon: <Layers3 size={14} />,
             label: tri(lang, "Categorias", "Categories", "Categorías"),
             value: totals.categories,
           },
-          owner
-            ? {
-                icon: <FilePen size={14} />,
-                label: tri(lang, "Rascunhos", "Drafts", "Borradores"),
-                value: totals.drafts,
-              }
-            : {
-                icon: <Users size={14} />,
-                label: tri(lang, "Publicadas", "Published", "Publicadas"),
-                value: totals.published,
-              },
+          {
+            icon: <Globe2 size={14} />,
+            label: tri(lang, "Públicas", "Public", "Públicas"),
+            value: totals.public,
+          },
         ]}
       >
         {owner && <AwardCreate lang={lang} year={new Date().getFullYear()} />}
@@ -132,7 +137,8 @@ export async function AwardsShelf({
             // names what it holds, beside the count.
             heading={awardsLabel(lang)}
             initial={shelf.data}
-            grandTotal={owner ? totals.total : totals.published}
+            grandTotal={totals.published}
+            drafts={owner ? totals.drafts : 0}
           />
         ) : (
           <ReloadError lang={lang} />

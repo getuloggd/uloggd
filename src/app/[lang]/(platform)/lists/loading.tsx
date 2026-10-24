@@ -101,8 +101,7 @@ export function ListsIndexSkeleton({ owner = false }: { owner?: boolean }) {
 
 /**
  * An awards shelf, waiting: the same page frame, with the collection's panel
- * (the search, then status for the owner, then order) and its heading over
- * the cards.
+ * (the search, then the order) and its heading over the cards.
  */
 function AwardsShelfSkeleton({ owner }: { owner: boolean }) {
   return (
@@ -112,8 +111,7 @@ function AwardsShelfSkeleton({ owner }: { owner: boolean }) {
       <div className={cn(workspaceBodyClass, "workspace-page-body")}>
         <section className="lists-collection grid gap-5.5" aria-hidden="true">
           <ToolbarSkeleton>
-            {/* "Status: Todos", "Ordenar: Atualizadas recentes". */}
-            {owner && <FilterSkeleton className="w-37" />}
+            {/* "Ordenar: Atualizadas recentes". */}
             <FilterSkeleton className="w-62" />
           </ToolbarSkeleton>
           {/* "Premiações" on its line (sectionTitleClass), and "1 no
