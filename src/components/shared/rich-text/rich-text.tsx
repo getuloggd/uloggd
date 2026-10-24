@@ -15,27 +15,18 @@ import {
 import { mentionTarget } from "@/shared/text/markdown/mentions";
 import { cn } from "@/shared/utils/utils";
 import { CodeBlock } from "./code-block";
-import { listClass } from "./editor-classes";
+import { richTextClass } from "./rich-text-class";
 
 /** The dialects drawn by this renderer rather than by `MarkdownContent`. */
 export type CompactDialectName = "comment" | "caption" | "bio" | "thought";
 
-/**
- * The compact texts' look, with the size and colour left to the place that
- * shows them (a comment's 13px dim, a moderation quote's own). Blocks are a
- * line apart, as the blank line that separates them in the text; a spacer
- * (`br`, a further blank line) is one more line, so a text keeps the spacing
- * it was written with. Bold is the text's bright step, as in Markdown; code
- * sits on the inset well, a block scrolling sideways inside its own box.
- */
-const richTextClass = cn(
-  "min-w-0 [overflow-wrap:anywhere]",
-  "[&>:not(br):not(:first-child)]:mt-[1lh]",
-  "[&_strong]:font-semibold [&_strong]:text-fg",
-  "[&_code]:rounded-5 [&_code]:bg-inset [&_code]:px-1.25 [&_code]:py-px [&_code]:text-12 [&_code]:text-fg",
-  "[&_pre_code]:rounded-none [&_pre_code]:bg-transparent [&_pre_code]:p-0",
-  listClass,
-);
+/** What `RichText` takes; any other prop goes on its `div`. */
+export type RichTextProps = {
+  text: string;
+  dialect: CompactDialectName;
+  lang: UiLang;
+  showSpoilers?: boolean;
+} & Omit<ComponentProps<"div">, "children">;
 
 const textOf = (node: HastElement | ElementContent): string =>
   node.type === "text"
@@ -121,12 +112,7 @@ export function RichText({
   showSpoilers = false,
   className,
   ...props
-}: {
-  text: string;
-  dialect: CompactDialectName;
-  lang: UiLang;
-  showSpoilers?: boolean;
-} & Omit<ComponentProps<"div">, "children">) {
+}: RichTextProps) {
   if (!text.trim()) return null;
   return (
     <SpoilerGroupScope>

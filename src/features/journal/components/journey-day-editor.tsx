@@ -36,7 +36,7 @@ import {
   CommunityScopeSelect,
   type CommunityScope,
 } from "@/components/shared/community-scope-select";
-import { CommunityTextArea } from "@/features/comments/components/comment-parts";
+import { CommunityTextArea } from "@/features/comments/components/community-text-area";
 import type {
   DayPayload,
   SaveOutcome,

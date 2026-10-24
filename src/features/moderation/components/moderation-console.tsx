@@ -4,6 +4,7 @@ import { Keyboard } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { pageHeadingClass } from "@/components/shared/page-sections";
+import { loadRichText } from "@/components/shared/rich-text/lazy-rich-text";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -75,6 +76,12 @@ export function ModerationConsole({
   const mainRef = useRef<HTMLElement>(null);
   const queueRef = useRef<HTMLElement>(null);
   const { actorRole, viewerId } = data;
+  // The comments' renderer, for the reported comments and the accounts'
+  // texts the console draws: asked for once the console is up, so a case
+  // read later through the router draws its comment at once.
+  useEffect(() => {
+    loadRichText().catch(() => {});
+  }, []);
 
   /**
    * Which of the three jobs is on screen. In the address, so a reload, a link

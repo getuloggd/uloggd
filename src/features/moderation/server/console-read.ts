@@ -26,6 +26,7 @@ import {
   moderationTimeZone,
   type ModerationStatus,
 } from "@/features/moderation/moderation";
+import { commentFirstLine } from "@/features/comments/comment-text";
 import { caseKeyFor, parseCaseKey } from "@/features/moderation/case-key";
 import { priorityLevel } from "@/features/moderation/cases";
 import {
@@ -145,6 +146,16 @@ function caseOf(raw: Record<string, unknown>): ModerationCase {
     total_count?: unknown;
   };
   delete value.total_count;
+  const target = value.target ?? {
+    kind: value.content_type ?? "PROFILE",
+    id: null,
+    exists: false,
+  };
+  // A comment's case is titled by its first line in words (`caseTitle`),
+  // read here so the console's bundle does not hold the Markdown reading.
+  const comment =
+    value.content_type === "PROFILE_COMMENT" ||
+    value.content_type === "CONTENT_COMMENT";
   return {
     ...value,
     open_count: count(value.open_count),
@@ -168,11 +179,9 @@ function caseOf(raw: Record<string, unknown>): ModerationCase {
     author: value.author ?? null,
     author_open_cases: count(value.author_open_cases),
     author_upheld_90d: count(value.author_upheld_90d),
-    target: value.target ?? {
-      kind: value.content_type ?? "PROFILE",
-      id: null,
-      exists: false,
-    },
+    target: comment
+      ? { ...target, excerpt_words: commentFirstLine(target.excerpt) }
+      : target,
   };
 }
 

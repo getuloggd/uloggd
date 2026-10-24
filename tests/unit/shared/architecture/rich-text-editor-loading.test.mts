@@ -107,6 +107,84 @@ for (const entry of [
   });
 }
 
+/*
+ * The compact renderer (react-markdown, the compact reading, the sanitizer:
+ * about 157 KB) is a chunk of its own too: the client components that draw
+ * comments reach it through `lazy-rich-text.tsx`, which loads it by
+ * `import()`, and the console's case titles get a comment's words from the
+ * server (`excerpt_words`), not from the reading (docs/architecture/
+ * rich-text.md, section 6, "`RichText`, loading"). None of them may reach the renderer,
+ * the reading or their packages statically again.
+ */
+const RENDERER = [
+  /^react-markdown$/,
+  /^unified$/,
+  /^remark-/,
+  /^rehype-/,
+  /^micromark/,
+  /^mdast-/,
+  /^hast-util-/,
+];
+const RENDERER_LOCAL = [
+  `${RICH}/rich-text.tsx`,
+  `${RICH}/code-block.tsx`,
+  "src/shared/text/markdown/compact.ts",
+  "src/shared/text/markdown/pipeline.ts",
+  "src/shared/text/markdown/plain-text.ts",
+  "src/shared/text/markdown/codec/",
+  "src/features/comments/comment-text.ts",
+];
+
+for (const entry of [
+  `${RICH}/lazy-rich-text.tsx`,
+  "src/features/comments/components/comment-parts.tsx",
+  "src/features/comments/components/content-comments.tsx",
+  "src/features/comments/components/profile-comments.tsx",
+  "src/features/moderation/components/moderation-console.tsx",
+  "src/features/moderation/components/report-target.tsx",
+  "src/features/moderation/components/moderation-dialogs.tsx",
+  "src/features/moderation/components/account-panel.tsx",
+  "src/features/moderation/cases.ts",
+]) {
+  test(`${entry} keeps the comments' renderer behind its chunk`, async () => {
+    const { files, packages } = await staticGraph(entry);
+    for (const name of packages)
+      assert.ok(
+        !RENDERER.some((pattern) => pattern.test(name)),
+        `${entry} loads ${name} up front`,
+      );
+    for (const file of files)
+      assert.ok(
+        !RENDERER_LOCAL.some((heavy) => file.startsWith(heavy)),
+        `${entry} loads ${file} up front`,
+      );
+  });
+}
+
+test("the comments draw through the lazy boundary, which loads the renderer on demand", async () => {
+  const lazy = await readFile(
+    path.join(ROOT, RICH, "lazy-rich-text.tsx"),
+    "utf8",
+  );
+  assert.match(lazy, /import\("\.\/rich-text"\)/);
+  // The server's drawing kept while the chunk is on its way.
+  assert.match(lazy, /dangerouslySetInnerHTML=\{\{ __html: "" \}\}/);
+  for (const file of [
+    "src/features/comments/components/comment-parts.tsx",
+    "src/features/moderation/components/report-target.tsx",
+    "src/features/moderation/components/moderation-dialogs.tsx",
+    "src/features/moderation/components/account-panel.tsx",
+  ]) {
+    const source = await readFile(path.join(ROOT, file), "utf8");
+    assert.match(source, /<RichText\b/, file);
+    assert.match(
+      source,
+      /\bRichText,?\s*\}\s*from\s*"@\/components\/shared\/rich-text\/lazy-rich-text"/,
+      file,
+    );
+  }
+});
+
 test("the chunks load on demand, the editor made on the client only", async () => {
   const read = (file: string) => readFile(path.join(ROOT, RICH, file), "utf8");
   const lazy = await read("lazy-full-editor.tsx");

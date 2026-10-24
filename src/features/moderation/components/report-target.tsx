@@ -2,7 +2,7 @@
 
 import { ExternalLink, Gamepad2, ImageOff } from "lucide-react";
 import { Avatar } from "@/components/shared/avatar";
-import { RichText } from "@/components/shared/rich-text/rich-text";
+import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 import { SensitiveCover } from "@/components/shared/sensitive-cover";
 import Image from "next/image";
 import Link from "next/link";

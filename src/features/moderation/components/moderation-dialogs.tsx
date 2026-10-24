@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
-import { RichText } from "@/components/shared/rich-text/rich-text";
+import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 import * as Select from "@/components/ui/select";
 import {
   dialogActionClass,

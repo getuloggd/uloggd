@@ -1,7 +1,6 @@
 import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
-import { commentPlainText } from "@/features/comments/comment-text";
 import { deletedAccountLabel, targetMedia } from "./moderation";
 import { reportReasonLabel } from "./report-reasons";
 import {
@@ -220,15 +219,8 @@ export function caseTitle(
     case "PROFILE_COMMENT":
     case "CONTENT_COMMENT": {
       // Its first line, in words as the thread reads them rather than its
-      // Markdown; a bold or code the line's end leaves open ends it.
-      const text = (target.excerpt ?? "").trim();
-      const line = text.split(/\r?\n/)[0] ?? "";
-      const words = firstLine(
-        commentPlainText(
-          line,
-          line.length < text.length ? Array.from(line).length : undefined,
-        ),
-      );
+      // Markdown, which the console's read works out on the server.
+      const words = firstLine(target.excerpt_words);
       return words
         ? `“${words}”`
         : tri(lang, "Comentário", "Comment", "Comentario");

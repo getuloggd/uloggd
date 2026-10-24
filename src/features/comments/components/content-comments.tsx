@@ -47,6 +47,7 @@ import {
   useCommentSave,
 } from "./comment-parts";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
+import { loadRichText } from "@/components/shared/rich-text/lazy-rich-text";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 
 export type ContentComment = {
@@ -128,11 +129,14 @@ export function ContentComments({
   const [errorTarget, setErrorTarget] = useState<string | null>(null);
   const bodySave = useCommentSave();
 
+  // The thread waits for the comments' renderer with its rows, so a comment
+  // never shows an empty body while that chunk is still on its way.
   const fetchRows = useCallback(async () => {
     const query = new URLSearchParams({ on: contentType, id: contentId });
-    const { data } = await api.get<{ data: ContentComment[] }>(
-      `/comments?${query}`,
-    );
+    const [{ data }] = await Promise.all([
+      api.get<{ data: ContentComment[] }>(`/comments?${query}`),
+      loadRichText(),
+    ]);
     return data;
   }, [contentType, contentId]);
 

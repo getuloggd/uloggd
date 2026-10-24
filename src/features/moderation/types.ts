@@ -62,6 +62,12 @@ export type ModerationTarget = {
   deleted_at?: string | null;
   title?: string | null;
   excerpt?: string | null;
+  /**
+   * For a comment: its first line in words, as the thread reads it
+   * (`commentFirstLine`), which titles its case. Filled in by the console's
+   * read, so the Markdown reading stays out of the console's bundle.
+   */
+  excerpt_words?: string | null;
   username?: string | null;
   avatar_url?: string | null;
   banner_url?: string | null;

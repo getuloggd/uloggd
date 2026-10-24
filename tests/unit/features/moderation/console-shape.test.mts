@@ -795,3 +795,17 @@ test("what the browser run found stays fixed", async () => {
   // The header's counts are of the same reports, with the open ones apart.
   assert.match(detail, /item\.open_count < item\.report_count/);
 });
+
+test("a comment's case is titled by words the server read", async () => {
+  // The reading (`commentFirstLine`, the comment dialect's Markdown) runs in
+  // the console's read; the title only quotes the words, so the console's
+  // bundle does not carry the reading.
+  const reader = await read("src/features/moderation/server/console-read.ts");
+  assert.match(
+    reader,
+    /\{ \.\.\.target, excerpt_words: commentFirstLine\(target\.excerpt\) \}/,
+  );
+  const cases = await read("src/features/moderation/cases.ts");
+  assert.match(cases, /const words = firstLine\(target\.excerpt_words\);/);
+  assert.doesNotMatch(cases, /comment-text|commentPlainText|plain-text/);
+});

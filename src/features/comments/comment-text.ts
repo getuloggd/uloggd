@@ -44,3 +44,18 @@ export function commentPlainText(
   const before = markdownPlainText(text.slice(0, open.at), "comment");
   return before ? `${before} …` : "";
 }
+
+/**
+ * A comment's first line in words, which titles its moderation case
+ * (`caseTitle`). A bold or code that the line's end leaves open ends it, as
+ * a cut does. Read on the server, where the console's read fills in
+ * `excerpt_words`: the reading would otherwise be in the console's bundle.
+ */
+export function commentFirstLine(text: string | null | undefined) {
+  const whole = (text ?? "").trim();
+  const line = whole.split(/\r?\n/)[0] ?? "";
+  return commentPlainText(
+    line,
+    line.length < whole.length ? Array.from(line).length : undefined,
+  );
+}

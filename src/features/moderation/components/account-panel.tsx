@@ -22,7 +22,10 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Avatar } from "@/components/shared/avatar";
-import { RichText } from "@/components/shared/rich-text/rich-text";
+import {
+  loadRichText,
+  RichText,
+} from "@/components/shared/rich-text/lazy-rich-text";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { LoadError } from "@/components/ui/load-error";
 import { writtenContext } from "@/features/moderation/accounts";
@@ -250,8 +253,13 @@ export function AccountsView({
     );
   }, []);
 
+  // With the comments' renderer, so a comment in the list never shows an
+  // empty line while that chunk is on its way.
   async function loadContent(profileId: string) {
-    const answer = await moderate({ do: "content", profile: profileId });
+    const [answer] = await Promise.all([
+      moderate({ do: "content", profile: profileId }),
+      loadRichText().catch(() => null),
+    ]);
     return answer.ok ? ((answer.data ?? []) as ModerationWritten[]) : null;
   }
 

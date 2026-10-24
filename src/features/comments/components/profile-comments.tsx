@@ -57,6 +57,7 @@ import {
   useCommentSave,
 } from "./comment-parts";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
+import { loadRichText } from "@/components/shared/rich-text/lazy-rich-text";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -233,15 +234,20 @@ export function ProfileComments({
     setPending(pendingKey);
     setError(null);
     setErrorTarget(null);
-    const { data: created, error: createError } = await settle(
-      api.post<{ data: Record<string, unknown> }>("/comments", {
-        on: "profile",
-        id: username,
-        body: clean,
-        parent_id: parentId,
-        contains_spoilers: spoilers,
-      }),
-    );
+    // The comments' renderer comes with the answer: on a thread that had
+    // none, the first one would otherwise arrive with an empty body.
+    const [{ data: created, error: createError }] = await Promise.all([
+      settle(
+        api.post<{ data: Record<string, unknown> }>("/comments", {
+          on: "profile",
+          id: username,
+          body: clean,
+          parent_id: parentId,
+          contains_spoilers: spoilers,
+        }),
+      ),
+      loadRichText().catch(() => null),
+    ]);
     if (createError) {
       if (
         parentId &&

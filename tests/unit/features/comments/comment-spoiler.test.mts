@@ -10,6 +10,11 @@ import {
 } from "@/features/comments/components/comment-parts";
 import { ReportTarget } from "@/features/moderation/components/report-target";
 import { editSpoilerMark } from "@/features/comments/comments";
+import { loadRichText } from "@/components/shared/rich-text/lazy-rich-text";
+
+// The words are drawn through the lazy boundary, whose renderer the server
+// loads as the module is read; here it is waited for, as no request has to.
+await loadRichText();
 
 /**
  * A comment is marked as a spoiler by its author or by staff from a report,

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { commentFirstLine } from "@/features/comments/comment-text";
 import { caseKeyFor, parseCaseKey } from "@/features/moderation/case-key";
 import {
   authorStanding,
@@ -206,29 +207,43 @@ test("a case is titled by the thing it is about", () => {
     ),
     "Reseña de Hades II",
   );
-  const comment = item({
-    content_type: "CONTENT_COMMENT",
-    target: {
-      kind: "CONTENT_COMMENT",
-      id: ID,
-      exists: true,
-      excerpt: "primeira linha\nsegunda",
-    },
-  });
-  assert.equal(caseTitle(comment, "pt-BR"), "“primeira linha”");
   // A comment is Markdown: its words, never its markers, and a spoiler an
-  // ellipsis.
+  // ellipsis. The console's read works them out on the server
+  // (`excerpt_words`, from `commentFirstLine`), and the title quotes them.
   const said = (excerpt: string) =>
     caseTitle(
       item({
         content_type: "CONTENT_COMMENT",
-        target: { kind: "CONTENT_COMMENT", id: ID, exists: true, excerpt },
+        target: {
+          kind: "CONTENT_COMMENT",
+          id: ID,
+          exists: true,
+          excerpt,
+          excerpt_words: commentFirstLine(excerpt),
+        },
       }),
       "pt-BR",
     );
+  assert.equal(said("primeira linha\nsegunda"), "“primeira linha”");
   assert.equal(said("**primeira** `linha`\nsegunda"), "“primeira linha”");
   assert.equal(said("o fim é ||o pai||"), "“o fim é …”");
   assert.equal(said("um **negrito\nem duas linhas**"), "“um …”");
+  // The words, never the Markdown: without them the case is "Comentário".
+  assert.equal(
+    caseTitle(
+      item({
+        content_type: "PROFILE_COMMENT",
+        target: {
+          kind: "PROFILE_COMMENT",
+          id: ID,
+          exists: true,
+          excerpt: "**primeira** linha",
+        },
+      }),
+      "pt-BR",
+    ),
+    "Comentário",
+  );
   const profile = item({
     content_type: "PROFILE",
     target: {
