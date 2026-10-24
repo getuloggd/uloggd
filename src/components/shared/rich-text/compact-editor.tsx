@@ -136,7 +136,12 @@ export function CompactEditor({
     disabled,
     saveRef,
     attributes: {
-      class: compactEditableClass,
+      // A one-line field's frame is 48px tall under a finger, and its
+      // input, the shell, centres its line in it: the editor's line sits in
+      // the same place, so nothing moves when it takes over.
+      class: DIALECTS[dialect].multiline
+        ? compactEditableClass
+        : `${compactEditableClass} pointer-coarse:py-[calc((3rem-2px-1lh)/2)]`,
       role: "textbox",
       "aria-multiline": String(DIALECTS[dialect].multiline),
       ...(labelledBy

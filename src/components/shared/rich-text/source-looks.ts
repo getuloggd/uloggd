@@ -21,11 +21,13 @@ const lineHeight = "leading-[calc(var(--text-12)*1.55)]";
 
 /**
  * A spoiler as its author sees it, as Discord shows one: the words readable
- * on a band, the warning trace a revealed spoiler leaves on the page
- * (`SpoilerMark`), in every theme. Black stays for scrims over artwork
- * (`frontend-styling.md`).
+ * on a band in the warning tone a revealed spoiler leaves on the page
+ * (`SpoilerMark`), in every theme. Twice that trace's strength: at 10% the
+ * band was 1.12 to 1.2:1 against the field in the dark themes, no band at
+ * all; at 22% it is 1.4 to 1.55:1, and the words on it stay 9:1 or more.
+ * Black stays for scrims over artwork (`frontend-styling.md`).
  */
-const spoilerFill = "bg-warning/10";
+const spoilerFill = "bg-warning/22";
 
 /** Inline code's chip: the editors' `bg-line`, in the monospace face. */
 const codeChip = "bg-line font-mono text-11";

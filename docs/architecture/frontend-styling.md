@@ -1032,8 +1032,8 @@ of them instead of drawing a sixth look.
   instruction.
 - **The warning tone** (`text-warning`, `bg-warning/10`) is the spoiler
   accent: the cover's icon tile, the switch row's tile, the revealed mark's
-  trace, the compact field's spoiler band and the moderation console's
-  "Marcado como spoiler".
+  trace, the compact field's spoiler band (at `/22`, below) and the
+  moderation console's "Marcado como spoiler".
 - **The inline mark** is a fine diagonal hatch in `--field-border` (3:1 in
   every theme) on a surface pill, with the same padding hidden and revealed so
   nothing reflows. Hidden it is a button named "Revelar spoiler"; revealing is
@@ -1078,8 +1078,11 @@ of them instead of drawing a sixth look.
   code a `bg-line` monospace chip at `text-11` whose rounded ends and side
   padding sit on its backticks (ProseMirror draws one span per run of
   characters, so the backticks are the chip's ends); a spoiler's words on
-  the warning band (`bg-warning/10`, the trace a revealed `SpoilerMark`
-  leaves on the page, in every theme) with its bars dimmed on it, as
+  the warning band (`bg-warning/22`, the tone of the trace a revealed
+  `SpoilerMark` leaves on the page at twice its strength, since at 10% the
+  band was 1.12 to 1.2:1 against the field in the dark themes and read as
+  no band; 1.4 to 1.55:1 now, the words on it 9:1 or more, in every theme)
+  with its bars dimmed on it, as
   Discord shows a spoiler to its author (it was a black band,
   `bg-black/30` and `bg-black/10` in light, until 2026-10-24: black stays
   for the scrims over artwork, below); a mention semibold in
