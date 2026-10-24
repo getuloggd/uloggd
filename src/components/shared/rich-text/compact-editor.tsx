@@ -9,11 +9,18 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { DIALECTS, type DialectName } from "@/shared/text/markdown/dialects";
 import { compactEditableClass } from "./editor-classes";
 import { typeText } from "./editor-commands";
+import {
+  createEmojiStore,
+  emojiSuggestion,
+  emojiSuggestionKey,
+} from "./emoji-suggestion";
+import { EmojiSuggestions } from "./emoji-suggestions";
 import { createHolder } from "./holder";
 import { submitImplicitly } from "./implicit-submit";
 import { CompactKeymap } from "./extensions/compact-keymap";
 import { SelectionOnKeydown } from "./extensions/selection-on-keydown";
 import { positionOf, sourceDocument } from "./extensions/source-document";
+import { SourceEmoji } from "./extensions/source-emoji";
 import { inSourceCode, SourceFormatting } from "./extensions/source-formatting";
 import { SourceMentions } from "./extensions/source-mentions";
 import { SourceShortcuts } from "./extensions/source-shortcuts";
@@ -67,9 +74,10 @@ export type CompactEditorProps = {
  * the dialect's page reads it (`SourceFormatting`): `**bold**` keeps its
  * asterisks, dimmed, and the word between them is bold. Fenced code is
  * highlighted, Enter does what the dialect's policy says, `@` lists people
- * and writes the name picked, Ctrl+B, I and E wrap the selection in the
- * markers, emoji are drawn as Twemoji, and a hidden input carries the text
- * for `FormData`.
+ * and writes the name picked, `:` and two letters list emoji by shortcode
+ * and a whole `:shortcode:` becomes its emoji (`SourceEmoji`), Ctrl+B, I
+ * and E wrap the selection in the markers, emoji are drawn as Twemoji, and
+ * a hidden input carries the text for `FormData`.
  */
 export function CompactEditor({
   name,
@@ -102,6 +110,10 @@ export function CompactEditor({
     store: createMentionStore(),
     key: mentionSuggestionKey(),
   }));
+  const [emoji] = useState(() => ({
+    store: createEmojiStore(),
+    key: emojiSuggestionKey(),
+  }));
   const [extensions] = useState<AnyExtension[]>(() => [
     ...sourceDocument(DIALECTS[dialect].multiline),
     SourceFormatting.configure({ dialect }),
@@ -113,6 +125,10 @@ export function CompactEditor({
         sourceMentionOptions(inSourceCode),
       ),
     }),
+    SourceEmoji.configure({
+      suggestion: emojiSuggestion(emoji.store, emoji.key, inSourceCode),
+      inCode: inSourceCode,
+    }),
     UndoRedo,
     Placeholder.configure({
       placeholder: ({ editor }) => (editor.isEmpty ? (placeholder ?? "") : ""),
@@ -120,7 +136,9 @@ export function CompactEditor({
     SelectionOnKeydown,
     CompactKeymap.configure({
       policy: DIALECTS[dialect].enter,
-      suggesting: () => mentions.store.getSnapshot().open,
+      // Either list on screen takes Enter, Tab and Escape.
+      suggesting: () =>
+        mentions.store.getSnapshot().open || emoji.store.getSnapshot().open,
       canSend: () => sending.can.get()(),
       send: () => sending.send.get()(),
       finePointer: () => window.matchMedia("(pointer: fine)").matches,
@@ -201,6 +219,12 @@ export function CompactEditor({
         editor={editor}
         store={mentions.store}
         pluginKey={mentions.key}
+        lang={lang}
+      />
+      <EmojiSuggestions
+        editor={editor}
+        store={emoji.store}
+        pluginKey={emoji.key}
         lang={lang}
       />
     </Tiptap>

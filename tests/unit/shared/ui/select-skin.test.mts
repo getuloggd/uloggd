@@ -220,10 +220,11 @@ test("a select is the primitive: no other popup list picks a value", async () =>
   const strays: string[] = [];
   // The lists that suggest as one types pick a result rather than set a
   // value, so they are not selects: the game search, the collaborator
-  // invite list and the people an `@` offers in the rich text editors
-  // (their own listboxes) and Settings' search (Base UI's Autocomplete, on
-  // the menu's panel).
+  // invite list, the people an `@` offers and the emoji a `:` offers in the
+  // rich text editors (their own listboxes) and Settings' search (Base UI's
+  // Autocomplete, on the menu's panel).
   const suggestions = new Set([
+    "src/components/shared/rich-text/emoji-suggestions.tsx",
     "src/components/shared/rich-text/mention-suggestions.tsx",
     "src/features/games/components/game-search.tsx",
     "src/features/lists/components/list-collaborators.tsx",

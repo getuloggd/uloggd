@@ -185,8 +185,10 @@ test("the picker needs nothing new from the content security policy", () => {
 
 test("the picker loads its data and words itself, so emoji-mart never reaches its CDN", async () => {
   const source = await read("src/components/shared/rich-text/emoji-picker.tsx");
+  // The data through the `:` list's loader, so both share one download.
+  assert.match(source, /const loadData = loadEmojiData;/);
   assert.match(
-    source,
+    await read("src/components/shared/rich-text/emoji-data.ts"),
     /import\("@emoji-mart\/data\/sets\/15\/twitter\.json"\)/,
   );
   assert.match(source, /import\("@emoji-mart\/data\/i18n\/pt\.json"\)/);

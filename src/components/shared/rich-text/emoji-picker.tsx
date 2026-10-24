@@ -14,6 +14,7 @@ import {
   rgbTriplet,
   type PickerLocale,
 } from "./emoji-picker-options";
+import { loadEmojiData } from "./emoji-data";
 
 /** The custom element `new Picker()` returns, with the one method used. */
 type PickerElement = HTMLElement & {
@@ -26,10 +27,8 @@ type PickerElement = HTMLElement & {
  * content security policy, whose `connect-src` would refuse it anyway.
  * English is built into emoji-mart.
  */
-const loadData = () =>
-  import("@emoji-mart/data/sets/15/twitter.json").then(
-    (module) => module.default,
-  );
+// The `:` list's own loader (`emoji-data.ts`): one download for both.
+const loadData = loadEmojiData;
 const loadWords = (locale: PickerLocale) =>
   locale === "pt"
     ? import("@emoji-mart/data/i18n/pt.json").then((module) => module.default)
