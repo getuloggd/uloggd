@@ -245,8 +245,9 @@ export function ScreenshotActions({
               onSubmit={(event) => {
                 event.preventDefault();
                 if (pending) return;
-                // A text the editor cannot save as it shows is not sent;
-                // the field says why.
+                // The field's save, the Markdown as written; Mod+Enter in
+                // the description lands here too, as the field submits its
+                // form.
                 const checked = checkedDescription(
                   descriptionSave,
                   description,

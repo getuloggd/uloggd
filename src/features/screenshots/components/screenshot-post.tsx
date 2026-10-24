@@ -136,8 +136,9 @@ export function screenshotMetadata(lang: UiLang, data: ScreenshotRecord) {
           `A spoiler shot posted by @${username}.`,
           `Un shot con spoilers publicado por @${username}.`,
         )
-    : // Its words, never its Markdown markers, then cut.
-      descriptionWords(data).slice(0, 160) ||
+    : // Its words, never its Markdown markers, then cut by code points so
+      // an emoji is never split in half.
+      Array.from(descriptionWords(data)).slice(0, 160).join("") ||
       (clip
         ? tri(
             lang,

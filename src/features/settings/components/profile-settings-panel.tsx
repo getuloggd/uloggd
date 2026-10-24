@@ -971,9 +971,9 @@ export function ProfileSettingsPanel({
                   className={settingsRemoveButtonClass}
                   data-ui
                   onClick={() => {
-                    // Every field back to the profile as saved. Not the form's
-                    // native reset: the rich text fields draw their value, and
-                    // reset would only touch the input behind each one.
+                    // Every field back to the profile as saved. Not the native
+                    // reset of the form: the rich text fields draw their value,
+                    // and reset would only touch the input behind each one.
                     setDraft(savedDetails(profile));
                     setDetailsDirty(false);
                     setMessage(null);

@@ -453,9 +453,10 @@ export function ScreenshotStudioForm({
   }
 
   /**
-   * The description each item goes with, as its field checked it, or null
-   * when a field refused to save its text (it says why under itself, and
-   * nothing goes). Every field is asked, so each one that refuses says so.
+   * The description each item goes with, as its field saves it (the
+   * Markdown as written), collected before anything goes. Null, and nothing
+   * goes, only if a field refused its text, which the compact field never
+   * does; every field is asked all the same, so each one could say why.
    */
   function checkedDescriptions(items: GalleryItem[]) {
     const texts: Record<string, string> = {};
@@ -522,8 +523,8 @@ export function ScreenshotStudioForm({
    * Hands items to the queue with what each goes out with: its description
    * as its field checked it, its own audience or the batch's, and the draft
    * when it is the draft's item. Fixed now, since the dialog may be closed
-   * by the time an item goes. A field that refuses its text keeps the whole
-   * press from going, as one "Publicar" sends them all.
+   * by the time an item goes. One "Publicar" sends them all, and Mod+Enter
+   * in a description presses it too (the field submits its form).
    */
   function publish(keys: string[]) {
     const now = listed();

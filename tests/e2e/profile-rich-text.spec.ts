@@ -83,11 +83,14 @@ test("the thought saves on Enter, through the form's save button, on one line", 
       "Aparece em um balão sobre seu avatar.",
     );
 
-    // Pasted lines come in as one, each break a space.
+    // Pasted lines come in as one, each break a space. The field holds the
+    // Markdown as typed, markers and all, and draws the bold over its own
+    // characters. The text ends on a word rather than on the mention, so the
+    // @ list is closed when End and Enter are pressed below.
     await thought.click();
-    await paste(thought, "Zerando **tudo**\ncom @bia");
-    await expect(thought).toHaveText("Zerando tudo com @bia");
-    await expect(thought.locator("strong")).toHaveText("tudo");
+    await paste(thought, "Zerando **tudo**\ncom @bia hoje");
+    await expect(thought).toHaveText("Zerando **tudo** com @bia hoje");
+    await expect(thought.locator('[data-look="strong"]')).toHaveText("tudo");
 
     // Enter submits the form as Enter in its other fields does: through
     // "Salvar perfil", which the submit event names as its submitter.
@@ -106,7 +109,7 @@ test("the thought saves on Enter, through the form's save button, on one line", 
     const response = await saved;
     expect(response.status(), await response.text()).toBe(200);
     expect(response.request().postDataJSON()).toMatchObject({
-      thought: "Zerando **tudo** com @bia",
+      thought: "Zerando **tudo** com @bia hoje",
     });
     expect(
       await page.evaluate(
@@ -121,17 +124,17 @@ test("the thought saves on Enter, through the form's save button, on one line", 
     // the form behind it.
     await thought.press("End");
     await page.keyboard.type(" agora");
-    await expect(thought).toHaveText("Zerando tudo com @bia agora");
+    await expect(thought).toHaveText("Zerando **tudo** com @bia hoje agora");
     await page.getByRole("button", { name: "Reverter", exact: true }).click();
-    await expect(thought).toHaveText("Zerando tudo com @bia");
+    await expect(thought).toHaveText("Zerando **tudo** com @bia hoje");
     await expect(
       page.locator('input[type="hidden"][name="thought"]'),
-    ).toHaveValue("Zerando **tudo** com @bia");
+    ).toHaveValue("Zerando **tudo** com @bia hoje");
 
     // The profile draws it in its bubble, with the bubble's own look.
     const header = await openProfile(page, account.username);
     const bubble = header.locator(".profile-thought-bubble > [data-rich-text]");
-    await expect(bubble).toHaveText("Zerando tudo com @bia");
+    await expect(bubble).toHaveText("Zerando tudo com @bia hoje");
     await expect(bubble.locator("strong")).toHaveText("tudo");
     await expect(bubble.locator("a.user-mention")).toHaveAttribute(
       "href",
@@ -181,7 +184,8 @@ test("the bio counts an emoji as one, and the profile and its preview read it", 
 
     // Bold and a mention, typed as a person types them.
     await fillRichText(bio, "Gosto de **RPG** e de @bia");
-    await expect(bio.locator("strong")).toHaveText("RPG");
+    await expect(bio).toHaveText("Gosto de **RPG** e de @bia");
+    await expect(bio.locator('[data-look="strong"]')).toHaveText("RPG");
     saved = saving(page);
     await page.getByRole("button", { name: "Salvar perfil" }).click();
     response = await saved;

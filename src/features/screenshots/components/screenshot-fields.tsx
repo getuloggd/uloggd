@@ -66,10 +66,11 @@ export function ShotDescriptionField({
 }
 
 /**
- * What a description field sends: the editor's checked save (the text
- * exactly as the page will draw it, or a refusal the field has already
- * explained under itself), or, while the field is still the server's
- * textarea, its text as typed.
+ * What a description field sends: the editor's save, or, while the field
+ * is still the server's textarea, its text as typed. The compact field
+ * holds the Markdown as written, so its save is that text and never a
+ * refusal; the `ok: false` case stays because the result type is the full
+ * editor's too.
  */
 export function checkedDescription(
   save: SaveRef | undefined,

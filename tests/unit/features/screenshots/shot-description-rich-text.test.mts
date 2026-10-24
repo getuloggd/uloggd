@@ -75,7 +75,8 @@ test("what a description field sends is its editor's checked save, or the text t
     ok: true,
     text: "**O chefe** cai",
   });
-  // A refusal goes back as it is: the form sends nothing.
+  // A refusal goes back as it is: the form sends nothing. The compact
+  // field never gives one, but the result type is the full editor's too.
   save.current = () => ({ ok: false, text: "x", blocks: ["paragraph"] });
   assert.equal(checkedDescription(save, "x").ok, false);
 });
@@ -279,7 +280,8 @@ test("the upload dialog collects every card's checked text before anything goes"
   const form = await read(
     "src/features/screenshots/components/screenshot-studio-form.tsx",
   );
-  // Every field is asked, and one refusal keeps the press from going.
+  // Every field is asked before anything goes; a refusal (which the
+  // compact field never gives, but the result type allows) sends nothing.
   assert.match(
     form,
     /const checked = checkedDescription\(\s*saves\.current\.get\(item\.key\),\s*item\.description,?\s*\);/,
@@ -315,7 +317,12 @@ test("where Markdown cannot be drawn, the words are the server's plain reading",
     post,
     /shot\.description_text \?\? markdownPlainText\(shot\.description, "caption"\)/,
   );
-  assert.match(post, /descriptionWords\(data\)\.slice\(0, 160\)/);
+  // Cut by code points, so an emoji at the cut is never split in two.
+  assert.match(
+    post,
+    /Array\.from\(descriptionWords\(data\)\)\.slice\(0, 160\)\.join\(""\)/,
+  );
+  assert.doesNotMatch(post, /descriptionWords\(data\)\.slice\(/);
   assert.doesNotMatch(post, /data\.description\?\.slice/);
   const card = await read("src/server/seo/og-screenshot-card.tsx");
   assert.match(

@@ -348,18 +348,18 @@ test.describe("gallery upload", () => {
         clip.getByRole("switch", { name: "Remover áudio" }),
       ).toHaveAttribute("aria-checked", "true");
 
-      // Each description is the rich text field (caption): typed with its
-      // live formatting, and sent as the editor checked it, Markdown and all.
-      await fillRichText(
-        shot.getByRole("textbox", { name: "Descrição" }),
-        "**Um shot** do e2e",
+      // Each description is the rich text field (caption): it holds the
+      // Markdown as typed, draws the bold over its own characters, and sends
+      // the text as written, markers and all.
+      const shotText = shot.getByRole("textbox", { name: "Descrição" });
+      const clipText = clip.getByRole("textbox", { name: "Descrição" });
+      await fillRichText(shotText, "**Um shot** do e2e");
+      await fillRichText(clipText, "Um **clip** do e2e");
+      await expect(shotText).toHaveText("**Um shot** do e2e");
+      await expect(shotText.locator('[data-look="strong"]')).toHaveText(
+        "Um shot",
       );
-      await fillRichText(
-        clip.getByRole("textbox", { name: "Descrição" }),
-        "Um **clip** do e2e",
-      );
-      await expect(shot.locator(".ProseMirror strong")).toHaveText("Um shot");
-      await expect(clip.locator(".ProseMirror strong")).toHaveText("clip");
+      await expect(clipText.locator('[data-look="strong"]')).toHaveText("clip");
 
       await dialog.getByRole("button", { name: "Publicar 2 itens" }).click();
       await expect(shot).toHaveAttribute("data-phase", "published", {
