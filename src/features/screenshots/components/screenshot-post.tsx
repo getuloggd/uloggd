@@ -27,12 +27,13 @@ import {
 import { isClip, screenshotPath } from "@/features/screenshots/screenshot-kind";
 import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
-import { MentionText } from "@/features/comments/components/mention-text";
+import { RichText } from "@/components/shared/rich-text/rich-text";
 import { RelativeTime } from "@/components/shared/relative-time";
 import type { Game } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { GameMetaLine } from "@/features/games/components/game-meta-line";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
 
@@ -64,6 +65,18 @@ function itemOf(clip: boolean, name: string, lang: UiLang) {
   return clip
     ? tri(lang, `Clip de ${name}`, `Clip from ${name}`, `Clip de ${name}`)
     : tri(lang, `Shot de ${name}`, `Shot from ${name}`, `Shot de ${name}`);
+}
+
+/**
+ * The description's words as plain text, "" when it has none: for the
+ * picture's `alt` and the page's description, which draw no Markdown. The
+ * API answers them beside the description (`description_text`); an answer
+ * without them (a replica on the build before) is read here, on the server.
+ */
+function descriptionWords(shot: ScreenshotRecord) {
+  return (
+    shot.description_text ?? markdownPlainText(shot.description, "caption")
+  );
 }
 
 /**
@@ -123,7 +136,8 @@ export function screenshotMetadata(lang: UiLang, data: ScreenshotRecord) {
           `A spoiler shot posted by @${username}.`,
           `Un shot con spoilers publicado por @${username}.`,
         )
-    : data.description?.slice(0, 160) ||
+    : // Its words, never its Markdown markers, then cut.
+      descriptionWords(data).slice(0, 160) ||
       (clip
         ? tri(
             lang,
@@ -198,11 +212,15 @@ export function ScreenshotPost({
   // The description sits in the card under the game, covered or not, so the
   // page has one layout. Behind a cover it is part of what is covered: it
   // waits there (`ShotRevealed`, nothing drawn until then) and comes
-  // and goes with the picture.
-  const description = shot.description && (
-    <p className="m-0 text-13 leading-[1.6] text-pretty whitespace-pre-wrap text-dim">
-      <MentionText text={shot.description} lang={lang} />
-    </p>
+  // and goes with the picture. Its Markdown is read in the caption dialect
+  // (bold, italic, code, lists, mentions), drawn here on the server.
+  const description = shot.description?.trim() && (
+    <RichText
+      text={shot.description}
+      dialect="caption"
+      lang={lang}
+      className="text-13 leading-[1.6] text-pretty text-dim"
+    />
   );
   // A spoiler alone is veiled on the picture itself (`ShotViewer`, or the
   // player's frame): blurred in its own box, so revealing it moves nothing.
@@ -210,8 +228,9 @@ export function ScreenshotPost({
   // inside it is not veiled again.
   const spoilerVeil = shot.contains_spoilers && !sensitive;
   // Under a spoiler's veil the description is the spoiler, so a screen
-  // reader gets the neutral caption instead.
-  const alt = (!shot.contains_spoilers && shot.description) || neutralAlt;
+  // reader gets the neutral caption instead; otherwise its words, without
+  // the Markdown's markers.
+  const alt = (!shot.contains_spoilers && descriptionWords(shot)) || neutralAlt;
   // A row whose file is gone still has an author, a game, a description and a
   // comment thread, and the people in that thread kept their links. Answering
   // 404 threw all of it away to report a missing file, which is the one part

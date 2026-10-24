@@ -235,10 +235,13 @@ test("the item's page veils a spoiler on the picture, and asks once", async () =
   );
   // One place for the description, covered or not: the card under the game,
   // where a covered one waits for the reveal the picture and the card share.
+  // Its Markdown is read in the caption dialect, drawn on the server.
   assert.equal(
-    page.match(/<MentionText text=\{shot\.description\}/g)?.length,
+    page.match(/<RichText\s+text=\{shot\.description\}\s+dialect="caption"/g)
+      ?.length,
     1,
   );
+  assert.doesNotMatch(page, /MentionText|whitespace-pre-wrap/);
   assert.match(
     page,
     /\{covered \? <ShotRevealed>\{description\}<\/ShotRevealed> : description\}/,
@@ -247,10 +250,11 @@ test("the item's page veils a spoiler on the picture, and asks once", async () =
     page,
     /<ShotRevealScope>[\s\S]*<article[\s\S]*\{picture\}[\s\S]*<\/article>[\s\S]*<ShotRevealed>[\s\S]*<\/ShotRevealScope>/,
   );
-  // The description is never the picture's alt under a spoiler.
+  // The description is never the picture's alt under a spoiler, and
+  // otherwise its words, never its Markdown.
   assert.match(
     page,
-    /\(!shot\.contains_spoilers && shot\.description\) \|\| neutralAlt/,
+    /\(!shot\.contains_spoilers && descriptionWords\(shot\)\) \|\| neutralAlt/,
   );
   // The like and the share are the touch size under a finger, past the
   // unlayered sheets that size them.

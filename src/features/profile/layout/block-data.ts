@@ -357,9 +357,12 @@ export function shapeImageSource(
       height: shot.height || null,
       // A spoiler's description is the spoiler: it stays on the shot's
       // page, behind its cover, and never becomes the picture's alt text.
+      // Otherwise its words as the API read them on the server, since this
+      // runs in the Studio's browser too, where Markdown is not read; an
+      // answer without them (a replica on the build before) gives the game.
       alt:
         alt ||
-        (!shot.contains_spoilers && shot.description) ||
+        (!shot.contains_spoilers && shot.description_text) ||
         slugTitle(shot.game_slug),
       href: `/${shot.kind === "clip" ? "clip" : "shot"}/${shot.public_id}`,
       veiled: Boolean(shot.contains_spoilers || shot.sensitive),

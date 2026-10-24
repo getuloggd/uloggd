@@ -39,9 +39,16 @@ test("the edit dialog sends the description through that rule", () => {
     ),
     "utf8",
   );
+  // The text that goes is the field's checked save (a rich text field,
+  // docs/architecture/rich-text.md), and a refused one does not go.
   assert.match(
     source,
-    /description: editedDescription\(shot\.description, description\)/,
+    /const checked = checkedDescription\(\s*descriptionSave,\s*description,?\s*\);\s*if \(checked\.ok\) void save\(checked\.text\);/,
+  );
+  assert.match(source, /saveRef=\{descriptionSave\}/);
+  assert.match(
+    source,
+    /description: editedDescription\(shot\.description, text\)/,
   );
   assert.doesNotMatch(source, /description: description\.trim\(\)/);
 });

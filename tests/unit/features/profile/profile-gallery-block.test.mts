@@ -3,10 +3,12 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { clipDurationText } from "@/components/shared/clip-marks";
+import { loadRichText } from "@/components/shared/rich-text/lazy-rich-text";
 import { ScreenshotsBlock } from "@/features/profile/components/layout/blocks/media-blocks";
 import { createBlock } from "@/features/profile/layout/layout-blocks";
 import {
   shapeBlockData,
+  shapeImageSource,
   type GalleryBlockItem,
   type ProfileBundle,
 } from "@/features/profile/layout/block-data";
@@ -18,8 +20,12 @@ import type { UiLang } from "@/shared/i18n/ui-text";
  * leads to its own page; the profile never plays a video by itself. An item
  * from a replica on the build before clips says no kind and is a shot.
  * Under each picture, the caption every card about a picture wears
- * (`card-caption.tsx`): the game, the facts, the words.
+ * (`card-caption.tsx`): the game, the facts, the words, their Markdown read
+ * (caption) by the lazy `RichText`, which the server draws in full once its
+ * renderer is loaded.
  */
+
+await loadRichText();
 
 const bundle = {
   profile: { id: "8f9a2c7e-1b3d-4e5f-9a8b-7c6d5e4f3a2b", username: "ana" },
@@ -193,10 +199,10 @@ test("under each picture, the game, then the facts with the like and the comment
   // Nothing interactive inside the picture's link.
   for (const tile of tiles(render([shot(), clip()], "pt-BR", signedIn)))
     assert.doesNotMatch(tile.slice(2), /<(?:a|button)\b/);
-  // Then its words, last, two lines at most.
+  // Then its words, last, two lines at most, drawn by `RichText`.
   assert.match(
     plain,
-    /<\/div><p class="[^"]*\bline-clamp-2\b[^"]*">Um chefe<\/p>$/,
+    /<\/div><div data-rich-text="" class="[^"]*\bline-clamp-2\b[^"]*"><p>Um chefe<\/p><\/div>$/,
   );
   // Named from its slug when the catalogue has no name for it, and the
   // picture is named by the same name.
@@ -280,5 +286,70 @@ test("the block reads the caption from the gallery's own answer", () => {
   assert.deepEqual(
     bare?.map((item) => [item.game_name, item.like_count, item.comment_count]),
     [[null, 0, 0]],
+  );
+});
+
+test("the words read their Markdown, and the picture is named by their plain words", () => {
+  const [marked] = captions(
+    render([
+      shot({
+        description: "**Um** chefe\n\nE outro",
+        description_text: "Um chefe E outro",
+      }),
+    ]),
+  );
+  // Bold is drawn, the markers are gone, and each paragraph is a line of the
+  // two the caption holds, with no blank line between them.
+  assert.match(marked, /<p><strong>Um<\/strong> chefe<\/p>/);
+  assert.match(marked, /<p>E outro<\/p><\/div>$/);
+  assert.doesNotMatch(marked, /\*\*/);
+  const [tile] = tiles(
+    render([
+      shot({
+        description: "**Um** chefe",
+        description_text: "Um chefe",
+      }),
+    ]),
+  );
+  assert.match(tile, /<img [^>]*alt="Um chefe"/);
+  // An answer from a replica on the build before has no plain words: the
+  // picture is named by its game, never by the Markdown.
+  const [older] = tiles(render([shot({ description: "**Um** chefe" })]));
+  assert.match(older, /<img [^>]*alt="Hollow Knight"/);
+  assert.doesNotMatch(older, /\*\*/);
+});
+
+test("an image block's picture from a shot is named by the shot's plain words", () => {
+  const record = (extra: Record<string, unknown>) => ({
+    data: {
+      ...shot(),
+      profile_id: bundle.profile.id,
+      description: "**Um** chefe",
+      ...extra,
+    },
+  });
+  const source = { kind: "screenshot", id: "ShotOne123" } as const;
+  assert.equal(
+    shapeImageSource(source, record({ description_text: "Um chefe" }), bundle)
+      ?.alt,
+    "Um chefe",
+  );
+  assert.equal(
+    shapeImageSource(source, record({}), bundle)?.alt,
+    "Hollow Knight",
+  );
+  // A spoiler's words stay on its page.
+  assert.equal(
+    shapeImageSource(
+      source,
+      record({ description_text: "Um chefe", contains_spoilers: true }),
+      bundle,
+    )?.alt,
+    "Hollow Knight",
+  );
+  // The owner's own words come first.
+  assert.equal(
+    shapeImageSource(source, record({}), bundle, "A minha")?.alt,
+    "A minha",
   );
 });

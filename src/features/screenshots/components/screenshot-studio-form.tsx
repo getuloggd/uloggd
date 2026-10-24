@@ -9,6 +9,7 @@ import {
   type CommunityScope,
 } from "@/components/shared/community-scope-select";
 import { VisibilitySelect } from "@/components/shared/visibility-select";
+import type { SaveRef } from "@/components/shared/rich-text/notices";
 import { dialogActionClass } from "@/components/ui/dialog-skin";
 import { SaveDraftButton } from "@/features/drafts/components/save-draft-button";
 import { useComposerDraft } from "@/features/drafts/components/use-composer-draft";
@@ -75,7 +76,11 @@ import {
   publishLabel,
   type GalleryRefusal,
 } from "./gallery-upload-text";
-import { ShotSelectField } from "./screenshot-fields";
+import {
+  ShotSelectField,
+  checkedDescription,
+  shotDraftTitle,
+} from "./screenshot-fields";
 
 /** What a screenshot draft keeps besides its picture, which the server holds. */
 export type ScreenshotDraftPayload = {
@@ -213,6 +218,9 @@ export function ScreenshotStudioForm({
   // Files being taken in, from their arrival until the browser's check on
   // them has ended.
   const taking = useRef(false);
+  // Each card's description field's checked save, by the item's key
+  // (`GalleryUploadItem`), read when items go.
+  const saves = useRef(new Map<string, SaveRef>());
 
   /** The batch's items as they are now, for handlers between renders. */
   function listed() {
@@ -445,6 +453,25 @@ export function ScreenshotStudioForm({
   }
 
   /**
+   * The description each item goes with, as its field checked it, or null
+   * when a field refused to save its text (it says why under itself, and
+   * nothing goes). Every field is asked, so each one that refuses says so.
+   */
+  function checkedDescriptions(items: GalleryItem[]) {
+    const texts: Record<string, string> = {};
+    let refused = false;
+    for (const item of items) {
+      const checked = checkedDescription(
+        saves.current.get(item.key),
+        item.description,
+      );
+      if (checked.ok) texts[item.key] = checked.text;
+      else refused = true;
+    }
+    return refused ? null : texts;
+  }
+
+  /**
    * Saves the single picture's fields, then the picture if it has not gone
    * yet. The picture is uploaded to the draft by the same pipeline
    * publishing uses, so a draft reopened on another device has it, already
@@ -454,11 +481,14 @@ export function ScreenshotStudioForm({
     const now = listed();
     const [item] = now;
     if (!item || item.kind !== "shot" || now.length !== 1) return;
+    const description = checkedDescriptions([item])?.[item.key];
+    if (description === undefined) return;
     setDraftImageFailed(false);
     const saved = await drafts.save(
-      item.description.trim().slice(0, 80) || game.name,
+      // The drafts list draws a title as it is: never a Markdown marker.
+      shotDraftTitle(description, game.name),
       {
-        description: item.description,
+        description,
         visibility: item.visibility ?? visibility,
         spoilers: item.spoilers,
         sensitive: item.sensitive,
@@ -489,16 +519,22 @@ export function ScreenshotStudioForm({
   }
 
   /**
-   * Hands items to the queue with what each goes out with: its own
-   * audience or the batch's, and the draft when it is the draft's item.
-   * Fixed now, since the dialog may be closed by the time an item goes.
+   * Hands items to the queue with what each goes out with: its description
+   * as its field checked it, its own audience or the batch's, and the draft
+   * when it is the draft's item. Fixed now, since the dialog may be closed
+   * by the time an item goes. A field that refuses its text keeps the whole
+   * press from going, as one "Publicar" sends them all.
    */
   function publish(keys: string[]) {
     const now = listed();
+    const going = keys
+      .map((key) => now.find((candidate) => candidate.key === key))
+      .filter((item): item is GalleryItem => item !== undefined);
+    const descriptions = checkedDescriptions(going);
+    if (!descriptions) return;
     const sends: Record<string, QueuedSend> = {};
-    for (const key of keys) {
-      const item = now.find((candidate) => candidate.key === key);
-      if (!item) continue;
+    for (const item of going) {
+      const key = item.key;
       sends[key] = {
         visibility: item.visibility ?? visibility,
         commentsScope: item.commentsScope ?? commentsScope,
@@ -508,7 +544,7 @@ export function ScreenshotStudioForm({
             : null,
       };
     }
-    publishGalleryItems(batchId, sends);
+    publishGalleryItems(batchId, sends, descriptions);
   }
 
   function submit(event: React.FormEvent) {
@@ -742,6 +778,7 @@ export function ScreenshotStudioForm({
               canTrim={canTrim}
               transfer={queue.transfers[item.key] ?? null}
               peak={queue.peaks[item.key] ?? 0}
+              saves={saves}
               onEdit={(change) => edit(item.key, change)}
               onRemove={() => remove(item.key)}
               onRetry={() => publish([item.key])}

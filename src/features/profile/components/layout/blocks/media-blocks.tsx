@@ -12,6 +12,7 @@ import {
 import { Reactions } from "@/components/shared/reactions";
 import { ClipDuration } from "@/components/shared/clip-marks";
 import { RelativeTime } from "@/components/shared/relative-time";
+import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 import {
   SpoilerVeil,
   veiledPictureClass,
@@ -20,7 +21,10 @@ import { SafeImage } from "@/features/media/components/safe-image";
 import { getMediaUrl } from "@/features/media/media-url";
 import { visibilityLabel } from "@/features/privacy/visibility";
 import { ClipHoverPreview } from "@/features/screenshots/components/clip-preview";
-import { shotThumbnail } from "@/features/screenshots/screenshot-classes";
+import {
+  shotNoteFlowClass,
+  shotThumbnail,
+} from "@/features/screenshots/screenshot-classes";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
@@ -58,7 +62,10 @@ export function galleryBlockTileClass(strip: boolean) {
  * Under each picture, the caption the Galeria's tiles wear
  * (`card-caption.tsx`): the game, who sees it (when the reader is the
  * owner, the one reader the answer tells), when, the like and the comment
- * buttons, then its words. No byline: every item is the profile's own.
+ * buttons, then its words, their Markdown read (caption) as on its page.
+ * No byline: every item is the profile's own. Drawn by the server and by
+ * the Studio's canvas in the browser, so the words come through the lazy
+ * `RichText`, and the picture's `alt` is the words the API read for it.
  */
 export function ScreenshotsBlock({
   block,
@@ -124,8 +131,13 @@ export function ScreenshotsBlock({
                   src={picture.src ?? ""}
                   fallbackSrc={picture.fallback}
                   // A spoiler's description is the spoiler: it stays on its
-                  // own page, behind its cover.
-                  alt={shot.contains_spoilers ? game : shot.description || game}
+                  // own page, behind its cover. Otherwise its words, never
+                  // its Markdown (an answer without them gives the game).
+                  alt={
+                    shot.contains_spoilers
+                      ? game
+                      : shot.description_text || game
+                  }
                   fill
                   sizes="(max-width: 620px) 50vw, 280px"
                   unoptimized
@@ -188,8 +200,13 @@ export function ScreenshotsBlock({
                 />
               </CardFacts>
               {/* A spoiler's words are the spoiler: they stay on its page. */}
-              {!shot.contains_spoilers && shot.description && (
-                <p className={cardNoteClass}>{shot.description}</p>
+              {!shot.contains_spoilers && shot.description?.trim() && (
+                <RichText
+                  text={shot.description}
+                  dialect="caption"
+                  lang={lang}
+                  className={cn(cardNoteClass, shotNoteFlowClass)}
+                />
               )}
             </li>
           );

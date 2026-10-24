@@ -23,6 +23,7 @@ import { pageViewer } from "@/shared/api/viewer-header";
 import { announceGalleryPublished } from "./gallery-published";
 import {
   dispatchGalleryQueue,
+  editGalleryBatch,
   getGalleryQueue,
   itemController,
   queueGalleryItems,
@@ -118,11 +119,21 @@ registerGalleryRunner(() => void runQueue());
  * "Publicar" from the dialog: the items join the queue with what each goes
  * out with. Through here rather than the store, so the dialog loads the
  * runner, and the queue has its work before anything is queued.
+ *
+ * `descriptions` are the items' words as each field checked them
+ * (`checkedDescription`), collected by the dialog before anything starts:
+ * the description is Markdown, and only the editor's save is sure to read
+ * back as what the author sees. They are written into the items first, so
+ * the send, and a retry from the dialog or the tray, carries them; the
+ * fields are locked from then until the item fails or is published.
  */
 export function publishGalleryItems(
   batch: string,
   sends: Record<string, QueuedSend>,
+  descriptions: Record<string, string>,
 ) {
+  for (const [key, description] of Object.entries(descriptions))
+    editGalleryBatch(batch, { type: "edit", key, edit: { description } });
   queueGalleryItems(batch, sends);
 }
 
@@ -168,6 +179,7 @@ async function publishOne(
     if (send.draft) body.set("draft", send.draft.publicId);
     body.set("gameId", String(batch.game.id));
     body.set("gameSlug", batch.game.slug);
+    // The checked text `publishGalleryItems` wrote into the item.
     body.set("description", item.description);
     body.set("visibility", send.visibility);
     body.set("commentsScope", send.commentsScope);

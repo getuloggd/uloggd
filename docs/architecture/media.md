@@ -206,8 +206,11 @@ How it works:
   any video the browser reads (MP4, MOV, WebM, MKV) becomes a clip. A file that
   is refused, or past the tenth, is named in a line over the list; an item
   once added is only ever removed by its own button.
-- **Each item is a card** with its preview, its own description
-  (`SHOT_DESCRIPTION_MAX`) and its own spoiler and sensitive marks.
+- **Each item is a card** with its preview, its own description (the
+  compact rich text field in the caption dialect, `SHOT_DESCRIPTION_MAX` code
+  points; what goes is the editor's checked save, collected for every card
+  before anything is queued: `docs/architecture/rich-text.md`, phase 3) and
+  its own spoiler and sensitive marks.
   Visibility and comments are set once for the batch ("Para todos os itens");
   a card can open its own pair, which then stays its own until "Igualar aos
   outros". A batch rarely differs item by item, and ten pairs of selects

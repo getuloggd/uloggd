@@ -738,8 +738,9 @@ export function ScreenshotsGrid({
             data-screenshot-id={shot.public_id}
             aria-pressed={shot.public_id === current}
             aria-label={
-              // A spoiler's description is the spoiler, here too.
-              (!shot.contains_spoilers && shot.description) ||
+              // A spoiler's description is the spoiler, here too; and
+              // its words, which the API reads, never its Markdown.
+              (!shot.contains_spoilers && shot.description_text) ||
               tri(
                 lang,
                 `Shot de ${slugTitle(shot.game_slug)}`,

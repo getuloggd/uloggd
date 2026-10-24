@@ -26,6 +26,7 @@ import {
   SpoilerVeil,
   veiledPictureClass,
 } from "@/components/shared/spoiler-veil";
+import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 import {
   MediaLightbox,
   type LightboxItem,
@@ -56,11 +57,13 @@ import {
   shotFrameClass,
   shotGameOption,
   shotGridClass,
+  shotNoteFlowClass,
   shotThumbnail,
   shotTileClass,
 } from "@/features/screenshots/screenshot-classes";
 import { isClip, screenshotPath } from "@/features/screenshots/screenshot-kind";
 import { useGalleryPublished } from "@/features/screenshots/upload/gallery-published";
+import { useDescriptionRenderer } from "@/features/screenshots/use-description-renderer";
 import type { Game } from "@/integrations/igdb/igdb";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
@@ -311,9 +314,15 @@ export function GalleryTile({
     </Link>
   );
   // A spoiler's description is the spoiler: it stays on the item's page,
-  // behind its cover.
-  const description = !shot.contains_spoilers && shot.description && (
-    <p className={cardNoteClass}>{shot.description}</p>
+  // behind its cover. Its Markdown is read (caption), in the tile's two
+  // lines.
+  const description = !shot.contains_spoilers && shot.description?.trim() && (
+    <RichText
+      text={shot.description}
+      dialect="caption"
+      lang={lang}
+      className={cn(cardNoteClass, shotNoteFlowClass)}
+    />
   );
   // A row whose picture cannot be resolved, or whose files could not be
   // loaded, is shown as unavailable rather than skipped: dropping it makes
@@ -403,8 +412,10 @@ export function GalleryTile({
           fallbackSrc={picture.fallback}
           onUnavailable={onGone}
           // Neutral when the picture is veiled: the description of a spoiler
-          // is the spoiler.
-          alt={(!covered && shot.description) || name}
+          // is the spoiler. Its words, which the API reads on the server;
+          // an answer without them (a replica on the build before) gives
+          // the game's name rather than the Markdown.
+          alt={(!covered && shot.description_text) || name}
           fill
           sizes="(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw"
           unoptimized
@@ -561,6 +572,8 @@ export function ShotsGallery({
   // What the upload tray publishes while the owner is here joins the
   // gallery without a reload.
   useGalleryPublished(isOwner, () => gallery.reload());
+  // The descriptions' renderer, asked for beside the grid's read.
+  const texts = useDescriptionRenderer();
 
   // A replica on the build before clips answers without the per-kind counts
   // and ignores `kind`, so its page holds every item, and the Clips tab
@@ -652,7 +665,7 @@ export function ShotsGallery({
       id: shot.id,
       // The whole picture, or the clip's poster.
       url: getMediaUrl(shot.image_url),
-      alt: (!shot.contains_spoilers && shot.description) || name,
+      alt: (!shot.contains_spoilers && shot.description_text) || name,
       videoUrl: clip ? getMediaUrl(shot.video_url) || undefined : undefined,
       durationMs: clip ? shot.duration_ms : undefined,
       audio:
@@ -681,8 +694,15 @@ export function ShotsGallery({
   const activeShot = activeIndex >= 0 ? viewable[activeIndex] : null;
 
   // The same drawing the route's skeleton used, tabs and heading included, so
-  // the hero arriving does not swap one placeholder for another.
-  if (gallery.loading && !gallery.payload) return <ShotsBodySkeleton />;
+  // the hero arriving does not swap one placeholder for another. A grid with
+  // words under its tiles waits for their renderer too, so no tile shows
+  // its words as loading bars.
+  if (
+    (gallery.loading && !gallery.payload) ||
+    (texts === "loading" &&
+      list.some((shot) => !shot.contains_spoilers && shot.description?.trim()))
+  )
+    return <ShotsBodySkeleton />;
   // Failed is not empty: this used to fall through to "nothing here yet".
   if (gallery.error && !gallery.payload)
     return (

@@ -35,6 +35,17 @@ export const shotTileClass = cn(
 );
 
 /**
+ * A description drawn by `RichText` (caption) inside a few clamped lines:
+ * its paragraphs one under the other, without the blank line `RichText`
+ * keeps between blocks or its spacers, and its lists as blocks rather than
+ * grids, so the clamp counts lines of words. With the blank line, two
+ * paragraphs under a tile's "two lines at most" were three lines tall, the
+ * middle one empty; a grid is one box to a clamp, which cannot cut inside it.
+ */
+export const shotNoteFlowClass =
+  "[&>:not(br):not(:first-child)]:mt-0 [&>br]:hidden [&_ul]:block [&_ol]:block";
+
+/**
  * Every picture in one 16:9 shape, cropped: the shape most game captures
  * already are, and the one the profile's capture block and a game's media
  * use, so the three grids of captures on the site read as one.

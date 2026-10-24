@@ -9,7 +9,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   CommunityScopeSelect,
   type CommunityScope,
@@ -22,6 +22,11 @@ import {
   VISIBILITY_MARKS,
   VisibilitySelect,
 } from "@/components/shared/visibility-select";
+import {
+  loadRichText,
+  RichText,
+} from "@/components/shared/rich-text/lazy-rich-text";
+import type { SaveRef } from "@/components/shared/rich-text/notices";
 import { buttonClass, iconButtonClass } from "@/components/ui/button";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -41,7 +46,9 @@ import {
   sendingText,
   waitingText,
 } from "@/features/screenshots/upload/upload-text";
+import { shotNoteFlowClass } from "@/features/screenshots/screenshot-classes";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
 import { cn } from "@/shared/utils/utils";
 import { LocalClipPreview } from "./clip-preview";
 import { ClipTrimEditor } from "./clip-trim-editor";
@@ -58,6 +65,11 @@ import { GalleryItemProgress } from "./gallery-upload-progress";
 import { commentScopeShort, galleryFailureText } from "./gallery-upload-text";
 import { ShotDescriptionField, ShotSelectField } from "./screenshot-fields";
 
+// The descriptions' renderer, asked for when the form's code is read in the
+// browser: a card that is published draws its words with it, a few seconds
+// on, and by then it is here.
+if (typeof window !== "undefined") loadRichText().catch(() => {});
+
 /**
  * One file of the batch, as a card: what it is, its preview (a clip's with
  * the trim editor), its own description and marks, who sees it when that
@@ -67,6 +79,10 @@ import { ShotDescriptionField, ShotSelectField } from "./screenshot-fields";
  * failed item stays as it was, with the reason and a retry. While it goes,
  * its bar runs across every phase (`GalleryItemProgress`), with the bytes
  * and the time left the queue measures (`transfer`).
+ *
+ * The description is a rich text field, and the form saves by itself: the
+ * card puts its field's checked save in `saves` under its key, which the
+ * form reads when the item is published or saved as a draft.
  */
 export function GalleryUploadItem({
   item,
@@ -77,6 +93,7 @@ export function GalleryUploadItem({
   canTrim,
   transfer = null,
   peak = 0,
+  saves,
   onEdit,
   onRemove,
   onRetry,
@@ -99,6 +116,8 @@ export function GalleryUploadItem({
   transfer?: GalleryTransfer | null;
   /** The most of its compressing share a clip has filled. */
   peak?: number;
+  /** Where each card's description field puts its checked save, by key. */
+  saves?: RefObject<Map<string, SaveRef>>;
   onEdit: (edit: GalleryItemEdit) => void;
   onRemove: () => void;
   onRetry: () => void;
@@ -112,6 +131,15 @@ export function GalleryUploadItem({
   const { status } = item;
   const name = item.name;
   const fieldId = `gallery-item-${item.key}`;
+  const save = useRef<(() => SaveResult) | null>(null);
+  useEffect(() => {
+    const registry = saves?.current;
+    if (!registry) return;
+    registry.set(item.key, save);
+    return () => {
+      if (registry.get(item.key) === save) registry.delete(item.key);
+    };
+  }, [saves, item.key]);
   // Anything not yet sent can be taken out, a clip being compressed too.
   const removable =
     status.phase !== "published" &&
@@ -198,10 +226,16 @@ export function GalleryUploadItem({
               />
             )}
           </span>
-          {item.description && (
-            <p className="m-0 line-clamp-2 min-w-0 flex-1 text-12 leading-relaxed text-dim">
-              {item.description}
-            </p>
+          {item.description.trim() && (
+            <RichText
+              text={item.description}
+              dialect="caption"
+              lang={lang}
+              className={cn(
+                "line-clamp-2 min-w-0 flex-1 text-12 leading-relaxed text-dim",
+                shotNoteFlowClass,
+              )}
+            />
           )}
         </div>
       ) : clip && item.clip && item.file ? (
@@ -235,6 +269,8 @@ export function GalleryUploadItem({
             label={t.description}
             value={item.description}
             disabled={!open}
+            lang={lang}
+            saveRef={save}
             onChange={(description) => onEdit({ description })}
             placeholder={
               clip
