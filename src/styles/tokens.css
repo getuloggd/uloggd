@@ -187,9 +187,17 @@
   --shadow-raised: rgb(0 0 0 / 38%);
   --shadow-modal: rgb(0 0 0 / 52%);
   --overlay-scrim: rgb(0 0 0 / 58%);
+  /* The scrim as an ink and how much of what is under it shows (100% less
+     its alpha), so a colour under it can be worked out (rootVeilClass). */
+  --overlay-scrim-ink: black;
+  --overlay-scrim-keep: 42%;
   /* The canvas under the scrim, opaque: the root's colour while a scrim is
      open, for the scrollbar's strip it does not reach (rootVeilClass). */
-  --overlay-scrim-root: color-mix(in srgb, var(--console-canvas) 42%, black);
+  --overlay-scrim-root: color-mix(
+    in srgb,
+    var(--console-canvas) var(--overlay-scrim-keep),
+    var(--overlay-scrim-ink)
+  );
   --tonal-brand-text: #cfd2ff;
   --quiet-hover: rgb(255 255 255 / 3%);
   --skeleton-fill: rgb(255 255 255 / 7%);
@@ -446,10 +454,12 @@
   --shadow-raised: rgb(40 44 54 / 14%);
   --shadow-modal: rgb(40 44 54 / 22%);
   --overlay-scrim: rgb(24 27 35 / 38%);
+  --overlay-scrim-ink: rgb(24 27 35);
+  --overlay-scrim-keep: 62%;
   --overlay-scrim-root: color-mix(
     in srgb,
-    var(--console-canvas) 62%,
-    rgb(24 27 35)
+    var(--console-canvas) var(--overlay-scrim-keep),
+    var(--overlay-scrim-ink)
   );
   --tonal-brand-text: #3f4cc8;
   --quiet-hover: rgb(24 27 35 / 7%);

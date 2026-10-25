@@ -70,6 +70,14 @@ const rootVeils = {
    * `--overlay-scrim-root`.
    */
   scrim: "[html:has(&:not([data-ending-style]))]:bg-(--overlay-scrim-root)",
+  /**
+   * The scrim over the skin's veil: a long editor's full screen opened from
+   * a dialog (`full-editor.tsx`), where the page shows through both. Its
+   * selector starts at `:root`, which outweighs the skin's `html`, so the
+   * strip takes both veils whichever rule the stylesheet puts last.
+   */
+  scrimOverSkin:
+    "[:root:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,color-mix(in_srgb,var(--console-canvas)_45%,black)_var(--overlay-scrim-keep),var(--overlay-scrim-ink))]",
   /** The cookie and cover dialogs', rgb(5 4 7) at 76%. */
   deep: "[html:has(&:not([data-ending-style]))]:bg-[color-mix(in_srgb,var(--console-canvas)_24%,rgb(5_4_7))]",
   /** The phone's search, rgb(6 5 8) at 78%. */

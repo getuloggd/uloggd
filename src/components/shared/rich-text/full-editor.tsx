@@ -396,9 +396,10 @@ export function FullEditor({
         <div className={fullTabsRowClass}>
           <div
             // Two or three tabs: never wide enough to need the bar's own
-            // scroller.
+            // scroller. The row draws the line under them, so the bar's own
+            // would be a second one stopping after the last tab.
             className={tabBarClass({
-              className: "self-stretch overflow-visible",
+              className: "self-stretch overflow-visible border-b-0",
             })}
             role="tablist"
             aria-label={tri(
@@ -616,13 +617,14 @@ export function FullEditor({
                   setFullscreen(false);
                 }}
                 // The scrim reaches the strip the root keeps for a classic
-                // scrollbar, which no fixed layer covers (`rootVeilClass`).
+                // scrollbar, which no fixed layer covers (`rootVeilClass`),
+                // over a dialog's veil when the editor is in one (its host).
                 // Below 621px the frame fills the window to that strip,
                 // which takes the frame's surface instead.
                 className={cn(
                   "absolute inset-0 z-0 size-full border-0 bg-(--overlay-scrim) backdrop-blur-[7px]",
-                  rootVeilClass("scrim"),
-                  "max-sm:[html:has(&:not([data-ending-style]))]:bg-overlay",
+                  rootVeilClass(frameHost ? "scrimOverSkin" : "scrim"),
+                  "max-sm:[:root:has(&:not([data-ending-style]))]:bg-overlay",
                 )}
               />
               {content}

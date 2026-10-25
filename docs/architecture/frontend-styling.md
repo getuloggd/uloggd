@@ -1415,8 +1415,14 @@ under it is the token `--overlay-scrim-root`, theme by theme), the cookie
 and cover dialogs', the phone's search, and the verified badge's frame
 and the tier list's dialogs, each tinting the root to the canvas under its
 own darkness. Only the root's colour changes, so the page does not move. A
-backdrop in a new colour adds its veil there. The editors' and the
-player's frames drop the gutter, so their own backdrops need none.
+backdrop in a new colour adds its veil there. The long editor's full
+screen veils it as the scrim does, and, opened from a dialog, with the
+dialog's veil under the scrim (`"scrimOverSkin"`, worked out from the
+scrim's `--overlay-scrim-ink` and `--overlay-scrim-keep`): the page shows
+through both there, and one veil left a lighter band at the right edge
+(2026-10-25). That rule starts at `:root`, which outweighs the skin's
+`html`, so it holds whichever the stylesheet puts last. The player's frame
+drops the gutter, so its backdrop needs none.
 
 A dialog's popup (`Dialog.Content`) is written straight in its portal and
 stays there while the dialog closes. Base UI takes the portal and its veil
