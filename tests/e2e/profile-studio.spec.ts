@@ -153,6 +153,35 @@ async function noSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+/**
+ * The people the text's `@` list offers, answered here, so the list does
+ * not depend on who is in the test database.
+ */
+async function answerPeople(page: Page) {
+  await page.route(/\/api\/people\/suggest\?/, (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            id: "00000000-0000-4000-8000-00000000a001",
+            username: "ana",
+            displayName: "Ana Lima",
+            avatarUrl: null,
+            verified: false,
+          },
+        ],
+      },
+    }),
+  );
+}
+
+/**
+ * A source editor's lines exactly as written, one per line of the stored
+ * text: `toHaveText` would fold an empty line away.
+ */
+const linesOf = (text: Locator) =>
+  text.locator("[data-line]").allTextContents();
+
 test.describe("profile studio", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.setTimeout(180_000);
@@ -1008,6 +1037,174 @@ test.describe("profile studio", () => {
         .click();
       await expect.poll(sideways).toBeLessThanOrEqual(0);
       await noSidewaysScroll(page);
+    } finally {
+      await context.close();
+      if (owner) await destroyAccount(owner);
+    }
+  });
+
+  /**
+   * The text block's Markdown in the long source editor
+   * (docs/architecture/rich-text.md): the text as typed, its formatting
+   * drawn over it, and one counter, the editor's own. The Studio's undo
+   * and redo, from outside the text, load its body back into the editor
+   * without a step of the editor's own: a load that wrote back would be a
+   * new edit, and redo would be gone. Escape stays with the editor while it
+   * has something to close: the people list, then full screen. With nothing
+   * left to close it reaches the Studio, as from the block's other fields:
+   * the focus goes back to the block, still selected, and on a phone the
+   * sheet the block's properties are in closes.
+   */
+  test("a text block: written in Markdown, the Studio's undo outside the text, and Escape from the people list and full screen back to the block", async ({
+    browser,
+  }, testInfo) => {
+    const phone = testInfo.project.name.startsWith("mobile");
+    let owner: TestAccount | null = null;
+    const context = await browser.newContext({
+      ...testInfo.project.use,
+      ...(phone ? {} : { viewport: { width: 1440, height: 900 } }),
+      reducedMotion: "reduce",
+    });
+    try {
+      owner = await createAccount("studiotext");
+      await signIn(context, owner);
+      const page = await context.newPage();
+      await answerPeople(page);
+      await openStudio(page);
+      const canvas = page.getByRole("region", { name: "Tela do perfil" });
+      await expect(canvas.getByText(`@${owner.username}`).first()).toBeVisible({
+        timeout: 20_000,
+      });
+      const tools = page.getByRole("navigation", { name: "Ferramentas" });
+
+      // A text block from the palette, from the sheet on a phone: it lands
+      // selected. Found by its id from here on, since behind a phone's
+      // sheet the canvas is out of the accessibility tree.
+      if (phone) {
+        await tools.getByRole("button", { name: "Adicionar" }).click();
+        await page
+          .getByRole("dialog", { name: "Adicionar bloco" })
+          .locator('[data-insert-type="text"]')
+          .click();
+      } else await page.locator('[data-insert-type="text"]').click();
+      const added = canvas.getByRole("group", { name: /^Texto, bloco/ });
+      await expect(added).toBeVisible();
+      const id = (await added.getAttribute("data-block-id"))!;
+      const block = page.locator(
+        `[data-studio] section[aria-label] [data-block-id="${id}"]`,
+      );
+      await expect(block).toHaveAttribute("aria-current", "true");
+
+      /** The block's properties: the panel beside the canvas, or a sheet. */
+      const openProperties = async () => {
+        if (!phone)
+          return page.getByRole("complementary", { name: "Propriedades" });
+        await tools.getByRole("button", { name: "Propriedades" }).click();
+        const sheet = page.getByRole("dialog", { name: "Propriedades" });
+        await expect(sheet).toBeVisible();
+        return sheet;
+      };
+      /** The text, once its editor has taken the skeleton's place. */
+      const textIn = async (where: Locator | Page) => {
+        const found = where.getByRole("textbox", {
+          name: "Texto",
+          exact: true,
+        });
+        await expect(found).toHaveAttribute("contenteditable", "true", {
+          timeout: 20_000,
+        });
+        return found;
+      };
+      let properties = await openProperties();
+      let text = await textIn(properties);
+      // One count, at the editor's foot: the label above it has none.
+      await expect(properties.getByText(/^\d+\/4\.?000$/)).toHaveCount(1);
+
+      // Typed with bold: the asterisks stay, the words between them are
+      // bold, and the block on the canvas draws it.
+      await text.click();
+      await page.keyboard.type("**forte** e leve");
+      await expect(text.locator('[data-look="strong"]')).toHaveText("forte");
+      await expect.poll(() => linesOf(text)).toEqual(["**forte** e leve"]);
+      await expect(block.locator("strong", { hasText: "forte" })).toHaveCount(
+        1,
+      );
+
+      // The Studio's undo, outside the text: the typing was one step, and
+      // the empty body is loaded back into the editor. Redo brings the text
+      // back. On a phone the tools are behind the sheet, so it closes first.
+      const studioStep = async (name: "Desfazer" | "Refazer") => {
+        if (phone) {
+          await properties.getByRole("button", { name: "Fechar" }).click();
+          await tools.getByRole("button", { name, exact: true }).click();
+          properties = await openProperties();
+        } else
+          await page
+            .getByRole("button", { name: new RegExp(`^${name} \\(`) })
+            .click();
+        text = await textIn(properties);
+      };
+      await studioStep("Desfazer");
+      await expect.poll(() => linesOf(text)).toEqual([""]);
+      await expect(block.locator("[data-studio-empty]")).toHaveCount(1);
+      await studioStep("Refazer");
+      await expect.poll(() => linesOf(text)).toEqual(["**forte** e leve"]);
+      await expect(text.locator('[data-look="strong"]')).toHaveText("forte");
+
+      // The people list's Escape closes the list alone: the text keeps its
+      // focus, the block stays selected, and a phone's sheet stays open.
+      const people = page.getByRole("listbox", {
+        name: "Pessoas para mencionar",
+      });
+      await text.click();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" com @an");
+      await expect(people).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(people).toBeHidden();
+      await expect(text).toBeFocused();
+      await expect(block).toHaveAttribute("aria-current", "true");
+      if (phone) await expect(properties).toBeVisible();
+
+      // In full screen, the list's Escape again closes the list alone, and
+      // the next leaves full screen and goes no further: the block stays
+      // selected and the text keeps its focus.
+      await properties
+        .getByRole("button", { name: "Tela cheia", exact: true })
+        .click();
+      const fullScreen = page.locator("[data-full-editor-fullscreen]");
+      await expect(fullScreen).toBeVisible();
+      text = await textIn(page);
+      await text.click();
+      await page.keyboard.press("End");
+      await page.keyboard.type(" e @an");
+      await expect(people).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(people).toBeHidden();
+      await expect(fullScreen).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(fullScreen).toHaveCount(0);
+      await expect(block).toHaveAttribute("aria-current", "true");
+      if (phone) await expect(properties).toBeVisible();
+      text = await textIn(properties);
+      await expect(text).toBeFocused();
+      const body = "**forte** e leve com @an e @an";
+      await expect.poll(() => linesOf(text)).toEqual([body]);
+
+      // With nothing of the editor's left to close, Escape in the text
+      // gives the focus back to the block, still selected, as the heading's
+      // field does; on a phone it closes the sheet.
+      await page.keyboard.press("Escape");
+      if (phone) await expect(properties).toBeHidden();
+      else await expect(block).toBeFocused();
+      await expect(block).toHaveAttribute("aria-current", "true");
+
+      // Saved as typed.
+      await waitSaved(page);
+      const saved = blocksOf((await ownState(context.request)).draft).find(
+        (one) => one.id === id,
+      );
+      expect(saved?.config).toMatchObject({ body });
     } finally {
       await context.close();
       if (owner) await destroyAccount(owner);

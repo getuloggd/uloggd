@@ -365,7 +365,13 @@ test("every card on the Profile tab is the card every other tab draws", async ()
     "profile-showcase-title",
   ])
     assert.match(panel, new RegExp(`<SettingsCard\\s+id="${id}"`), id);
-  assert.doesNotMatch(panel, /<section\b|profile-image-setting/);
+  // Nor a hook for the stylesheet: the Vitrine's editor takes the card's
+  // 8px corners from its own `frameClassName`.
+  assert.doesNotMatch(
+    panel,
+    /<section\b|profile-image-setting|profile-drawer-setting/,
+  );
+  assert.match(panel, /<FullEditor\b[\s\S]{0,700}?frameClassName="rounded-8"/);
   // A picture's failure and its result are every card's lines.
   assert.match(panel, /<p className=\{settingsErrorClass\} role="alert">/);
   assert.match(
@@ -386,7 +392,7 @@ test("every card on the Profile tab is the card every other tab draws", async ()
   );
   assert.doesNotMatch(
     css,
-    /\.profile-image-setting|\.profile-banner-preview|\.profile-image-error|\.profile-details-form (?:\{|header|h2)|\.profile-drawer-setting(?! \.md-editor \{)/,
+    /\.profile-image-setting|\.profile-banner-preview|\.profile-image-error|\.profile-details-form (?:\{|header|h2)|\.profile-drawer-setting/,
   );
   // The skeleton waits in the same five cards.
   const profile = renderToStaticMarkup(

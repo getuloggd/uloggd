@@ -93,10 +93,10 @@ test("the profile form takes every length from the shared table", async () => {
     "utf8",
   );
   // A number written into a maxLength is how the form drifted the first time.
-  // The showcase's 10,000 is the editor's own and is checked by the route.
-  const literal = [...source.matchAll(/maxLength=\{(\d+)\}/g)]
-    .map(([, value]) => Number(value))
-    .filter((value) => value !== 10000);
+  // The showcase's limit is its dialect's (`dialectLimit`), not a literal.
+  const literal = [...source.matchAll(/maxLength=\{(\d+)\}/g)].map(
+    ([, value]) => Number(value),
+  );
   assert.deepEqual(literal, []);
   for (const field of Object.keys(PROFILE_TEXT_LIMITS))
     assert.match(source, new RegExp(`L\\.${field}`), `${field} is not used`);

@@ -7,6 +7,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AppearanceSettings } from "@/features/settings/components/appearance-settings";
 import { ContentPreferences } from "@/features/settings/components/content-preferences";
 import { ThemeSwitch } from "@/features/settings/components/theme-switch";
+import {
+  fullToolbarClass,
+  fullToolbarRowClass,
+} from "@/components/shared/rich-text/editor-classes";
+import { openingTags, squash } from "../../../helpers/jsx-source";
 
 const root = new URL("../../../../", import.meta.url);
 
@@ -137,28 +142,74 @@ test("the Backloggd import is a settings card like the others", async () => {
   }
 });
 
+/** Where the `<div>` opening at `start` closes: the index of its `</div>`. */
+function divEnd(source: string, start: number) {
+  let depth = 0;
+  for (const found of source.slice(start).matchAll(/<(\/?)div\b/g)) {
+    const at = start + found.index;
+    if (found[1]) depth -= 1;
+    else if (!openingTags(source.slice(at), /^<div\b/g)[0].tag.endsWith("/>"))
+      depth += 1;
+    if (depth === 0) return at;
+  }
+  return -1;
+}
+
 /**
  * The profile's Vitrine editor (Profile tab): on a phone the pinned "+" sat
  * over the ordered-list icon, its divider through the icon, with a cut glyph
  * to its right where the strip's padding let the scrolling buttons show.
+ * The long editor's bar (`full-editor-toolbar.tsx`) keeps the "+" out of
+ * the row that scrolls, beside it in a wrapper that never shrinks, so it
+ * covers nothing: the row's groups scroll under no button and fade out at
+ * its edge (`useScrollFade`) before the "+".
  */
-test("the Vitrine toolbar's pinned insert button sits flush and opaque", async () => {
-  const css = await readFile(
-    new URL("src/components/shared/markdown/styles/editor.css", root),
+test("the Vitrine toolbar's insert button sits outside the scrolling row", async () => {
+  const source = await readFile(
+    new URL("src/components/shared/rich-text/full-editor-toolbar.tsx", root),
     "utf8",
   );
-  // Flush with the strip's edge, opaque, and fading what goes beneath it.
+  // The bar lays the row and the "+" side by side; the row takes what is
+  // left and scrolls it.
+  assert.match(fullToolbarClass, /(?:^| )flex(?: |$)/);
+  for (const part of ["flex-1", "min-w-0", "overflow-x-auto"])
+    assert.ok(fullToolbarRowClass.split(" ").includes(part), part);
+
+  const bar = openingTags(source, /<div\s+ref=\{bar\}/g);
+  assert.equal(bar.length, 1, "the bar moved");
+  assert.match(squash(bar[0].tag), /role="toolbar"/);
+  assert.match(squash(bar[0].tag), /className=\{fullToolbarClass\}/);
+  const barEnd = divEnd(source, bar[0].index);
+
+  // The row, with the fade of its own scroll.
   assert.match(
-    css,
-    /\.md-editor-toolbar:has\(> \.md-editor-toolbar-end\) \{\s*padding-right: 0;/,
+    squash(source),
+    /const\{ref:row,fade\}=useScrollFade<HTMLDivElement>\(\);/,
   );
-  assert.match(
-    css,
-    /\.md-editor-toolbar > \.md-editor-toolbar-end \{[^}]*padding-right: 8px;[^}]*background: var\(--console-raised\);/,
+  const row = openingTags(source, /<div\s+ref=\{row\}/g);
+  assert.equal(row.length, 1, "the row moved");
+  const rowTag = squash(row[0].tag);
+  assert.match(rowTag, /className=\{cn\(fullToolbarRowClass,/);
+  assert.match(rowTag, /,fade\)\}/);
+  // Its right padding goes where the "+" follows it, so the fade meets the
+  // "+" wrapper's own edge.
+  assert.match(rowTag, /toolbar\.insert&&"pr-0"/);
+  const rowEnd = divEnd(source, row[0].index);
+  assert.ok(row[0].index > bar[0].index && rowEnd > row[0].index);
+
+  // The "+" after the row has closed, inside the bar, in a wrapper of its
+  // own that keeps its width.
+  const plus = source.indexOf("ref={plus}");
+  assert.ok(plus > rowEnd, 'the "+" is inside the scrolling row');
+  assert.ok(plus < barEnd, 'the "+" left the bar');
+  const wrappers = openingTags(source.slice(rowEnd, plus), /<div\b/g).filter(
+    ({ tag }) => !tag.endsWith("/>"),
   );
-  assert.match(css, /\.md-editor-toolbar-end::before \{[^}]*right: 100%;/);
-  assert.doesNotMatch(
-    css,
-    /linear-gradient\(90deg, transparent, var\(--console-raised\) 8px\)/,
+  const wrapper = wrappers.at(-1);
+  assert.ok(wrapper, 'the "+" has no wrapper of its own');
+  assert.ok(
+    divEnd(source, rowEnd + wrapper.index) > plus,
+    'the "+" is not inside its wrapper',
   );
+  assert.match(wrapper.tag, /className="[^"]*\bflex-none\b[^"]*"/);
 });

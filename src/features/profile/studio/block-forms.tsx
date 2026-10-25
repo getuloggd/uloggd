@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { ComponentType } from "react";
-import { MarkdownEditor } from "@/components/shared/markdown/lazy-markdown-editor";
+import { FullEditor } from "@/components/shared/rich-text/lazy-full-editor";
 import {
   GAME_SOURCES,
   METRICS,
@@ -631,18 +631,18 @@ function TextForm(props: FormProps<"text">) {
   return (
     <>
       <TitleField {...props} />
-      <Field
-        label={tri(lang, "Texto", "Text", "Texto")}
-        count={`${block.config.body.length}/${LAYOUT_LIMITS.textBody}`}
-      >
+      {/* No count beside the label: the editor counts at its foot, and
+          warns there as the limit nears. Its undo is the text's own; the
+          Studio's undo and redo load the body from outside it. */}
+      <Field label={tri(lang, "Texto", "Text", "Texto")}>
         {(_, labelId) => (
-          <MarkdownEditor
+          <FullEditor
             labelledBy={labelId}
             value={block.config.body}
             onChange={(body) => update({ body: bodyText(body) }, "body")}
+            dialect="showcase"
             maxLength={LAYOUT_LIMITS.textBody}
             lang={lang}
-            variant="showcase"
             placeholder={tri(
               lang,
               "Escreva em Markdown: títulos, listas, links e spoilers.",

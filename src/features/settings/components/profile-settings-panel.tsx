@@ -35,10 +35,10 @@ import { LayoutDashboard, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/shared/utils/utils";
 import dynamic from "next/dynamic";
-import { MarkdownEditor } from "@/components/shared/markdown/lazy-markdown-editor";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
+import { FullEditor } from "@/components/shared/rich-text/lazy-full-editor";
 import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
-import { measureText } from "@/shared/text/markdown/dialects";
+import { dialectLimit, measureText } from "@/shared/text/markdown/dialects";
 import {
   ProfileImageHistory,
   type ImageHistorySlot,
@@ -1220,8 +1220,7 @@ export function ProfileSettingsPanel({
           />
         </SettingsCard>
       </div>
-      {/* `profile-drawer-setting` is the hook profile.css gives the editor's
-          control radius by. The icon is the showcase block's in the Studio. */}
+      {/* The icon is the showcase block's in the Studio. */}
       <SettingsCard
         id="profile-showcase-title"
         icon={Sparkles}
@@ -1232,22 +1231,25 @@ export function ProfileSettingsPanel({
           "A free-form Markdown space on your profile: showcase games, lists, spoilers, and anything else.",
           "Un espacio libre en Markdown en tu perfil: destaca juegos, listas, spoilers y lo que quieras.",
         )}
-        className="profile-drawer-setting col-span-full"
+        className="col-span-full"
       >
         {/* One line of placeholder. The editor draws a placeholder inline on
             the first line, and the two-paragraph one it had wrapped onto a
-            line of its own, set off to the right of where the cursor waits. */}
-        <MarkdownEditor
+            line of its own, set off to the right of where the cursor waits.
+            The frame takes the card's control radius, 8px, as the card's
+            other fields do. */}
+        <FullEditor
           value={drawer}
           onChange={(next) => {
             setDrawer(next);
             setDrawerMessage(null);
             setDrawerError(null);
           }}
-          maxLength={10000}
-          rows={10}
+          dialect="showcase"
+          maxLength={dialectLimit("showcase", "drawer") ?? undefined}
           lang={lang}
           labelledBy="profile-showcase-title"
+          frameClassName="rounded-8"
           placeholder={tri(
             lang,
             "Escreva em Markdown ou use a barra de ferramentas acima.",

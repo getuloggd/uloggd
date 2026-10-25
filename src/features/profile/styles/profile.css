@@ -2048,12 +2048,6 @@ a.year-top-game:hover .year-top-copy strong {
     gap: 12px 10px;
   }
 }
-/* The showcase is a SettingsCard (profile-settings-panel.tsx), drawn by
-   utilities. Its editor takes a control's radius here because the editor's
-   own frame is unlayered (`.md-editor`), which a utility could not beat. */
-.profile-drawer-setting .md-editor {
-  border-radius: 8px;
-}
 /* The live card. Purple is Twitch's, and it is the one thing on the profile
    that is allowed to borrow another site's colour: the card is a claim about
    what is happening over there, and it has to read as such at a glance. */

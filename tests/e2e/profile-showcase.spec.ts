@@ -1,9 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   canSignIn,
   createAccount,
   destroyAccount,
   giveShowcase,
+  signIn,
   type TestAccount,
 } from "./fixtures/account";
 
@@ -103,5 +104,180 @@ test.describe("a spoiler over several lines in a showcase", () => {
     await expect(body.locator('[data-spoiler="revealed"]')).toHaveCount(2);
     await expect(hidden).toHaveCount(0);
     await expect(body).toContainText("- Aerith dies");
+  });
+});
+
+/** One of the harness catalogue's games, as its search answers it. */
+const GAMES = [
+  {
+    id: 900_001,
+    name: "E2E Game 01",
+    slug: "e2e-game-1",
+    coverUrl: "/api/e2e/cover/900001",
+  },
+];
+
+/**
+ * The catalogue's search, answered here, so the pick does not depend on
+ * what the test database's search finds. The profile then draws the card
+ * from the harness catalogue, by its slug.
+ */
+async function answerGames(page: Page) {
+  await page.route(/\/api\/igdb\/search\?/, (route) =>
+    route.fulfill({ json: { results: GAMES } }),
+  );
+}
+
+/**
+ * A source editor's lines exactly as written, one per line of the stored
+ * text: `toHaveText` would fold a blank line away.
+ */
+const linesOf = (text: Locator) =>
+  text.locator("[data-line]").allTextContents();
+
+/** What the editor holds selected, as its state has it. */
+async function selectedText(text: Locator) {
+  return text.evaluate((element) => {
+    type State = {
+      doc: { textBetween(a: number, b: number, separator: string): string };
+      selection: { from: number; to: number };
+    };
+    const { state } = (element as HTMLElement & { editor: { state: State } })
+      .editor;
+    return state.doc.textBetween(
+      state.selection.from,
+      state.selection.to,
+      "\n",
+    );
+  });
+}
+
+/**
+ * The Vitrine written in the settings, in the long source editor
+ * (docs/architecture/rich-text.md): the text is the Markdown as typed,
+ * markers and all, its formatting drawn over it. The "+" menu writes its
+ * Markdown too: a game card picked from the catalogue's search, a callout
+ * with its words selected to type over. Saving sends the text as typed,
+ * the profile draws the card and the callout, and Revert puts back what
+ * was saved, loaded into the editor from outside.
+ */
+test.describe("the Vitrine written in the settings", () => {
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+  const accounts: TestAccount[] = [];
+  test.afterAll(async () => {
+    for (const account of accounts) await destroyAccount(account);
+    accounts.length = 0;
+  });
+
+  test("bold, a game card and a callout, saved, drawn on the profile, and reverted", async ({
+    page,
+    context,
+  }) => {
+    // The settings and the profile to compile, and the editor's chunk.
+    test.slow();
+    const owner = await createAccount("vitrine");
+    accounts.push(owner);
+    await signIn(context, owner);
+    await answerGames(page);
+    await page.goto("/pt-BR/settings?tab=profile");
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
+
+    const card = page.getByRole("region", { name: "Vitrine", exact: true });
+    const text = card.getByRole("textbox", { name: "Vitrine", exact: true });
+    await expect(text).toHaveAttribute("contenteditable", "true", {
+      timeout: 20_000,
+    });
+
+    // Bold typed: the asterisks stay, dimmed, the words between them bold.
+    await text.click();
+    await page.keyboard.type("**Meus favoritos**");
+    await expect(text.locator('[data-look="strong"]')).toHaveText(
+      "Meus favoritos",
+    );
+    await expect(text.locator('[data-look="marker"]')).toHaveText(["**", "**"]);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+
+    // "+", then "Card de jogo": the game picked from the search is written
+    // as its shortcode where the caret is, its slug drawn as a game.
+    const insert = card.getByRole("button", { name: "Inserir", exact: true });
+    await insert.click();
+    await page
+      .getByRole("menuitem", { name: "Card de jogo", exact: true })
+      .click();
+    const picker = page.getByRole("dialog", { name: "Card de jogo" });
+    await expect(picker).toBeVisible();
+    await picker
+      .getByRole("searchbox", { name: "Buscar jogos" })
+      .fill("e2e game");
+    await picker
+      .getByRole("button", { name: "E2E Game 01", exact: true })
+      .click();
+    await expect(picker).toBeHidden();
+    await expect(text.locator('[data-look="game"]')).toHaveText(["e2e-game-1"]);
+
+    // A callout from the same menu: a block after the card's line, its
+    // words selected, so typing replaces them.
+    await insert.click();
+    await page.getByRole("menuitem", { name: "Destaque", exact: true }).click();
+    await expect(text).toBeFocused();
+    await expect.poll(() => selectedText(text)).toBe("Texto do alerta");
+    await page.keyboard.type("Zerado em 2026");
+    const typed = [
+      "**Meus favoritos**",
+      "",
+      "!game(e2e-game-1)",
+      "",
+      ":::info",
+      "Zerado em 2026",
+      ":::",
+    ];
+    await expect.poll(() => linesOf(text)).toEqual(typed);
+    await expect(text.locator('[data-looks~="callout"]')).toHaveCount(3);
+
+    // Saved as typed.
+    const sent = page.waitForRequest(
+      (request) =>
+        request.method() === "PATCH" &&
+        new URL(request.url()).pathname === "/api/v1/profile",
+    );
+    await card.getByRole("button", { name: "Salvar vitrine" }).click();
+    expect((await sent).postDataJSON()).toMatchObject({
+      drawer: typed.join("\n"),
+    });
+    await expect(
+      card.getByText("Vitrine salva e já visível no seu perfil."),
+    ).toBeVisible({ timeout: 20_000 });
+
+    // A change after the save, then Revert: the saved text is back in the
+    // editor, and nothing is left unsaved.
+    await text.locator("[data-line]").last().click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Rascunho");
+    await expect(card.getByText("Alterações não salvas")).toBeVisible();
+    const revert = card.getByRole("button", { name: "Reverter", exact: true });
+    await revert.click();
+    await expect.poll(() => linesOf(text)).toEqual(typed);
+    await expect(revert).toHaveCount(0);
+    await expect(card.getByText("Alterações não salvas")).toHaveCount(0);
+
+    // The profile draws what was saved: the bold words, the game's card and
+    // the callout.
+    await page.goto(`/pt-BR/u/${owner.username}`);
+    const shown = page
+      .locator(".markdown-body")
+      .filter({ hasText: "Meus favoritos", visible: true });
+    await expect(
+      shown.locator("strong", { hasText: "Meus favoritos" }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(shown.locator(".md-gc .md-gc-title")).toHaveText(
+      "E2E Game 01",
+      { timeout: 20_000 },
+    );
+    await expect(shown.locator(".md-alert")).toContainText("Zerado em 2026");
   });
 });
