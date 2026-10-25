@@ -1,11 +1,73 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { useEffect } from "react";
-import { commentAnchorTarget } from "@/features/comments/comment-anchors";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import {
+  commentAnchorTarget,
+  linkedCommentId,
+} from "@/features/comments/comment-anchors";
+import { commentHref } from "@/features/comments/comment-paths";
+import { commentLanding } from "@/features/comments/comment-tree";
+import type { CommentRow } from "@/features/comments/comment-types";
+import type { UiLang } from "@/shared/i18n/ui-text";
 
 /** Fired when a link already pointing at the current hash is clicked again. */
 export const COMMENT_REVEAL_EVENT = "uloggd:reveal-comment";
+
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  window.addEventListener(COMMENT_REVEAL_EVENT, onChange);
+  return () => {
+    window.removeEventListener("hashchange", onChange);
+    window.removeEventListener(COMMENT_REVEAL_EVENT, onChange);
+  };
+}
+
+const NO_IDS: readonly string[] = [];
+
+/**
+ * A thread's part in landing on one comment (`#comment-<public id>`), for
+ * `CommentAnchor` to find it drawn. The thread holds the comment's place,
+ * which the anchor cannot see:
+ *
+ * - inside folded replies, the folds on its way open (the ids returned);
+ * - below the levels drawn in place, or not among what the thread loaded
+ *   (`complete` false: a wall draws its thirty newest conversations), the
+ *   reader goes to the comment's own page instead, the address replaced so
+ *   a step back does not come here again. The wall used to wait fifteen
+ *   seconds for a comment that was never coming, and give up.
+ */
+export function useCommentLanding({
+  rows,
+  rootParent = null,
+  complete = true,
+  lang,
+}: {
+  rows: readonly CommentRow[];
+  rootParent?: string | null;
+  complete?: boolean;
+  lang: UiLang;
+}): readonly string[] {
+  const router = useRouter();
+  const hash = useSyncExternalStore(
+    subscribeToHash,
+    () => window.location.hash,
+    () => "",
+  );
+  const publicId = linkedCommentId(hash);
+  const landing = useMemo(
+    () =>
+      publicId
+        ? commentLanding(rows, publicId, { rootParent, complete })
+        : null,
+    [rows, publicId, rootParent, complete],
+  );
+  const elsewhere = landing?.kind === "page" ? publicId : null;
+  useEffect(() => {
+    if (elsewhere) router.replace(commentHref(lang, elsewhere));
+  }, [elsewhere, lang, router]);
+  return landing?.kind === "thread" ? landing.open : NO_IDS;
+}
 
 /** A slow page still draws its conversation inside this; past it, it is not coming. */
 const WAIT_FOR_TARGET = 15_000;
@@ -62,7 +124,9 @@ function loadingAbove(target: HTMLElement) {
  * Takes the reader to the conversation the URL's hash names: a thread's
  * heading (`#content-comments-title`, which every card's comment button
  * links to, or `#profile-comments-title`) or one comment (`#comment-<id>`,
- * from notifications, reports and "Copiar link").
+ * from older notifications and reports). For a comment, the thread first
+ * opens the way to it, or sends the reader to its own page when it is not
+ * drawn in place (`useCommentLanding`).
  *
  * The browser and the router cannot do it on their own. Following a link,
  * the route's skeleton is drawn first, and the router, not finding the

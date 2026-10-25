@@ -1,4 +1,4 @@
-import type { ProfileComment } from "@/features/comments/components/profile-comments";
+import type { ProfileComment } from "@/features/comments/comment-types";
 import type { MineralHolding } from "@/features/wallet/minerals";
 export type ProfileSocial = {
   data: {

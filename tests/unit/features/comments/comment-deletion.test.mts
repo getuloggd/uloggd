@@ -41,14 +41,29 @@ test("deleting a profile comment keeps the row and marks it", async () => {
   );
 });
 
+/**
+ * The wall and every item's thread share one state (`useCommentThread`),
+ * the wall reading its rows again through the route's refresh and an item
+ * through its fetch; the settling below holds for both.
+ */
+const THREAD = "src/features/comments/components/use-comment-thread.ts";
+
+test("both lists keep their state in the shared thread", async () => {
+  for (const file of ["profile-comments.tsx", "content-comments.tsx"]) {
+    const source = await readFile(
+      path.join(ROOT, "src/features/comments/components", file),
+      "utf8",
+    );
+    assert.match(source, /useCommentThread\(\{/, file);
+    assert.doesNotMatch(source, /awaitingRemovalId|setPending/, file);
+  }
+});
+
 test("the panel settles on the tombstone, not on the row vanishing", async () => {
-  const source = await readFile(
-    path.join(ROOT, "src/features/comments/components/profile-comments.tsx"),
-    "utf8",
-  );
+  const source = await readFile(path.join(ROOT, THREAD), "utf8");
   // The bug in one line: a condition that could never come true.
   assert.ok(
-    !/!comments\.some\(\(comment\) => comment\.id === awaitingRemovalId\)/.test(
+    !/!(comments|rows)\.some\(\(comment\) => comment\.id === awaitingRemovalId\)/.test(
       source,
     ),
     "the panel waits for the deleted comment to disappear, which it never does",
@@ -61,13 +76,14 @@ test("the panel settles on the tombstone, not on the row vanishing", async () =>
 });
 
 test("nothing can leave the composer disabled forever", async () => {
-  const source = await readFile(
-    path.join(ROOT, "src/features/comments/components/profile-comments.tsx"),
-    "utf8",
-  );
-  // `pending` gates every form on the page, so both waits need a backstop:
+  const source = await readFile(path.join(ROOT, THREAD), "utf8");
+  // `pending` gates every form on the page, so every wait needs a backstop:
   // whatever goes wrong, the page has to become usable again on its own.
-  for (const waiting of ["awaitingCommentId", "awaitingRemovalId"]) {
+  for (const waiting of [
+    "awaitingCommentId",
+    "awaitingRemovalId",
+    "awaitingEdit",
+  ]) {
     const fallback = new RegExp(
       `if \\(!${waiting}\\) return;[\\s\\S]{0,400}?setTimeout\\([\\s\\S]{0,300}?setPending\\(null\\)`,
     );

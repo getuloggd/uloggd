@@ -221,12 +221,10 @@ test("every surface that writes something that scores asks for a check", async (
     // The gallery's uploads are published by the tab's queue, which goes on
     // after the dialog closes; the dialog only hands its items over.
     ["src/features/screenshots/upload/upload-runner.ts", "/api/screenshots"],
+    // Every comment list, an item's and the wall, posts through the one
+    // thread state they share.
     [
-      "src/features/comments/components/content-comments.tsx",
-      'api.post<{ data: unknown }>("/comments"',
-    ],
-    [
-      "src/features/comments/components/profile-comments.tsx",
+      "src/features/comments/components/use-comment-thread.ts",
       'api.post<{ data: Record<string, unknown> }>("/comments"',
     ],
     [

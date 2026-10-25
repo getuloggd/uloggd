@@ -668,6 +668,7 @@ export default async function ListPage({ params, searchParams }: Props) {
         </Suspense>
         <ContentComments
           contentType="list"
+          variant="tierlist"
           contentId={list.id}
           ownerId={list.profile_id}
           viewerId={user?.id ?? null}

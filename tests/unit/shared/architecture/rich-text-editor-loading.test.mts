@@ -430,7 +430,7 @@ test("no comment shows an empty body while the renderer comes", async () => {
   assert.match(wall, /const texts = useRichTextStatus\(\);/);
   assert.match(
     wall,
-    /\) : waiting \? \(\s*<>\s*<PendingComment lang=\{lang\} \/>\s*<PendingComment lang=\{lang\} \/>/,
+    /\) : waiting \? \(\s*<>\s*<PendingComment lang=\{lang\} loading \/>\s*<PendingComment lang=\{lang\} loading \/>/,
   );
   const thread = await read(
     "src/features/comments/components/content-comments.tsx",

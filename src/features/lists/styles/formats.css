@@ -342,30 +342,14 @@
   padding-top: 0;
 }
 
-/* Notification deep-links scroll to a comment and flag data-highlight so the
-   reader can spot which one triggered the notification. */
-/* Arrives with a flash and settles into the resting tint below: a from-only
-   keyframe animates back to the element's own style, so there is no jump when
-   the animation ends. */
+/* A link to one comment marks it (`CommentArticle`'s `data-highlight:`
+   utilities): it arrives with this flash and settles into the resting tint,
+   which the utilities hold for as long as the address points there. A
+   from-only keyframe animates back to the element's own style, so there is
+   no jump when it ends; the reduced-motion stop in reset.css cuts it short. */
 @keyframes comment-notification-highlight {
   from {
     background: color-mix(in oklab, var(--brand-blurple) 30%, transparent);
-  }
-}
-/* The mark stays for as long as the URL points at this comment, the reader
-   should still be able to tell which one they were sent to after scrolling
-   through the rest of the thread. Just a tinted fill: no left rail, no ring. */
-article[id^="comment-"][data-highlight] {
-  border-radius: 12px;
-  background: color-mix(in oklab, var(--brand-blurple) 12%, transparent);
-  animation: comment-notification-highlight 1100ms var(--ease-out);
-}
-article[id^="comment-"][data-highlight]:focus-visible {
-  outline: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  article[id^="comment-"][data-highlight] {
-    animation: none;
   }
 }
 

@@ -277,3 +277,138 @@ test.describe("a link to a conversation lands on it", () => {
     });
   });
 });
+
+/**
+ * A link to one comment (`#comment-<public id>`, which older notifications
+ * and reports carry) lands on it in the thread: marked, in the window,
+ * through a fold that opens by itself; and a comment below the three levels
+ * a thread draws in place goes to its own page, the address replaced.
+ * Replies four levels down need migration 0140 (six levels on posts).
+ */
+test.describe("a link to one comment lands on it", () => {
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+  test.describe.configure({ mode: "serial" });
+  test.setTimeout(120_000);
+  const accounts: TestAccount[] = [];
+  let reviewPath = "";
+  let reader: TestAccount;
+  const ids: Record<string, string> = {};
+  test.afterAll(async () => {
+    for (const account of accounts) await destroyAccount(account);
+    accounts.length = 0;
+  });
+
+  test.beforeAll(async ({ browser }) => {
+    const owner = await createAccount("anchorone");
+    accounts.push(owner);
+    reader = await createAccount("anchoronefan");
+    accounts.push(reader);
+    const [review] = await fixtureQuery<{ id: string; public_id: string }>(
+      owner,
+      `insert into public.reviews(profile_id,igdb_id,game_slug,rating,rating_mode,title,content,visibility)
+       values($1,$2,$3,80,'score_10',$4,$5,'PUBLIC')
+       returning id, public_id`,
+      [owner.id, 900_022, "e2e-game-22", "Uma conversa funda", "Curta."],
+    );
+    reviewPath = `/pt-BR/review/${review.public_id}`;
+    const theirs = await browser.newContext();
+    try {
+      await signIn(theirs, reader);
+      const say = async (name: string, parent: string | null) => {
+        const said = await theirs.request.post("/api/v1/comments", {
+          data: {
+            on: "review",
+            id: review.id,
+            body: `Comentário ${name}`,
+            parent_id: parent,
+          },
+        });
+        expect(said.status(), await said.text()).toBe(201);
+        const { id, public_id } = (await said.json()).data;
+        ids[name] = public_id;
+        return id as string;
+      };
+      // A first comment with four replies (two shown, two folded), and a
+      // chain three replies deep under the first of them.
+      const root = await say("raiz", null);
+      const first = await say("r1", root);
+      await say("r2", root);
+      await say("r3", root);
+      await say("r4", root);
+      const second = await say("r1a", first);
+      await say("r1a1", second);
+    } finally {
+      await theirs.close();
+    }
+  });
+
+  const comment = (page: Page, name: string) =>
+    page.locator(`article#comment-${ids[name]}:visible`);
+
+  /**
+   * The reader's page, signed in: a visitor is sent to sign in at any
+   * address the proxy does not list as public, and the comment page is
+   * listed with the page itself.
+   */
+  async function readerPage(context: BrowserContext) {
+    await signIn(context, reader);
+    return context.newPage();
+  }
+
+  test("one comment is marked and in the window", async ({ context }) => {
+    const page = await readerPage(context);
+    await page.goto(`${reviewPath}#comment-${ids.raiz}`);
+    await dismissCookies(page);
+    const article = comment(page, "raiz");
+    await expect(article).toHaveAttribute("data-highlight", "true", {
+      timeout: 30_000,
+    });
+    await expect(article).toBeInViewport();
+  });
+
+  test("a comment inside folded replies opens its fold", async ({
+    context,
+  }) => {
+    const page = await readerPage(context);
+    // Without the link, the fourth reply waits behind "Mostrar mais".
+    await page.goto(reviewPath);
+    await dismissCookies(page);
+    await expect(comment(page, "r1")).toBeVisible({ timeout: 30_000 });
+    await expect(comment(page, "r4")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Mostrar mais 2 respostas" }),
+    ).toBeVisible();
+
+    await page.goto("about:blank");
+    await page.goto(`${reviewPath}#comment-${ids.r4}`);
+    const article = comment(page, "r4");
+    await expect(article).toHaveAttribute("data-highlight", "true", {
+      timeout: 30_000,
+    });
+    await expect(article).toBeInViewport();
+    await expect(
+      page.getByRole("button", { name: "Mostrar mais 2 respostas" }),
+    ).toHaveCount(0);
+  });
+
+  test("a comment below the levels drawn in place opens on its own page", async ({
+    context,
+  }) => {
+    const page = await readerPage(context);
+    // The third level ends in the way on, and the fourth is not drawn.
+    await page.goto(reviewPath);
+    await dismissCookies(page);
+    await expect(
+      page.getByRole("link", { name: "Continuar conversa · 1 resposta" }),
+    ).toHaveAttribute("href", `/pt-BR/comment/${ids.r1a}`, {
+      timeout: 30_000,
+    });
+    await expect(comment(page, "r1a1")).toHaveCount(0);
+
+    await page.goto("about:blank");
+    await page.goto(`${reviewPath}#comment-${ids.r1a1}`);
+    await expect(page).toHaveURL(new RegExp(`/pt-BR/comment/${ids.r1a1}$`), {
+      timeout: 30_000,
+    });
+  });
+});

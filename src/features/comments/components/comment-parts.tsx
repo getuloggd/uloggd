@@ -4,6 +4,7 @@ import { Heart } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, type ReactElement, type ReactNode } from "react";
 import { Avatar } from "@/components/shared/avatar";
+import { reactionClass } from "@/components/shared/reaction-classes";
 import { Tooltip } from "@/components/ui/tooltip";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
@@ -17,10 +18,19 @@ import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { ApiError } from "@/shared/api/api-client";
 import { isValidCommentBody } from "@/features/comments/comments";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { localDate } from "@/shared/utils/dates";
 import { cn } from "@/shared/utils/utils";
 import { motion } from "motion/react";
 import { useStill } from "@/shared/hooks/use-still";
 import { EASE_OUT, MOTION_MS } from "@/shared/constants/motion";
+import {
+  commentAvatarBoxClass,
+  commentAvatarRowClass,
+  commentFrameClass,
+  commentTrunkClass,
+  commentVacantAvatarClass,
+  type CommentAvatarSize,
+} from "./comment-thread-classes";
 
 /**
  * The pieces every comment thread on the platform shares.
@@ -114,27 +124,50 @@ export function commentErrorMessage(message: string, lang: UiLang) {
   );
 }
 
+/**
+ * When a comment was written, whole, in the reader's zone: "14:32 · 25 de
+ * out. de 2026". The tooltip on a thread's time, and the opened comment's
+ * own line.
+ */
+export function commentFullDate(value: string, lang: UiLang) {
+  return `${localDate(value, lang, "time")} · ${localDate(value, lang, "short")}`;
+}
+
+/** The focus ring every link in a comment draws. */
+const ringClass =
+  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
+
 export function CommentAvatar({
   lang,
   username,
   name,
   avatarUrl,
+  size = "md",
 }: {
   lang: UiLang;
   username: string;
   name: string;
   avatarUrl: string | null;
+  size?: CommentAvatarSize;
 }) {
-  // Above the thread's trunk (`profile-comment-trunk`), which starts inside
-  // the picture and is hidden behind it.
+  // Above the thread's line (`commentTrunkClass`), which starts at the
+  // picture's centre and is hidden behind it.
   return (
     <Link
-      className="relative z-1 size-8 flex-none rounded-full no-underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
+      className={cn(
+        "relative z-1 flex-none rounded-full no-underline",
+        commentAvatarBoxClass[size],
+        ringClass,
+      )}
       href={`/${lang}/u/${username}`}
       aria-label={name}
       data-ui
     >
-      <Avatar person={{ username, avatar_url: avatarUrl }} />
+      <Avatar
+        person={{ username, avatar_url: avatarUrl }}
+        size={size === "reply" ? "sm" : size}
+        className={size === "reply" ? "sm:size-8 sm:text-12" : undefined}
+      />
     </Link>
   );
 }
@@ -146,6 +179,8 @@ export function CommentHeader({
   createdAt,
   edited = false,
   badge,
+  openHref,
+  size = "thread",
 }: {
   lang: UiLang;
   username: string;
@@ -153,27 +188,95 @@ export function CommentHeader({
   createdAt: string;
   edited?: boolean;
   badge?: ReactNode;
+  /** The comment's own page: its time is the way there. */
+  openHref?: string;
+  size?: "thread" | "focus";
 }) {
+  const focus = size === "focus";
+  // The mark is a sibling of the link rather than inside it: the verified
+  // badge is a button, and a button in an anchor is invalid and would fight
+  // it for the click. `comment-identity` stays as the specs' hook.
+  const identity = (
+    <span className="comment-identity flex min-w-0 items-center gap-1.5">
+      <Link
+        href={`/${lang}/u/${username}`}
+        data-context-link
+        data-ui
+        className={cn(
+          "min-w-0 truncate rounded-2 font-[640] text-fg no-underline hover:text-brand-bright",
+          focus ? "text-14" : "text-11",
+          ringClass,
+        )}
+      >
+        {name}
+      </Link>
+      {badge}
+    </span>
+  );
+  if (focus) {
+    const handle = `@${username}`;
+    return (
+      <header className="grid min-w-0">
+        {identity}
+        {name !== handle && (
+          <Link
+            href={`/${lang}/u/${username}`}
+            data-ui
+            className={cn(
+              "min-w-0 truncate rounded-2 text-12 text-muted no-underline hover:text-fg",
+              ringClass,
+            )}
+          >
+            {handle}
+          </Link>
+        )}
+      </header>
+    );
+  }
+  const time = (
+    <RelativeTime
+      value={createdAt}
+      lang={lang}
+      className="text-10 text-muted"
+    />
+  );
   return (
-    <header>
-      {/* The mark is a sibling of the link rather than inside it: the
-          verified badge is a button, and a button in an anchor is invalid and
-          would fight it for the click. Wrapped together so the header still
-          lays out as name-then-timestamp rather than as loose items. */}
-      <span className="comment-identity">
-        <Link href={`/${lang}/u/${username}`} data-context-link>
-          {name}
-        </Link>
-        {badge}
-      </span>
-      <span>
-        <b aria-hidden>·</b>
-        <RelativeTime value={createdAt} lang={lang} />
-        {edited && <i>{tri(lang, "editado", "edited", "editado")}</i>}
+    <header className="flex min-w-0 items-baseline gap-1.5">
+      {identity}
+      <span className="flex flex-none items-center gap-1.25 text-10 text-muted">
+        <b aria-hidden className="font-medium">
+          ·
+        </b>
+        {/* The time opens the comment on its own page, the full date
+            told under the pointer (a Tooltip, never a native title). */}
+        {openHref ? (
+          <Tooltip label={commentFullDate(createdAt, lang)}>
+            <Link
+              href={openHref}
+              data-ui
+              className={cn(
+                "rounded-2 text-muted no-underline hover:text-fg hover:underline",
+                ringClass,
+              )}
+            >
+              {time}
+            </Link>
+          </Tooltip>
+        ) : (
+          time
+        )}
+        {edited && (
+          <i className="text-9 not-italic">
+            {tri(lang, "editado", "edited", "editado")}
+          </i>
+        )}
       </span>
     </header>
   );
 }
+
+/** Where a comment is drawn: in a thread, or opened on its own page. */
+export type CommentArticleSize = "thread" | "focus";
 
 export function CommentArticle({
   id,
@@ -188,9 +291,14 @@ export function CommentArticle({
   body,
   editor,
   actions,
+  media,
   trunk = false,
   removedByStaff = false,
   spoiler = false,
+  size = "thread",
+  avatarSize = "md",
+  openHref,
+  className,
 }: {
   id: string;
   deleted: boolean;
@@ -204,6 +312,11 @@ export function CommentArticle({
   body: string;
   editor?: ReactNode;
   actions?: ReactNode;
+  /**
+   * What the comment carries under its words (a GIF), inside the spoiler
+   * cover with them; nothing on a removed comment.
+   */
+  media?: ReactNode;
   /** Draws the thread line that hangs off this comment's avatar to its replies. */
   trunk?: boolean;
   /**
@@ -219,15 +332,35 @@ export function CommentArticle({
    * not give away what the review itself covers.
    */
   spoiler?: boolean;
+  /**
+   * `focus` is the comment opened on its own page: a 40px avatar, the name
+   * over the handle, the words at 15px in the text colour, the whole date
+   * under them.
+   */
+  size?: CommentArticleSize;
+  /** In a thread: a first comment's 32px avatar, or a reply's (24px on a phone). */
+  avatarSize?: "md" | "reply";
+  /** The comment's own page, which its time links to. */
+  openHref?: string;
+  className?: string;
 }) {
   const still = useStill();
+  const focus = size === "focus";
+  const frame: CommentAvatarSize = focus ? "lg" : avatarSize;
   // The words in the comment dialect (bold, italic, code, lists, spoilers,
-  // mentions), in the thread's 13px dim; the tombstone a smaller muted line.
-  // `data-context-text` holds the text as written, which the context menu's
-  // "Copiar texto" copies: the drawing's `textContent` loses each emoji (a
-  // picture) and a numbered list's numbers.
-  const text = deleted ? (
-    <p data-deleted className="m-0 text-11 leading-[1.6] text-muted italic">
+  // mentions), in the thread's 13px dim; the tombstone a smaller muted line,
+  // beside the vacant circle where the avatar was. `data-context-text` holds
+  // the text as written, which the context menu's "Copiar texto" copies:
+  // the drawing's `textContent` loses each emoji (a picture) and a numbered
+  // list's numbers. A comment that is a GIF alone has no words to draw.
+  const tombstone = (
+    <p
+      data-deleted
+      className={cn(
+        "m-0 flex items-center text-11 leading-[1.6] text-muted italic",
+        commentAvatarRowClass[frame],
+      )}
+    >
       {removedByStaff
         ? tri(
             lang,
@@ -242,13 +375,46 @@ export function CommentArticle({
             "Comentario eliminado",
           )}
     </p>
-  ) : (
+  );
+  const words = body ? (
     <RichText
       data-context-text={body}
       text={body}
       dialect="comment"
       lang={lang}
-      className="mt-1.75 text-13 leading-[1.6] text-dim"
+      className={
+        focus
+          ? "text-15 leading-[1.55] text-fg"
+          : "mt-1.75 text-13 leading-[1.6] text-dim"
+      }
+    />
+  ) : null;
+  const said = media ? (
+    <>
+      {words}
+      {media}
+    </>
+  ) : (
+    words
+  );
+  const content =
+    editor ??
+    (spoiler ? (
+      <SpoilerCover kind="comment" lang={lang} className="mt-2">
+        {said}
+      </SpoilerCover>
+    ) : (
+      said
+    ));
+  const avatar = deleted ? (
+    <span aria-hidden className={commentVacantAvatarClass(frame)} />
+  ) : (
+    <CommentAvatar
+      lang={lang}
+      username={username}
+      name={name}
+      avatarUrl={avatarUrl}
+      size={frame}
     />
   );
   return (
@@ -261,6 +427,14 @@ export function CommentArticle({
       data-context-kind="comment"
       data-deleted={deleted || undefined}
       tabIndex={-1}
+      className={cn(
+        commentFrameClass[frame],
+        // A link to this comment marks it for as long as the address points
+        // here (`CommentAnchor` sets `data-highlight`): a tint that arrives
+        // with a flash, one mark rather than the two it once had.
+        "scroll-mt-22 data-highlight:rounded-12 data-highlight:bg-brand/12 data-highlight:animate-[comment-notification-highlight_1100ms_var(--ease-out)] data-highlight:focus-visible:outline-none",
+        className,
+      )}
       layout={still ? false : "position"}
       initial={still ? false : { opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
@@ -271,39 +445,92 @@ export function CommentArticle({
           : { duration: MOTION_MS.quick / 1000, ease: EASE_OUT }
       }
     >
-      {trunk && !deleted && (
-        <span className="profile-comment-trunk" aria-hidden />
+      {trunk && !focus && (
+        <span aria-hidden className={commentTrunkClass[avatarSize]} />
       )}
-      {!deleted && (
-        <CommentAvatar
-          lang={lang}
-          username={username}
-          name={name}
-          avatarUrl={avatarUrl}
-        />
-      )}
-      <div>
-        {!deleted && (
-          <CommentHeader
-            lang={lang}
-            username={username}
-            name={name}
-            createdAt={createdAt}
-            edited={edited}
-            badge={badge}
-          />
-        )}
-        {editor ??
-          (spoiler && !deleted ? (
-            <SpoilerCover kind="comment" lang={lang} className="mt-2">
-              {text}
-            </SpoilerCover>
+      {avatar}
+      {focus ? (
+        <>
+          {deleted ? (
+            tombstone
           ) : (
-            text
-          ))}
-        {!editor && actions}
-      </div>
+            <CommentHeader
+              lang={lang}
+              username={username}
+              name={name}
+              createdAt={createdAt}
+              badge={badge}
+              size="focus"
+            />
+          )}
+          <div className="col-span-2 min-w-0 empty:hidden">
+            {!deleted && content}
+            {!deleted && !editor && (
+              <p className="mt-3 mb-0 flex flex-wrap items-center gap-x-1.5 text-12 text-muted">
+                <time dateTime={createdAt} suppressHydrationWarning>
+                  {commentFullDate(createdAt, lang)}
+                </time>
+                {edited && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span>{tri(lang, "editado", "edited", "editado")}</span>
+                  </>
+                )}
+              </p>
+            )}
+            {!editor && actions}
+          </div>
+        </>
+      ) : (
+        <div className="min-w-0">
+          {deleted ? (
+            tombstone
+          ) : (
+            <>
+              <CommentHeader
+                lang={lang}
+                username={username}
+                name={name}
+                createdAt={createdAt}
+                edited={edited}
+                badge={badge}
+                openHref={openHref}
+              />
+              {content}
+              {!editor && actions}
+            </>
+          )}
+        </div>
+      )}
     </motion.article>
+  );
+}
+
+/**
+ * Where a parent the reader cannot see stood (a blocked or suspended
+ * author): its replies hang under this rather than passing for comments of
+ * their own.
+ */
+export function UnavailableComment({
+  lang,
+  trunk = false,
+}: {
+  lang: UiLang;
+  trunk?: boolean;
+}) {
+  return (
+    <div className={commentFrameClass.md} data-comment-unavailable>
+      {trunk && <span aria-hidden className={commentTrunkClass.md} />}
+      <span aria-hidden className={commentVacantAvatarClass("md")} />
+      <p className="m-0 flex min-h-8 min-w-0 items-center text-11 leading-[1.6] text-muted italic">
+        {tri(
+          lang,
+          "Este comentário não está disponível.",
+          "This comment is unavailable.",
+          "Este comentario no está disponible.",
+        )}
+      </p>
+    </div>
   );
 }
 
@@ -353,6 +580,9 @@ export function CommentInlineForm({
   placeholder,
   error,
   spoiler,
+  tools,
+  attachment,
+  className,
   onChange,
   onCancel,
   onSubmit,
@@ -369,6 +599,11 @@ export function CommentInlineForm({
   placeholder?: string;
   error?: string;
   spoiler?: CommentSpoilerMark;
+  /** More controls for what the comment carries, after the spoiler mark. */
+  tools?: ReactNode;
+  /** What is attached to the comment, under the field. */
+  attachment?: ReactNode;
+  className?: string;
   onChange: (value: string) => void;
   onCancel: () => void;
   /** Receives the checked text, from the button or from Enter. */
@@ -382,7 +617,7 @@ export function CommentInlineForm({
   const staffNote = spoiler?.staff === true;
   return (
     <form
-      className="profile-comment-inline-form profile-reply-form"
+      className={cn("grid gap-1.75", className)}
       onSubmit={(event) => {
         event.preventDefault();
         const result = commentSave(save, value);
@@ -402,9 +637,14 @@ export function CommentInlineForm({
         rows={2}
         value={value}
         placeholder={placeholder}
-        // A reply says whom it answers, in the accent, as it always has.
+        // A reply says whom it answers, in the accent, as it always has. A
+        // line of its own height, whose middle the thread's elbow meets.
         label={
-          label && <span className="text-10 text-brand-bright">{label}</span>
+          label && (
+            <span className="block text-10 leading-5 text-brand-bright">
+              {label}
+            </span>
+          )
         }
         labelledBy={!label && hiddenLabel ? hiddenLabelId : undefined}
         error={error}
@@ -412,16 +652,21 @@ export function CommentInlineForm({
         onChange={onChange}
         onSubmit={onSubmit}
         start={
-          spoiler && (
-            <SpoilerFlagField
-              lang={lang}
-              kind="comment"
-              compact
-              checked={spoiler.checked}
-              onCheckedChange={spoiler.onCheckedChange}
-              disabled={pending}
-              describedBy={staffNote ? staffNoteId : undefined}
-            />
+          (spoiler || tools) && (
+            <>
+              {spoiler && (
+                <SpoilerFlagField
+                  lang={lang}
+                  kind="comment"
+                  compact
+                  checked={spoiler.checked}
+                  onCheckedChange={spoiler.onCheckedChange}
+                  disabled={pending}
+                  describedBy={staffNote ? staffNoteId : undefined}
+                />
+              )}
+              {tools}
+            </>
           )
         }
         action={
@@ -452,6 +697,7 @@ export function CommentInlineForm({
           </span>
         }
       />
+      {attachment}
       {/* A span, as it was while the thread's unlayered `article p` rule
           drew every paragraph in a comment as the comment's text. */}
       {staffNote && (
@@ -466,6 +712,25 @@ export function CommentInlineForm({
       )}
     </form>
   );
+}
+
+/**
+ * The buttons under a comment: the review row's bordered button
+ * (`reactionClass`), the like taking the liked colours and the rest the
+ * neutral hover, and Excluir red once armed.
+ */
+export function commentActionClass(
+  kind: "like" | "comment",
+  className?: string,
+) {
+  return reactionClass({
+    size: "post",
+    kind,
+    className: cn(
+      "disabled:cursor-not-allowed data-armed:border-danger data-armed:bg-danger/18 data-armed:text-danger",
+      className,
+    ),
+  });
 }
 
 /**
@@ -492,7 +757,7 @@ export function CommentLike({
     // yet, a like you can see is the whole point of the counter.
     return (
       <span
-        className="profile-comment-like-static"
+        className="inline-flex min-h-8 flex-none items-center gap-1.5 rounded-8 border border-edge px-2.5 text-11 font-semibold whitespace-nowrap text-dim tabular-nums opacity-72"
         aria-label={tri(
           lang,
           `${count} curtidas`,
@@ -507,9 +772,10 @@ export function CommentLike({
   }
   return (
     <button
-      className="profile-comment-like-action"
+      className={commentActionClass("like")}
       data-context-action="like"
       data-feedback="semantic"
+      data-ui
       type="button"
       aria-pressed={liked}
       data-liked={liked || undefined}
@@ -567,56 +833,58 @@ export function CommentActionTip({
 export const commentToolsClass =
   "inline-flex flex-wrap items-center gap-2 border-l border-line pl-2.5 [&:not(:has(button,a))]:hidden";
 
-export function PendingComment({ lang }: { lang: UiLang }) {
+/**
+ * A comment on its way, in the shape it will take. One being posted rises
+ * into its thread, the reader having just sent it; the pair holding a
+ * thread's place while it loads (`loading`) comes with the page, still, as
+ * a page never fades in. `profile-comment-pending` stays as the specs' hook.
+ */
+export function PendingComment({
+  lang,
+  avatarSize = "md",
+  loading = false,
+}: {
+  lang: UiLang;
+  avatarSize?: "md" | "reply";
+  loading?: boolean;
+}) {
   return (
     <article
-      className="profile-comment-pending"
-      aria-label={tri(
-        lang,
-        "Publicando comentário",
-        "Posting comment",
-        "Publicando comentario",
+      className={cn(
+        "profile-comment-pending",
+        commentFrameClass[avatarSize],
+        !loading &&
+          "animate-[review-panel-in_var(--motion-enter)_var(--ease-out)_both]",
       )}
+      data-comment-loading={loading || undefined}
+      aria-label={
+        loading
+          ? tri(
+              lang,
+              "Carregando comentários",
+              "Loading comments",
+              "Cargando comentarios",
+            )
+          : tri(
+              lang,
+              "Publicando comentário",
+              "Posting comment",
+              "Publicando comentario",
+            )
+      }
       aria-busy="true"
     >
-      <span className="skeleton-block" />
-      <div>
-        <i className="skeleton-block" />
-        <i className="skeleton-block" />
-        <i className="skeleton-block" />
+      <span
+        className={cn(
+          "skeleton-block rounded-full",
+          commentAvatarBoxClass[avatarSize],
+        )}
+      />
+      <div className="grid min-w-0 content-start gap-1.75">
+        <i className="skeleton-block h-2.25 w-[min(148px,46%)] rounded-5" />
+        <i className="skeleton-block mt-0.75 h-2.25 w-[min(440px,86%)] rounded-5" />
+        <i className="skeleton-block h-2.25 w-[min(210px,40%)] rounded-5" />
       </div>
     </article>
   );
-}
-
-/** Flat rows become the same newest-thread/chronological-reply tree everywhere. */
-export function buildCommentTree<
-  T extends {
-    id: string;
-    parent_id: string | null;
-    created_at: string;
-    deleted_at: string | null;
-  },
->(rows: T[]): Array<T & { replies: Array<T & { replies: unknown[] }> }> {
-  type Node = T & { replies: Node[] };
-  const nodes = new Map<string, Node>(
-    rows.map((row) => [row.id, { ...row, replies: [] } as Node]),
-  );
-  const roots: Node[] = [];
-  for (const row of rows) {
-    const node = nodes.get(row.id)!;
-    const parent = row.parent_id ? nodes.get(row.parent_id) : null;
-    if (parent) parent.replies.push(node);
-    else roots.push(node);
-  }
-  roots.sort((a, b) => b.created_at.localeCompare(a.created_at));
-  for (const node of nodes.values())
-    node.replies.sort((a, b) => a.created_at.localeCompare(b.created_at));
-  function prune(items: Node[]): Node[] {
-    return items.flatMap((item) => {
-      const next = { ...item, replies: prune(item.replies) } as Node;
-      return next.deleted_at && next.replies.length === 0 ? [] : [next];
-    });
-  }
-  return prune(roots);
 }

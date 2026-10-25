@@ -1,0 +1,134 @@
+"use client";
+
+import { LoaderCircle, Send } from "lucide-react";
+import type { ReactNode } from "react";
+import { CompactField } from "@/components/shared/rich-text/compact-field";
+import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
+import { isValidCommentBody } from "@/features/comments/comments";
+import { tri, uiText } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
+import {
+  commentSave,
+  commentSubmitClass,
+  useCommentSave,
+} from "./comment-parts";
+import { commentComposerClass } from "./comment-thread-classes";
+import type { CommentController } from "./use-comment-thread";
+
+/**
+ * The form a conversation starts from, under its heading: the comment
+ * field, the author's spoiler mark and Comentar. On the comment page it
+ * answers the opened comment (`parentId`), under its own words.
+ * `profile-comment-composer` stays as the specs' hook.
+ *
+ * `tools` are more controls for what the comment carries, beside the
+ * spoiler mark, and `attachment` what is attached, under the field.
+ */
+export function CommentComposer({
+  controller,
+  id,
+  parentId = null,
+  label,
+  placeholder,
+  submitLabel,
+  tools,
+  attachment,
+  className,
+}: {
+  controller: CommentController;
+  /** The field's id, unique on the page. */
+  id: string;
+  /** The comment this answers; none for a new conversation. */
+  parentId?: string | null;
+  label?: ReactNode;
+  placeholder?: string;
+  submitLabel?: string;
+  tools?: ReactNode;
+  attachment?: ReactNode;
+  className?: string;
+}) {
+  const { lang, pending } = controller;
+  const t = uiText(lang);
+  const save = useCommentSave();
+  const sending = pending === "create";
+  return (
+    <form
+      className={cn(
+        "profile-comment-composer",
+        commentComposerClass,
+        className,
+      )}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const result = commentSave(save, controller.draft);
+        if (result.ok) void controller.submitDraft(result.text, parentId);
+      }}
+    >
+      <CompactField
+        id={id}
+        dialect="comment"
+        lang={lang}
+        value={controller.draft}
+        rows={2}
+        saveRef={save}
+        onSubmit={(text) => void controller.submitDraft(text, parentId)}
+        label={
+          label ??
+          tri(
+            lang,
+            "Inicie uma conversa",
+            "Start a conversation",
+            "Inicia una conversación",
+          )
+        }
+        placeholder={
+          placeholder ??
+          tri(
+            lang,
+            "Adicione algo à conversa…",
+            "Add something to the conversation…",
+            "Añade algo a la conversación…",
+          )
+        }
+        onChange={(value) => {
+          controller.setDraft(value);
+          controller.clearTargetedError("create");
+        }}
+        error={
+          controller.errorTarget === "create"
+            ? (controller.error ?? undefined)
+            : undefined
+        }
+        start={
+          <>
+            <SpoilerFlagField
+              lang={lang}
+              kind="comment"
+              compact
+              checked={controller.draftSpoilers}
+              onCheckedChange={controller.setDraftSpoilers}
+              disabled={sending}
+            />
+            {tools}
+          </>
+        }
+        action={
+          <button
+            type="submit"
+            data-ui
+            className={commentSubmitClass}
+            disabled={!isValidCommentBody(controller.draft) || Boolean(pending)}
+          >
+            {sending ? (
+              <LoaderCircle className="animate-spin" size={14} aria-hidden />
+            ) : (
+              <Send size={14} />
+            )}
+            {submitLabel ?? t.comment}
+          </button>
+        }
+      />
+      {attachment}
+    </form>
+  );
+}

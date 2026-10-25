@@ -88,11 +88,16 @@ test("no stylesheet rule reaches the staff removal any more", async () => {
     css,
     /\.staff-remove-action|\.staff-overlay|\.screenshot-gallery-staff/,
   );
-  // The comment footer's own buttons leave migrated controls alone.
-  assert.match(css, /\.profile-comment-actions button:not\(\[data-ui\]\) \{/);
+  // The comment footer's own buttons are utilities too (comment-branch.tsx),
+  // with no rule of the footer's left to reach the removal beside them.
+  assert.doesNotMatch(css, /\.profile-comment-actions\b/);
+  const footer = await read(
+    "src/features/comments/components/comment-branch.tsx",
+  );
+  assert.match(footer, /<StaffRemove\b[\s\S]*?\bcompact\s*\/>/);
   assert.match(
-    css,
-    /\.profile-comment-actions button\[data-armed\]:not\(\[data-ui\]\) \{/,
+    footer,
+    /data-armed=\{deleteArmed \|\| undefined\}\s+data-context-action="delete"\s+data-ui/,
   );
   const source = await read(
     "src/features/moderation/components/staff-remove.tsx",

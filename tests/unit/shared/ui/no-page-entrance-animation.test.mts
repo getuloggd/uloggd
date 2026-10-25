@@ -236,23 +236,31 @@ test("a control already pressed when the page renders does not pop", async () =>
 test("a thread's loading placeholders come in with the page, still", async () => {
   // A comment someone has just sent rises into its thread, which is the
   // person's own action. The pair that holds a thread's place while it loads
-  // is the page's, and they are the only placeholders drawn side by side. If
-  // the loading pair gets a marker of its own, point this check at it.
-  const profile = rules(
-    withoutComments(await read("src/features/profile/styles/profile.css")),
+  // is the page's: it is drawn with `loading`, its marker, and that one
+  // never takes the rise.
+  const parts = await read(
+    "src/features/comments/components/comment-parts.tsx",
   );
-  for (const selector of [
-    ".profile-comment-pending:has(+ .profile-comment-pending)",
-    ".profile-comment-pending + .profile-comment-pending",
-  ])
-    assert.ok(
-      profile.some(
-        (rule) =>
-          rule.selectors.includes(selector) &&
-          animations(rule.body).includes("none"),
-      ),
-      selector,
+  assert.match(
+    parts,
+    /!loading &&\s*"animate-\[review-panel-in_var\(--motion-enter\)_var\(--ease-out\)_both\]"/,
+  );
+  assert.equal(parts.match(/animate-\[review-panel-in/g)?.length, 1);
+  for (const file of [
+    "src/features/comments/components/content-comments.tsx",
+    "src/features/comments/components/profile-comments.tsx",
+  ]) {
+    const source = await read(file);
+    assert.equal(
+      source.match(/<PendingComment lang=\{lang\} loading \/>/g)?.length,
+      2,
+      file,
     );
+    assert.doesNotMatch(source, /<PendingComment lang=\{lang\} \/>/, file);
+  }
+  // No stylesheet animates the placeholder any more.
+  for (const [file, sheet] of await stylesheets())
+    assert.doesNotMatch(sheet, /\.profile-comment-pending/, file);
 });
 
 test("server HTML painted with the page is the final frame, not a first one", async () => {

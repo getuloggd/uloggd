@@ -1100,17 +1100,6 @@ header[data-context-actions] .profile-secondary-actions {
   height: 1.5rem;
   overflow: visible;
 }
-/* As wide as the sections above it: its own side inset made the
-   conversation read as a narrower box under the lists and activity.
-   The space above it is a utility on each section (profile-comments.tsx,
-   content-comments.tsx), not a margin here: the comments under a post carry
-   this class too, and their own 36px, declared in the global sheet, beat this
-   one or lost to it depending on which of the two files the bundler linked
-   last (webpack and Turbopack disagree). */
-.profile-comments {
-  padding-top: 28px;
-  border-top: 1px solid var(--shell-line);
-}
 .profile-blocked-notice {
   display: flex;
   align-items: flex-start;
@@ -1134,335 +1123,6 @@ header[data-context-actions] .profile-secondary-actions {
   margin-top: 5px;
   font-size: 0.6875rem;
   line-height: 1.55;
-}
-.profile-comments > header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 0 18px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.profile-comments > header h2 {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--screen-white);
-  font-size: 0.9375rem;
-  font-weight: 640;
-}
-.profile-comments > header p {
-  margin-top: 4px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
-.profile-comments > header > span {
-  display: grid;
-  min-width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 7px;
-  background: var(--console-inset);
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 650;
-}
-.profile-comment-composer {
-  display: grid;
-  gap: 8px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--shell-line);
-}
-.profile-comments-notice,
-.profile-comments-error {
-  margin: 0;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--shell-line);
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
-.profile-comments-error {
-  color: var(--danger-text);
-}
-.profile-comment-list {
-  display: grid;
-}
-.profile-comment-thread > article {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: 9px;
-  max-width: 100%;
-  padding: 16px 0;
-}
-.profile-comment-list > .profile-comment-thread + .profile-comment-thread {
-  border-top: 1px solid var(--shell-line);
-}
-.profile-comment-thread {
-  position: relative;
-  min-width: 0;
-}
-/* Thread lines.
-   The rail used to be a border-left on the container, so it ran past the last
-   reply into empty space, and the elbow was a fixed 31px from the top with a
-   width pinned to one padding value, both of which broke as soon as a level
-   used a different indent or a reply had no avatar.
-   Now each reply draws its own elbow, and the rail only continues while there
-   is a next sibling to reach. Every measure comes from these two variables, so
-   the geometry cannot drift apart again. */
-.profile-comment-replies {
-  --thread-indent: 10px;
-  --thread-elbow: 29px;
-  position: relative;
-  min-width: 0;
-  /* Two knobs for the thread line:
-     - margin-left  == where the vertical line sits. 16px is the avatar centre,
-       so the trunk drops straight out of the photo's bottom. Must stay in
-       lockstep with .profile-comment-trunk's left.
-     - --thread-indent == how far the reply is pushed past the line (the width
-       of the curved elbow). Raise it to indent replies further right. */
-  margin-left: 16px;
-  padding-left: var(--thread-indent);
-}
-.profile-comment-replies .profile-comment-thread > article {
-  padding-top: 13px;
-  padding-bottom: 13px;
-}
-/* Elbow: down from the parent, curve, then across to this reply. */
-.profile-comment-replies > .profile-comment-thread::before {
-  position: absolute;
-  top: 0;
-  left: calc(var(--thread-indent) * -1);
-  width: var(--thread-indent);
-  height: var(--thread-elbow);
-  border-bottom: 1px solid var(--shell-line-strong);
-  border-bottom-left-radius: 9px;
-  border-left: 1px solid var(--shell-line-strong);
-  content: "";
-}
-/* Rail continuing to the next reply. Absent on the last one, which is what
-   stops the line from dangling below the thread. */
-.profile-comment-replies > .profile-comment-thread:not(:last-child)::after {
-  position: absolute;
-  top: var(--thread-elbow);
-  bottom: 0;
-  left: calc(var(--thread-indent) * -1);
-  border-left: 1px solid var(--shell-line-strong);
-  content: "";
-}
-/* A removed comment has no avatar and less padding, so its elbow sits higher. */
-.profile-comment-replies
-  > .profile-comment-thread:has(> article[data-deleted]) {
-  --thread-elbow: 20px;
-}
-/* Trunk: drops from under the replied-to avatar down to where its replies
-   begin, so the thread visibly hangs off that person's picture instead of
-   starting below it in empty space. It starts well inside the avatar and the
-   avatar sits above it (`CommentAvatar` is `relative z-1`), so the line is
-   hidden behind the photo and emerges cleanly from its rounded bottom, no gap
-   at the top. Colinear with the reply rail so it reads as one continuous
-   branch. */
-.profile-comment-thread[data-has-replies] > article {
-  position: relative;
-}
-/* Real element (not a pseudo) so it renders reliably inside the grid article.
-   Spans from inside the avatar down to the article's bottom edge, which is
-   exactly where the replies begin. The avatar (z-index above) hides the top,
-   so the line emerges from the photo's rounded base with no gap. */
-.profile-comment-trunk {
-  position: absolute;
-  top: 22px;
-  bottom: 0;
-  left: 16px;
-  border-left: 1px solid var(--shell-line-strong);
-}
-/* Deeper levels drop their indent to 0, so their trunk hugs the avatar's left
-   edge to stay colinear with the reply rail there. */
-.profile-comment-thread[data-depth="1"] > article > .profile-comment-trunk,
-.profile-comment-thread[data-depth="2"] > article > .profile-comment-trunk,
-.profile-comment-thread[data-depth="3"] > article > .profile-comment-trunk {
-  left: 0;
-}
-.profile-comment-thread[data-depth="1"] > .profile-comment-replies,
-.profile-comment-thread[data-depth="2"] > .profile-comment-replies,
-.profile-comment-thread[data-depth="3"] > .profile-comment-replies {
-  margin-left: 0;
-}
-.profile-comment-thread > article[data-deleted] {
-  grid-template-columns: minmax(0, 1fr);
-  padding-block: 9px;
-}
-.profile-comment-list article > div {
-  min-width: 0;
-}
-.profile-comment-list article[id] {
-  scroll-margin-top: 88px;
-}
-.profile-comment-list article[id]:target {
-  border-radius: 8px;
-  background: var(--brand-blurple-wash);
-  animation: profile-comment-target 1.8s var(--ease-out) both;
-}
-@keyframes profile-comment-target {
-  0%,
-  100% {
-    outline: 1px solid transparent;
-    outline-offset: -1px;
-  }
-  18% {
-    outline: 1px solid var(--brand-blurple);
-    outline-offset: -1px;
-  }
-}
-.profile-comment-list article header {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-start;
-  gap: 6px;
-}
-.profile-comment-list article header > span {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-}
-.profile-comment-list article header b {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 500;
-}
-.profile-comment-list article header i {
-  color: var(--screen-muted);
-  font-size: 0.5625rem;
-  font-style: normal;
-}
-.profile-comment-list article header a {
-  overflow: hidden;
-  color: var(--screen-white);
-  font-size: 0.6875rem;
-  font-weight: 640;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.profile-comment-list time {
-  flex: none;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-}
-.profile-comment-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-}
-/* The same buttons as a post's footer: an edge, the same height and type, and
-   the author's and staff's controls after a divider. Migrated controls
-   (`data-ui`, such as the staff removal) carry their own look, so these rules
-   leave them alone. */
-.profile-comment-actions button:not([data-ui]) {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.profile-comment-actions button:not([data-ui]):hover:not(:disabled) {
-  border-color: var(--screen-dim);
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-.profile-comment-actions .profile-comment-like-action:hover:not(:disabled),
-.profile-comment-actions .profile-comment-like-action[data-liked] {
-  border-color: var(--state-liked-border);
-  background: var(--state-liked-soft-bg);
-  color: var(--state-liked-text);
-}
-.profile-comment-like-static {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  opacity: 0.72;
-}
-.profile-comment-actions button[data-armed]:not([data-ui]) {
-  border-color: var(--danger-text);
-  background: color-mix(in srgb, var(--danger-text) 18%, transparent);
-  color: var(--danger-text);
-}
-.profile-comment-actions .profile-comment-more {
-  justify-content: center;
-  min-width: 32px;
-  padding: 0;
-}
-.profile-comment-pending {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: 9px;
-  padding: 14px 0;
-  animation: review-panel-in var(--motion-enter) var(--ease-out) both;
-}
-/* Only the placeholder for a comment being posted enters, since somebody has
-   just sent it. The pair that holds a thread's place while it loads comes
-   with the page, and a page never fades in; they are the only placeholders
-   with another one beside them. */
-.profile-comment-pending:has(+ .profile-comment-pending),
-.profile-comment-pending + .profile-comment-pending {
-  animation: none;
-}
-.profile-comment-replies > .profile-comment-pending {
-  padding-block: 13px;
-}
-.profile-comment-pending > span {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-}
-.profile-comment-pending > div {
-  display: grid;
-  align-content: start;
-  gap: 7px;
-  min-width: 0;
-}
-.profile-comment-pending i {
-  height: 9px;
-  border-radius: 5px;
-}
-.profile-comment-pending i:first-child {
-  width: min(148px, 46%);
-}
-.profile-comment-pending i:nth-child(2) {
-  width: min(440px, 86%);
-  margin-top: 3px;
-}
-.profile-comment-pending i:last-child {
-  width: min(210px, 40%);
-}
-.profile-comment-inline-form {
-  display: grid;
-  gap: 7px;
-  margin-top: 9px;
-}
-.profile-comments-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 26px 18px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
 }
 .profile-subpage {
   max-width: 100%;
@@ -1638,9 +1298,6 @@ header[data-context-actions] .profile-secondary-actions {
   }
 }
 @media (max-width: 620px) {
-  .profile-comments {
-    padding-top: 24px;
-  }
   .profile-blocked-notice {
     margin: -12px 4px 32px;
   }
@@ -1676,9 +1333,6 @@ header[data-context-actions] .profile-secondary-actions {
 }
 /* The same, by the block's width (see the first `@container block`). */
 @container block (max-width: 30rem) {
-  .profile-comments {
-    padding-top: 24px;
-  }
   .profile-stats {
     display: flex;
     margin: 0;
@@ -2352,15 +2006,6 @@ a.year-top-game:hover .year-top-copy strong {
   gap: 8px;
 }
 
-/* The verified mark is a block-level image, so the identity has to be a flex
-   row, otherwise the badge wraps onto the line below the name. */
-.profile-comment-list article header > .comment-identity {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
 /* The follow control on a connection card.
    The card is one link plus one button, so the button sits over the card's
    trailing edge rather than inside the grid: putting it in the grid would mean
@@ -2388,20 +2033,6 @@ a.year-top-game:hover .year-top-copy strong {
 .profile-connection-card:has(.profile-follow-control button) > a {
   grid-template-columns: 52px minmax(0, 1fr) auto;
   padding-right: 108px;
-}
-
-/* Name and mark in a comment byline. The link holds only the name so the
-   verified badge, which is a button, can sit beside it instead of inside it. */
-.comment-identity {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-}
-.comment-identity > a {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Save feedback, in the footer beside the button that caused it and coloured

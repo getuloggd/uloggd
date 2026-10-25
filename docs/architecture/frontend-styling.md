@@ -1007,6 +1007,83 @@ about page's "Falar com a gente" lead here rather than to a `mailto:`; the
 other pages' addresses (safety reports, appeals, branding, the legal texts,
 the Arcade) keep theirs.
 
+## Comment threads
+
+Every conversation is drawn by one component, as a thread with lines
+between avatars (decided 2026-10-25): `CommentThread`
+(`features/comments/components/comment-thread.tsx`) under a review, a list
+and a tier list, a shot and a clip, a session and a published edition of
+awards, on the profile wall, and under a comment opened on its own page.
+The sections around it (`ContentComments`, `ProfileComments`) keep their
+frame, heading, composer (`CommentComposer`), notices and data; the state
+and the writes are one hook (`useCommentThread`), which settles a write
+once the thread read again shows it (the item's fetch or the wall's route
+refresh), and the tree is plain logic (`comment-tree.ts`, unit-tested).
+The two lists had drifted apart: the wall hid every comment's actions while
+one was edited, drew an empty footer under a removed comment and let an
+author press their own like; under an item the line began below a comment,
+attached to nobody. The look is utilities from
+`comment-thread-classes.ts`, which the placeholders read too.
+
+- **Lines.** 2px in `line-strong`. A line hangs from the centre of a
+  comment's avatar (it starts under the picture, which sits above it)
+  while anything hangs under the comment: replies, the reply box, a reply
+  being sent, a fold's or a continuation's row. Each joins it with an elbow
+  rounded at 10px that ends 4px before the reply's avatar, at the avatar's
+  middle, and the line goes on past a reply only to reach the next one. The
+  lines are translucent, so an elbow beside a rail leaves its first 2px to
+  the rail (`clip-path`) rather than drawing over it. Every measure is in
+  rem, as the avatars are, so the lines stay on the avatars at every
+  reading size. A removed comment and a parent the reader cannot see keep
+  the avatar's place as an empty dashed circle, so the lines meet there
+  too.
+- **Steps.** A first comment's avatar is 32px; a reply's is 24px on a phone
+  and 32px from 621px. A level steps in 28px under a first comment on a
+  phone, 24px under a reply, and 32px from 621px, so on a 390px phone,
+  inside the page's 12px gutters, the third level's words have 281px, and
+  nothing scrolls sideways at 320px (the names are cut, `min-w-0`).
+- **Levels.** Three are drawn in place (`INLINE_LEVELS`). A comment on the
+  third that has replies ends in "Continuar conversa · N respostas", a link
+  to its own page (`/{lang}/comment/<public id>`), N counting every live
+  reply under it. Reply shows wherever the database takes one
+  (`canReplyAt` with `COMMENT_LEVELS`, six levels on posts and on walls),
+  and the reply box opens one step in, under the comment, saying
+  "Respondendo a {nome}". What the reader has just posted is drawn wherever
+  it lands, past a fold or below the third level.
+- **Folds.** More than three replies show the first two and "Mostrar mais N
+  respostas", which opens them in place; a fold the reader opened stays
+  open.
+- **Hidden parents.** A reply whose parent the reader cannot see (a blocked
+  or suspended author) hangs under "Este comentário não está disponível."
+  on the first level, rather than standing as a comment of its own.
+- **Opening a comment.** Its time is a link to its page, the whole date in a
+  `Tooltip` ("14:32 · 25 de out. de 2026"); the more menu has "Abrir
+  comentário", and "Copiar link" copies the page's address. A link to
+  `#comment-<id>` (older notifications and reports) opens the folds on its
+  way and marks the comment with `data-highlight` (a tint that arrives with
+  a flash, `comment-notification-highlight` in `formats.css`; the second
+  mark, a `:target` outline, went). A comment below the third level, or on
+  a wall not among the thirty conversations it loaded, sends the reader to
+  its page with `router.replace` (`useCommentLanding`): the wall used to
+  wait fifteen seconds for it and give up.
+- **The opened comment.** `CommentArticle` with `size="focus"` is a 40px
+  avatar, the name over the handle, the words at 15px in the text colour
+  and the whole date under them; its replies are a `CommentThread` whose
+  levels count from it (`rootParent`, `baseDepth`).
+- **What a comment carries.** `CommentArticle` takes `media` under the
+  words, inside the spoiler cover with them, and the composer and the reply
+  box take `tools` beside the spoiler mark and `attachment` under the field.
+- **Hooks.** `profile-comments`, `content-comments`,
+  `profile-comment-composer`, `profile-comment-actions`,
+  `profile-comment-more`, `profile-comment-reply-action`,
+  `profile-comment-pending` and `comment-identity` stay on the markup for
+  the specs, and no stylesheet may name them
+  (`comment-thread-style.test.mts`): an unlayered rule would beat the
+  utilities. A comment is `article[data-context-kind="comment"]` with the
+  id `comment-<public id>`; the pair holding a thread's place while it
+  loads carries `data-comment-loading` and never animates, as a page never
+  fades in.
+
 ## When a stylesheet is still right
 
 Keep CSS for what CSS does better, and say why in a comment:

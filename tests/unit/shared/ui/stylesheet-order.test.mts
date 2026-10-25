@@ -241,14 +241,17 @@ test("the space above each comment section is a utility on the section", async (
   // 56px above the profile's wall, 44px on a phone and in a narrow block.
   assert.match(
     profileComments,
-    /className="profile-comments mt-14 max-sm:mt-11 @max-\[30rem\]\/block:mt-11"/,
+    /className=\{cn\(\s*"profile-comments",\s*commentSectionClass,\s*"mt-14 max-sm:mt-11 @max-\[30rem\]\/block:mt-11 /,
   );
   // 36px above the comments under a list, review, entry or screenshot, at
-  // every width (the awards page narrows it in awards.css, unlayered).
+  // every width; the awards page passes its own 28px, which `cn` puts in
+  // its place (no unlayered rule in awards.css any more).
   assert.match(
     contentComments,
-    /className="profile-comments content-comments mt-9"/,
+    /className=\{cn\(\s*"profile-comments content-comments",\s*commentSectionClass,\s*"mt-9",\s*className,\s*\)\}/,
   );
+  const awards = await read("src/features/awards/components/award-detail.tsx");
+  assert.match(awards, /<ContentComments[\s\S]*?className="mt-7"/);
   // An unlayered margin on either class would beat those utilities.
   const { globals, profile } = await sheets();
   const margins = [...globals, ...profile].filter(

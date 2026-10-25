@@ -143,23 +143,46 @@ test("the comment forms carry the author's own spoiler switch", () => {
   );
 });
 
-test("both comment lists send the author's mark, and an edit only a change", async () => {
+/**
+ * Both lists, an item's and the wall, write through one thread state
+ * (`use-comment-thread.ts`) and draw through one branch and composer, so
+ * each check below reads the one place that does it.
+ */
+const COMPONENTS = "src/features/comments/components";
+const source = (file: string) =>
+  readFile(
+    path.join(
+      process.cwd(),
+      file.includes("/") ? file : `${COMPONENTS}/${file}`,
+    ),
+    "utf8",
+  );
+
+test("both comment lists share the thread that writes and draws them", async () => {
   for (const file of ["content-comments.tsx", "profile-comments.tsx"]) {
-    const source = await readFile(
-      path.join(process.cwd(), "src/features/comments/components", file),
-      "utf8",
-    );
-    // A new comment and a reply say whether the author marked them.
-    assert.match(source, /contains_spoilers: spoilers,/, file);
-    assert.match(source, /<SpoilerFlagField[\s\S]*?kind="comment"/, file);
-    // An edit sends the mark only when the author changed it, so saving new
-    // words never stamps the author's mark on a comment staff marked.
+    const list = await source(file);
+    assert.match(list, /useCommentThread\(\{/, file);
+    assert.match(list, /<CommentComposer\b/, file);
+    assert.match(list, /<CommentThread\b/, file);
+  }
+});
+
+test("both comment lists send the author's mark, and an edit only a change", async () => {
+  const thread = await source("use-comment-thread.ts");
+  // A new comment and a reply say whether the author marked them.
+  assert.match(thread, /contains_spoilers: spoilers,/);
+  for (const file of ["comment-composer.tsx", "comment-parts.tsx"])
     assert.match(
-      source,
-      /editSpoilers\.to !== editSpoilers\.from && \{\s*contains_spoilers: editSpoilers\.to,/,
+      await source(file),
+      /<SpoilerFlagField[\s\S]*?kind="comment"/,
       file,
     );
-  }
+  // An edit sends the mark only when the author changed it, so saving new
+  // words never stamps the author's mark on a comment staff marked.
+  assert.match(
+    thread,
+    /editSpoilers\.to !== editSpoilers\.from && \{\s*contains_spoilers: editSpoilers\.to,/,
+  );
 });
 
 test("an edit's switch starts from the author's own mark, and says when staff's stays", () => {
@@ -224,30 +247,25 @@ test("an edit's switch starts from the author's own mark, and says when staff's 
 });
 
 test("both comment lists start an edit from the author's mark", async () => {
-  for (const file of ["content-comments.tsx", "profile-comments.tsx"]) {
-    const source = await readFile(
-      path.join(process.cwd(), "src/features/comments/components", file),
-      "utf8",
-    );
-    assert.match(source, /author_spoilers\?: boolean;/, file);
-    assert.match(source, /staff_spoilers\?: boolean;/, file);
-    assert.match(source, /setEditSpoilers\(editSpoilerMark\(comment\)\)/, file);
-    assert.match(source, /staff: editSpoilers\.staff,/, file);
-    assert.doesNotMatch(source, /from: comment\.contains_spoilers/, file);
-  }
+  // The rows both lists read, item and wall.
+  const types = await source("src/features/comments/comment-types.ts");
+  assert.match(types, /author_spoilers\?: boolean;/);
+  assert.match(types, /staff_spoilers\?: boolean;/);
+  const thread = await source("use-comment-thread.ts");
+  assert.match(thread, /setEditSpoilers\(editSpoilerMark\(comment\)\)/);
+  const branch = await source("comment-branch.tsx");
+  assert.match(branch, /staff: controller\.editSpoilers\.staff,/);
+  for (const file of [thread, branch])
+    assert.doesNotMatch(file, /from: comment\.contains_spoilers/);
 });
 
 test("both comment lists pass the routes' flags to the article", async () => {
-  for (const file of ["content-comments.tsx", "profile-comments.tsx"]) {
-    const source = await readFile(
-      path.join(process.cwd(), "src/features/comments/components", file),
-      "utf8",
-    );
-    assert.match(source, /removedByStaff=\{comment\.removed_by_staff\}/, file);
-    assert.match(source, /spoiler=\{comment\.contains_spoilers\}/, file);
-    assert.match(source, /contains_spoilers: boolean;/, file);
-    assert.match(source, /removed_by_staff: boolean;/, file);
-  }
+  const branch = await source("comment-branch.tsx");
+  assert.match(branch, /removedByStaff=\{comment\.removed_by_staff\}/);
+  assert.match(branch, /spoiler=\{comment\.contains_spoilers\}/);
+  const types = await source("src/features/comments/comment-types.ts");
+  assert.match(types, /contains_spoilers: boolean;/);
+  assert.match(types, /removed_by_staff: boolean;/);
 });
 
 test("the console's preview of a removed comment says who removed it", () => {
@@ -311,16 +329,10 @@ test("an edit's field is named for what it does", async () => {
     html.includes(`<span id="${named}" hidden="">Editar comentário</span>`),
   );
   assert.doesNotMatch(html, /aria-label="Texto"/);
-  // Both lists name their edit field in the three languages.
-  for (const file of ["content-comments.tsx", "profile-comments.tsx"]) {
-    const source = await readFile(
-      path.join(process.cwd(), "src/features/comments/components", file),
-      "utf8",
-    );
-    assert.match(
-      source,
-      /hiddenLabel=\{tri\(\s*lang,\s*"Editar comentário",\s*"Edit comment",\s*"Editar comentario",?\s*\)\}\s*value=\{editBody\}/,
-      file,
-    );
-  }
+  // Both lists name their edit field in the three languages, in the branch
+  // that draws their comments.
+  assert.match(
+    await source("comment-branch.tsx"),
+    /hiddenLabel=\{tri\(\s*lang,\s*"Editar comentário",\s*"Edit comment",\s*"Editar comentario",?\s*\)\}\s*value=\{controller\.editBody\}/,
+  );
 });

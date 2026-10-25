@@ -6,7 +6,9 @@ import {
   COMMENTS_ANCHOR,
   PROFILE_COMMENTS_ANCHOR,
   commentAnchorTarget,
+  linkedCommentId,
 } from "@/features/comments/comment-anchors.ts";
+import { commentHeadingClass } from "@/features/comments/components/comment-thread-classes.ts";
 import { COMMENTS_ANCHOR as BUTTON_ANCHOR } from "@/components/shared/reactions.tsx";
 
 /**
@@ -61,14 +63,50 @@ test("each thread's heading carries its anchor and keeps clear of the sticky hea
     ],
   ]) {
     const source = await read(file);
-    // 96px, the room every other anchor on the site keeps under the 64px
-    // header (`[data-pagination-start]`, the settings and safety pages).
     assert.match(
       source,
-      new RegExp(`<h2 id="${id}" className="scroll-mt-24">`),
+      new RegExp(`<h2 id="${id}" className=\\{commentHeadingClass\\}>`),
       file,
     );
   }
+  // 96px, the room every other anchor on the site keeps under the 64px
+  // header (`[data-pagination-start]`, the settings and safety pages).
+  assert.ok(commentHeadingClass.split(" ").includes("scroll-mt-24"));
+});
+
+test("a link to one comment names its public id", () => {
+  assert.equal(linkedCommentId("#comment-9kQ2x_Ab-1"), "9kQ2x_Ab-1");
+  for (const hash of ["", `#${COMMENTS_ANCHOR}`, "#comment-", "#comment-a b"])
+    assert.equal(linkedCommentId(hash), null, hash);
+});
+
+test("a thread opens the way to a linked comment, or sends the reader to its page", async () => {
+  // Owner, 2026-10-25: a comment too deep to draw in place, or on a wall
+  // not among the conversations it loaded, opens on its own page, where
+  // the wall used to wait fifteen seconds and give up.
+  const anchor = await read(
+    "src/features/comments/components/comment-anchor.tsx",
+  );
+  assert.match(
+    anchor,
+    /export function useCommentLanding\([\s\S]*?commentLanding\(rows, publicId, \{ rootParent, complete \}\)[\s\S]*?router\.replace\(commentHref\(lang, elsewhere\)\)/,
+  );
+  const thread = await read(
+    "src/features/comments/components/comment-thread.tsx",
+  );
+  assert.match(
+    thread,
+    /useCommentLanding\(\{ rows, rootParent, complete, lang \}\)/,
+  );
+  // The wall holds its thirty newest conversations; an item's thread is whole.
+  const wall = await read(
+    "src/features/comments/components/profile-comments.tsx",
+  );
+  assert.match(wall, /complete=\{false\}/);
+  const item = await read(
+    "src/features/comments/components/content-comments.tsx",
+  );
+  assert.doesNotMatch(item, /complete=/);
 });
 
 test("the anchor runs on every page, and the scroll reset leaves it the hash", async () => {

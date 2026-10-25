@@ -66,11 +66,6 @@
   }
 }
 
-/* Comments on lists and reviews reuse the profile comment styles, so the two
-   conversations look and behave the same. The 36px above them is `mt-9` on
-   the section (content-comments.tsx): written here it tied with the wall's
-   own margin in profile.css, and the file linked last won. */
-
 /* Pending request reads as neither following nor unfollowed. */
 .profile-follow-control button[data-requested] {
   border-color: var(--shell-line-strong);

@@ -167,7 +167,6 @@
   a[class*="edit-link"],
   .activity-read-more,
   .list-item-credit,
-  .comment-identity a,
   .list-preview-owner b,
   .profile-connection-card > a,
   strong > a[href*="/u/"],
@@ -202,7 +201,6 @@ a[href*="/u/"]:has(strong, b) > small:not(:has(.profile-connection-handle)) {
     .user-mention,
     .profile-connections-summary a,
     .quick-game-card h3 a,
-    .comment-identity a,
     .game-detail-filter-link
   ):where(:not([data-ui])):is(:hover, :focus-visible) {
   color: var(--brand-blurple-bright) !important;

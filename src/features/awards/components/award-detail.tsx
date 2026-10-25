@@ -800,6 +800,8 @@ export function AwardDetail({
                 initial.social.viewer_follows))
           }
           commentsScope={initial.author.content_comment_scope}
+          // 28px under the categories rather than the thread's 36px.
+          className="mt-7"
           lang={lang}
         />
       )}

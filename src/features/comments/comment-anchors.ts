@@ -2,8 +2,10 @@
  * The places in a conversation a link can land on, named by the URL's hash:
  * the heading a thread starts at, on an item's page (`ContentComments`) or a
  * profile (`ProfileComments`), and one comment, `comment-<public id>`, which
- * notifications, reports and "Copiar link" point at. `CommentAnchor` reads
- * the hash and takes the reader there.
+ * older notifications and reports point at. `CommentAnchor` reads the hash
+ * and takes the reader there; the thread opens the way to the comment, or
+ * sends the reader to its own page when it is not drawn in place
+ * (`useCommentLanding`).
  *
  * Plain values, apart from the components that draw them, so a server card
  * builds the link and the root layout's anchor reads it without pulling
@@ -28,6 +30,15 @@ export type CommentAnchorTarget = {
    */
   comment: boolean;
 };
+
+/**
+ * The public id of the comment a URL's hash names, if it names one: what a
+ * thread looks for among its rows, and what the comment's own page is
+ * addressed by.
+ */
+export function linkedCommentId(hash: string): string | null {
+  return COMMENT_HASH.exec(hash)?.[1] ?? null;
+}
 
 /** What a URL's hash (`location.hash`, with its "#") asks to land on, if anything here. */
 export function commentAnchorTarget(hash: string): CommentAnchorTarget | null {

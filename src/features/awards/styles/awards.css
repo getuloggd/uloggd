@@ -414,10 +414,6 @@
   align-items: center;
   gap: 6px;
 }
-.awards-detail .content-comments,
-.awards-detail > section:last-of-type {
-  margin-top: 28px;
-}
 
 /* ── The editor on a phone ─────────────────────────────────────────────── */
 @media (max-width: 620px) {
