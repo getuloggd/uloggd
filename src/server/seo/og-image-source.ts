@@ -1,4 +1,6 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { getMediaUrl } from "@/features/media/media-url";
 import { acquireImageSlot, loadSharp } from "@/server/media/image-processing";
 import { markCardDegraded } from "./og-scope";
@@ -13,11 +15,12 @@ import { markCardDegraded } from "./og-scope";
  *
  * Embedded as a data URI rather than served from another route, because this
  * keeps the finished card independent from the source CDN. Anything that
- * needs converting, and anything large, is resized first: the card draws it at
- * 224 points and a full-size screenshot would be megabytes for pixels nobody
- * sees, held in memory the renderer never gives back.
+ * needs converting, and anything large, is resized first, to the size the
+ * card draws it at: a full-size screenshot would be megabytes for pixels
+ * nobody sees, held in memory the renderer never gives back.
  *
- * Every failure returns null and the caller draws its monogram. A share card is
+ * Every failure returns null and the caller draws its fallback (a cover's
+ * name on a panel, a person's letter on a disc). A share card is
  * not worth failing a page over, and an image host having a bad minute should
  * not turn into a broken unfurl. A failure that may pass (a timeout, a busy
  * image slot, a 5xx) also marks the card being drawn (og-scope.ts), which is
@@ -55,6 +58,25 @@ const EMBED_AS_IS_BYTES = 160 * 1024;
 type RenderableImageOptions = {
   width?: number;
   height?: number;
+  /**
+   * Where a picture of another shape is cut: `attention` (the default) for
+   * an avatar, which is cut to a circle around whatever is in it; `centre`
+   * for a cover, a banner or a screenshot, cut as the site cuts them.
+   */
+  position?: "attention" | "centre";
+  /**
+   * `inside` keeps the whole picture within the size (a company's logo,
+   * which is never cut); `cover` (the default) fills it.
+   */
+  fit?: "cover" | "inside";
+  /**
+   * The colour the picture is drawn over, when nothing behind it shows
+   * through (a backdrop under its veil, a cover, a screenshot, a logo on
+   * its plate): its transparency is flattened onto it and it is sent as a
+   * JPEG. A banner with an alpha channel took 0.7 s to encode as PNG at
+   * 470x630, and 0.06 s as JPEG.
+   */
+  ground?: string;
 };
 
 function nativeMime(source: Buffer): "image/png" | "image/jpeg" | null {
@@ -82,9 +104,10 @@ function nativeMime(source: Buffer): "image/png" | "image/jpeg" | null {
 
 /**
  * An IGDB picture at another of IGDB's sizes. Covers are stored as
- * `t_cover_big` (264x374), right for the shared card's 224 point picture; a
- * tier list draws them at 50x68, for which `t_cover_small` (90x128, a few
- * kilobytes) is plenty. Any other address is returned as it is.
+ * `t_cover_big` (264x374); a card asks for the size it draws (`coverSize`):
+ * `t_cover_small` (90x128, a few kilobytes) for a tier list's tiles,
+ * `t_cover_big_2x` (528x748) for the one large cover beside a game. Any other
+ * address is returned as it is.
  */
 export function igdbImageSize(url: string | null | undefined, size: string) {
   if (!url) return url;
@@ -92,6 +115,15 @@ export function igdbImageSize(url: string | null | undefined, size: string) {
     /^(https:\/\/images\.igdb\.com\/igdb\/image\/upload\/)t_[a-z0-9_]+\//,
     `$1${size}/`,
   );
+}
+
+/** IGDB's cover size for a cover drawn `pixels` wide. */
+export function coverSize(pixels: number) {
+  return pixels <= 128
+    ? "t_cover_small"
+    : pixels <= 264
+      ? "t_cover_big"
+      : "t_cover_big_2x";
 }
 
 /** Statuses that say "try again later" rather than "there is nothing here". */
@@ -175,16 +207,23 @@ export async function renderableImage(
   if (!tools) return null;
   const { sharp } = tools;
   try {
-    const resized = sharp(source).resize(
+    const prepared = options.ground
+      ? sharp(source).flatten({ background: options.ground })
+      : sharp(source);
+    const resized = prepared.resize(
       options.width ?? DEFAULT_TARGET,
       options.height ?? DEFAULT_TARGET,
-      { fit: "cover", position: "attention" },
+      options.fit === "inside"
+        ? { fit: "inside", withoutEnlargement: true }
+        : { fit: "cover", position: options.position ?? "attention" },
     );
     // A photograph as JPEG: as PNG the same 448px square is several times
     // the size for no visible difference. Anything that may be transparent,
     // an avatar cut out of its background or a logo, stays PNG.
-    const { hasAlpha } = await sharp(source).metadata();
-    if (hasAlpha || mime === "image/png") {
+    const { hasAlpha } = options.ground
+      ? { hasAlpha: false }
+      : await sharp(source).metadata();
+    if (!options.ground && (hasAlpha || mime === "image/png")) {
       const png = await resized
         .png({ quality: 82, compressionLevel: 9 })
         .toBuffer();
@@ -218,14 +257,13 @@ export async function renderableImage(
 export async function coverStrip(
   urls: (string | null | undefined)[],
   tile = { width: 50, height: 68, gap: 8, radius: 5 },
+  scale = 2,
 ): Promise<{ image: string; width: number } | null> {
   if (!urls.length) return null;
+  const size = coverSize(tile.width * scale);
   const sources = await Promise.all(
-    urls.map((url) =>
-      url ? download(igdbImageSize(url, "t_cover_small")!) : null,
-    ),
+    urls.map((url) => (url ? download(igdbImageSize(url, size)!) : null)),
   );
-  const scale = 2;
   const width = tile.width * scale;
   const height = tile.height * scale;
   const radius = tile.radius * scale;
@@ -293,5 +331,150 @@ export async function coverStrip(
     return null;
   } finally {
     tools.release();
+  }
+}
+
+/**
+ * Where each picture of a grid sits in it, in the card's points, and which
+ * of the addresses it came from (`source`, its index in the list given,
+ * nulls counted): a ranked list numbers its tiles by that, not by where a
+ * missing cover left them.
+ */
+export type GridTile = { left: number; top: number; source: number };
+
+export type PictureGrid = {
+  image: string;
+  width: number;
+  height: number;
+  tiles: GridTile[];
+};
+
+/**
+ * Several pictures as one: covers in a wall, shots in a mosaic. Each is cut
+ * to the tile (`fit: cover`, from the centre), its corners rounded over the
+ * ground it will sit on and a hairline drawn round it, at the size drawn,
+ * then sent as one JPEG. One picture rather than one per tile because the
+ * renderer's time grows with the pictures it places (see `coverStrip`); a
+ * JPEG rather than a PNG because a wall of photographs is ten times smaller
+ * that way, which is why the corners are drawn over `ground` instead of left
+ * transparent.
+ *
+ * Only the pictures that arrive are placed, in their order, up to `max`: a
+ * cover that is missing leaves no hole, and the grid is as wide as what it
+ * holds (`columns` at most, then rows). IGDB covers are asked at the size
+ * the tile needs (`coverSize`). Null when none arrived.
+ */
+export async function pictureGrid(
+  urls: (string | null | undefined)[],
+  {
+    columns,
+    tile,
+    gap,
+    radius,
+    ground,
+    max = columns * 2,
+    covers = true,
+  }: {
+    columns: number;
+    tile: { width: number; height: number };
+    gap: number;
+    radius: number;
+    /** The colour behind the grid, as `#rrggbb`. */
+    ground: string;
+    max?: number;
+    /** IGDB covers, asked at the tile's size; false for other pictures. */
+    covers?: boolean;
+  },
+): Promise<PictureGrid | null> {
+  const wanted = urls
+    .flatMap((url, source) => (url ? [{ url, source }] : []))
+    .slice(0, max + 4);
+  if (!wanted.length) return null;
+  const size = coverSize(tile.width);
+  const downloads = await Promise.all(
+    wanted.map(({ url }) => download(covers ? igdbImageSize(url, size)! : url)),
+  );
+  const arrived = downloads.flatMap((buffer, index) =>
+    buffer ? [{ buffer, source: wanted[index].source }] : [],
+  );
+  if (!arrived.length) return null;
+  const tools = await imageTools();
+  if (!tools) return null;
+  const { sharp } = tools;
+  try {
+    const mask = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${tile.width}" height="${tile.height}"><rect width="${tile.width}" height="${tile.height}" rx="${radius}" fill="#fff"/></svg>`,
+    );
+    const border = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${tile.width}" height="${tile.height}"><rect x="0.5" y="0.5" width="${tile.width - 1}" height="${tile.height - 1}" rx="${radius - 0.5}" fill="none" stroke="#fff" stroke-opacity="0.1" stroke-width="1"/></svg>`,
+    );
+    const pictures: { input: Buffer; source: number }[] = [];
+    for (const { buffer, source } of arrived) {
+      if (pictures.length >= max) break;
+      try {
+        pictures.push({
+          input: await sharp(buffer, { animated: false })
+            .rotate()
+            .resize(tile.width, tile.height, {
+              fit: "cover",
+              position: "centre",
+            })
+            .ensureAlpha()
+            .composite([{ input: mask, blend: "dest-in" }])
+            .png()
+            .toBuffer(),
+          source,
+        });
+      } catch {
+        // A picture sharp cannot read is left out, like one that is gone.
+      }
+    }
+    if (!pictures.length) return null;
+    const across = Math.min(columns, pictures.length);
+    const down = Math.ceil(pictures.length / across);
+    const width = across * tile.width + (across - 1) * gap;
+    const height = down * tile.height + (down - 1) * gap;
+    const tiles = pictures.map(({ source }, index) => ({
+      left: (index % across) * (tile.width + gap),
+      top: Math.floor(index / across) * (tile.height + gap),
+      source,
+    }));
+    const grid = await sharp({
+      create: { width, height, channels: 3, background: ground },
+    })
+      .composite(
+        pictures.flatMap(({ input }, index) => [
+          { input, left: tiles[index].left, top: tiles[index].top },
+          { input: border, left: tiles[index].left, top: tiles[index].top },
+        ]),
+      )
+      .jpeg({ quality: 88, mozjpeg: true })
+      .toBuffer();
+    return {
+      image: `data:image/jpeg;base64,${grid.toString("base64")}`,
+      width,
+      height,
+      tiles,
+    };
+  } catch {
+    markCardDegraded();
+    return null;
+  } finally {
+    tools.release();
+  }
+}
+
+/**
+ * A picture the site serves from `public/` (a mineral's art), read from the
+ * working directory as the fonts are: the standalone build carries `public`
+ * beside its server. Null when it cannot be read.
+ */
+export async function publicImage(file: string): Promise<string | null> {
+  if (!/^\/[a-z0-9/_-]+\.png$/.test(file)) return null;
+  try {
+    const bytes = await readFile(path.join(process.cwd(), "public", file));
+    return `data:image/png;base64,${bytes.toString("base64")}`;
+  } catch {
+    return null;
   }
 }

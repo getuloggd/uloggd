@@ -23,9 +23,8 @@ const FALLBACK = { eyebrow: "uloggd", title: "uloggd" };
 
 /** A JPEG signature and something that differs between cards. */
 async function fakeRender(element: ReactElement) {
-  const props = element.props as { children: unknown };
   return Buffer.from(
-    `\xff\xd8\xff${JSON.stringify(props.children).length}`,
+    `\xff\xd8\xff${JSON.stringify(element.props ?? {}).length}`,
     "latin1",
   );
 }
@@ -50,10 +49,13 @@ function serveWith({
 test("a card of anything a person owns is kept an hour; only the site and the catalogue longer", () => {
   // Nothing deletes a card when a review turns private, a shot is deleted or
   // a profile is taken down, so the hour is how long such a card can linger.
+  // Only what nobody owns is kept longer: the site's own card and its pages'
+  // (their words are in the build), and the catalogue's games and companies.
+  const longer = { site: 24, page: 24, game: 12, company: 12 };
   for (const [kind, hours] of Object.entries(SHARE_IMAGE_HOURS))
-    if (kind !== "site" && kind !== "game") assert.equal(hours, 1, kind);
-  assert.equal(SHARE_IMAGE_HOURS.site, 24);
-  assert.equal(SHARE_IMAGE_HOURS.game, 12);
+    assert.equal(hours, longer[kind as keyof typeof longer] ?? 1, kind);
+  // An Arcade game belongs to its developer and can be withdrawn.
+  assert.equal(SHARE_IMAGE_HOURS.arcade, 1);
 });
 
 test("a card is named by kind, locale and subject; anything odd by its hash", () => {

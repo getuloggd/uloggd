@@ -7,7 +7,6 @@ import {
   type StoreApp,
 } from "@/features/arcade/components/store/store-page";
 import { arcadeColumnClass } from "@/features/arcade/components/store/directory";
-import { getMediaUrl } from "@/features/media/media-url";
 import { ServerReadError } from "@/components/ui/server-read-error";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import { getAuthUser } from "@/server/auth/session";
@@ -32,7 +31,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { data } = await readApp(slug);
   if (!data) return { title: "Arcade" };
   const app = data.data;
-  const image = app.cover_url ?? app.tile_url;
   return {
     title: app.name,
     description: app.tagline,
@@ -41,7 +39,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       path: `/arcade/${app.slug}`,
       title: app.name,
       description: app.tagline,
-      ...(image ? { image: getMediaUrl(image) } : {}),
+      // The card beside this page (opengraph-image.tsx) answers: its cover
+      // drawn wide, where the raw upload was a small summary picture.
+      image: null,
     }),
   };
 }

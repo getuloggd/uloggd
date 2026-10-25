@@ -2,26 +2,28 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BrandingPage } from "@/features/about/components/branding-page";
 import { socialMetadata } from "@/server/seo/seo";
+import { sitePageWords } from "@/server/seo/site-pages";
 import { getSiteConfig } from "@/shared/constants/site-config";
 import { hasLocale } from "@/shared/i18n/dictionaries";
-import { tri } from "@/shared/i18n/ui-text";
 
 type Props = PageProps<"/[lang]/branding">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await params;
   if (!hasLocale(lang)) return {};
-  const title = tri(lang, "Marca", "Branding", "Marca");
-  const description = tri(
-    lang,
-    "O logo, as cores, a tipografia e as regras para usar a marca do uloggd.",
-    "uloggd's logo, colours, typography and the rules for using the brand.",
-    "El logo, los colores, la tipografía y las reglas para usar la marca de uloggd.",
-  );
+  // Said once for the page and its card (site-pages.ts).
+  const { title, description } = sitePageWords("branding", lang);
   return {
     title,
     description,
-    ...socialMetadata({ lang, path: "/branding", title, description }),
+    // The card beside this page (opengraph-image.tsx) answers.
+    ...socialMetadata({
+      lang,
+      path: "/branding",
+      title,
+      description,
+      image: null,
+    }),
   };
 }
 

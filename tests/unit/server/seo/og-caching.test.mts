@@ -106,11 +106,12 @@ test("the card routes are reachable without an account", async () => {
     proxy.indexOf("const publicSegments"),
     proxy.indexOf("const knownSegments"),
   );
-  for (const segment of ["opengraph-image", "twitter-image"])
-    assert.ok(
-      publicList.includes(`"${segment}"`),
-      `/${segment} is not public, so previewers get the login page`,
-    );
+  // There is no `twitter-image` route any more: Next fills twitter:image
+  // from the card (og-cards.test.mts).
+  assert.ok(
+    publicList.includes(`"opengraph-image"`),
+    "/opengraph-image is not public, so previewers get the login page",
+  );
 });
 
 test("no card route sets a cache option Next will reject", async () => {
@@ -155,10 +156,16 @@ test("nothing the cards call reaches for cookies either", async () => {
   // year card stayed uncacheable after its own file looked fine.
   for (const helper of [
     "src/server/seo/og-card.tsx",
+    "src/server/seo/og-art.tsx",
+    "src/server/seo/og-person-cards.tsx",
+    "src/server/seo/og-content-cards.tsx",
+    "src/server/seo/og-catalogue-cards.tsx",
+    "src/server/seo/og-site-cards.tsx",
+    "src/server/seo/og-route.ts",
+    "src/server/seo/site-pages.ts",
     "src/server/seo/og-image-source.ts",
     "src/server/seo/og-workspace-card.tsx",
     "src/server/seo/og-screenshot-card.tsx",
-    "src/server/seo/og-tierlist-card.tsx",
     "src/server/seo/og-render.ts",
     "src/server/seo/share-image-core.ts",
     "src/server/cache/share-image-cache.ts",
@@ -183,9 +190,12 @@ test("nothing the cards call reaches for cookies either", async () => {
   );
 });
 
-test("the profile card shows no level and no check mark", async () => {
-  // A card is read at a glance in a group chat: the name, the picture and the
-  // counts carry it. The level also cost six table reads of its own.
+test("the profile card shows the verified mark and no level", async () => {
+  // A card is read at a glance in a group chat: the name with its mark, the
+  // picture and the counts carry it. The mark is drawn for a verified
+  // person on every card, the profile's included (the owner's choice,
+  // 2026-10-25); the level also cost six table reads of its own and stays
+  // off.
   const source = await readFile(
     path.join(
       ROOT,
@@ -197,8 +207,14 @@ test("the profile card shows no level and no check mark", async () => {
     !/getProfileLevel|level:/.test(source),
     "the profile card is drawing a level again, and paying for it",
   );
-  assert.ok(
-    !/verified/.test(source),
-    "the profile card is drawing a check mark again",
+  assert.match(source, /profileCard\(/);
+  const cards = await readFile(
+    path.join(ROOT, "src/server/seo/og-person-cards.tsx"),
+    "utf8",
+  );
+  assert.match(
+    cards,
+    /profile\.verified \?[\s\S]*?src=\{VERIFIED_MARK\}/,
+    "the profile card no longer draws the mark beside a verified name",
   );
 });

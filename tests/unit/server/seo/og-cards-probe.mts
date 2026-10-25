@@ -1,0 +1,314 @@
+// Spawned by og-cards-render.test.mts with --conditions=react-server, since
+// the card modules are server-only. Draws every kind of card from pictures
+// given as data: addresses, with `fetch` refusing anything else, and prints
+// one JSON line of what came out.
+import sharp from "sharp";
+import type { ReactElement } from "react";
+import { renderCardJpeg } from "../../../../src/server/seo/og-render.ts";
+import { ogCard, plainCard } from "../../../../src/server/seo/og-card.tsx";
+import {
+  connectionsCard,
+  profileCard,
+  shelfCard,
+  statsCard,
+  walletCard,
+  workspaceCard,
+  yearCard,
+} from "../../../../src/server/seo/og-person-cards.tsx";
+import {
+  awardCard,
+  entryCard,
+  journeyCard,
+  listCard,
+  reviewCard,
+  shotCard,
+  tierlistCard,
+} from "../../../../src/server/seo/og-content-cards.tsx";
+import {
+  arcadeDirectoryCard,
+  arcadeGameCard,
+  companyCard,
+  gameCard,
+} from "../../../../src/server/seo/og-catalogue-cards.tsx";
+import { homeCard } from "../../../../src/server/seo/og-site-cards.tsx";
+import { pictureGrid } from "../../../../src/server/seo/og-image-source.ts";
+
+const asked: string[] = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = String(input instanceof Request ? input.url : input);
+  if (url.startsWith("data:")) return realFetch(input, init);
+  asked.push(url);
+  throw new Error("a card reached the network");
+}) as typeof fetch;
+
+async function picture(
+  width: number,
+  height: number,
+  format: "jpeg" | "webp" | "png",
+  background = "#5865f2",
+) {
+  const image = sharp({
+    create: { width, height, channels: format === "png" ? 4 : 3, background },
+  });
+  const bytes =
+    format === "jpeg"
+      ? await image.jpeg().toBuffer()
+      : format === "webp"
+        ? await image.webp().toBuffer()
+        : await image.png().toBuffer();
+  return `data:image/${format};base64,${bytes.toString("base64")}`;
+}
+
+const cover = await picture(264, 374, "jpeg", "#d3b55b");
+const avatar = await picture(300, 200, "webp", "#7983f5");
+const banner = await picture(1500, 500, "webp", "#17151b");
+const shot = await picture(1280, 720, "webp", "#2d96ff");
+const logo = await picture(400, 120, "png", "#00000000");
+const covers = Array.from({ length: 24 }, () => cover);
+
+const long = (words: number) =>
+  Array.from({ length: words }, (_, index) => `palavra${index}`).join(" ");
+const person = {
+  username: "a".repeat(30),
+  display_name: "Maria Eduarda dos Santos Albuquerque de Souza Pereira",
+  verified: true,
+  avatar_url: avatar,
+};
+const lang = "pt-BR" as const;
+
+const cards: Record<string, () => Promise<{ element: ReactElement }>> = {
+  plain: async () => ({ element: ogCard(plainCard(lang, "Perfil")) }),
+  home: () => homeCard({ lang, covers }),
+  profile: () =>
+    profileCard({
+      lang,
+      profile: { ...person, banner_url: banner },
+      body: long(60),
+      counts: { games: 1234, reviews: 0, followers: 56 },
+    }),
+  "profile-private": () =>
+    profileCard({
+      lang,
+      profile: { ...person, avatar_url: null },
+      body: null,
+      counts: null,
+    }),
+  library: () =>
+    workspaceCard({
+      lang,
+      kind: "library",
+      profile: person,
+      count: 312,
+      pictures: covers,
+    }),
+  gallery: () =>
+    workspaceCard({
+      lang,
+      kind: "gallery",
+      profile: person,
+      count: 9,
+      pictures: [shot, shot, shot],
+    }),
+  wallet: () =>
+    walletCard({
+      lang,
+      profile: person,
+      holdings: [
+        { mineral: "COPPER", amount: 12, weight: 1, rank: 1 },
+        { mineral: "RUBY", amount: 1, weight: 1, rank: 6 },
+        { mineral: "GOLD", amount: 0, weight: 1, rank: 3 },
+      ],
+    }),
+  connections: () =>
+    connectionsCard({
+      lang,
+      profile: person,
+      counts: { followers: 10, following: 0 },
+    }),
+  stats: () =>
+    statsCard({
+      lang,
+      profile: person,
+      totals: { minutes: 9000, sessions: 120, games: 40 },
+      covers,
+    }),
+  year: () =>
+    yearCard({
+      lang,
+      profile: person,
+      year: 2026,
+      totals: { games: 0, sessions: 0, minutes: 0, reviews: 0 },
+      covers: [],
+    }),
+  shelf: () =>
+    shelfCard({ lang, kind: "awards", profile: person, count: 3, covers }),
+  review: () =>
+    reviewCard({
+      lang,
+      gameName: long(20),
+      cover: null,
+      person,
+      createdAt: "2026-10-15T12:00:00Z",
+      rating: 90,
+      mode: "stars_5",
+      recommended: null,
+      title: long(20),
+      excerpt: null,
+      covered: "spoiler",
+    }),
+  entry: () =>
+    entryCard({
+      lang,
+      gameName: "Celeste",
+      cover,
+      person,
+      playedOn: "2026-10-15",
+      minutes: 135,
+      note: long(80),
+      covered: null,
+    }),
+  journey: () =>
+    journeyCard({
+      lang,
+      title: long(20),
+      gameName: "Celeste",
+      cover,
+      hero: banner,
+      person,
+      sessions: 3,
+      minutes: 600,
+    }),
+  list: () =>
+    listCard({
+      lang,
+      name: long(20),
+      body: long(60),
+      ranked: true,
+      count: 24,
+      covers,
+      person,
+    }),
+  tierlist: () =>
+    tierlistCard({
+      lang,
+      name: "Meus favoritos 🏆",
+      body: null,
+      count: 6,
+      rows: [
+        { label: "S", color: "#ff7f7f", covers: covers.slice(0, 6) },
+        { label: "A", color: "#ffbf7f", covers: [] },
+      ],
+      person,
+    }),
+  award: () =>
+    awardCard({
+      lang,
+      name: "Game of the Year",
+      year: 2026,
+      body: long(40),
+      categories: 12,
+      winners: 10,
+      rows: [
+        { category: long(8), winner: long(8), cover },
+        { category: "Trilha", winner: "Celeste", cover: null },
+      ],
+      person,
+    }),
+  shot: () =>
+    shotCard({
+      lang,
+      clip: true,
+      gameName: "Bayonetta 3",
+      picture: shot,
+      cover,
+      person,
+      description: long(30),
+      covered: null,
+    }),
+  "shot-sensitive": () =>
+    shotCard({
+      lang,
+      clip: false,
+      gameName: "Bayonetta 3",
+      picture: null,
+      cover: null,
+      person,
+      description: null,
+      covered: "sensitive",
+    }),
+  game: () =>
+    gameCard({
+      lang,
+      name: "The Legend of Zelda: Tears of the Kingdom",
+      year: 2023,
+      credit: ["Nintendo EPD", "Nintendo Switch"],
+      cover,
+      hero: banner,
+      community: { rating: 87, count: 1 },
+    }),
+  company: () =>
+    companyCard({
+      lang,
+      name: "505 Games",
+      logo,
+      published: 120,
+      developed: 0,
+      covers,
+    }),
+  arcade: () =>
+    arcadeGameCard({
+      lang,
+      name: "Space Rocks",
+      tagline: long(30),
+      developer: "Estúdio Exemplo Ltda.",
+      cover: shot,
+      icon: avatar,
+    }),
+  "arcade-directory": () => arcadeDirectoryCard({ lang, tiles: [] }),
+};
+
+const seen: Record<
+  string,
+  {
+    jpeg: boolean;
+    bytes: number;
+    width?: number;
+    height?: number;
+    alpha?: boolean;
+  }
+> = {};
+for (const [name, draw] of Object.entries(cards)) {
+  const { element } = await draw();
+  const bytes = await renderCardJpeg(element);
+  const meta = await sharp(bytes).metadata();
+  seen[name] = {
+    jpeg: bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
+    bytes: bytes.length,
+    width: meta.width,
+    height: meta.height,
+    alpha: meta.hasAlpha,
+  };
+}
+
+// A ranked list's covers in its order, #2 without a cover and #4's unreadable:
+// the tiles that are placed say which place each came from, so the card
+// numbers them 1, 3, 5 and not 1, 2, 3.
+const ranked = await pictureGrid(
+  [cover, null, cover, "data:image/jpeg;base64,AAAA", cover],
+  {
+    columns: 3,
+    tile: { width: 60, height: 80 },
+    gap: 4,
+    radius: 6,
+    ground: "#17151b",
+  },
+);
+
+console.log(
+  JSON.stringify({
+    cards: seen,
+    asked,
+    rankedSources: ranked?.tiles.map((tile) => tile.source) ?? null,
+  }),
+);

@@ -38,12 +38,12 @@ test("the faces are TrueType files, with Inter's licence beside them", () => {
 
 test("the standalone build carries the fonts, and the deploy checks they arrived", () => {
   const config = read("next.config.ts");
-  for (const route of ["opengraph-image", "twitter-image"])
-    assert.match(
-      config,
-      new RegExp(`"/\\*\\*/${route}\\*": \\["\\./src/server/seo/fonts/\\*"\\]`),
-      route,
-    );
+  // One route per card since the twitter-image twins went (twitter:image
+  // falls back to og:image), so one trace.
+  assert.match(
+    config,
+    /"\/\*\*\/opengraph-image\*": \["\.\/src\/server\/seo\/fonts\/\*"\]/,
+  );
   const required = (source: string) =>
     /required='\n([\s\S]*?)'/
       .exec(source)![1]

@@ -22,12 +22,19 @@ import { expect, test } from "@playwright/test";
 const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
 
 const PAGES = [
+  // The site's card, named by socialMetadata.
   ["home", "/pt-BR"],
   ["a profile", "/pt-BR/u/UesleiDev"],
   ["a game", "/pt-BR/game/e2e-game-1"],
-  // No card of their own: socialMetadata names the locale's for them.
+  // Cards of their own since 2026-10-25, beside each page.
   ["the developers page", "/pt-BR/developers"],
   ["the Arcade directory", "/pt-BR/arcade"],
+  ["a company", "/pt-BR/company/uloggd-e2e"],
+  ["the about page", "/pt-BR/about"],
+  ["the search page", "/pt-BR/search"],
+  // The documentation's card is not beside its page (a catch-all route
+  // takes no metadata image); each page names it by address.
+  ["a documentation page", "/pt-BR/developers/docs/authentication"],
 ] as const;
 
 for (const [label, path] of PAGES) {
@@ -41,6 +48,15 @@ for (const [label, path] of PAGES) {
       .first()
       .getAttribute("content");
     expect(declared, `${label} declares no og:image`).toBeTruthy();
+    // One address per card: there are no twitter-image routes, and Next
+    // fills twitter:image from og:image.
+    expect(
+      await page
+        .locator('meta[name="twitter:image"]')
+        .first()
+        .getAttribute("content"),
+      `${label} names another picture for Twitter`,
+    ).toBe(declared);
 
     // The tag carries an absolute production URL; only the path is ours to
     // request against the server under test.
@@ -93,9 +109,12 @@ test("a card is cached by whatever sits in front of it", async ({
 test("cards are reachable without an account", async ({ request }) => {
   // A previewer has no cookies. The proxy answers anything outside its public
   // list with a redirect to the login page, and a card that redirects is a
-  // link that unfurls as nothing.
-  for (const path of ["/pt-BR/opengraph-image", "/pt-BR/twitter-image"]) {
-    const response = await request.get(path, { maxRedirects: 0 });
-    expect(response.status(), `${path} did not answer directly`).toBe(200);
-  }
+  // link that unfurls as nothing. (The pages' own cards are asked for without
+  // an account above, at the address each page names.)
+  const response = await request.get("/pt-BR/opengraph-image", {
+    maxRedirects: 0,
+  });
+  expect(response.status(), "the site's card did not answer directly").toBe(
+    200,
+  );
 });

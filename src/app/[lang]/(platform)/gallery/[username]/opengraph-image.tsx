@@ -1,22 +1,33 @@
-import { plainCard, OG_CONTENT_TYPE, OG_SIZE } from "@/server/seo/og-card";
+import { plainCard } from "@/server/seo/og-card";
+import { cardImageMetadata } from "@/server/seo/og-route";
 import { workspaceCard } from "@/server/seo/og-workspace-card";
+import { workspaceEyebrow } from "@/server/seo/og-person-cards";
 import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
+import { tri } from "@/shared/i18n/ui-text";
 
-export const alt = "Galeria no uloggd";
-export const size = OG_SIZE;
-export const contentType = OG_CONTENT_TYPE;
+type Params = { lang: string; username: string };
 
-type Props = { params: Promise<{ lang: string; username: string }> };
+export function generateImageMetadata({ params }: { params: Params }) {
+  const lang = resolveLocale(params.lang);
+  return cardImageMetadata(
+    tri(
+      lang,
+      `Galeria de @${params.username} no uloggd: shots e clips`,
+      `@${params.username}'s gallery on uloggd: shots and clips`,
+      `Galería de @${params.username} en uloggd: shots y clips`,
+    ),
+  );
+}
 
-// The card itself lives in `workspaceCard`: this route, the two beside it and
-// their Twitter twins differ only in which word goes on top.
-export default async function Image(props: Props) {
+// The card itself lives in `workspaceCard`: this route and the two beside it
+// differ only in which workspace they ask for.
+export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, username } = await props.params;
   const lang = resolveLocale(rawLang);
   return shareImage(
     { kind: "gallery", lang, subject: username.toLowerCase() },
     () => workspaceCard("gallery", username, lang),
-    plainCard(lang),
+    plainCard(lang, workspaceEyebrow("gallery", lang)),
   );
 }

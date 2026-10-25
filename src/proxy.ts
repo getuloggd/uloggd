@@ -76,6 +76,7 @@ const publicSegments = new Set([
   "review",
   "shot",
   "clip",
+  "comment",
   // Company pages are catalogue data, same as /game, nothing on them depends
   // on who is looking, so they stay reachable without an account.
   "company",
@@ -83,12 +84,12 @@ const publicSegments = new Set([
   // Where dead URLs land; gating it behind auth would turn every 404 into a
   // login redirect again.
   "not-found",
-  // The share cards for the locale root, and they have to be public: a link
-  // previewer arrives with no cookies, so anything behind the auth check below
-  // is answered with a redirect to the login page. A card that redirects is a
-  // link that unfurls as nothing.
+  // The site's share card, and it has to be public: a link previewer arrives
+  // with no cookies, so anything behind the auth check below is answered with
+  // a redirect to the login page. A card that redirects is a link that
+  // unfurls as nothing. (There is no `twitter-image` route: Next fills
+  // twitter:image from this card.)
   "opengraph-image",
-  "twitter-image",
   // The Arcade directory and store pages. The player documents under it are
   // answered by the player branch below, before this list is ever read.
   "arcade",
@@ -460,7 +461,18 @@ export async function proxy(request: NextRequest) {
         rest === "home" ||
         rest === "applications" ||
         rest.startsWith("applications/");
-      if (docs === null ? !portal : docs !== "" && !DOCS_SECTIONS.has(docs))
+      // A page's share card, at the address its page names: the landing's
+      // beside it (`opengraph-image-<hash>/card`), a documentation page's at
+      // `docs/card/<page>/opengraph-image` (src/server/seo/site-pages.ts).
+      // Not a section, so without this it was answered 404.
+      const card =
+        /^(?:docs\/card\/[a-z0-9~-]+\/)?opengraph-image(?:-[a-z0-9]+)?(?:\/card)?$/.test(
+          rest,
+        );
+      if (
+        !card &&
+        (docs === null ? !portal : docs !== "" && !DOCS_SECTIONS.has(docs))
+      )
         return NextResponse.rewrite(
           new URL(`/${lang}/not-found`, request.url),
           { status: 404 },

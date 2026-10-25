@@ -60,8 +60,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description,
       type: "profile",
       // The card beside this page (opengraph-image.tsx) answers, not the
-      // site-wide fallback.
+      // site-wide fallback, and wide: it was announced as the small summary.
       image: null,
+      largeImage: true,
     }),
   };
 }

@@ -32,6 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       path: `/legal/${document}`,
       title: content.title,
       description,
+      // The card beside this page (opengraph-image.tsx) answers.
+      image: null,
     }),
   };
 }

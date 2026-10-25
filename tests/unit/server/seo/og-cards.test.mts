@@ -25,51 +25,75 @@ async function ogRoutes(dir: string): Promise<string[]> {
   return found;
 }
 
-test("every share card carries the brand mark", async () => {
-  // Most go through `ogCard`, which draws it. The year retrospective has its
-  // own layout and has to import the mark, which is how it ended up with its
-  // own copy of the lettered placeholder and stayed on it after every other
-  // card moved off.
+test("every share card is drawn from the one frame", async () => {
+  // The year retrospective and the tier list had layouts of their own, each
+  // with a hand-copied header, and both drifted from the rest (one stayed on
+  // the lettered placeholder after every other card moved off). Every kind
+  // is built from og-card.tsx's spread now, whose head is the wordmark, and
+  // no route draws a frame of its own.
   const routes = await ogRoutes(ROOT);
-  assert.ok(routes.length >= 5, `only found ${routes.length} share cards`);
-  // A route may delegate instead of drawing: the library, reviews and
-  // gallery cards differ only in which word goes on top, so they share one
-  // builder, and a shot's card and a clip's share another. The delegates are
-  // checked below rather than trusted.
-  for (const [file, name] of [
-    ["src/server/seo/og-workspace-card.tsx", "workspace"],
-    ["src/server/seo/og-screenshot-card.tsx", "shot and clip"],
+  assert.ok(routes.length >= 25, `only found ${routes.length} share cards`);
+  const frame = await readFile(
+    path.join(process.cwd(), "src/server/seo/og-card.tsx"),
+    "utf8",
+  );
+  assert.match(frame, /export function Spread\(/);
+  assert.match(frame, /brand \? <Brand key="brand" \/> : null/);
+  for (const file of [
+    "og-person-cards.tsx",
+    "og-content-cards.tsx",
+    "og-catalogue-cards.tsx",
+    "og-site-cards.tsx",
   ]) {
-    const builder = await readFile(path.join(process.cwd(), file), "utf8");
-    assert.ok(
-      builder.includes("ogImage("),
-      `the shared ${name} card stopped using the shared card`,
+    const builder = await readFile(
+      path.join(process.cwd(), "src/server/seo", file),
+      "utf8",
     );
+    assert.match(builder, /<Spread/, `${file} draws outside the frame`);
+    assert.doesNotMatch(builder, /BRAND_MARK|linear-gradient|radial-gradient/);
   }
   for (const route of routes) {
     const source = await readFile(route, "utf8");
     const relative = path.relative(process.cwd(), route);
-    assert.ok(
-      source.includes("ogImage(") ||
-        source.includes("BRAND_MARK") ||
-        source.includes("workspaceCard") ||
-        source.includes("screenshotCard"),
-      `${relative} neither uses the shared card nor draws the mark`,
+    assert.doesNotMatch(
+      source,
+      /<div|BRAND_MARK|new ImageResponse/,
+      `${relative} draws a frame of its own`,
+    );
+    assert.match(
+      source,
+      /from "@\/server\/seo\/og-(card|site-cards|person-cards|content-cards|catalogue-cards|workspace-card|screenshot-card)"/,
+      `${relative} does not draw from the shared cards`,
     );
   }
 });
 
-test("every Open Graph card also serves the same image to Twitter", async () => {
-  const routes = await ogRoutes(ROOT);
-  for (const route of routes) {
-    const twitterRoute = path.join(path.dirname(route), "twitter-image.tsx");
-    const source = await readFile(twitterRoute, "utf8");
-    assert.match(
-      source,
-      /from "\.\/opengraph-image"/,
-      `${path.relative(process.cwd(), twitterRoute)} does not reuse its Open Graph card`,
-    );
+test("a card is one address: Next fills twitter:image from the card", async () => {
+  // Each route had a `twitter-image.tsx` re-exporting its card, which gave
+  // every page two image addresses for one picture (two edge cache keys).
+  // Next fills `twitter:image` from `og:image` when the page names none
+  // (resolve-metadata's postProcessMetadata), so the twins are gone, and
+  // socialMetadata names a Twitter image only with the card it names.
+  const found: string[] = [];
+  const stack = [path.join(process.cwd(), "src/app")];
+  while (stack.length) {
+    const dir = stack.pop()!;
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) stack.push(full);
+      else if (/^twitter-image\./.test(entry.name))
+        found.push(path.relative(process.cwd(), full));
+    }
   }
+  assert.deepEqual(found, []);
+  const seo = await readFile(
+    path.join(process.cwd(), "src/server/seo/seo.ts"),
+    "utf8",
+  );
+  assert.match(
+    seo,
+    /\.\.\.\(card \? \{ images: \[\{ url: card, alt \}\] \} : \{\}\)/,
+  );
 });
 
 test("wallet metadata describes and localizes the public collection", async () => {
@@ -109,34 +133,36 @@ test("the card header carries the real mark, not a placeholder", async () => {
 
 test("a sensitive shot or clip never reaches an unfurl", async () => {
   // One card for both, drawn by the shot's and the clip's routes alike.
-  const card = await readFile(
+  const reader = await readFile(
     path.join(process.cwd(), "src/server/seo/og-screenshot-card.tsx"),
     "utf8",
   );
   assert.ok(
-    /shot\.sensitive/.test(card),
+    /shot\.sensitive/.test(reader),
     "the screenshot card does not consult the sensitive flag",
   );
   // Selecting the column and never branching on it is exactly the bug that
-  // shipped, so the flag has to reach the image decision and not only the
-  // query.
-  assert.ok(
-    /image:\s*shot\.sensitive/.test(card),
-    "the sensitive flag does not gate the image",
-  );
-  // A covered item draws nothing of its own: not the picture (its thumbnail,
-  // or the capture when it has none), and not a clip's poster, which is the
-  // same column. Not even fetched.
+  // shipped, so the flags have to reach the pictures handed to the drawing,
+  // not only the query. A covered item hands over no picture of its own (the
+  // capture, or a clip's poster, which is the same column), so it is never
+  // fetched; a sensitive one hands over no cover either.
   assert.match(
-    card,
-    /covered\s*\?\s*null\s*:\s*await renderableImage\(\s*getMediaUrl\(shot\.thumbnail_url \?\? shot\.image_url\)/,
+    reader,
+    /picture: covered \? null : \(shot\.image_url \?\? shot\.thumbnail_url\)/,
   );
-  // And a sensitive one does not fetch the game's cover either: it draws
-  // neither.
+  assert.match(reader, /cover: shot\.sensitive \? null :/);
   assert.match(
-    card,
-    /rendered \|\| shot\.sensitive \? null : await renderableImage\(game\?\.coverUrl\)/,
+    reader,
+    /covered = shot\.sensitive\s*\?\s*"sensitive"\s*:\s*shot\.contains_spoilers\s*\?\s*"spoiler"/,
   );
+  // The drawing fetches only what it was given: the picture when there is
+  // one, the cover in its place when there is not.
+  const card = await readFile(
+    path.join(process.cwd(), "src/server/seo/og-content-cards.tsx"),
+    "utf8",
+  );
+  assert.match(card, /picture\s*\?\s*bleedArt\(picture/);
+  assert.match(card, /cover && picture\s*\?\s*renderableImage/);
   for (const route of ["shot", "clip"]) {
     const source = await readFile(
       path.join(
@@ -176,19 +202,18 @@ test("a tierlist unfurls as a tierlist", async () => {
   );
   assert.match(
     route,
-    /tierlistImage/,
+    /tierlistCard\(/,
     "the tierlist card does not preview its tier rows",
   );
   // Its covers reach the renderer as one picture per row, fetched first
   // with a time limit; the renderer was handed up to 24 remote addresses
   // and fetched them itself on every render.
-  assert.match(route, /covers: await coverStrip\(/);
-  const frame = await readFile(
-    path.join(process.cwd(), "src/server/seo/og-tierlist-card.tsx"),
+  const card = await readFile(
+    path.join(process.cwd(), "src/server/seo/og-content-cards.tsx"),
     "utf8",
   );
-  assert.match(frame, /src=\{row\.covers\.image\}/);
-  assert.doesNotMatch(frame, /row\.covers\.(slice|map)\(/);
+  assert.match(card, /coverStrip\(row\.covers\.slice\(0, 6\)/);
+  assert.match(card, /src=\{strips\[index\]!\.image\}/);
 });
 
 test("share-card images are detected from bytes instead of filename", async () => {
@@ -213,11 +238,12 @@ test("share-card images are detected from bytes instead of filename", async () =
   );
 });
 
-test("the profile card is the name, the picture and the counts", async () => {
-  // It used to carry the level and the check mark. A card is read at a glance
-  // in somebody else's chat, where those two crowded the three things that
-  // actually identify the account, and the level cost six table reads of its
-  // own on every unfurl. The assertion is now the opposite of what it was.
+test("the profile card is the name with its mark, the picture and the counts", async () => {
+  // It used to carry the level, which cost six table reads of its own on
+  // every unfurl, and then nothing at all beside the name. The verified mark
+  // is on every card now, the profile's included (the owner's choice,
+  // 2026-10-25): it is the one thing about a name that cannot be
+  // self-declared. The level stays off.
   const route = await readFile(
     path.join(
       process.cwd(),
@@ -229,9 +255,27 @@ test("the profile card is the name, the picture and the counts", async () => {
     !/level:|getProfileLevel/.test(route),
     "the profile card draws a level again, and pays for it",
   );
-  assert.ok(
-    !/verified/.test(route),
-    "the profile card draws a check mark again",
+  const cards = await readFile(
+    path.join(process.cwd(), "src/server/seo/og-person-cards.tsx"),
+    "utf8",
   );
-  assert.match(route, /stats:/, "the profile card lost its counts");
+  const from = cards.slice(cards.indexOf("export async function profileCard"));
+  const profile = from.slice(0, from.indexOf("\n}\n"));
+  assert.match(
+    profile,
+    /profile\.verified \?[\s\S]*VERIFIED_MARK/,
+    "the profile card lost its verified mark",
+  );
+  assert.match(
+    profile,
+    /<Figures items=\{rows\} \/>/,
+    "the profile card lost its counts",
+  );
+  // Every person on every card is drawn by the one component, mark included.
+  const frame = await readFile(
+    path.join(process.cwd(), "src/server/seo/og-card.tsx"),
+    "utf8",
+  );
+  assert.match(frame, /export function Byline\([\s\S]*?<Verified/);
+  assert.match(frame, /export function PersonTitle\([\s\S]*?<Verified/);
 });

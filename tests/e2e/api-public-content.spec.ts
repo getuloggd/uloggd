@@ -386,18 +386,9 @@ test.describe("public content API", () => {
       expect(declared, path + " names no og:image").toBeTruthy();
       // An absolute production address; only its path is ours to ask.
       const named = new URL(declared!.replaceAll("&amp;", "&"));
-      // A session's page names its game's cover when the game has one, as
-      // every fixture game does, and its own card only without one
-      // (entry/[id]/page.tsx); a journey's names the game's picture, or its
-      // cover (journal/[id]/page.tsx). That is what a previewer gets there:
-      // here E2E Game 01's cover, served by the harness (`e2eCoverUrl`).
-      if (path.startsWith("/entry/") || path.startsWith("/journal/")) {
-        expect(named.pathname, path).toBe("/api/e2e/cover/900001");
-        const cover = await request.get(named.pathname + named.search);
-        expect(cover.status(), named.pathname).toBe(200);
-        expect(cover.headers()["content-type"]).toMatch(/^image\//);
-        continue;
-      }
+      // A session's and a journey's page name their own cards too: they
+      // named the game's raw cover or hero until 2026-10-25, and their cards
+      // were never seen.
       expect(
         named.pathname.startsWith("/pt-BR" + path + "/opengraph-image"),
         path + " names " + named.pathname,

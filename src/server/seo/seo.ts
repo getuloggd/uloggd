@@ -5,6 +5,7 @@ import {
   type Locale,
 } from "@/shared/i18n/dictionaries";
 import { getSiteConfig } from "@/shared/constants/site-config";
+import { tri } from "@/shared/i18n/ui-text";
 
 export const SITE_URL = getSiteConfig().siteUrl;
 
@@ -45,17 +46,31 @@ type SocialMetadataOptions = {
   description: string;
   type?: "website" | "article" | "profile";
   /**
-   * The card's address. Left out, the page gets the locale's card
-   * (`/{lang}/opengraph-image`). `null` names no image at all, so a colocated
-   * opengraph-image/twitter-image owns the field.
+   * The card's address, a path on this site: always a card uloggd draws,
+   * never a third party's picture (a raw cover, a logo, an upload), which
+   * previewers crop and which says nothing of the page. Left out, the page
+   * gets the site's card (`/{lang}/opengraph-image`). `null` names no image
+   * at all, so a colocated opengraph-image owns the field.
    */
-  image?: string | null;
+  image?: `/${string}` | null;
+  /** The named card's `alt`, in the page's language; the site's by default. */
+  imageAlt?: string;
   /**
-   * The large Twitter summary. On by default for the locale's card, which is
-   * wide, as the home page and the locale layout show it.
+   * The large Twitter summary. Every card is drawn 1200x630, so it is on
+   * unless a page says otherwise.
    */
   largeImage?: boolean;
 };
+
+/** What the site's card shows, as its `alt`. */
+function siteCardAlt(lang: Locale) {
+  return tri(
+    lang,
+    "uloggd: diário e comunidade de jogos",
+    "uloggd: a game journal and community",
+    "uloggd: diario y comunidad de juegos",
+  );
+}
 
 /**
  * The complete baseline for an indexable, shareable page.
@@ -65,13 +80,18 @@ type SocialMetadataOptions = {
  * locale and image. Keeping the whole bundle here makes canonical, hreflang,
  * Open Graph and Twitter describe the same localized URL every time.
  *
- * The image follows the same rule. The locale's card at
+ * The image follows the same rule. The site's card at
  * `app/[lang]/opengraph-image.tsx` is inherited only by a page that sets no
  * Open Graph of its own, and every caller of this function sets one, so a
- * page without a card of its own names that card here, explicitly. A route
- * with colocated `opengraph-image` and `twitter-image` files must pass a null
- * image instead: Next drops a file-based card whenever the page names images
- * itself, so the fallback would win over the route's own card.
+ * page without a card of its own names that card here, explicitly, with its
+ * size and its `alt`. A route with a colocated `opengraph-image` must pass a
+ * null image instead: Next drops a file-based card whenever the page names
+ * images itself, so the fallback would win over the route's own card. That
+ * card gives its own size and `alt` (`generateImageMetadata`).
+ *
+ * `twitter:image` is not named when the page names no image: Next fills it
+ * from `og:image`, so a page's card is one address (there are no
+ * `twitter-image` files).
  */
 export function socialMetadata({
   lang,
@@ -80,7 +100,8 @@ export function socialMetadata({
   description,
   type = "website",
   image,
-  largeImage,
+  imageAlt,
+  largeImage = true,
 }: SocialMetadataOptions): Pick<
   Metadata,
   "alternates" | "openGraph" | "twitter"
@@ -89,13 +110,20 @@ export function socialMetadata({
   const url = `/${lang}${suffix}`;
   const socialTitle = title === "uloggd" ? title : `${title} · uloggd`;
   const card = image === undefined ? `/${lang}/opengraph-image` : image;
+  const alt = imageAlt ?? siteCardAlt(lang);
   const common = {
     title: socialTitle,
     description,
     siteName: "uloggd",
     url,
     locale: socialLocale(lang),
-    ...(card ? { images: [{ url: card }] } : {}),
+    ...(card
+      ? {
+          images: [
+            { url: card, width: 1200, height: 630, alt, type: "image/jpeg" },
+          ],
+        }
+      : {}),
   };
   const openGraph: NonNullable<Metadata["openGraph"]> =
     type === "article"
@@ -107,11 +135,10 @@ export function socialMetadata({
     alternates: localeAlternates(lang, path),
     openGraph,
     twitter: {
-      card:
-        (largeImage ?? image === undefined) ? "summary_large_image" : "summary",
+      card: largeImage ? "summary_large_image" : "summary",
       title: socialTitle,
       description,
-      ...(card ? { images: [card] } : {}),
+      ...(card ? { images: [{ url: card, alt }] } : {}),
     },
   };
 }

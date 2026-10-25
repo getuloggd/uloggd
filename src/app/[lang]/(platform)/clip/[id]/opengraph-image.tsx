@@ -1,22 +1,32 @@
-import { plainCard, OG_CONTENT_TYPE, OG_SIZE } from "@/server/seo/og-card";
+import { plainCard } from "@/server/seo/og-card";
+import { cardImageMetadata } from "@/server/seo/og-route";
 import { screenshotCard } from "@/server/seo/og-screenshot-card";
 import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
+import { tri, uiText } from "@/shared/i18n/ui-text";
 
-export const alt = "Clip no uloggd";
-export const size = OG_SIZE;
-export const contentType = OG_CONTENT_TYPE;
+type Params = { lang: string; id: string };
 
-type Props = { params: Promise<{ lang: string; id: string }> };
+export function generateImageMetadata({ params }: { params: Params }) {
+  const lang = resolveLocale(params.lang);
+  return cardImageMetadata(
+    tri(
+      lang,
+      "Clip de um jogo no uloggd",
+      "A game clip on uloggd",
+      "Clip de un juego en uloggd",
+    ),
+  );
+}
 
-// The card lives in `screenshotCard`, served through `shareImage`: a clip's
-// card is its poster, covered as a shot's picture is.
-export default async function Image(props: Props) {
+// The card lives in `screenshotCard`, served through `shareImage`: a shot's
+// and a clip's are the same card, a clip's with the play mark on its poster.
+export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, id } = await props.params;
   const lang = resolveLocale(rawLang);
   return shareImage(
     { kind: "clip", lang, subject: id },
     () => screenshotCard(id, lang, "clip"),
-    plainCard(lang),
+    plainCard(lang, uiText(lang).clip),
   );
 }

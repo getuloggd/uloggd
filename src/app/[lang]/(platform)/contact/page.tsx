@@ -3,26 +3,28 @@ import { notFound } from "next/navigation";
 import { ContactPage } from "@/features/contact/components/contact-page";
 import { getAuthUser } from "@/server/auth/session";
 import { socialMetadata } from "@/server/seo/seo";
+import { sitePageWords } from "@/server/seo/site-pages";
 import { getSiteConfig } from "@/shared/constants/site-config";
 import { hasLocale } from "@/shared/i18n/dictionaries";
-import { tri } from "@/shared/i18n/ui-text";
 
 type Props = PageProps<"/[lang]/contact">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { lang } = await params;
   if (!hasLocale(lang)) return {};
-  const title = tri(lang, "Contato", "Contact", "Contacto");
-  const description = tri(
-    lang,
-    "Fale com a equipe do uloggd: suporte, um problema, uma sugestão, sua conta ou imprensa e parcerias.",
-    "Talk to the uloggd team: support, a problem, a suggestion, your account, or press and partnerships.",
-    "Habla con el equipo de uloggd: soporte, un problema, una sugerencia, tu cuenta, o prensa y alianzas.",
-  );
+  // Said once for the page and its card (site-pages.ts).
+  const { title, description } = sitePageWords("contact", lang);
   return {
     title,
     description,
-    ...socialMetadata({ lang, path: "/contact", title, description }),
+    // The card beside this page (opengraph-image.tsx) answers.
+    ...socialMetadata({
+      lang,
+      path: "/contact",
+      title,
+      description,
+      image: null,
+    }),
   };
 }
 

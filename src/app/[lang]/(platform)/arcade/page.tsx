@@ -30,7 +30,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
-    ...socialMetadata({ lang, path: "/arcade", title, description }),
+    // The card beside this page (opengraph-image.tsx) answers.
+    ...socialMetadata({
+      lang,
+      path: "/arcade",
+      title,
+      description,
+      image: null,
+    }),
   };
 }
 

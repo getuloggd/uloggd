@@ -20,7 +20,7 @@ test("localized social metadata keeps canonical, hreflang and cards aligned", as
   assert.match(source, /openGraph,\s*twitter:/);
 });
 
-test("a page without a card of its own gets the locale's, and null leaves room for a colocated one", async () => {
+test("a page without a card of its own gets the site's, and null leaves room for a colocated one", async () => {
   // Run for real: `seo.ts` sits behind the dictionaries' `server-only`
   // marker, which needs the react-server condition, so in a child process.
   const seo = pathToFileURL(path.join(ROOT, "src/server/seo/seo.ts")).href;
@@ -30,7 +30,11 @@ test("a page without a card of its own gets the locale's, and null leaves room f
     console.log(JSON.stringify({
       fallback: socialMetadata(page),
       colocated: socialMetadata({ ...page, image: null }),
-      own: socialMetadata({ ...page, image: "https://cdn.test/cover.png" }),
+      own: socialMetadata({
+        ...page,
+        image: "/es/developers/docs/card/index/opengraph-image",
+        imageAlt: "Documentación",
+      }),
     }));
   `;
   const { stdout } = await run(
@@ -54,22 +58,41 @@ test("a page without a card of its own gets the locale's, and null leaves room f
     stdout.trim().split("\n").pop()!,
   );
 
-  // Left out, the image is the locale's card, wide on Twitter as it is drawn.
-  assert.deepEqual(fallback.openGraph.images, [{ url: "/es/opengraph-image" }]);
-  assert.deepEqual(fallback.twitter.images, ["/es/opengraph-image"]);
+  // Left out, the image is the site's card, named with its size, its type
+  // and an alt in the page's language, and wide on Twitter as it is drawn.
+  assert.deepEqual(fallback.openGraph.images, [
+    {
+      url: "/es/opengraph-image",
+      width: 1200,
+      height: 630,
+      alt: "uloggd: diario y comunidad de juegos",
+      type: "image/jpeg",
+    },
+  ]);
+  assert.deepEqual(fallback.twitter.images, [
+    { url: "/es/opengraph-image", alt: "uloggd: diario y comunidad de juegos" },
+  ]);
   assert.equal(fallback.twitter.card, "summary_large_image");
 
   // Null names no image at all. Next keeps a colocated card only when the
-  // page's own metadata has no `images` key, so even an empty one would hide it.
+  // page's own metadata has no `images` key, so even an empty one would hide
+  // it; and it fills twitter:image from that card. Every card is wide.
   assert.equal("images" in colocated.openGraph, false);
   assert.equal("images" in colocated.twitter, false);
+  assert.equal(colocated.twitter.card, "summary_large_image");
 
-  // A page's own picture is used as given.
+  // A card of the page's own at another address (the documentation's) is
+  // named as given, with its alt.
   assert.deepEqual(own.openGraph.images, [
-    { url: "https://cdn.test/cover.png" },
+    {
+      url: "/es/developers/docs/card/index/opengraph-image",
+      width: 1200,
+      height: 630,
+      alt: "Documentación",
+      type: "image/jpeg",
+    },
   ]);
-  assert.deepEqual(own.twitter.images, ["https://cdn.test/cover.png"]);
-  assert.equal(own.twitter.card, "summary");
+  assert.equal(own.twitter.card, "summary_large_image");
 });
 
 test("viewer-only pages use the shared noindex policy", async () => {
@@ -107,6 +130,12 @@ test("every indexable public page owns a complete social metadata bundle", async
     "legal/[document]/page.tsx",
     "developers/page.tsx",
     "arcade/page.tsx",
+    "arcade/[slug]/page.tsx",
+    "about/page.tsx",
+    "branding/page.tsx",
+    "safety/page.tsx",
+    "qirvox/page.tsx",
+    "u/[username]/stats/page.tsx",
   ];
   for (const page of pages) {
     const source = await readFile(
@@ -208,4 +237,64 @@ test("every page with a share card beside it says so to socialMetadata", async (
       `${path.relative(ROOT, page)} leaves image undefined, so the site-wide card replaces its own`,
     );
   }
+});
+
+/** The text between an opening bracket at `start` and its match. */
+function balanced(source: string, start: number) {
+  const open = source[start];
+  const close = open === "(" ? ")" : "}";
+  let depth = 0;
+  for (let index = start; index < source.length; index++) {
+    if (source[index] === open) depth++;
+    else if (source[index] === close && --depth === 0)
+      return source.slice(start, index + 1);
+  }
+  return source.slice(start);
+}
+
+test("no page names a third party's picture as its card", async () => {
+  // Session and journey links unfurled as the game's raw IGDB cover or hero
+  // (a portrait picture previewers crop to a strip), a company as its raw
+  // logo (drawn for a white page, gone on a dark chat), an Arcade game as
+  // its raw upload; their own cards were never seen. A page's card is a card
+  // uloggd draws: null (its colocated card), or a path on this site.
+  const { readdir } = await import("node:fs/promises");
+  const files: string[] = [];
+  async function walk(dir: string) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else if (/^(page|layout)\.tsx$/.test(entry.name)) files.push(full);
+    }
+  }
+  await walk(path.join(ROOT, "src/app"));
+  assert.ok(files.length > 30, `only ${files.length} pages found`);
+  const RAW =
+    /coverUrl|heroUrl|logoUrl|cover_url|tile_url|icon_url|avatar_url|banner_url|image_url|thumbnail_url|getMediaUrl|https?:|\/logo\.jpg/;
+  const offenders: string[] = [];
+  for (const file of files) {
+    const source = await readFile(file, "utf8");
+    const relative = path.relative(ROOT, file);
+    const bodies: string[] = [];
+    for (const match of source.matchAll(/socialMetadata\(/g))
+      bodies.push(balanced(source, match.index! + "socialMetadata".length));
+    for (const match of source.matchAll(/\b(openGraph|twitter):\s*\{/g))
+      bodies.push(balanced(source, match.index! + match[0].length - 1));
+    for (const body of bodies) {
+      for (const field of body.matchAll(/\bimages?:\s*([^\n]+)/g)) {
+        const value = field[1].trim();
+        const named =
+          /^null\b/.test(value) ||
+          /^[`"]\//.test(value) ||
+          /^docsCardPath\(/.test(value);
+        if (!named || RAW.test(value))
+          offenders.push(`${relative}: ${field[0].trim()}`);
+      }
+    }
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    `these name a picture that is not one of uloggd's cards:\n${offenders.join("\n")}`,
+  );
 });

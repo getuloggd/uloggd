@@ -7,7 +7,6 @@ import { ogCard } from "@/server/seo/og-card.tsx";
 import { characterRanges, ogFonts } from "@/server/seo/og-fonts.ts";
 import { CARD_MAX_BYTES, renderCardJpeg } from "@/server/seo/og-render.ts";
 import { cardText, drawableCard } from "@/server/seo/og-text.ts";
-import { tierlistImage } from "@/server/seo/og-tierlist-card.tsx";
 
 /**
  * A card is drawn from what is in the build, and nothing else.
@@ -55,47 +54,16 @@ test("a card with emoji and Japanese renders without the network", async () => {
     ogCard({
       eyebrow: "PERFIL",
       title: "ゼルダ 🎮 Player",
-      subtitle: "@player",
       body: "Café ☕ e RPG ❤️ 🐦‍🔥 sempre. Привет. 日本語のテキスト.",
-      stats: [{ value: "312", label: "JOGOS" }],
     }),
   );
   await assertCard(bytes);
   assert.deepEqual(fetches, []);
 });
 
-test("the tier list frame renders without the network, a row without covers included", async () => {
-  const strip = await sharp({
-    create: { width: 680, height: 136, channels: 4, background: "#5865f2" },
-  })
-    .png()
-    .toBuffer();
-  const bytes = await renderCardJpeg(
-    tierlistImage({
-      title: "Meus favoritos",
-      body: "Do melhor ao pior 🏆",
-      author: "Ana",
-      authorHandle: "ana",
-      verified: true,
-      rows: [
-        {
-          label: "S",
-          color: "#ff7f7f",
-          covers: {
-            image: `data:image/png;base64,${strip.toString("base64")}`,
-            width: 340,
-          },
-        },
-        { label: "A", color: "#ffbf7f", covers: null },
-      ],
-      gameCount: 6,
-      gamesLabel: "JOGOS",
-      emptyLabel: "vazia",
-    }).element,
-  );
-  await assertCard(bytes);
-  assert.deepEqual(fetches, []);
-});
+// Every kind of card, the tier list's board with a row without covers
+// included, is drawn without the network in og-cards-render.test.mts: the
+// card modules are server-only, so they are drawn in a child process there.
 
 test("the cards draw in Inter at the weights they ask for", async () => {
   const { fonts } = ogFonts();
@@ -172,7 +140,7 @@ test("text the fonts lack is dropped or boxed, never fetched", () => {
 test("every piece of text in a card's tree passes through the text rule", () => {
   const { covers } = ogFonts();
   const tree = drawableCard(
-    ogCard({ eyebrow: "☕", title: "日本 🎮", body: "ok ✨", stats: [] }),
+    ogCard({ eyebrow: "☕", title: "日本 🎮", body: "ok ✨" }),
     covers,
   );
   const text = JSON.stringify(tree);

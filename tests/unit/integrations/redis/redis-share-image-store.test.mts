@@ -50,13 +50,13 @@ test("every key shares the namespace's hash slot", async () => {
   const keys = calls.flatMap(
     (call) => call.keys ?? (call.key ? [call.key] : []),
   );
-  for (const key of keys) assert.match(key, /^\{uloggd:og:v2\}:/, key);
+  for (const key of keys) assert.match(key, /^\{uloggd:og:v3\}:/, key);
   assert.deepEqual(keys, [
-    "{uloggd:og:v2}:card:game:pt-BR:celeste",
-    "{uloggd:og:v2}:index",
-    "{uloggd:og:v2}:sizes",
-    "{uloggd:og:v2}:lease:game:pt-BR:celeste",
-    "{uloggd:og:v2}:lease:game:pt-BR:celeste",
+    "{uloggd:og:v3}:card:game:pt-BR:celeste",
+    "{uloggd:og:v3}:index",
+    "{uloggd:og:v3}:sizes",
+    "{uloggd:og:v3}:lease:game:pt-BR:celeste",
+    "{uloggd:og:v3}:lease:game:pt-BR:celeste",
   ]);
 });
 
@@ -67,7 +67,7 @@ test("every write carries the budget: 32 MiB, 4096 cards, Redis's 432 MiB line",
   assert.equal(await store.write("site:en:home", image, 86_400_000.4), true);
   const [, , value, now, ttl, maxBytes, maxEntries, maxServer, retention] =
     calls[0].args!;
-  assert.deepEqual(calls[0].args![0], "{uloggd:og:v2}:card:");
+  assert.deepEqual(calls[0].args![0], "{uloggd:og:v3}:card:");
   assert.deepEqual(calls[0].args![1], "site:en:home");
   assert.deepEqual(value, image, "the bytes, not a string of them");
   assert.equal(now, "5000");

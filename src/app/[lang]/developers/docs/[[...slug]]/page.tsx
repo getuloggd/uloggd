@@ -10,6 +10,9 @@ import { PageActions } from "@/features/docs/components/page-actions";
 import { getMDXComponents } from "@/features/docs/mdx-components";
 import { source } from "@/features/docs/source";
 import type { UiLang } from "@/shared/i18n/ui-text";
+import { hasLocale } from "@/shared/i18n/dictionaries";
+import { socialMetadata } from "@/server/seo/seo";
+import { docsCardPath, docsEyebrow } from "@/server/seo/site-pages";
 
 export async function generateStaticParams() {
   return source.generateParams();
@@ -22,8 +25,26 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { lang, slug } = await params;
   const page = source.getPage(slug, lang);
-  if (!page) return {};
-  return { title: page.data.title, description: page.data.description };
+  if (!page || !hasLocale(lang)) return {};
+  const title = page.data.title;
+  const description = page.data.description ?? "";
+  // The whole bundle, as every other page has: it returned the title and
+  // description alone, so the page inherited the layout's `og:title`
+  // ("uloggd") and `og:url` (the locale's home), and had no canonical. The
+  // card is the page's own (docsCardPath, by its slug).
+  return {
+    title,
+    description,
+    ...socialMetadata({
+      lang,
+      path: `/developers/docs${slug?.length ? `/${slug.join("/")}` : ""}`,
+      title,
+      description,
+      type: "article",
+      image: docsCardPath(lang, slug),
+      imageAlt: `${title} · ${docsEyebrow(lang)} · uloggd`,
+    }),
+  };
 }
 
 export default async function DocsSection({

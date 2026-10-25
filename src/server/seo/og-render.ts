@@ -10,10 +10,12 @@ import { drawableCard } from "./og-text";
  *
  * next/og answers PNG only, RGBA though every card is opaque: 90 to 350 KB a
  * card, the tier list's above the size some previewers are reported to skip.
- * The same pixels as JPEG at quality 85 measured 19 to 72 KB (mozjpeg), so
- * the PNG is converted once, here, and only the JPEG is kept and sent. If a
- * card is still over `CARD_MAX_BYTES` it is encoded again at a lower
- * quality; nothing drawn today comes near it.
+ * The same pixels as JPEG at quality 85 measured 19 to 72 KB (mozjpeg) on
+ * the first design, and 17 to 136 KB on the editorial one, whose covers and
+ * shots are larger; so the PNG is converted once, here, and only the JPEG is
+ * kept and sent. If a card is still over `CARD_MAX_BYTES` it is encoded
+ * again at a lower quality; the largest drawn today (a ranked list with long
+ * text) stays well under it.
  *
  * This is the only place a card is drawn: every route reaches it through
  * `shareImage`, which looks for the finished bytes in Redis first.

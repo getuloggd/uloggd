@@ -76,10 +76,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title,
       description,
       type: "article",
-      // Without a cover, the card beside this page answers, not the site-wide
-      // fallback.
-      image: game?.coverUrl || null,
-      largeImage: Boolean(game?.coverUrl),
+      // The card beside this page (opengraph-image.tsx) answers. It used to
+      // be the game's raw cover whenever there was one, a portrait picture
+      // previewers crop to a strip, and the session's own card was never
+      // seen.
+      image: null,
     }),
   };
 }

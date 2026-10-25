@@ -101,7 +101,7 @@ configuration permissions:
   for the 512 MB container (roughly 90 to 112 MB, depending on MB/MiB reporting).
   Durable writes and normal responses still succeed.
 - The share images share the instance in their own namespace,
-  `{uloggd:og:v2}`, with a 32 MiB budget and the same 432 MiB line, past
+  `{uloggd:og:v3}`, with a 32 MiB budget and the same 432 MiB line, past
   which they add nothing (`share-images.md`).
 - Answers older than seven days are not served by Redis. Expired accessed entries
   are removed, up to 512 unused expired entries are pruned per write, and both namespace keys

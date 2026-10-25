@@ -101,7 +101,7 @@ const MEMBER = /^[A-Za-z0-9:._~-]{1,160}$/;
 export function createRedisShareImageStore(
   redis: RedisBytes,
   {
-    namespace = "{uloggd:og:v2}",
+    namespace = "{uloggd:og:v3}",
     maxBytes = 32 * 1024 * 1024,
     maxEntries = 4096,
     maxServerBytes = 432 * 1024 * 1024,

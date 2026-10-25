@@ -33,7 +33,6 @@ const nextConfig: NextConfig = {
     // The share cards' typeface, read from the working directory at their
     // first render (src/server/seo/og-fonts.ts); the deploy checks it arrived.
     "/**/opengraph-image*": ["./src/server/seo/fonts/*"],
-    "/**/twitter-image*": ["./src/server/seo/fonts/*"],
   },
   /**
    * The data cache lives in memory, not on disk.

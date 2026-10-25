@@ -18,12 +18,17 @@ import { inCardScope } from "./og-scope";
  * profile taken down by moderation. Nothing deletes a card on those yet, so
  * every card of something a person owns is kept an hour, no longer than
  * before this cache (an hour of card data, then an hour of PNG, in each
- * worker). Only what nobody owns is kept longer: the locale's own card, and
- * a game's catalogue entry and rating, which move slowly.
+ * worker). Only what nobody owns is kept longer: the site's own card and its
+ * pages' (their words are in the build), and the catalogue's game and
+ * company entries, which move slowly. An Arcade game is owned by its
+ * developer and can be withdrawn, so it is an hour like the rest.
  */
 export const SHARE_IMAGE_HOURS = {
   site: 24,
+  page: 24,
   game: 12,
+  company: 12,
+  arcade: 1,
   review: 1,
   entry: 1,
   journey: 1,
@@ -37,6 +42,8 @@ export const SHARE_IMAGE_HOURS = {
   gallery: 1,
   wallet: 1,
   year: 1,
+  stats: 1,
+  connections: 1,
   "lists-shelf": 1,
   "awards-shelf": 1,
 } as const;

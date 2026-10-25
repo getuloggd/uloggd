@@ -2,10 +2,14 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { apiReader, serverApiOrigins } from "@/server/api/api-server";
 import { ApiError } from "@/shared/api/api-client";
+import type {
+  ProfileResponse,
+  PublicProfile,
+} from "@/features/profile/profile-types";
 
 export const OG_CARD_SECONDS = 3600;
 
-type OgApi = ReturnType<typeof apiReader> & {
+export type OgApi = ReturnType<typeof apiReader> & {
   optional: <T>(path: string) => Promise<T | null>;
 };
 
@@ -62,4 +66,22 @@ export async function cachedCardData<T>(
   return unstable_cache(() => read(api), ["og-api", ...key], {
     revalidate: OG_CARD_SECONDS,
   })();
+}
+
+/**
+ * A person as a card may draw them: their public profile, or null when there
+ * is none, or when the account is suspended. `/profiles/:u` still answers a
+ * suspended account's row (its page needs it to say the account is
+ * suspended), and every card that read it drew the account anyway; a card
+ * shows nothing of an account its page does not.
+ */
+export async function readCardProfile(
+  api: OgApi,
+  username: string,
+): Promise<PublicProfile | null> {
+  const response = await api.optional<ProfileResponse>(
+    `/profiles/${encodeURIComponent(username)}`,
+  );
+  if (!response?.data?.username || response.suspension?.length) return null;
+  return response.data;
 }

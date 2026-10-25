@@ -60,7 +60,14 @@ export async function generateMetadata({
   return {
     title,
     description,
-    ...socialMetadata({ lang, path: "/search", title, description }),
+    // The card beside this page (opengraph-image.tsx) answers.
+    ...socialMetadata({
+      lang,
+      path: "/search",
+      title,
+      description,
+      image: null,
+    }),
     robots: filtered ? { index: false, follow: true } : undefined,
   };
 }

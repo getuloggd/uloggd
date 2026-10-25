@@ -1,110 +1,100 @@
 import "server-only";
-import { clamp, ogImage, plainOgImage, type ShareDrawing } from "./og-card";
-import { renderableImage } from "./og-image-source";
-import { readCardData } from "./og-data";
-import type {
-  ProfileResponse,
-  ProfileSummary,
-} from "@/features/profile/profile-types";
-import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import type { SocialEntry } from "@/features/activity/types";
+import type { ProfileSummary } from "@/features/profile/profile-types";
+import type { ScreenshotPreview } from "@/features/screenshots/screenshot-types";
+import type { UiLang } from "@/shared/i18n/ui-text";
+import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { markdownPlainText } from "@/shared/text/markdown/plain-text";
+import { clamp, plainCard, plainOgImage, type ShareDrawing } from "./og-card";
+import { readCardData, readCardProfile, type OgApi } from "./og-data";
+import {
+  workspaceCard as drawWorkspace,
+  workspaceEyebrow,
+  type WorkspaceKind,
+} from "./og-person-cards";
+
+export type { WorkspaceKind };
 
 /**
  * The card for one of somebody's workspaces: their library, their reviews,
  * their Galeria (shots and clips, counted together).
  *
- * One builder rather than three routes with the same body. They differ only in
- * which table is counted and what the eyebrow says, and three copies of a card
- * is how three cards end up looking like three different sites.
+ * One reader rather than three routes with the same body: they differ in
+ * which count is read and which pictures are the art. The pictures are read
+ * as a signed-out visitor reads them, so a library or a gallery the visitor
+ * cannot see brings none.
  *
- * A private profile keeps its card but loses its count, the same rule the
- * profile card follows: hiding the existence of an account whose URL somebody
- * already has protects nothing, while the number is exactly what the setting
- * is about.
+ * A private profile keeps its card but loses its count and its art, the same
+ * rule the profile card follows: hiding the existence of an account whose URL
+ * somebody already has protects nothing, while the number is exactly what
+ * the setting is about. A suspended account draws the plain card.
  */
-export type WorkspaceKind = "library" | "reviews" | "gallery";
-
-const WORKSPACES: Record<
-  WorkspaceKind,
-  {
-    summary: "library" | "reviews" | "screenshots";
-    eyebrow: (lang: UiLang) => string;
-    label: (lang: UiLang) => string;
-  }
-> = {
-  library: {
-    summary: "library",
-    eyebrow: (lang) => tri(lang, "BIBLIOTECA", "LIBRARY", "BIBLIOTECA"),
-    label: (lang) => tri(lang, "JOGOS", "GAMES", "JUEGOS"),
-  },
-  reviews: {
-    summary: "reviews",
-    eyebrow: (lang) => tri(lang, "AVALIAÇÕES", "REVIEWS", "RESEÑAS"),
-    label: (lang) => tri(lang, "AVALIAÇÕES", "REVIEWS", "RESEÑAS"),
-  },
-  gallery: {
-    summary: "screenshots",
-    eyebrow: (lang) => tri(lang, "GALERIA", "GALLERY", "GALERÍA"),
-    label: (lang) => tri(lang, "MOMENTOS", "MOMENTS", "MOMENTOS"),
-  },
+const COUNTS: Record<WorkspaceKind, "library" | "reviews" | "screenshots"> = {
+  library: "library",
+  reviews: "reviews",
+  gallery: "screenshots",
 };
+
+async function pictures(
+  api: OgApi,
+  kind: WorkspaceKind,
+  username: string,
+): Promise<string[]> {
+  const who = encodeURIComponent(username);
+  if (kind === "library") {
+    const { data } = await api.get<{
+      data: { igdb_id: number; game_slug: string | null }[];
+    }>(`/profiles/${who}/library?limit=8`);
+    const games = await getGamesForRows(data);
+    const byId = new Map(games.map((game) => [game.id, game.coverUrl]));
+    return data.flatMap((row) => byId.get(Number(row.igdb_id)) ?? []);
+  }
+  if (kind === "reviews") {
+    const { data } = await api.get<{ data: SocialEntry[] }>(
+      `/profiles/${who}/reviews?kinds=review&limit=8`,
+    );
+    return data.flatMap((entry) => entry.game?.coverUrl ?? []);
+  }
+  // The latest shots and clips without a spoiler, and never a sensitive
+  // one: the mosaic is seen by people who did not choose to open anything.
+  const { data } = await api.get<{ data: ScreenshotPreview[] }>(
+    `/profiles/${who}/screenshots?spoilers=safe`,
+  );
+  return data
+    .filter((shot) => !shot.sensitive && !shot.contains_spoilers)
+    .map((shot) => shot.thumbnail_url ?? shot.image_url)
+    .slice(0, 4);
+}
 
 export async function workspaceCard(
   kind: WorkspaceKind,
   username: string,
   lang: UiLang,
 ): Promise<ShareDrawing> {
-  const workspace = WORKSPACES[kind];
-  const eyebrow = workspace.eyebrow(lang);
   const data = await readCardData(async (api) => {
-    const profile = (
-      await api.optional<ProfileResponse>(
-        `/profiles/${encodeURIComponent(username)}`,
-      )
-    )?.data;
+    const profile = await readCardProfile(api, username);
     if (!profile) return null;
-    const [count, avatar] = await Promise.all([
-      profile.is_private
-        ? Promise.resolve(null)
-        : api
-            .get<{ data: ProfileSummary }>(
-              `/profiles/${encodeURIComponent(username)}/summary`,
-            )
-            .then((result) => result.data[workspace.summary]),
-      renderableImage(profile.avatar_url),
+    if (profile.is_private) return { profile, count: null, art: [] };
+    const [count, art] = await Promise.all([
+      api
+        .get<{ data: ProfileSummary }>(
+          `/profiles/${encodeURIComponent(profile.username)}/summary`,
+        )
+        .then((result) => result.data[COUNTS[kind]] ?? 0),
+      pictures(api, kind, profile.username),
     ]);
-    return { profile, count, avatar };
+    return { profile, count, art };
   });
-  const profile = data?.profile;
-  if (!profile)
-    return plainOgImage({
-      eyebrow,
-      title: "uloggd",
-      body: tri(
-        lang,
-        "Diário e comunidade de jogos.",
-        "A game journal and community.",
-        "Diario y comunidad de juegos.",
-      ),
-    });
-
-  const { count, avatar } = data;
-
-  return ogImage({
-    eyebrow,
-    title: profile.display_name || `@${profile.username}`,
-    subtitle: `@${profile.username}`,
-    // The bio's words, read whole and then clamped: Markdown would show
-    // its markers on the card.
+  if (!data) return plainOgImage(plainCard(lang, workspaceEyebrow(kind, lang)));
+  const { profile, count, art } = data;
+  return drawWorkspace({
+    lang,
+    kind,
+    profile,
+    // The bio's words, read whole and then cut: Markdown would show its
+    // markers on the card.
     body: clamp(markdownPlainText(profile.bio, "bio"), 130),
-    image: avatar,
-    fallbackText: profile.display_name || profile.username,
-    // Organizations are squared everywhere else in the interface, and a card
-    // that rounds them would read as a different account.
-    imageShape: "circle",
-    stats:
-      count === null
-        ? []
-        : [{ value: String(count ?? 0), label: workspace.label(lang) }],
+    count,
+    pictures: art,
   });
 }

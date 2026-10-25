@@ -133,7 +133,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: company.name,
       description,
       type: "profile",
-      image: company.logoUrl || undefined,
+      // The card at company/[slug]/opengraph-image.tsx answers: the logo on
+      // its white plate, where the raw logo was drawn for a white page and
+      // vanished on a dark chat.
+      image: null,
     }),
   };
 }

@@ -101,7 +101,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     gameName,
     publicSessionCount ?? 0,
   );
-  const image = game?.heroUrl ?? game?.coverUrl;
+  // No image named: the card beside this page (opengraph-image.tsx) answers,
+  // wide, with the run's title, sessions and hours. It used to be the game's
+  // raw hero or cover, or the site's square logo, and the journey's own card
+  // was never seen. Next fills `twitter:image` from it.
   return {
     title,
     description,
@@ -130,15 +133,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       publishedTime: journey.created_at,
       modifiedTime: journey.updated_at,
       authors: [`${SITE_URL}/${lang}/u/${profile.username}`],
-      images: image
-        ? [{ url: image, alt: gameName }]
-        : [{ url: "/logo.jpg", width: 1280, height: 1280, alt: "uloggd" }],
     },
     twitter: {
-      card: game?.heroUrl ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: `${title} · uloggd`,
       description,
-      images: [image || "/logo.jpg"],
     },
   };
 }

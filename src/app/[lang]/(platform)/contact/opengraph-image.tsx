@@ -1,0 +1,29 @@
+import { ogImage, plainCard } from "@/server/seo/og-card";
+import { cardImageMetadata } from "@/server/seo/og-route";
+import { shareImage } from "@/server/seo/share-image";
+import { sitePageWords } from "@/server/seo/site-pages";
+import { resolveLocale } from "@/shared/i18n/dictionaries";
+
+type Params = { lang: string };
+
+export function generateImageMetadata({ params }: { params: Params }) {
+  const words = sitePageWords("contact", resolveLocale(params.lang));
+  return cardImageMetadata(`${words.title} · uloggd`);
+}
+
+// The page's own words under its footer group (site-pages.ts), the same the
+// page's metadata says. Reads nothing, so it is kept a day.
+export default async function Image(props: { params: Promise<Params> }) {
+  const lang = resolveLocale((await props.params).lang);
+  const words = sitePageWords("contact", lang);
+  return shareImage(
+    { kind: "page", lang, subject: "contact" },
+    async () =>
+      ogImage({
+        eyebrow: words.eyebrow,
+        title: words.title,
+        body: words.description,
+      }),
+    plainCard(lang),
+  );
+}

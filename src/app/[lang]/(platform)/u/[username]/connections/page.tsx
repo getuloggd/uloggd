@@ -47,6 +47,8 @@ export async function generateMetadata({
       title,
       description,
       type: "profile",
+      // The card beside this page (opengraph-image.tsx) answers.
+      image: null,
     }),
     robots: query.q || query.tab ? { index: false, follow: true } : undefined,
   };
