@@ -20,19 +20,13 @@ import {
  * placeholder's. `next/dynamic` passes no props, so the language comes
  * from the route unless it is given.
  *
- * The length row at the foot (`lengthRow`) stands for the editor's counter
- * and meter, inside the same 336px. A file of its own because both the loader
+ * The length row at the foot stands for the editor's counter and meter,
+ * inside the same 336px. A file of its own because both the loader
  * (`lazy-full-editor.tsx`) and the editor draw it, the editor until TipTap
  * has made it, and the loader importing the editor that imports the loader
  * would be a cycle.
  */
-export function FullEditorLoading({
-  lang,
-  lengthRow = false,
-}: {
-  lang?: UiLang;
-  lengthRow?: boolean;
-}) {
+export function FullEditorLoading({ lang }: { lang?: UiLang }) {
   const params = useParams<{ lang?: string }>();
   const route = params?.lang;
   const ui: UiLang =
@@ -61,22 +55,17 @@ export function FullEditorLoading({
         </div>
       </div>
       <div
-        className={cn(
-          "flex flex-col gap-3 px-4 py-4.5",
-          lengthRow ? "min-h-56" : "min-h-62.5",
-        )}
+        className="flex min-h-56 flex-col gap-3 px-4 py-4.5"
         aria-hidden="true"
       >
         <span className="skeleton-block h-2.25 w-[min(72%,440px)] rounded-full" />
         <span className="skeleton-block h-2.25 w-[min(55%,330px)] rounded-full" />
         <span className="skeleton-block h-2.25 w-[min(64%,380px)] rounded-full" />
       </div>
-      {lengthRow && (
-        <div className={cn(fullFootClass, "justify-end")} aria-hidden="true">
-          <span className="skeleton-block h-1 w-12 rounded-full" />
-          <span className="skeleton-block h-2 w-14 rounded-full" />
-        </div>
-      )}
+      <div className={cn(fullFootClass, "justify-end")} aria-hidden="true">
+        <span className="skeleton-block h-1 w-12 rounded-full" />
+        <span className="skeleton-block h-2 w-14 rounded-full" />
+      </div>
     </div>
   );
 }

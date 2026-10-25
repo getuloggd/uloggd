@@ -100,10 +100,11 @@ function components(lang: UiLang, showSpoilers: boolean) {
 /**
  * A comment, a caption, a bio or a thought as its page draws it
  * (docs/architecture/rich-text.md, section 6): the compact reading of
- * `shared/text/markdown/compact.ts`, which the codec and the plain text
- * read too, so the page, the editor and every excerpt agree on what a text
- * says. What a dialect does not read stays its text: the author's HTML, a
- * heading's `#`, a link's brackets.
+ * `shared/text/markdown/compact.ts`, which the plain text reads too
+ * (`reading.ts`) and the field's own reading is held to, so the page, the
+ * editor and every excerpt agree on what a text says. What a dialect does
+ * not read stays its text: the author's HTML, a heading's `#`, a link's
+ * brackets.
  *
  * No `"use client"` and no hooks, so a server component can draw it; the
  * spoiler marks and a code block's highlighting are the client parts it

@@ -22,7 +22,8 @@ import {
  * How the compact dialects (comment, caption, bio, thought) are read
  * (docs/architecture/rich-text.md, section 6): the steps the compact renderer
  * (`RichText`, phase 2) draws a text with, kept here beside `pipeline.ts` so
- * the rich text codec reads a comment exactly as the page will, and the
+ * the page's reading (`reading.ts`: the plain text, and the tests that hold
+ * the field to the page) reads a comment exactly as the page will, and the
  * renderer has nothing to invent.
  *
  * The author's `<` is text, so nothing the author types is HTML; the only

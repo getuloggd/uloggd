@@ -100,7 +100,20 @@ be linked to: a folder in the address bar is `?folder=7RZ4UZS94g`, not a
 uuid. A list's own page says which folder it is in, to its owner, with a way
 back to the rest of that folder.
 
-## 9. One editor for everything people write (open: next)
+## 9. One editor for everything people write (superseded on 2026-10-24)
+
+Superseded by the owner's two decisions of 2026-10-24, recorded in
+`docs/architecture/rich-text.md`: every field is a source editor, as
+Discord's message box is, the markers kept in sight and what is between
+them formatted as it is typed, rather than a field that shows only the
+result. The compact field became one first; the long editors (the
+showcase, reviews and the Studio's text block) followed the same day,
+keeping their toolbar, preview and full screen, and CodeMirror and the
+WYSIWYG editor are gone. The text is stored exactly as typed, with no
+conversion and no migration, which settles the storage question below.
+Durable mentions are still to come (phase 7 there). What follows is the decision
+of 2026-10-21 as it was written; where it disagrees with the architecture
+document, the document holds.
 
 The owner's decision of 2026-10-21. Writing on uloggd uses CodeMirror (a
 Markdown source editor) in a few places and a plain field everywhere else,

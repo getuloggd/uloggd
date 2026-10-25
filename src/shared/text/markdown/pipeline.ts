@@ -18,7 +18,8 @@ import {
  * The renderer's steps from stored Markdown to the tree `MarkdownContent`
  * draws: the text prepared (`processContent`), then the remark plugins, then
  * the rehype plugins with the variant's sanitize schema. Plain code with no
- * React in it, so the rich text editor's codec (docs/architecture/rich-text.md)
+ * React in it, so the page's reading (`reading.ts`: the plain text, and the
+ * tests that hold the field to the page, docs/architecture/rich-text.md)
  * reads a text through exactly the steps the page does.
  */
 

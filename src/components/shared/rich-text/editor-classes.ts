@@ -48,16 +48,6 @@ export const listClass = cn(
   "[&_li[data-checked=true]>div]:text-muted [&_li[data-checked=true]>div]:line-through",
 );
 
-/*
- * Inline code's fill, in both editors (the code looks of
- * `source-looks.ts`): `bg-line`, not the page's inset. The page draws the
- * chip in the inset well, a step darker than the card it sits on, but in
- * the dark themes the inset well is the field's own fill (`--field-fill`),
- * so in an editor the chip vanished and only its padding showed. The line
- * tone is translucent, a step off whatever is under it: the field, the
- * full screen's surface, white in light.
- */
-
 /**
  * The long editor's text (the review, the showcase, the Studio's text
  * block): a source editor's lines as typed, as the compact field's, at the

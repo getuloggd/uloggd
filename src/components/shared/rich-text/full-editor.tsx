@@ -317,7 +317,7 @@ export function FullEditor({
     };
   }, []);
 
-  if (!editor) return <FullEditorLoading lang={lang} lengthRow />;
+  if (!editor) return <FullEditorLoading lang={lang} />;
 
   /*
    * Escape, on the outermost element the editor draws (the full screen's

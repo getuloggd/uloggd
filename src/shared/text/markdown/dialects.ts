@@ -1,8 +1,9 @@
 /**
  * What each writing surface may hold (docs/architecture/rich-text.md, section
- * 3): one config read by the editor's schema (`extensionsFor`), the codec,
- * the renderers and the limits. A construct outside a dialect is not lost:
- * the codec keeps it as a source atom holding its exact text.
+ * 3): one config read by the editors (the bar's tools through `dialectHas`,
+ * the Enter policy, one line or several), the readings, the renderers and
+ * the limits. A construct outside a dialect is not lost: the text is kept
+ * as typed, and its page shows that construct as the characters written.
  *
  * Plain data with no imports, so the server, the client and the tests read
  * it alike. The limits are numbers here because `src/shared` cannot import
@@ -285,8 +286,8 @@ const CAPTION: Dialect = {
 const NOTE: Dialect = {
   ...COMMENT,
   name: "note",
-  // Drawn by the review renderer, as journal notes always were: what that
-  // renderer reads beyond the comment set stays as source atoms.
+  // Drawn by the review renderer, as journal notes always were, and read
+  // in the field as that renderer reads it, beyond the comment set too.
   disabledConstructs: [],
   gfm: true,
   renderer: "review",

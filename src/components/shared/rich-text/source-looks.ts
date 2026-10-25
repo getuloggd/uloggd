@@ -32,7 +32,15 @@ const lineHeight = "leading-[calc(var(--text-12)*1.55)]";
  */
 const spoilerFill = "bg-warning/22";
 
-/** Inline code's chip: the editors' `bg-line`, in the monospace face. */
+/**
+ * Inline code's chip: the editors' `bg-line`, in the monospace face, not
+ * the page's inset. The page draws the chip in the inset well, a step
+ * darker than the card it sits on, but in the dark themes the inset well
+ * is the field's own fill (`--field-fill`), so in an editor the chip
+ * vanished and only its padding showed. The line tone is translucent, a
+ * step off whatever is under it: the field, the full screen's surface,
+ * white in light. The code band and the long editor's chip take it too.
+ */
 const codeChip = "bg-line font-mono text-11";
 
 export const inlineLookClass: Record<InlineLook, string> = {

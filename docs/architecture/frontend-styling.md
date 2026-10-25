@@ -215,7 +215,7 @@ is a call into the shared one, never a copy.
 11, 13 and 14 are retired, and since 2026-10-18 none is left: a card went to
 12, a dialog or a standalone frame (the age gate's card, Studio's canvas,
 the legacy dialogs and their phone sheets) to 16, and a field to its
-control's 10 (the search page's box, the Markdown editor's frame).
+control's 10 (the search page's box, the long editor's frame).
 
 **Titles.** Every in-app page title is `pageHeadingClass`
 (`components/shared/page-sections.tsx`), 28px on a phone and 30px from 621px
@@ -511,7 +511,8 @@ filter takes), and the credited company, a link to its page when the
 catalogue gave its slug for that same name. Both wear the quiet underline
 of a link inside a line and sit above a card's overlay link
 (`.game-meta-link` beside `.game-meta-company`, in the same legacy rules:
-`global-search.css`, `controls.css` and the Markdown card's `editor.css`).
+`global-search.css`, `controls.css` and `editor.css`, the Markdown
+renderer's game cards).
 Whatever draws a game card hands it `primaryCompany` (the profile's games
 block dropped it, so its studios were words). The catalogue's results say
 more, on two lines of their own (`CatalogResultMeta`,
@@ -994,7 +995,7 @@ Keep CSS for what CSS does better, and say why in a comment:
 
 - tokens, themes, reset and base (`src/styles`);
 - keyframes and animations too intricate for a utility;
-- third-party DOM: fumadocs, CodeMirror, Base UI internals, the image cropper;
+- third-party DOM: fumadocs, Base UI internals, the image cropper;
 - pseudo-elements and selectors that would read worse as arbitrary variants;
 - scrollbars and browser-specific behaviour;
 - media features other than width: `prefers-reduced-motion`, `hover`,
@@ -1062,20 +1063,25 @@ of them instead of drawing a sixth look.
   Comments are the compact Markdown of `RichText` (bold, italic, code,
   lists, mentions): a spoiler there covers them the same way, line by line
   in one group, and HTML the author types is always text. A code block
-  whose code holds a spoiler (bars in a tilde fence, as the full editor
-  covers a code block, or in a fence left open) is drawn with its marks and
-  no highlighting, in a comment as on a review; before 2026-10-24 the
-  comment's block drew the covered words in the clear. The editor
-  highlights exactly what the renderer covers (`shared/text/markdown/spoiler-syntax.ts`).
+  whose code holds a spoiler (bars in a tilde fence, as the phase 1 editor
+  wrote a covered code block and the texts it saved keep, or in a fence left
+  open) is drawn with its marks and no highlighting, in a comment as on a
+  review; before 2026-10-24 the comment's block drew the covered words in
+  the clear. The source editors put a spoiler's band exactly where the
+  renderer covers one (`shared/text/markdown/source-reading.ts`, with the
+  patterns of `spoiler-syntax.ts`).
 - **The compact field's live formatting** (comments, captions, the bio, the
   thought, the journal and session notes; the owner's decision of
-  2026-10-24, docs/architecture/rich-text.md, section 3) is Discord's: the
+  2026-10-24, docs/architecture/rich-text.md, section 3; the long editor's,
+  below, is the same a size up) is Discord's: the
   field holds the Markdown as typed and draws each construct over its own
   characters, by decorations whose utilities are in
   `components/shared/rich-text/source-looks.ts` (each carries its look as
   `data-look`, a line's as `data-looks`). The markers stay, in `text-dim`;
   bold is `font-semibold`, italic `italic`, struck `line-through`; inline
-  code a `bg-line` monospace chip at `text-11` whose rounded ends and side
+  code a `bg-line` monospace chip at `text-11` (the line tone rather than
+  the page's inset: in the dark themes the inset well is the field's own
+  fill, where the chip vanished) whose rounded ends and side
   padding sit on its backticks (ProseMirror draws one span per run of
   characters, so the backticks are the chip's ends); a spoiler's words on
   the warning band (`bg-warning/22`, the tone of the trace a revealed
@@ -1100,6 +1106,24 @@ of them instead of drawing a sixth look.
   Twemoji under their transparent glyph, the transparency marked important
   since a look's colour on the same run would otherwise draw the glyph over
   the image.
+- **The long editor's looks** (`FULL_LOOKS` in the same file: the review,
+  the showcase and the Studio's text block, source editors since
+  2026-10-24) are the compact field's a size up, for its 13px text in the
+  interface's face (CodeMirror's showcase was monospace) on
+  `leading-[calc(var(--text-13)*1.65)]`, the line height every look keeps:
+  the inline code chip and the code band at `text-12`, a heading bold at
+  16, 15, 14 and then 13px by its level, a quote as the compact field's.
+  The showcase adds its own: a game's slugs a `bg-success/12` chip in
+  `text-success`, apart from a mention's accent and a spoiler's band; a
+  callout's lines a 3px edge in its type's tone (`border-info`,
+  `border-success`, `border-warning`, `border-danger` or
+  `border-line-strong`), as the page's box; a region (`<center>`,
+  `<dark>`, `<pt>`...) a 2px dashed `border-line-strong` edge, neither
+  centred nor hidden, since the field shows every region's words; a
+  `<details>` a 3px `border-line` edge, its summary's words semibold; a
+  ticked item's words `text-muted line-through`, as on the page. The
+  edges never meet on one line: the reading gives a line its innermost
+  box's look, and none inside a quote.
 - **The veil** is black and white over artwork (a scrim and a pill), never the
   theme's tokens, whose "white" is near-black in light. On a shot's own
   page (decided 2026-10-16) a spoiler is not a cover row: the picture keeps
@@ -1561,10 +1585,11 @@ force-mounts it to hold its labels and never lets go), and a layer drawn
 with React's `createPortal` is not a Base UI portal. What opens inside such
 a layer still goes to the Base UI portal around it, or to the body, and
 would open under it: the layer gives its node to those popups as their
-`container`, or draws itself inside that Base UI portal, as the Markdown
-editor's full screen does (`fullScreenHost` in `markdown-editor.tsx`),
-which also reaches the popups it cannot name, a game card's in the preview.
-Its menus and tooltips had opened under it in the review editor and the
+`container`, or draws itself inside that Base UI portal, as the long
+editor's full screen does (`fullScreenHost` in `full-editor.tsx`, where
+it was in CodeMirror's `markdown-editor.tsx` until phase 6), which also
+reaches the popups it cannot name, a game card's in the preview. Its
+menus and tooltips had opened under it in the review editor and the
 studio's sheet. Under the popups' layer sit the sheets drawn by their own
 stylesheets (a dialog opened from one covers it) and, under them, the
 notices (the toasts, the upload tray, the mineral notice), which dim under any

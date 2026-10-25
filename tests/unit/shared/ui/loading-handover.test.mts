@@ -376,7 +376,7 @@ test("no wait state is named in English on every locale", async () => {
   ])
     assert.doesNotMatch(await read(file), /aria-label="Loading/, file);
   // The long editor's shell, which its lazy loader draws while the chunk
-  // downloads.
+  // downloads, with the length row the editor has at its foot.
   const editor = await read(
     "src/components/shared/rich-text/full-editor-loading.tsx",
   );
@@ -384,8 +384,12 @@ test("no wait state is named in English on every locale", async () => {
   assert.match(editor, /"Loading the text editor…"/);
   assert.match(editor, /"Cargando el editor de texto…"/);
   assert.match(
+    editor,
+    /\n {6}<div className=\{cn\(fullFootClass, "justify-end"\)\} aria-hidden="true">/,
+  );
+  assert.match(
     await read("src/components/shared/rich-text/lazy-full-editor.tsx"),
-    /loading: \(\) => <FullEditorLoading lengthRow \/>/,
+    /loading: \(\) => <FullEditorLoading \/>/,
   );
 });
 
