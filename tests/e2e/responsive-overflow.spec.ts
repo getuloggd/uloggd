@@ -205,6 +205,26 @@ test.describe("no page scrolls sideways", () => {
     expect(award.ok(), await award.text()).toBe(true);
     const reviewId = (await review.json()).data.public_id;
     const awardId = (await award.json()).data.public_id;
+    // A conversation six comments deep under the review, by the long name,
+    // with an address that does not break: opened at its top (the replies
+    // three levels in place, then "Continuar conversa") and at its foot (the
+    // earlier comments folded past three).
+    const chain: string[] = [];
+    let parent: string | null = null;
+    for (let step = 0; step < 6; step += 1) {
+      const said = await context.request.post("/api/v1/comments", {
+        data: {
+          on: "review",
+          id: (await review.json()).data.id,
+          body: `Resposta ${step + 1} numa conversa funda, com um endereço https://uloggd.com/um/endereco/bem/comprido/que/nao/quebra/sozinho/${step}`,
+          parent_id: parent,
+        },
+      });
+      expect(said.ok(), await said.text()).toBe(true);
+      const comment = (await said.json()).data;
+      parent = comment.id;
+      chain.push(comment.public_id);
+    }
     await context.close();
 
     const u = owner.username;
@@ -232,6 +252,9 @@ test.describe("no page scrolls sideways", () => {
       `/pt-BR/lists/${lists[0]}`,
       `/pt-BR/lists/${lists[1]}`,
       `/pt-BR/review/${reviewId}`,
+      // A comment's own page, with the deep conversation above.
+      `/pt-BR/comment/${chain[0]}`,
+      `/pt-BR/comment/${chain[chain.length - 1]}`,
       `/pt-BR/reviews/${u}`,
       `/pt-BR/shot/${shot.public_id}`,
       `/pt-BR/clip/${clip.public_id}`,

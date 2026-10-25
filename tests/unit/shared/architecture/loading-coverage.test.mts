@@ -52,6 +52,10 @@ test("workspaces that look nothing like Home draw their own", async () => {
     // holds the page and its skeleton, and /company re-exports both.
     "company/[slug]",
     "publisher/[slug]",
+    // A comment opened on its own page: the item's card, a chain of
+    // comments, the opened one at reading size, the reply box and the
+    // replies, nothing like a feed.
+    "comment/[id]",
   ];
   const missing: string[] = [];
   for (const route of owed) {

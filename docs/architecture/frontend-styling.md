@@ -1070,9 +1070,51 @@ attached to nobody. The look is utilities from
   avatar, the name over the handle, the words at 15px in the text colour
   and the whole date under them; its replies are a `CommentThread` whose
   levels count from it (`rootParent`, `baseDepth`).
+- **The comment page** (`/{lang}/comment/<public id>`, `comment-page.tsx`
+  under the route `app/[lang]/(platform)/comment/[id]`). The inbox
+  (`comment_path`), push, the moderation console's "Abrir", the context
+  menu's "Abrir comentário" and "Copiar link do comentário", a thread's
+  time and "Continuar conversa" all open it. It reads
+  `GET /api/v1/comments/{id}` as the reader (`getComment`, with their
+  cookies): a comment or an item they may not see (private, followers only
+  to a non-follower, a blocked or suspended author) is the 404 page, and so
+  is a removed comment with no live reply left under it; one that has
+  replies keeps its page, its tombstone over them. A uuid goes to the
+  public id with a permanent redirect, only after that read, so it never
+  says a hidden comment exists. The metadata is `noindex, follow` (the
+  conversation is indexed on its item's page), comes only from a
+  successful read, and uses generic words for a removed comment, a spoiler
+  or a GIF alone. One 640px column: the item's card first
+  (`CommentContextCard`, a single link and no back control, to the item's
+  page at `#comment-<the first comment of the chain the reader sees>`); the
+  earlier comments in one chain, not stepped in, folded past three to the
+  first, "Mostrar N comentários anteriores" and the parent, under a
+  placeholder when the chain stops at a comment the reader cannot see; the
+  opened comment with its counts; the reply box; the replies. The box
+  follows `replyState` (`comment-permission.ts`), so a wall set to "nobody"
+  stays closed to its owner here too, as the wall offers them no box. The
+  loading state (`comment-page-skeleton.tsx`) draws the same shapes and
+  never animates in.
 - **What a comment carries.** `CommentArticle` takes `media` under the
   words, inside the spoiler cover with them, and the composer and the reply
   box take `tools` beside the spoiler mark and `attachment` under the field.
+  The GIF button is not one of those `tools`: it sits beside the emoji
+  button in the field's corner (`CompactField`'s own `tools`), and the GIF
+  picked under the field, small, with "Remover GIF" over its corner
+  (rich-text.md, "GIFs in comments").
+- **A comment's GIF** (`CommentGifView`, `comment-gif.tsx`, in `media`): a
+  box in the GIF's proportions at most 240px wide or tall on a phone and
+  300px from 621px (160 by 120 attached in a form), `rounded-10` on
+  `bg-inset`, so nothing moves while it loads. KLIPY's JPG still is drawn
+  with no referrer, named "GIF: {title}"; over it the MP4, muted, looping
+  and inline, fades in once it plays, and it plays only while a quarter of
+  it is on screen, fetched the first time it is (`preload="none"` and no
+  source before). Under less motion (the system's or the site's switch,
+  `useStill`) it is the still with the clip's play mark, a button that
+  plays and pauses it. A GIF KLIPY no longer has is a quiet box, "GIF
+  indisponível". Behind the spoiler cover it has no box, so it waits there;
+  a removed comment never draws one. `data-comment-gif` is the specs'
+  hook, and `data-playing` says it is moving.
 - **Hooks.** `profile-comments`, `content-comments`,
   `profile-comment-composer`, `profile-comment-actions`,
   `profile-comment-more`, `profile-comment-reply-action`,
