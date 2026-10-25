@@ -27,7 +27,14 @@ test("the year page and its share card count only the library rows the year play
   assert.match(page, /library\.filter\(\(row\) => inYear\(row\.started_at\)\)/);
   assert.match(page, /for \(const row of finishedRows\) bump\(/);
 
-  const card = await read("src/features/stats/server/year-wrapped.ts");
-  assert.match(card, /library\.filter\(\(row\) => row\.played\)/);
+  // The card reads the year itself since the editorial cards (2026-10-25):
+  // a library row counts only when the year played it.
+  const card = await read(
+    "src/app/[lang]/(platform)/u/[username]/year/[year]/opengraph-image.tsx",
+  );
+  assert.match(
+    card,
+    /for \(const row of library\)\s*if \(row\.played && !minutesBy\.has\(row\.igdb_id\)\)/,
+  );
   assert.doesNotMatch(card, /\.\.\.library\.map\(\(row\) => row\.igdb_id\)/);
 });
