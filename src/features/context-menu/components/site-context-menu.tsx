@@ -9,6 +9,7 @@ import {
   ImageIcon,
   Link2,
   List,
+  MessageSquareText,
   MoreHorizontal,
   Reply,
   Scissors,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { commentHref } from "@/features/comments/comment-paths";
 import {
   contextImageUrl,
   contextLink,
@@ -243,6 +245,7 @@ export function SiteContextMenu({
         list: text("Abrir lista", "Open list", "Abrir lista"),
         screenshot: text("Abrir shot", "Open shot", "Abrir shot"),
         clip: text("Abrir clip", "Open clip", "Abrir clip"),
+        comment: text("Abrir comentário", "Open comment", "Abrir comentario"),
         image: text(
           "Abrir imagem original",
           "Open original image",
@@ -256,6 +259,7 @@ export function SiteContextMenu({
         list: <List />,
         screenshot: <ImageIcon />,
         clip: <Clapperboard />,
+        comment: <MessageSquareText />,
         image: <ImageIcon />,
         link: <ExternalLink />,
       };
@@ -362,7 +366,22 @@ export function SiteContextMenu({
           run: () => copy(body),
         });
       }
-      if (scope?.id.startsWith("comment-"))
+      // A comment's own page, where it stands with what it answers and what
+      // answers it: opened and copied from here as from the thread's own
+      // menu. Opening is not offered on that page itself, nor a second time
+      // when the pointer is on the comment's own link (its time).
+      if (scope?.id.startsWith("comment-")) {
+        const page = new URL(
+          commentHref(lang, scope.id.slice("comment-".length)),
+          location.origin,
+        );
+        if (!links.has(page.href) && page.pathname !== location.pathname)
+          actions.push({
+            id: "comment-open",
+            label: linkLabels.comment,
+            icon: icons.comment,
+            run: () => router.push(page.href),
+          });
         actions.push({
           id: "comment-link",
           label: text(
@@ -371,12 +390,9 @@ export function SiteContextMenu({
             "Copiar enlace del comentario",
           ),
           icon: <Link2 />,
-          run: () => {
-            const url = new URL(location.href);
-            url.hash = scope.id;
-            return copy(url.href);
-          },
+          run: () => copy(page.href),
         });
+      }
       const actionScope = scope?.matches("main.profile-page")
         ? scope.querySelector<HTMLElement>("[data-context-actions]")
         : scope;

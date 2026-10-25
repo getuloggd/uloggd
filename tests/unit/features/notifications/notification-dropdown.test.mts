@@ -65,7 +65,12 @@ test("following a notice closes the panel; a moderation notice opens its reason 
       "onClick={()=>{voidmarkRead(item);setOpen(false);}}>{content}</Link>",
     ),
   );
-  // A comment's notice closes it on its way to the thread.
+  // A comment's notice opens the comment's own page, a link like any other;
+  // one from a server before those pages closes it on its way to the
+  // comment's anchor in the thread.
+  assert.ok(source.includes("constdestination=item.comment_path??item.path;"));
+  assert.ok(source.includes("`/${lang}/${destination}`"));
+  assert.ok(source.includes(':destination?.includes("#comment-")?('));
   assert.match(source, /functionopenComment\(href:string\)\{setOpen\(false\);/);
   // The reason's dialog is opened after the panel closes, and focus goes
   // back to the bell once it is read, since the row that opened it is gone.

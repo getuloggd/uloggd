@@ -64,6 +64,7 @@ import {
 } from "./moderation-dialogs";
 import { moderate } from "./moderation-request";
 import { ModerationTime } from "./moderation-time";
+import { commentGifOf, ModerationGif } from "./report-target";
 
 /**
  * The kinds whose words their page draws as Markdown, drawn here in its
@@ -829,6 +830,9 @@ function AccountCard({
             const Icon = what?.icon ?? MessageSquare;
             const context = writtenContext(item, lang);
             const dialect = item.body.trim() ? DRAWN_KINDS[item.kind] : null;
+            // A comment's GIF, when the row carries one; a comment that is
+            // a GIF alone is its still, not "Sem texto".
+            const gif = commentGifOf(item);
             return (
               <article
                 key={item.id}
@@ -857,16 +861,19 @@ function AccountCard({
                       )}
                     />
                   ) : (
-                    <p
-                      className={cn(
-                        "m-0 line-clamp-2 text-13 leading-normal text-dim",
-                        gone && "line-through",
-                      )}
-                    >
-                      {item.body.trim() ||
-                        tri(lang, "Sem texto", "No text", "Sin texto")}
-                    </p>
+                    (item.body.trim() || !gif) && (
+                      <p
+                        className={cn(
+                          "m-0 line-clamp-2 text-13 leading-normal text-dim",
+                          gone && "line-through",
+                        )}
+                      >
+                        {item.body.trim() ||
+                          tri(lang, "Sem texto", "No text", "Sin texto")}
+                      </p>
+                    )
                   )}
+                  {gif && <ModerationGif gif={gif} lang={lang} size="row" />}
                   {/* Kind and where it sits may be cut; the time never is. */}
                   <span className="flex min-w-0 items-baseline gap-1.5 text-11">
                     <span className="min-w-0 truncate">

@@ -1,6 +1,7 @@
 "use client";
 
 import { ExternalLink, Gamepad2, ImageOff } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Avatar } from "@/components/shared/avatar";
 import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 import type { CompactDialectName } from "@/components/shared/rich-text/rich-text";
@@ -24,6 +25,9 @@ import {
 } from "@/features/arcade/components/moderation/arcade-labels";
 import { arcadeAsciiHost } from "@/features/arcade/components/common/urls";
 import { clipDurationText } from "@/components/shared/clip-marks";
+import { isCommentGif } from "@/features/comments/comment-gif";
+import { commentHref, postPath } from "@/features/comments/comment-paths";
+import type { CommentGif, CommentOn } from "@/features/comments/comment-types";
 import { targetMedia } from "@/features/moderation/moderation";
 import { getMediaUrl } from "@/features/media/media-url";
 import { clipContainer } from "@/components/shared/video-player/video-player-model";
@@ -35,6 +39,16 @@ import { cn } from "@/shared/utils/utils";
 import { consoleEyebrowClass, consoleLinkClass } from "./console-classes";
 import { ModerationTime } from "./moderation-time";
 
+/** Each kind of post as a comment names what it is on (`postPath`). */
+const POST_ON: Record<ModerationPostRef["kind"], CommentOn> = {
+  REVIEW: "review",
+  DIARY: "diary",
+  LIST: "list",
+  SCREENSHOT: "screenshot",
+  AWARD: "award",
+  PROFILE: "profile",
+};
+
 /**
  * The public address of a post or a profile, or null when it has none. A
  * gallery item without its kind (a comment's post names none) opens at the
@@ -45,34 +59,26 @@ export function targetHref(
     Pick<ModerationTarget, "media_kind">,
   lang: UiLang,
 ) {
-  if (ref.kind === "PROFILE")
-    return ref.username ? `/${lang}/u/${ref.username}` : null;
-  if (!ref.public_id) return null;
-  switch (ref.kind) {
-    case "REVIEW":
-      return `/${lang}/review/${ref.public_id}`;
-    case "DIARY":
-      return `/${lang}/entry/${ref.public_id}`;
-    case "LIST":
-      return `/${lang}/lists/${ref.public_id}`;
-    case "SCREENSHOT":
-      return `/${lang}/${targetMedia(ref) === "clip" ? "clip" : "shot"}/${ref.public_id}`;
-    case "AWARD":
-      return `/${lang}/awards/${ref.public_id}`;
-    default:
-      return null;
-  }
+  const on = Object.hasOwn(POST_ON, ref.kind) ? POST_ON[ref.kind] : null;
+  if (!on) return null;
+  const key = on === "profile" ? ref.username : ref.public_id;
+  return key ? `/${lang}/${postPath(on, key, targetMedia(ref))}` : null;
 }
 
-/** Where a report's "Abrir" goes: the item, or the comment inside its thread. */
+/**
+ * Where a report's "Abrir" goes: the item, or a comment's own page, where it
+ * stands with what it answers and what answers it, however deep in its
+ * thread it sits. That page is read through the comment's post or wall, as
+ * the thread was, so a comment whose post is gone has nowhere to open.
+ */
 export function reportOpenHref(target: ModerationTarget, lang: UiLang) {
   if (!target.exists || target.deleted) return null;
   if (target.kind === "PROFILE_COMMENT" || target.kind === "CONTENT_COMMENT") {
     const parent = target.posted_on;
-    const base = parent?.exists ? targetHref(parent, lang) : null;
-    return base && target.public_id
-      ? `${base}#comment-${target.public_id}`
-      : base;
+    if (!parent?.exists) return null;
+    return target.public_id
+      ? commentHref(lang, target.public_id)
+      : targetHref(parent, lang);
   }
   if (target.kind === "PROFILE")
     return targetHref({ kind: "PROFILE", username: target.username }, lang);
@@ -198,6 +204,10 @@ function parentLabel(ref: ModerationPostRef, lang: UiLang) {
  * visible words: the covered words can be what was reported. A review and a
  * session's note stay as written: their renderer is the review's
  * (`MarkdownContent`), not this one.
+ *
+ * `media` is what the text carries under its words (a comment's GIF), part
+ * of the same quote; a comment that is a GIF alone has no words, and is not
+ * said to have no text.
  */
 function Quote({
   text,
@@ -205,12 +215,14 @@ function Quote({
   spoiler,
   full,
   dialect,
+  media,
 }: {
   text: string | null | undefined;
   lang: UiLang;
   spoiler?: boolean;
   full?: boolean;
   dialect?: CompactDialectName;
+  media?: ReactNode;
 }) {
   const clean = text?.trim();
   return (
@@ -248,11 +260,115 @@ function Quote({
           {clean}
         </span>
       ) : (
-        <span className="text-muted italic">
-          {tri(lang, "Sem texto", "No text", "Sin texto")}
-        </span>
+        !media && (
+          <span className="text-muted italic">
+            {tri(lang, "Sem texto", "No text", "Sin texto")}
+          </span>
+        )
       )}
+      {media}
     </blockquote>
+  );
+}
+
+/**
+ * A case reported for sexual content, child safety or violence covers its
+ * pictures, so the moderator chooses to look rather than having the worst
+ * of the queue put in front of them.
+ */
+export function coversPictures(reason: string) {
+  return (
+    CRITICAL_REPORT_REASONS.includes(reason) || reason === "SEXUAL_CONTENT"
+  );
+}
+
+/**
+ * A comment's GIF, when what is read carries a valid one: the case's target,
+ * the comment a reply answered, a row of an account's content. Read through
+ * `isCommentGif`, the check the routes and the database make, since it
+ * arrives as the database's JSON.
+ */
+export function commentGifOf(value: object | null | undefined) {
+  const gif = value && "gif" in value ? value.gif : null;
+  return isCommentGif(gif) ? gif : null;
+}
+
+/** The largest box each place draws a GIF's still in, in CSS pixels. */
+const GIF_BOX = {
+  case: { width: 240, height: 240 },
+  quote: { width: 160, height: 120 },
+  row: { width: 96, height: 64 },
+} as const;
+
+/**
+ * A comment's GIF as the console shows it: its still (KLIPY's poster), never
+ * playing, at its own proportions inside the place's box, so nothing moves
+ * as it loads, with its title under it. Straight from KLIPY's host, as the
+ * thread draws it, with no referrer sent: nothing of the console goes along.
+ * A GIF KLIPY has since taken down answers 404, and its place says so.
+ */
+export function ModerationGif({
+  gif,
+  lang,
+  size = "case",
+  covered = false,
+}: {
+  gif: CommentGif;
+  lang: UiLang;
+  size?: keyof typeof GIF_BOX;
+  /** Behind the sensitive cover, as the case's pictures are. */
+  covered?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const box = GIF_BOX[size];
+  const width = Math.max(
+    1,
+    Math.min(
+      gif.width,
+      box.width,
+      Math.round((box.height * gif.width) / gif.height),
+    ),
+  );
+  const title = gif.title.trim();
+  if (failed)
+    return (
+      <Gone>
+        {tri(lang, "GIF indisponível", "GIF unavailable", "GIF no disponible")}
+      </Gone>
+    );
+  return (
+    <div className="max-w-full min-w-0 justify-self-start">
+      <SensitiveCover sensitive={covered} lang={lang}>
+        <figure
+          className="m-0 grid max-w-full min-w-0 gap-1"
+          style={{ width: `${width}px` }}
+          data-moderation-gif
+        >
+          {/* KLIPY's media are drawn as KLIPY serves them, never through
+              the site's image pipeline. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={gif.poster}
+            alt={title ? `GIF: ${title}` : "GIF"}
+            width={gif.width}
+            height={gif.height}
+            referrerPolicy="no-referrer"
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(true)}
+            className="block h-auto w-full rounded-8 bg-inset"
+            style={{ aspectRatio: `${gif.width} / ${gif.height}` }}
+          />
+          <figcaption
+            aria-hidden
+            className="flex min-w-0 items-center gap-1.5 text-11 text-muted"
+          >
+            <span className={statusPillClass()}>GIF</span>
+            {title && <span className="min-w-0 truncate">{title}</span>}
+          </figcaption>
+        </figure>
+      </SensitiveCover>
+    </div>
   );
 }
 
@@ -512,10 +628,7 @@ export function ReportTarget({
       );
     }
     case "SCREENSHOT": {
-      const cover =
-        target.sensitive ||
-        CRITICAL_REPORT_REASONS.includes(reason) ||
-        reason === "SEXUAL_CONTENT";
+      const cover = target.sensitive || coversPictures(reason);
       const width = Math.max(1, target.width ?? 16);
       const height = Math.max(1, target.height ?? 9);
       // A clip plays here, from its poster, when the moderator presses play:
@@ -643,6 +756,11 @@ export function ReportTarget({
       const parent = target.posted_on;
       const parentHref = parent?.exists ? targetHref(parent, lang) : null;
       const answered = full ? target.parent : null;
+      // A GIF is a picture like a shot: the case's reason covers it, the one
+      // reported and the one a reply answered alike.
+      const covered = coversPictures(reason);
+      const gif = commentGifOf(target);
+      const answeredGif = answered ? commentGifOf(answered) : null;
       return (
         <div className="grid min-w-0 gap-2.5">
           {answered && (
@@ -670,17 +788,30 @@ export function ReportTarget({
                   )}
                 </span>
               ) : (
-                // Drawn as the reported comment is, its spoilers shown with
-                // their mark. The database sends its first 280 characters
-                // (`private.moderation_report_target`); a bold or a spoiler
-                // the cut leaves open is drawn as its text, words included.
-                <RichText
-                  text={answered.excerpt ?? ""}
-                  dialect="comment"
-                  lang={lang}
-                  showSpoilers
-                  className="line-clamp-3"
-                />
+                <>
+                  {/* Drawn as the reported comment is, its spoilers shown
+                      with their mark. The database sends its first 280
+                      characters (`private.moderation_case_target`); a bold
+                      or a spoiler the cut leaves open is drawn as its text,
+                      words included. */}
+                  {(answered.excerpt || !answeredGif) && (
+                    <RichText
+                      text={answered.excerpt ?? ""}
+                      dialect="comment"
+                      lang={lang}
+                      showSpoilers
+                      className="line-clamp-3"
+                    />
+                  )}
+                  {answeredGif && (
+                    <ModerationGif
+                      gif={answeredGif}
+                      lang={lang}
+                      size="quote"
+                      covered={covered}
+                    />
+                  )}
+                </>
               )}
             </div>
           )}
@@ -690,6 +821,16 @@ export function ReportTarget({
             spoiler={target.contains_spoilers}
             full={full}
             dialect="comment"
+            media={
+              gif && (
+                <ModerationGif
+                  gif={gif}
+                  lang={lang}
+                  size={full ? "case" : "quote"}
+                  covered={covered}
+                />
+              )
+            }
           />
           {parent && (
             <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-1.5 text-12 text-muted">

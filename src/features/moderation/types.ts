@@ -6,6 +6,7 @@
  * markup, where the only way to know what a `Report` was was to scroll.
  */
 
+import type { CommentGif } from "@/features/comments/comment-types";
 import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 
 export type ModerationRole = "USER" | "MODERATOR" | "ADMIN";
@@ -110,6 +111,12 @@ export type ModerationTarget = {
   video_url?: string | null;
   duration_ms?: number | null;
   parent_id?: string | null;
+  /**
+   * For a comment: its GIF (migration 0140), as the database stores it; read
+   * through `commentGifOf`, which checks it as the routes do. None on a
+   * removed comment, whose GIF is forgotten.
+   */
+  gif?: CommentGif | null;
   /** For a removed comment: taken down by staff rather than by its author. */
   removed_by_staff?: boolean;
   owner?: ModerationParty;
@@ -401,6 +408,8 @@ export type CaseTarget = ModerationTarget & {
   parent?: {
     id: string;
     excerpt: string | null;
+    /** Its GIF, when it has one (migration 0140). */
+    gif?: CommentGif | null;
     deleted: boolean;
     owner: ModerationParty;
   } | null;
@@ -538,6 +547,11 @@ export type ModerationWritten = {
   kind: ModerationWrittenKind;
   id: string;
   body: string;
+  /**
+   * A comment's GIF, as `moderation_account_content` sends it; absent from
+   * a database whose function does not, where the row has its words alone.
+   */
+  gif?: CommentGif | null;
   context: string;
   /** For a review, a session or a screenshot: its game, by the catalogue. */
   context_title?: string | null;

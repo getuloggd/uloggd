@@ -614,7 +614,12 @@ test("comment context menu copies the comment and keeps author actions private",
       .getByRole("button", { name: /coment/i })
       .first()
       .click();
-    expect((await published).ok()).toBe(true);
+    const answer = await published;
+    expect(answer.ok()).toBe(true);
+    const publicId = ((await answer.json()) as { data: { public_id: string } })
+      .data.public_id;
+    // The comment's own page: the link the menu copies and the page it opens.
+    const commentPage = `${new URL(page.url()).origin}/pt-BR/comment/${publicId}`;
     const comment = page
       .locator('[data-context-kind="comment"]')
       .filter({ hasText: body })
@@ -639,9 +644,10 @@ test("comment context menu copies the comment and keeps author actions private",
     await menu(page)
       .getByRole("menuitem", { name: "Copiar link do comentário" })
       .click();
+    // The comment's own page, never the wall's address with an anchor.
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toContain("#comment-");
+      .toBe(commentPage);
     const other = await visitor.newPage();
     await other.goto(`http://localhost:3100${href}`);
     await other.getByText(body, { exact: true }).click({ button: "right" });
@@ -652,6 +658,28 @@ test("comment context menu copies the comment and keeps author actions private",
     await expect(
       menu(other).getByRole("menuitem", { name: "Excluir", exact: true }),
     ).toHaveCount(0);
+    await other.keyboard.press("Escape");
+
+    // "Abrir comentário" opens that page, where the comment is shown...
+    await comment.locator("[data-context-text]").click({ button: "right" });
+    await menu(page)
+      .getByRole("menuitem", { name: "Abrir comentário", exact: true })
+      .click();
+    await expect(page).toHaveURL(commentPage);
+    const opened = page
+      .locator('[data-context-kind="comment"]')
+      .filter({ hasText: body })
+      .first();
+    await expect(opened.locator("[data-context-text]")).toBeVisible();
+    // ...and is not offered again there, while its link still is.
+    await opened.locator("[data-context-text]").click({ button: "right" });
+    await expect(
+      menu(page).getByRole("menuitem", { name: "Copiar link do comentário" }),
+    ).toBeVisible();
+    await expect(
+      menu(page).getByRole("menuitem", { name: "Abrir comentário" }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
   } finally {
     await visitor.close();
     await destroyAccount(account);

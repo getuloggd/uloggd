@@ -5,7 +5,11 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AuditLog } from "@/features/moderation/components/audit-log";
-import { auditContentLink } from "@/features/moderation/components/report-target";
+import {
+  auditContentLink,
+  reportOpenHref,
+  targetHref,
+} from "@/features/moderation/components/report-target";
 import type {
   ModerationAction,
   ModerationTarget,
@@ -31,7 +35,8 @@ test("a line opens its content while that content can still be opened", () => {
     href: "/pt-BR/review/Rev12345",
     removed: false,
   });
-  // A live comment opens inside its thread.
+  // A live comment opens on its own page, with what it answers and what
+  // answers it, however deep in its thread it sits.
   const comment: ModerationTarget = {
     kind: "CONTENT_COMMENT",
     id: "c1",
@@ -41,7 +46,7 @@ test("a line opens its content while that content can still be opened", () => {
     posted_on: { kind: "LIST", id: "l1", exists: true, public_id: "List1234" },
   };
   assert.deepEqual(auditContentLink(comment, "en"), {
-    href: "/en/lists/List1234#comment-Com12345",
+    href: "/en/comment/Com12345",
     removed: false,
   });
   // A comment taken down opens the post it was on.
@@ -66,6 +71,75 @@ test("a line opens its content while that content can still be opened", () => {
     ),
     { href: "/pt-BR/u/ana", removed: true },
   );
+});
+
+test("a reported comment's Abrir opens the comment's own page", () => {
+  const wall: ModerationTarget = {
+    kind: "PROFILE_COMMENT",
+    id: "c2",
+    exists: true,
+    deleted: false,
+    public_id: "Wal12345",
+    posted_on: { kind: "PROFILE", id: "p1", exists: true, username: "ana" },
+  };
+  assert.equal(reportOpenHref(wall, "pt-BR"), "/pt-BR/comment/Wal12345");
+  for (const lang of ["pt-BR", "en", "es"] as const)
+    assert.doesNotMatch(reportOpenHref(wall, lang) ?? "", /#comment-/, lang);
+  // Its page is read through its post or wall: with that gone, nowhere.
+  assert.equal(
+    reportOpenHref(
+      { ...wall, posted_on: { kind: "PROFILE", id: "p1", exists: false } },
+      "pt-BR",
+    ),
+    null,
+  );
+  // A target from before public ids opens its post.
+  assert.equal(
+    reportOpenHref(
+      {
+        kind: "CONTENT_COMMENT",
+        id: "c3",
+        exists: true,
+        deleted: false,
+        posted_on: {
+          kind: "AWARD",
+          id: "a1",
+          exists: true,
+          public_id: "Awd12345",
+        },
+      },
+      "es",
+    ),
+    "/es/awards/Awd12345",
+  );
+});
+
+test("every post a comment can be on opens at its page", () => {
+  for (const [kind, href] of [
+    ["REVIEW", "/pt-BR/review/Key12345"],
+    ["DIARY", "/pt-BR/entry/Key12345"],
+    ["LIST", "/pt-BR/lists/Key12345"],
+    ["SCREENSHOT", "/pt-BR/shot/Key12345"],
+    ["AWARD", "/pt-BR/awards/Key12345"],
+  ] as const)
+    assert.equal(
+      targetHref({ kind, public_id: "Key12345" }, "pt-BR"),
+      href,
+      kind,
+    );
+  assert.equal(
+    targetHref(
+      { kind: "SCREENSHOT", public_id: "Key12345", media_kind: "video" },
+      "en",
+    ),
+    "/en/clip/Key12345",
+  );
+  assert.equal(
+    targetHref({ kind: "PROFILE", username: "ana" }, "es"),
+    "/es/u/ana",
+  );
+  assert.equal(targetHref({ kind: "PROFILE", username: null }, "es"), null);
+  assert.equal(targetHref({ kind: "REVIEW", public_id: null }, "es"), null);
 });
 
 test("nothing is linked that is gone or already linked", () => {

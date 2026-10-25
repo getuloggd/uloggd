@@ -1,8 +1,15 @@
 import { originalGameCover } from "@/features/games/game-cover";
 
-/** `screenshot` is a shot's page; `clip` a clip's. */
+/** `screenshot` is a shot's page; `clip` a clip's; `comment` a comment's. */
 export type ContextLinkKind =
-  "game" | "profile" | "list" | "screenshot" | "clip" | "image" | "link";
+  | "game"
+  | "profile"
+  | "list"
+  | "screenshot"
+  | "clip"
+  | "comment"
+  | "image"
+  | "link";
 
 /** Only HTTP links are offered to the context menu's navigation actions. */
 export function contextLink(href: string, origin: string) {
@@ -17,6 +24,7 @@ export function contextLink(href: string, origin: string) {
       if (segment === "lists") kind = "list";
       if (segment === "shot") kind = "screenshot";
       if (segment === "clip") kind = "clip";
+      if (segment === "comment") kind = "comment";
     }
     return { url: url.href, kind };
   } catch {

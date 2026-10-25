@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import {
   contextImageUrl,
   contextLink,
@@ -13,6 +15,7 @@ test("context navigation classifies only same-origin platform destinations", () 
     ["/es/lists/list-id", "list"],
     ["/pt-BR/shot/shot-id", "screenshot"],
     ["/en/clip/clip-id", "clip"],
+    ["/es/comment/aB3xY7kQ2m", "comment"],
   ]) {
     assert.deepEqual(contextLink(path, origin), { url: origin + path, kind });
   }
@@ -49,6 +52,37 @@ test("image viewing resolves original IGDB uploads rather than card thumbnails",
     null,
   );
   assert.equal(contextImageUrl("/_next/image?w=256", origin), null);
+});
+
+test("a comment's menu opens and copies the comment's own page", async () => {
+  const menu = await readFile(
+    path.join(
+      process.cwd(),
+      "src/features/context-menu/components/site-context-menu.tsx",
+    ),
+    "utf8",
+  );
+  // The page's address, from the comment's public id: never the item's
+  // address with an anchor, which the menu used to copy.
+  assert.match(
+    menu,
+    /const page = new URL\(\s*commentHref\(lang, scope\.id\.slice\("comment-"\.length\)\),\s*location\.origin,?\s*\);/,
+  );
+  assert.match(
+    menu,
+    /id: "comment-link",[\s\S]{0,240}run: \(\) => copy\(page\.href\)/,
+  );
+  assert.doesNotMatch(menu, /url\.hash = scope\.id/);
+  // "Abrir comentário" in the three languages, offered unless the reader is
+  // on that page already or on its link.
+  assert.match(
+    menu,
+    /comment: text\("Abrir comentário", "Open comment", "Abrir comentario"\)/,
+  );
+  assert.match(
+    menu,
+    /if \(!links\.has\(page\.href\) && page\.pathname !== location\.pathname\)\s*actions\.push\(\{\s*id: "comment-open",/,
+  );
 });
 
 test("context navigation rejects executable and local browser URLs", () => {

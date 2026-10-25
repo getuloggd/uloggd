@@ -55,6 +55,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { consoleFieldClass, consoleLabelClass } from "./console-classes";
 import { busyMessage, moderate } from "./moderation-request";
+import { commentGifOf, coversPictures, ModerationGif } from "./report-target";
 
 /** The mark of each ban length: a day, a week, a month, for good. */
 const DURATION_ICONS: Record<string, LucideIcon> = {
@@ -779,6 +780,9 @@ function RemovalContext({
   // Drawn as its page draws it, Markdown read and its spoilers shown with
   // their mark.
   const dialect = QUOTE_DIALECTS[context.target.kind];
+  // A comment's GIF is part of what comes down: its still, covered when the
+  // case's reasons cover its pictures, as the case itself shows it.
+  const gif = commentGifOf(context.target);
   return (
     <div className="grid min-w-0 gap-2">
       {text && (
@@ -801,6 +805,14 @@ function RemovalContext({
             text
           )}
         </blockquote>
+      )}
+      {gif && (
+        <ModerationGif
+          gif={gif}
+          lang={lang}
+          size="quote"
+          covered={context.reasons.some((one) => coversPictures(one.reason))}
+        />
       )}
       {context.reasons.length > 0 && (
         <p className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 text-12 text-muted">

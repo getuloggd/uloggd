@@ -314,6 +314,13 @@ type NotificationRow = {
   read_at: string | null;
   actor: Actor | null;
   path: string | null;
+  /**
+   * For the six kinds about a comment, the comment's own page
+   * (`comment/<public id>`), where it stands with what it answers and what
+   * answers it; null whenever `path` is, and absent from a server before
+   * comment pages, whose `path` is the item's page at the comment's anchor.
+   */
+  comment_path?: string | null;
   is_reply: boolean;
 };
 type Preferences = {
@@ -454,6 +461,8 @@ export function NotificationCenter({
     setSaving(false);
   }
 
+  // A comment's anchor on its item's page, where a server from before comment
+  // pages still points (`comment_path` absent).
   function openComment(href: string) {
     setOpen(false);
     // Navigating is the whole job now: CommentAnchor watches the hash and waits
@@ -648,8 +657,11 @@ export function NotificationCenter({
                   // words say clip; one from a build before clips leads to a
                   // shot's page and reads as a shot.
                   const clip = item.path?.startsWith("clip/") ?? false;
-                  const href = item.path
-                    ? `/${lang}/${item.path}`
+                  // A comment's notice opens the comment's own page; from a
+                  // server before those pages, its anchor on the item's.
+                  const destination = item.comment_path ?? item.path;
+                  const href = destination
+                    ? `/${lang}/${destination}`
                     : arcade
                       ? `/${lang}/developers/applications`
                       : actorProfile;
@@ -823,7 +835,7 @@ export function NotificationCenter({
                     >
                       {content}
                     </button>
-                  ) : item.path?.includes("#comment-") ? (
+                  ) : destination?.includes("#comment-") ? (
                     <button
                       type="button"
                       key={item.id}
