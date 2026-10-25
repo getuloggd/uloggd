@@ -459,9 +459,9 @@ article[id^="comment-"][data-highlight]:focus-visible {
   text-align: center;
 }
 .pagination-jump input:focus {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .pagination-jump button {
   min-width: 42px;

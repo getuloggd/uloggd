@@ -80,12 +80,14 @@ export const compactEditableClass = cn(
  * A compact field's frame: today's comment field (the 3:1 field outline on
  * the field fill, 8px corners) around the text, with room at its end for
  * the emoji button, which sits over that corner outside the frame's own
- * element, so the frame's ring follows the text and not the button.
+ * element, so the frame's focus edge follows the text and not the button.
+ * The edge is a field's (`fieldClass`): the border in the bright step and a
+ * 1px outline just inside it, one 2px edge with no ring outside.
  */
 export const compactFrameClass = cn(
   "flex min-w-0 rounded-8 border border-field bg-(--field-fill) pr-10 transition-colors duration-(--motion-quick) pointer-coarse:min-h-12 pointer-coarse:pr-12",
   "hover:not-focus-within:border-field-hover",
-  "has-[:focus-visible]:border-brand-bright has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-bright",
+  "has-[:focus-visible]:border-brand-bright has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-bright",
   "data-invalid:border-danger data-invalid:outline-solid data-invalid:outline-3 data-invalid:-outline-offset-1 data-invalid:outline-danger/14",
   "data-disabled:cursor-not-allowed data-disabled:bg-inset data-disabled:opacity-60",
 );
@@ -93,11 +95,13 @@ export const compactFrameClass = cn(
 /** The full editor's frame: the field outline around tabs, bar and text. */
 export const fullFrameClass = cn(
   "flex min-w-0 flex-col overflow-hidden rounded-10 border border-field bg-(--field-fill) transition-colors duration-(--motion-quick)",
-  // The frame is the field: it takes a field's focus (the accent edge and
-  // the 2px ring) whenever the text has focus, after a click as after Tab,
-  // read from the editable itself rather than `:focus-within`, which the
-  // tabs and the bar's buttons would set off with rings of their own.
-  "has-[[contenteditable]:focus]:border-brand-bright has-[[contenteditable]:focus]:outline-solid has-[[contenteditable]:focus]:outline-2 has-[[contenteditable]:focus]:outline-offset-2 has-[[contenteditable]:focus]:outline-brand-bright",
+  // The frame is the field: it takes a field's focus (the accent border
+  // and a 1px outline just inside it, one 2px edge) whenever the text has
+  // focus, after a click as after Tab, read from the editable itself rather
+  // than `:focus-within`, which the tabs and the bar's buttons would set off
+  // with rings of their own. The outline is drawn over the tabs' and the
+  // bar's fills, which reach the frame's edges and would hide a shadow.
+  "has-[[contenteditable]:focus]:border-brand-bright has-[[contenteditable]:focus]:outline-solid has-[[contenteditable]:focus]:outline-1 has-[[contenteditable]:focus]:-outline-offset-2 has-[[contenteditable]:focus]:outline-brand-bright",
 );
 
 /** The row of the tabs, the counter and the full screen button. */

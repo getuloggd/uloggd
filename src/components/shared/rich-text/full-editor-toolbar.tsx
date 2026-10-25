@@ -57,6 +57,7 @@ import { cn } from "@/shared/utils/utils";
 import { typeText } from "./editor-commands";
 import type { Holder } from "./holder";
 import { EmojiButton } from "./emoji-button";
+import { FormatHelpButton } from "./format-help-button";
 import {
   fullToolbarClass,
   fullToolbarRowClass,
@@ -225,10 +226,13 @@ export function FullEditorToolbar({
   dialect,
   lang,
   linkRequest,
+  limit,
 }: {
   dialect: DialectName;
   lang: UiLang;
   linkRequest: Holder<(() => void) | null>;
+  /** The text's limit, for the formatting guide. */
+  limit: number | null;
 }) {
   const { editor } = useTiptap();
   const t = uiText(lang);
@@ -423,12 +427,21 @@ export function FullEditorToolbar({
             {group.map(button)}
           </div>
         ))}
+        {/* The emoji, then the formatting this text accepts, as in the
+            compact field's corner. */}
         <div className="flex gap-0.5 border-l border-line pl-1">
           <EmojiButton
             lang={lang}
             className={cn(toolbarButtonClass, "pointer-coarse:size-7.75")}
             side="bottom"
             onEmojiSelect={(emoji) => typeText(editor, emoji)}
+          />
+          <FormatHelpButton
+            dialect={dialect}
+            surface="full"
+            lang={lang}
+            limit={limit}
+            className={cn(toolbarButtonClass, "pointer-coarse:size-7.75")}
           />
         </div>
       </div>

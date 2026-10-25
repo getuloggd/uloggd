@@ -41,10 +41,8 @@
   "notifications": {
     "trigger": "Open notifications",
     "title": "Notifications",
-    "subtitle": "Updates from your social activity",
     "markAll": "Mark all as read",
     "settings": "Preferences",
-    "back": "Back",
     "empty": "You're all caught up",
     "emptyDescription": "Likes and new followers will appear here.",
     "error": "Notifications could not be loaded.",

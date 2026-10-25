@@ -41,10 +41,8 @@
   "notifications": {
     "trigger": "Abrir notificaciones",
     "title": "Notificaciones",
-    "subtitle": "Novedades de tu actividad social",
     "markAll": "Marcar todas como leídas",
     "settings": "Preferencias",
-    "back": "Volver",
     "empty": "Estás al día",
     "emptyDescription": "Los me gusta y los nuevos seguidores aparecerán aquí.",
     "error": "No se pudieron cargar las notificaciones.",

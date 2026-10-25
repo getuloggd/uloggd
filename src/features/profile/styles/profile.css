@@ -100,9 +100,9 @@
   input:focus:where(:not([data-compact-field], [data-compact-field] *)),
 .profile-details-form
   textarea:focus:where(:not([data-compact-field], [data-compact-field] *)) {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .profile-form-footer {
   display: flex;
@@ -1513,9 +1513,9 @@ header[data-context-actions] .profile-secondary-actions {
 }
 /* The submit action itself is the shared .search-submit from globals. */
 .profile-connections-search:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .profile-connection-card {
   min-width: 0;

@@ -15,7 +15,7 @@ export const publishButtonClass =
   "inline-flex min-h-9 flex-none cursor-pointer items-center justify-center gap-2 rounded-8 bg-brand px-3.5 text-12 font-semibold text-white transition-[background-color,opacity] duration-(--motion-quick) hover:bg-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted pointer-coarse:min-h-11";
 
 export const inputClass =
-  "min-h-9.5 w-full min-w-0 rounded-8 border border-field bg-(--field-fill) px-3 text-13 font-normal text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger pointer-coarse:min-h-11";
+  "min-h-9.5 w-full min-w-0 rounded-8 border border-field bg-(--field-fill) px-3 text-13 font-normal text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger pointer-coarse:min-h-11";
 
 export const fieldLabelClass = "text-11 font-semibold text-dim";
 

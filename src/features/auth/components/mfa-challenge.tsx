@@ -85,7 +85,7 @@ const footerButtonClass =
 const recoveryFieldClass = cn(
   "h-13 w-full min-w-0 rounded-10 border border-field bg-(--field-fill) px-3 text-center font-mono text-20 tracking-[0.12em] text-fg outline-none sm:h-14",
   "transition-[border-color,background-color] duration-(--motion-quick) placeholder:text-muted hover:not-disabled:not-focus:not-aria-invalid:border-field-hover",
-  "focus:border-brand focus:bg-panel focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+  "focus:border-brand-bright focus:bg-panel focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
   "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger aria-invalid:bg-danger/5",
 );
 

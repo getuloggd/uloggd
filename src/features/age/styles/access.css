@@ -132,9 +132,9 @@ and route recovery. */
   color-scheme: inherit;
 }
 .anonymous-age-form label > span:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .anonymous-age-form button {
   display: flex;

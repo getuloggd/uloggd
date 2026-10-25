@@ -389,8 +389,11 @@ export function FullEditor({
         className={cn(
           fullFrameClass,
           frameClassName,
+          // Below 621px the full screen frame is the window, with no border
+          // to take the focus edge, so it draws none: its outline alone
+          // was a stray line 1px in from the window's edge.
           fullscreen &&
-            "relative z-1 size-full animate-popover-in rounded-16 bg-overlay max-sm:rounded-none max-sm:border-0",
+            "relative z-1 size-full animate-popover-in rounded-16 bg-overlay max-sm:rounded-none max-sm:border-0 max-sm:has-[[contenteditable]:focus]:outline-none",
         )}
       >
         <div className={fullTabsRowClass}>
@@ -455,6 +458,7 @@ export function FullEditor({
             dialect={dialect}
             lang={lang}
             linkRequest={linkRequest}
+            limit={limit}
           />
         )}
         <div

@@ -16,10 +16,18 @@ import { cn } from "@/shared/utils/utils";
  * light, where the grey well was the look of a disabled control (a disabled
  * field takes the well back, as well as fading). The outline is
  * `border-field`, the 3:1 boundary every field holds in every theme
- * (`control-border-contrast.test.mts` computes it over this fill). Focus is the site's 2px ring in the bright
- * step, 3:1 in every theme as it is, and a text field keeps it after a click
- * (base.css). A textarea grows with its text from the base style, so the
- * height here is a minimum, one line tall, never a fixed box.
+ * (`control-border-contrast.test.mts` computes it over this fill). Focus is
+ * one edge in the bright step, 3:1 in every theme: the border takes it and a
+ * 1px outline is drawn just inside the border (`-outline-offset-2`), so the
+ * two read as one 2px edge, and a text field keeps it after a click
+ * (base.css). Until 2026-10-25 it was the site's 2px ring, 2px outside the
+ * border, which beside the accent border read as a second outline around
+ * the field. An outline rather than an inset shadow: it is drawn over what
+ * a frame holds (the long editor's tabs and bar reach its edges and would
+ * cover a shadow), it takes no room, and the danger border of an invalid
+ * field stays visible outside it. A textarea grows with its text from the
+ * base style, so the height here is a minimum, one line tall, never a fixed
+ * box.
  *
  * The weight is stated, not inherited: base.css gives a field `font:
  * inherit`, and a field sits inside its label (`fieldLabelClass`, semibold),
@@ -29,7 +37,7 @@ const fieldVariants = cva(
   [
     "w-full min-w-0 border border-field bg-(--field-fill) font-normal text-fg outline-none",
     "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover",
-    "focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+    "focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
     "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger",
   ],
   {
@@ -58,7 +66,11 @@ export const fieldLabelClass =
 
 /**
  * The trigger of a select (Base UI's `Select.Trigger`), drawn as a field:
- * the same fill, outline and ring, at the same two heights. What it chooses
+ * the same fill, outline and focus edge, at the same two heights. Its edge
+ * is the outline alone, 2px over the border and inside it, since the
+ * trigger is a button: base.css hides an outline after a click, which it
+ * would not do for a border, and focus comes back to the trigger when a
+ * choice is made with the pointer. What it chooses
  * is named inside it, before the value (`selectTriggerLabelClass`), so a row
  * of them reads on a phone without a label above each. Each size states its
  * weight for the same reason as the field: a trigger is a button, which
@@ -71,7 +83,7 @@ const selectTriggerVariants = cva(
     "inline-flex min-w-0 cursor-pointer items-center gap-2 border border-field bg-(--field-fill) text-fg [&>svg]:flex-none [&>svg]:text-muted",
     "transition-[background-color,border-color,color] duration-(--motion-quick)",
     "hover:border-field-hover hover:bg-hover data-popup-open:border-brand-bright",
-    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+    "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
     "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger",
   ],
   {

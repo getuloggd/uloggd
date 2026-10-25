@@ -93,16 +93,16 @@ export const factNoteClass =
   "m-0 text-11 leading-normal text-pretty text-muted";
 
 /**
- * Every text field in these cards and their dialogs. The ring is the same
- * 2px brand outline the other settings inputs draw, so focus looks the same
- * everywhere. A text field keeps it after a click too (base.css), and it is
- * the cue that counts: next to the 3:1 outline the accent edge alone is
- * hard to tell from rest.
+ * Every text field in these cards and their dialogs. Focus is the field's
+ * one edge (`fieldClass`): the border in the bright step and a 1px outline
+ * just inside it, so focus looks the same everywhere. A text field keeps it
+ * after a click too (base.css), and it is the cue that counts: next to the
+ * 3:1 outline a 1px accent border alone is hard to tell from rest.
  */
 export const settingsInputClass = cn(
   "h-11 w-full min-w-0 rounded-8 border border-field bg-(--field-fill) px-3 text-13 text-fg outline-none",
   "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover",
-  "focus:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+  "focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
   "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger",
 );
 

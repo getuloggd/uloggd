@@ -606,7 +606,7 @@ function EnableForm({
           "Store address",
           "Dirección en la tienda",
         )}
-        <span className="flex min-w-0 items-stretch overflow-hidden rounded-10 border border-field bg-(--field-fill) focus-within:border-brand-bright has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-bright">
+        <span className="flex min-w-0 items-stretch overflow-hidden rounded-10 border border-field bg-(--field-fill) focus-within:border-brand-bright has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-bright">
           <span className="flex flex-none items-center border-r border-line px-3 text-13 font-normal text-muted max-sm:hidden">
             uloggd.com/arcade/
           </span>

@@ -53,10 +53,11 @@ test("the sign-in strings are the shared primitives", () => {
   assert.match(authAffixedFieldClass, /(?:^| )pointer-coarse:text-16(?: |$)/);
   assert.doesNotMatch(authFieldClass, /\bfont-semibold\b/);
   // The "@" and the calendar sit over the field's start, which keeps its
-  // own outline and ring.
+  // own outline and focus edge (the 1px outline inside its border).
   assert.match(authAffixedFieldClass, /\bpl-10$|\bpl-10 /);
   assert.match(authAffixedFieldClass, /\bborder-field\b/);
-  assert.match(authAffixedFieldClass, /focus-visible:outline-2/);
+  assert.match(authAffixedFieldClass, /focus-visible:outline-1/);
+  assert.match(authAffixedFieldClass, /focus-visible:-outline-offset-2/);
   assert.equal(
     authSubmitClass,
     buttonClass({ tone: "primary", size: "lg", className: "w-full" }),

@@ -107,6 +107,8 @@ for (const entry of [
   `${RICH}/compact-field.tsx`,
   `${RICH}/emoji-input.tsx`,
   `${RICH}/rich-text.tsx`,
+  `${RICH}/format-help-button.tsx`,
+  `${RICH}/format-help-body.tsx`,
 ]) {
   test(`${entry} keeps the editor behind its chunk`, async () => {
     const { files, packages } = await staticGraph(entry);
@@ -157,6 +159,8 @@ const RENDERER_LOCAL = [
 // below.
 for (const entry of [
   `${RICH}/lazy-rich-text.tsx`,
+  `${RICH}/format-help-button.tsx`,
+  `${RICH}/format-help-body.tsx`,
   "src/features/comments/components/comment-parts.tsx",
   "src/features/comments/components/content-comments.tsx",
   "src/features/comments/components/profile-comments.tsx",
@@ -435,6 +439,39 @@ test("no comment shows an empty body while the renderer comes", async () => {
     thread,
     /Promise\.all\(\[\s*api\.get<[^>]*>\([^)]*\),\s*loadRichText\(\),\s*\]\)/,
   );
+});
+
+/*
+ * The formatting guide behind every rich text field's "?" (docs/
+ * architecture/rich-text.md, section 3, "The formatting guide") is in no
+ * route's first load: the button, in every compact field and in the long
+ * editor's bar, loads the guide's chunk by `import()` when it is wanted,
+ * and the guide draws its looks through the renderers' own chunks: the
+ * compact renderer through the lazy boundary, the full one through
+ * `next/dynamic`, so a comment's guide never loads `MarkdownContent`.
+ * The entries above hold both modules to the editor's and the renderer's
+ * rules.
+ */
+test("the formatting guide loads when its button is wanted, and its looks with their renderers", async () => {
+  const read = (file: string) => readFile(path.join(ROOT, RICH, file), "utf8");
+  const button = await read("format-help-button.tsx");
+  assert.match(button, /import\("\.\/format-help-body"\)/);
+  assert.match(button, /ssr: false/);
+  const body = await read("format-help-body.tsx");
+  assert.match(
+    body,
+    /import\("@\/components\/shared\/markdown\/markdown-content"\)/,
+  );
+  assert.match(body, /\bRichText \}\s*from "\.\/lazy-rich-text"/);
+  const { files } = await staticGraph(`${RICH}/format-help-body.tsx`);
+  assert.ok(
+    !files.includes("src/components/shared/markdown/markdown-content.tsx"),
+    "the guide loads the full renderer up front",
+  );
+  // The guide's words are read from the dialect, without the field's
+  // reading (`source-reading.ts`, in the HEAVY_LOCAL list above).
+  assert.ok(files.includes(`${RICH}/format-help.ts`));
+  assert.ok(files.includes("src/shared/text/markdown/dialects.ts"));
 });
 
 test("the chunks load on demand, the editor made on the client only", async () => {

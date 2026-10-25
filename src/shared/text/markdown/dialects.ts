@@ -3,7 +3,10 @@
  * 3): one config read by the editors (the bar's tools through `dialectHas`,
  * the Enter policy, one line or several), the readings, the renderers and
  * the limits. A construct outside a dialect is not lost: the text is kept
- * as typed, and its page shows that construct as the characters written.
+ * as typed, and a compact page shows that construct as the characters
+ * written, where a full renderer's sanitizer drops what it does not keep
+ * and leaves its text (a table on a review's page, the formatting guide's
+ * last line).
  *
  * Plain data with no imports, so the server, the client and the tests read
  * it alike. The limits are numbers here because `src/shared` cannot import
@@ -354,6 +357,39 @@ export function dialectHas(
     (dialectNodes(name) as string[]).includes(type) ||
     (dialect.marks as string[]).includes(type)
   );
+}
+
+/** What the shortcuts wrap with (`**`, `*`, `~~`, a backtick, `||`). */
+export type SpanFormat = "strong" | "emphasis" | "strike" | "code" | "spoiler";
+
+/**
+ * Whether the page draws `||spoilers||` for this dialect. Here rather than
+ * in the field's reading (`source-reading.ts`, which re-exports it), so the
+ * formatting guide (`format-help.ts`) can ask without loading the reading.
+ */
+export function readsSpoilers(dialect: DialectName) {
+  return (
+    DIALECTS[dialect].renderer !== "compact" || dialectHas(dialect, "spoiler")
+  );
+}
+
+/** Which format a shortcut may write in this dialect, as the page reads. */
+export function writesFormat(dialect: DialectName, format: SpanFormat) {
+  const disabled = DIALECTS[dialect].disabledConstructs as readonly string[];
+  const full = DIALECTS[dialect].renderer !== "compact";
+  switch (format) {
+    case "strong":
+    case "emphasis":
+      return !disabled.includes("attention");
+    // A full renderer reads it with the rest of GitHub's syntax, a compact
+    // one alone, where the dialect holds the mark (`remarkCompactStrike`).
+    case "strike":
+      return full ? DIALECTS[dialect].gfm : dialectHas(dialect, "strike");
+    case "code":
+      return !disabled.includes("codeText");
+    case "spoiler":
+      return readsSpoilers(dialect);
+  }
 }
 
 /** A text's size as its dialect's limit counts it. */

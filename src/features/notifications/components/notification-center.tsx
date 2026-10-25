@@ -9,9 +9,12 @@ import { avatarInitial } from "@/features/profile/avatar";
 
 import * as Dialog from "@/components/ui/dialog";
 import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { menuPanelClass } from "@/components/ui/dropdown-menu";
+import * as Popover from "@/components/ui/popover";
+import { popupScrollClass } from "@/components/ui/popup-bounds";
+import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/shared/utils/utils";
 import {
-  ArrowLeft,
   Bell,
   BellOff,
   CheckCheck,
@@ -31,7 +34,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, settle, isReadAccessFailure } from "@/shared/api/api-client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
 import { COMMENT_REVEAL_EVENT } from "@/features/comments/components/comment-anchor";
 import { moderationReasonText } from "@/features/moderation/infractions";
@@ -330,6 +333,34 @@ const defaultPreferences: Preferences = {
   journal_likes_enabled: true,
 };
 
+/**
+ * The inbox is a dropdown under the bell, as the header's other menus are,
+ * not a dialog in the middle of the window under a veil (the owner,
+ * 2026-10-25: "deveria ser um dropdown e não um modal"). It is the menus'
+ * panel at 400px, or the window less 12px a side on a phone, as the create
+ * menu beside it narrows, and no taller than the room under the bell; its
+ * title stays and the list scrolls under it.
+ */
+const PANEL = menuPanelClass(
+  "flex max-h-170 w-[min(400px,calc(100vw-24px))] flex-col p-0",
+);
+
+// The panel's own controls: mark all read, the preferences toggle, retry.
+const ACTION =
+  "inline-flex min-h-9 items-center gap-1.75 rounded-6 px-2 text-11 font-medium text-dim transition-colors duration-(--motion-quick) enabled:hover:bg-hover enabled:hover:text-fg disabled:opacity-42 aria-pressed:bg-hover aria-pressed:text-fg pointer-coarse:min-h-11";
+
+// One notification, edge to edge with a divider, as it was in the dialog:
+// 76px (80 on a phone, as the placeholder), the unread ones in the accent's
+// wash. A link or a button, so the button's own look is taken off too.
+// `notification-item` is the specs' hook.
+const ROW =
+  "notification-item relative grid min-h-19 w-full grid-cols-[44px_minmax(0,1fr)_8px] items-center gap-3 border-b border-line px-4 py-3 text-left text-dim transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:bg-hover focus-visible:-outline-offset-2 data-unread:bg-brand-wash data-unread:text-fg data-unread:hover:bg-brand/18 max-md:min-h-20 max-md:px-3.5";
+
+// Nothing to show, or nothing could be read: the icon and its words
+// together in the middle of the list's room.
+const STATE =
+  "grid min-h-70 place-items-center content-center p-8 text-center text-muted";
+
 export function NotificationCenter({
   lang,
   labels,
@@ -349,6 +380,8 @@ export function NotificationCenter({
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<NotificationRow | null>(null);
   const router = useRouter();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     setStatus("loading");
@@ -436,16 +469,21 @@ export function NotificationCenter({
   }
 
   return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(nextOpen) => {
-        setOpen(nextOpen);
-        if (!nextOpen) setView("inbox");
-        if (nextOpen) void load();
-      }}
-    >
-      <Dialog.Trigger asChild>
-        <button className="notification-trigger" aria-label={labels.trigger}>
+    <>
+      <Popover.Root
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (nextOpen) void load();
+        }}
+        // Back to the list once the panel has gone, not while it leaves.
+        onOpenChangeComplete={(nextOpen) => !nextOpen && setView("inbox")}
+      >
+        <Popover.Trigger
+          ref={trigger}
+          className="notification-trigger"
+          aria-label={labels.trigger}
+        >
           <Bell size={18} />
           {unreadCount > 0 && (
             <span
@@ -457,106 +495,137 @@ export function NotificationCenter({
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
-        </button>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay
-          className={cn("notification-backdrop", rootVeilClass("scrim"))}
-        />
-        <Dialog.Content
-          className="notification-dialog"
-          aria-describedby="notification-dialog-description"
-        >
-          <header className="notification-header">
-            <div>
-              <Dialog.Title>
+        </Popover.Trigger>
+        <Popover.Portal>
+          {/* Non-modal: the page keeps scrolling and taking clicks, and a
+            press outside, Escape or a notification followed closes it,
+            focus going back to the bell. It takes the focus itself, so its
+            name is read and the first Tab reaches "Marcar todas como lidas"
+            rather than starting on it. */}
+          <Popover.Content
+            ref={panel}
+            side="bottom"
+            align="end"
+            className={PANEL}
+            initialFocus={panel}
+          >
+            {/* On a 320 to 360px phone the row cannot hold the title and
+              "Marcar todas como lidas" on one line. The title keeps its
+              words and the action's label breaks onto two lines, which
+              still reads, where a cut "Notifica..." would not. The
+              preferences' longer title has the row to itself but for the
+              toggle. */}
+            <div className="flex flex-none items-center justify-between gap-2 border-b border-line py-1.5 pr-1.5 pl-4">
+              <Popover.Title className="m-0 shrink-0 text-13 font-[640] text-fg">
                 {view === "inbox" ? labels.title : labels.preferencesTitle}
-              </Dialog.Title>
-              <Dialog.Description id="notification-dialog-description">
-                {view === "inbox"
-                  ? labels.subtitle
-                  : labels.preferencesDescription}
-              </Dialog.Description>
-            </div>
-            <Dialog.Close aria-label={labels.back}>
-              <X size={18} />
-            </Dialog.Close>
-          </header>
-
-          {view === "preferences" ? (
-            <div className="notification-preferences">
-              <button
-                className="notification-back"
-                type="button"
-                onClick={() => setView("inbox")}
-              >
-                <ArrowLeft size={16} />
-                {labels.back}
-              </button>
-              {(
-                [
-                  ["follows_enabled", labels.follows],
-                  ["review_likes_enabled", labels.reviewLikes],
-                  ["list_likes_enabled", labels.listLikes],
-                  ["comments_enabled", labels.comments],
-                  ["screenshots_enabled", labels.screenshots],
-                  ["journal_likes_enabled", labels.journalLikes],
-                ] as const
-              ).map(([key, label]) => (
-                <label className="notification-preference" key={key}>
-                  <span>{label}</span>
-                  <Switch
-                    checked={preferences[key]}
-                    disabled={saving}
-                    aria-label={label}
-                    onCheckedChange={() => void updatePreference(key)}
-                  />
-                </label>
-              ))}
-              {saving && (
-                <span className="notification-saving">
-                  <LoaderCircle className="spin" size={13} aria-hidden />{" "}
-                  {labels.saving}
-                </span>
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="notification-toolbar">
-                <button
-                  type="button"
-                  disabled={unreadCount === 0}
-                  onClick={() => void markAllRead()}
-                >
-                  <CheckCheck size={15} />
-                  {labels.markAll}
-                </button>
-                <button type="button" onClick={() => setView("preferences")}>
-                  <Settings2 size={15} />
-                  {labels.settings}
-                </button>
+              </Popover.Title>
+              <div className="flex items-center gap-0.5">
+                {view === "inbox" && (
+                  <button
+                    type="button"
+                    className={ACTION}
+                    disabled={unreadCount === 0}
+                    onClick={() => void markAllRead()}
+                    data-ui
+                  >
+                    <CheckCheck size={15} className="flex-none" aria-hidden />
+                    <span className="leading-[1.2] text-balance">
+                      {labels.markAll}
+                    </span>
+                  </button>
+                )}
+                {/* One place for both ways: it opens the preferences and,
+                  pressed, brings the list back, so the panel needs no
+                  "Voltar". Its name is in the hint: the row has no room
+                  for it beside the title on a phone. */}
+                <Tooltip label={labels.settings}>
+                  <button
+                    type="button"
+                    className={cn(
+                      ACTION,
+                      "min-w-9 justify-center px-0 pointer-coarse:min-w-11",
+                    )}
+                    aria-label={labels.settings}
+                    aria-pressed={view === "preferences"}
+                    onClick={() =>
+                      setView(view === "inbox" ? "preferences" : "inbox")
+                    }
+                    data-ui
+                  >
+                    <Settings2 size={15} aria-hidden />
+                  </button>
+                </Tooltip>
               </div>
+            </div>
+
+            {view === "preferences" ? (
+              <div className={popupScrollClass("grid gap-1 p-3")}>
+                <Popover.Description className="m-0 px-1 pb-2 text-11 leading-[1.5] text-muted">
+                  {labels.preferencesDescription}
+                </Popover.Description>
+                {(
+                  [
+                    ["follows_enabled", labels.follows],
+                    ["review_likes_enabled", labels.reviewLikes],
+                    ["list_likes_enabled", labels.listLikes],
+                    ["comments_enabled", labels.comments],
+                    ["screenshots_enabled", labels.screenshots],
+                    ["journal_likes_enabled", labels.journalLikes],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label
+                    className="flex min-h-13 items-center justify-between gap-5 rounded-8 border border-edge px-3 text-12 text-dim"
+                    key={key}
+                  >
+                    <span>{label}</span>
+                    <Switch
+                      checked={preferences[key]}
+                      disabled={saving}
+                      aria-label={label}
+                      onCheckedChange={() => void updatePreference(key)}
+                    />
+                  </label>
+                ))}
+                {saving && (
+                  <span className="px-3 py-2 text-10 text-muted">
+                    <LoaderCircle className="spin" size={13} aria-hidden />{" "}
+                    {labels.saving}
+                  </span>
+                )}
+              </div>
+            ) : (
               <div
-                className="notification-scroll"
+                className={popupScrollClass()}
                 aria-busy={status === "loading"}
               >
                 {status === "loading" && items.length === 0 && (
                   <NotificationSkeleton lang={lang} />
                 )}
                 {status === "error" && (
-                  <div className="notification-state" role="alert">
-                    <BellOff size={24} />
-                    <strong>{labels.error}</strong>
-                    <button type="button" onClick={() => void load()}>
+                  <div className={STATE} role="alert">
+                    <BellOff size={24} aria-hidden />
+                    <strong className="mt-3.5 text-13 text-fg">
+                      {labels.error}
+                    </strong>
+                    <button
+                      type="button"
+                      className={cn(ACTION, "mt-3 text-brand-bright")}
+                      onClick={() => void load()}
+                      data-ui
+                    >
                       {labels.retry}
                     </button>
                   </div>
                 )}
                 {status === "ready" && items.length === 0 && (
-                  <div className="notification-state">
-                    <Bell size={24} />
-                    <strong>{labels.empty}</strong>
-                    <span>{labels.emptyDescription}</span>
+                  <div className={STATE}>
+                    <Bell size={24} aria-hidden />
+                    <strong className="mt-3.5 text-13 text-fg">
+                      {labels.empty}
+                    </strong>
+                    <span className="mt-1.5 max-w-60 text-11 leading-[1.55]">
+                      {labels.emptyDescription}
+                    </span>
                   </div>
                 )}
                 {items.map((item) => {
@@ -606,7 +675,7 @@ export function NotificationCenter({
                                 : Bell;
                   const content = (
                     <>
-                      <span className="notification-avatar">
+                      <span className="relative grid size-10.5 place-items-center rounded-full border border-control bg-inset text-12 font-[650] text-fg [&>img]:size-full [&>img]:rounded-full [&>img]:object-cover">
                         {system ? (
                           <img src="/icons/icon-192.png" alt="" />
                         ) : actor?.avatar_url ? (
@@ -614,11 +683,13 @@ export function NotificationCenter({
                         ) : (
                           avatarInitial(actor)
                         )}
-                        <span>
-                          <Icon size={12} />
+                        {/* What happened, in a ring of the panel's colour
+                          over the face's corner. */}
+                        <span className="absolute -right-0.75 -bottom-0.75 grid size-5 place-items-center rounded-full border-2 border-overlay bg-brand text-white">
+                          <Icon size={12} aria-hidden />
                         </span>
                       </span>
-                      <span className="notification-copy">
+                      <span className="grid min-w-0 gap-1.25 text-12 leading-[1.45] [&_b]:font-semibold [&_strong]:font-[650] [&_strong]:text-fg">
                         <span>
                           {moderation ? (
                             <>
@@ -720,11 +791,15 @@ export function NotificationCenter({
                             </>
                           )}
                         </span>
-                        <RelativeTime value={item.created_at} lang={lang} />
+                        <RelativeTime
+                          className="text-10 text-muted"
+                          value={item.created_at}
+                          lang={lang}
+                        />
                       </span>
                       {!item.read_at && (
                         <span
-                          className="notification-unread"
+                          className="size-1.75 rounded-full bg-brand-bright"
                           aria-label={labels.unread}
                         />
                       )}
@@ -734,10 +809,15 @@ export function NotificationCenter({
                     <button
                       type="button"
                       key={item.id}
-                      className="notification-item"
+                      className={ROW}
                       data-unread={!item.read_at || undefined}
+                      data-ui
                       onClick={() => {
                         void markRead(item);
+                        // The reason opens beside the panel, which closes,
+                        // as the account menu does for its dialog; focus
+                        // goes back to the bell when it is read.
+                        setOpen(false);
                         setDetail(item);
                       }}
                     >
@@ -747,8 +827,9 @@ export function NotificationCenter({
                     <button
                       type="button"
                       key={item.id}
-                      className="notification-item"
+                      className={ROW}
                       data-unread={!item.read_at || undefined}
+                      data-ui
                       onClick={() => {
                         void markRead(item);
                         openComment(href);
@@ -757,23 +838,26 @@ export function NotificationCenter({
                       {content}
                     </button>
                   ) : (
-                    <Dialog.Close asChild key={item.id}>
-                      <Link
-                        href={href}
-                        className="notification-item"
-                        data-unread={!item.read_at || undefined}
-                        onClick={() => void markRead(item)}
-                      >
-                        {content}
-                      </Link>
-                    </Dialog.Close>
+                    <Link
+                      key={item.id}
+                      href={href}
+                      className={ROW}
+                      data-unread={!item.read_at || undefined}
+                      data-ui
+                      onClick={() => {
+                        void markRead(item);
+                        setOpen(false);
+                      }}
+                    >
+                      {content}
+                    </Link>
                   );
                 })}
               </div>
-            </>
-          )}
-        </Dialog.Content>
-      </Dialog.Portal>
+            )}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
       <Dialog.Root
         open={Boolean(detail)}
         onOpenChange={(open) => !open && setDetail(null)}
@@ -785,8 +869,11 @@ export function NotificationCenter({
               rootVeilClass("scrim"),
             )}
           />
-          <Dialog.Content className="notification-detail-dialog">
-            <Dialog.Close aria-label={labels.back}>
+          <Dialog.Content
+            className="notification-detail-dialog"
+            finalFocus={trigger}
+          >
+            <Dialog.Close aria-label={t.close}>
               <X size={18} />
             </Dialog.Close>
             <span aria-hidden data-kind={detail?.kind}>
@@ -819,7 +906,7 @@ export function NotificationCenter({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-    </Dialog.Root>
+    </>
   );
 }
 

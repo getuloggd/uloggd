@@ -682,7 +682,7 @@ export function DataSettings({
                 </label>
                 <input
                   id="data-clear-everything-confirm"
-                  className="h-11 w-full rounded-10 border border-field bg-(--field-fill) px-3 text-13 text-fg outline-0 focus:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60"
+                  className="h-11 w-full rounded-10 border border-field bg-(--field-fill) px-3 text-13 text-fg outline-0 focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60"
                   value={typed}
                   onChange={(event) => setTyped(event.target.value)}
                   autoComplete="off"

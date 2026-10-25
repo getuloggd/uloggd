@@ -230,24 +230,62 @@ export const TOOL_SHORTCUTS: Partial<Record<RichTool, string>> = {
   codeblock: "Mod-Shift-c",
 };
 
-/** A tool's name, as its button's label and tooltip say it. */
+/**
+ * A shortcut's keys as a label writes them: `Mod-Shift-x` is
+ * `Ctrl+Shift+X`. `Mod` is Cmd on a Mac; the labels say Ctrl, as the
+ * buttons' tooltips always have, since the server draws them. The
+ * formatting guide, drawn in the browser alone, asks for an Apple
+ * keyboard's (`apple`), written as the Studio's shortcut list writes them:
+ * `⌘Shift+X`.
+ */
+export function shortcutKeys(shortcut: string, apple = false) {
+  return shortcut
+    .split("-")
+    .map((key) =>
+      key === "Mod"
+        ? apple
+          ? "⌘"
+          : "Ctrl"
+        : key.length === 1
+          ? key.toUpperCase()
+          : key,
+    )
+    .join("+")
+    .replace("⌘+", "⌘");
+}
+
+/** The tools whose label names their keys. */
+const KEYS_IN_LABEL = new Set<RichTool>([
+  "bold",
+  "italic",
+  "strikethrough",
+  "link",
+]);
+
+/**
+ * A tool's name, as its button's label and tooltip say it: with its keys
+ * where the label names them, and the spoiler's syntax.
+ */
 export function toolLabel(tool: RichTool, lang: UiLang): string {
+  const name = toolName(tool, lang);
+  // The syntax in the name, so the button teaches it: typing it works too.
+  if (tool === "spoiler")
+    return `${name} (${tri(lang, "||texto||", "||text||", "||texto||")})`;
+  const keys = KEYS_IN_LABEL.has(tool) ? TOOL_SHORTCUTS[tool] : undefined;
+  return keys ? `${name} (${shortcutKeys(keys)})` : name;
+}
+
+/**
+ * A tool's name alone, without the keys or the syntax its label adds: the
+ * label's, and the formatting guide's (`format-help.ts`).
+ */
+export function toolName(tool: RichTool, lang: UiLang): string {
   const t = uiText(lang);
-  const labels: Record<RichTool, string> = {
-    bold: tri(lang, "Negrito (Ctrl+B)", "Bold (Ctrl+B)", "Negrita (Ctrl+B)"),
-    italic: tri(
-      lang,
-      "Itálico (Ctrl+I)",
-      "Italic (Ctrl+I)",
-      "Cursiva (Ctrl+I)",
-    ),
-    strikethrough: tri(
-      lang,
-      "Riscado (Ctrl+Shift+X)",
-      "Strikethrough (Ctrl+Shift+X)",
-      "Tachado (Ctrl+Shift+X)",
-    ),
-    link: "Link (Ctrl+K)",
+  const names: Record<RichTool, string> = {
+    bold: tri(lang, "Negrito", "Bold", "Negrita"),
+    italic: tri(lang, "Itálico", "Italic", "Cursiva"),
+    strikethrough: tri(lang, "Riscado", "Strikethrough", "Tachado"),
+    link: "Link",
     image: tri(lang, "Imagem", "Image", "Imagen"),
     imagesize: tri(
       lang,
@@ -262,13 +300,7 @@ export function toolLabel(tool: RichTool, lang: UiLang): string {
     ol: tri(lang, "Lista numerada", "Numbered list", "Lista numerada"),
     checklist: "Checklist",
     quote: tri(lang, "Citação", "Quote", "Cita"),
-    // The syntax in the name, so the button teaches it: typing it works too.
-    spoiler: tri(
-      lang,
-      "Spoiler (||texto||)",
-      "Spoiler (||text||)",
-      "Spoiler (||texto||)",
-    ),
+    spoiler: "Spoiler",
     spoilerimage: tri(
       lang,
       "Imagem com spoiler",
@@ -305,5 +337,5 @@ export function toolLabel(tool: RichTool, lang: UiLang): string {
       "Texto por idioma",
     ),
   };
-  return labels[tool];
+  return names[tool];
 }

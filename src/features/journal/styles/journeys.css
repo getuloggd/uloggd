@@ -346,11 +346,12 @@
   color: var(--screen-white);
   font-size: 0.75rem;
 }
-/* The site's ring: the translucent "playing" blue it had was 2.6:1 on the
-   raised field, under the 3:1 a focus ring needs. */
+/* A field's focus edge (frontend-styling.md): the translucent "playing"
+   blue it had was 2.6:1 on the raised field, under the 3:1 focus needs. */
 .journey-naming input:focus-visible {
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 1px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .journey-naming > div > button {
   display: inline-flex;
@@ -898,9 +899,9 @@
   text-align: center;
 }
 .journey-time-fields input:focus {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .journey-time-fields small {
   color: var(--screen-muted);
@@ -943,9 +944,9 @@
   font-variant-numeric: tabular-nums;
 }
 .journey-clock-field input:focus {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .journey-clock-field button {
   display: grid;

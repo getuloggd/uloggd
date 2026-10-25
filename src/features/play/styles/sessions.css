@@ -18,9 +18,9 @@
   font-size: 0.8125rem;
 }
 .organization-member-add > input:focus-visible {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 
 /* "Everything is already in this list" reads as a state, not as an error, so
@@ -298,9 +298,9 @@
   input:focus-visible:where(
     :not([data-compact-field], [data-compact-field] *)
   ) {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .play-bar-events {
   display: grid;

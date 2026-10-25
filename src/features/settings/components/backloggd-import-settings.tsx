@@ -461,7 +461,7 @@ export function BackloggdImportSettings({
                 under the field on a phone, as two-factor setup lays out its
                 password and "Adicionar autenticador". */}
             <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <div className="flex h-11 min-w-0 items-center rounded-8 border border-field bg-(--field-fill) px-3 transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand has-[input:disabled]:bg-inset">
+              <div className="flex h-11 min-w-0 items-center rounded-8 border border-field bg-(--field-fill) px-3 transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand-bright has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-bright has-[input:disabled]:bg-inset">
                 {!profileIsUrl && (
                   <span
                     className="flex-none text-13 text-muted max-[480px]:hidden"

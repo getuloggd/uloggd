@@ -23,12 +23,13 @@ export const collectionToolbarClass =
   "grid gap-2 rounded-12 border border-edge bg-panel p-2.25 sm:p-3 lg:flex lg:flex-wrap lg:items-center";
 
 /**
- * The search's box in that panel: the captures' field, 44px, ringed while
- * its field has focus. The 4px around the button make it `SearchSubmit`'s
- * own 34px, as in every other search box (Arcade's, Conexões', the 404's).
+ * The search's box in that panel: the captures' field, 44px, with a
+ * field's focus edge while its field has focus. The 4px around the button
+ * make it `SearchSubmit`'s own 34px, as in every other search box
+ * (Arcade's, Conexões', the 404's).
  */
 export const collectionSearchClass =
-  "flex min-h-11 min-w-0 items-center gap-2 rounded-9 border border-field bg-(--field-fill) py-1 pr-1 pl-3 text-muted transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand lg:min-w-60 lg:flex-[1_1_260px]";
+  "flex min-h-11 min-w-0 items-center gap-2 rounded-9 border border-field bg-(--field-fill) py-1 pr-1 pl-3 text-muted transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand-bright has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-bright lg:min-w-60 lg:flex-[1_1_260px]";
 
 /** The selects after the search, and the button that clears them. */
 export const collectionFiltersClass =

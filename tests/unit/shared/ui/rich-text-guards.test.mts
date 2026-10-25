@@ -439,8 +439,9 @@ function inside(element: Element) {
 /**
  * `CompactField` (compact-field.tsx): the label, the frame with the text
  * (its textarea, an input for a one-line dialect, or, once the chunk has
- * come, the editor and the hidden input it submits), the emoji button, the
- * status line and the footer with the counter and an `action`.
+ * come, the editor and the hidden input it submits), the formatting guide's
+ * and the emoji buttons in its corner, the status line and the footer with
+ * the counter and an `action`.
  */
 function field({
   label = "",
@@ -463,7 +464,7 @@ function field({
       : `<textarea${off}></textarea>`;
   return `<div class="grid min-w-0 gap-2" data-compact-field>${
     label ? `<label>${label}</label>` : ""
-  }<div class="relative min-w-0"><div class="flex min-w-0">${text}</div><button type="button" data-ui>emoji</button></div><div role="status"></div><footer class="flex flex-wrap items-center gap-x-3 gap-y-2"><small>0/1000</small>${action}</footer></div>`;
+  }<div class="relative min-w-0"><div class="flex min-w-0">${text}</div><div class="absolute right-1 bottom-1 flex items-center gap-0.5"><button type="button" data-ui>formatação</button><button type="button" data-ui>emoji</button></div></div><div role="status"></div><footer class="flex flex-wrap items-center gap-x-3 gap-y-2"><small>0/1000</small>${action}</footer></div>`;
 }
 
 /**

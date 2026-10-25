@@ -92,7 +92,7 @@ export const consolePanelClass =
 export const consoleFieldClass = cn(
   "w-full min-w-0 rounded-8 border border-field bg-(--field-fill) px-3 py-2.5 text-13 leading-normal text-fg outline-none",
   "transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover",
-  "focus:border-brand focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+  "focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
   "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger",
 );
 

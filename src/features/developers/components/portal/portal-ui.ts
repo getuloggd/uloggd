@@ -34,7 +34,7 @@ export function announceAppsChanged() {
 }
 
 export const portalInput =
-  "w-full rounded-10 border border-field bg-(--field-fill) px-3.5 text-14 font-normal text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger";
+  "w-full rounded-10 border border-field bg-(--field-fill) px-3.5 text-14 font-normal text-fg outline-none transition-colors duration-(--motion-quick) placeholder:text-muted hover:border-field-hover focus:border-brand-bright focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60 aria-invalid:border-danger";
 
 export const portalLabel = "flex flex-col gap-2 text-12 font-semibold text-dim";
 

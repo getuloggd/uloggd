@@ -111,15 +111,32 @@ fill goes into its table) before holding it against each surface.
 buttons with a label), which keep their quieter edge.
 `control-border-contrast.test.mts` checks the values.
 
-Next to a 3:1 outline, an accent edge alone no longer says "focused", so a
-field shows focus with the site's 2px ring: `focus-visible:outline-2
-focus-visible:outline-offset-2 focus-visible:outline-brand` on the field, or
-`has-[:focus-visible]:outline-2 ...` on a frame around its input (whose own
-outline is off). A text field keeps that ring after a click: `base.css`
-hides rings after a pointer only on what is not a text field. A hover edge
-stands down while the field has focus (`hover:not-focus:` or
-`hover:not-focus-within:`) wherever it would otherwise win over the focus
-edge.
+Next to a 3:1 outline, a 1px accent edge alone no longer says "focused",
+so a text field shows focus with one edge twice as thick, in the bright
+step: its border turns `border-brand-bright` and a 1px outline is drawn
+just inside the border, `focus:border-brand-bright focus-visible:outline-solid
+focus-visible:outline-1 focus-visible:-outline-offset-2
+focus-visible:outline-brand-bright` on the field, or the same with
+`has-[:focus-visible]:` (`focus-within:` for the border) on a frame around
+its input, whose own outline is off; a legacy sheet writes
+`border-color: var(--brand-blurple-bright); outline: 1px solid
+var(--brand-blurple-bright); outline-offset: -2px`. Until 2026-10-25 it was
+the site's 2px ring 2px outside the field, which beside the accent border
+read as a second outline around it (the owner, from a friend: "remover
+essa outline triste"). The edge is an outline rather than an inset shadow:
+it is painted over what a frame holds (the long editor's tabs and bar fill
+its edges and would hide a shadow), takes no room, and keeps an invalid
+field's danger border visible around it. What is drawn with the field
+outline but pressed rather than typed into (a checkbox, a switch, a drop
+zone, a share answer) is a button and keeps the 2px ring; a select's
+trigger, drawn as a field, takes the same edge as a 2px outline over its
+border (`outline-2 -outline-offset-2`), which `base.css` hides after a
+click as it hides a button's ring. A text field keeps its edge after a
+click: `base.css` hides rings after a pointer only on what is not a text
+field. A hover edge stands down while the field has focus
+(`hover:not-focus:` or `hover:not-focus-within:`) wherever it would
+otherwise win over the focus edge. `control-border-contrast.test.mts`
+holds the utilities and the sheets to this.
 
 Every focus ring holds 3:1 on every surface in every theme (decided
 2026-10-15). Gray's accent, `--brand-blurple`, is under that on gray's
@@ -293,8 +310,9 @@ since there a removal is one decision among several and never the loudest.
 **Fields** (`components/ui/field.ts`). `fieldClass({ size })` for a text
 field or a textarea, `md` 40px in a toolbar or filter row and `lg` 44px in
 a form (the default), filled with `--field-fill` (`bg-(--field-fill)`) with
-the 3:1 `border-field`, focus drawn by one ring, `outline-brand-bright` with
-`outline-solid`. The fill is the inset well in the dark themes and white in
+the 3:1 `border-field`, focus drawn as the one accent edge inside it (the
+border and a 1px outline, `-outline-offset-2`, in `outline-brand-bright`
+with `outline-solid`; above). The fill is the inset well in the dark themes and white in
 light (2026-10-18): light's grey well was the look of its disabled
 controls, so a text box, a select and the code cells read as switched off.
 A disabled field takes the well back as well as fading, and light's outline
@@ -1410,7 +1428,7 @@ bottom sheet; a moderation case, the whole window on a phone and a panel
 on a tablet, passes `"panel"`, the panel's colour at every width. Every
 other modal backdrop does the same through `rootVeilClass(veil)`, in the
 same module, beside its own class: the picture viewer's (black at 90%),
-the phone's drawer and the notifications' (`--overlay-scrim`, whose canvas
+the phone's drawer and a notice's moderation reason (`--overlay-scrim`, whose canvas
 under it is the token `--overlay-scrim-root`, theme by theme), the cookie
 and cover dialogs', the phone's search, and the verified badge's frame
 and the tier list's dialogs, each tinting the root to the canvas under its
@@ -1514,15 +1532,15 @@ each dialog, and its stylesheet rule holds no z-index, which would beat them.
 Of two dialogs on one layer, the one opened later is drawn on top.
 
 The modals still drawn by their own stylesheets (the phone's menu, the
-notifications, the phone's search, the cover picker, the cookie settings)
+phone's search, the cover picker, the cookie settings; the notifications
+were one until they became the bell's dropdown, below)
 are on the sheet layer, `--layer-sheet-backdrop` and `--layer-sheet`,
 between the toasts and the dialogs. They were at 60 to 91, under the toast
 layer, so the gallery's upload tray, the XP card (the mineral notice now)
 and the cookie notice were drawn over the open phone menu, outside it for a screen reader and still
 taking clicks. Over the toasts, as every modal is; under the dialogs,
 because a dialog opens over some of them (the accounts sheet from the menu's
-account row, a notification's detail over the notifications) and its veil has to
-cover them (`shell-overlaps.test.mts`).
+account row) and its veil has to cover them (`shell-overlaps.test.mts`).
 
 **Popups (2026-10-20).** A select's list, a menu and a popover stay inside
 the window and scroll what does not fit. Base UI measures the room between
@@ -1545,6 +1563,35 @@ opens beside its trigger (`position="popper"`, the wrapper's
 default): Base UI's own default laid it over the trigger for a mouse and
 beside it for a finger. Before this, the report dialog's reasons and the
 copy dialog's stores ran past the bottom of the window.
+
+**Notifications (2026-10-25,** the owner: "deveria ser um dropdown e não
+um modal, fica mt estranho"**).** The bell opens the inbox as a dropdown
+under it, as the create menu beside it opens, not as a dialog in the
+middle of the window under a veil. It is a non-modal popover
+(`components/ui/popover.tsx`) on the popovers' layer, its end on the
+bell's end, in the menus' panel (`menuPanelClass`, flush) 400px wide, or
+the window less 12px a side, which on a phone makes it span the window
+under the top bar as the create menu does; no taller than the room under
+the bell (`popup-bounds.ts`) or 680px. The page keeps its scroll and its
+clicks; a press outside, Escape and a notice followed close it, and focus
+goes back to the bell, which keeps its hover while the panel is open
+(`[data-popup-open]` in the header controls' shared rule). The panel takes
+the focus itself on opening, so its name is read and the first Tab reaches
+"Marcar todas como lidas" rather than starting on it. Its header row is
+the title (the popover's name), "Marcar todas como lidas" and the
+preferences as an icon toggle named in its tooltip (the row has no room
+for a third label beside the title on a phone), pressed while they show,
+so the panel has no close button, no subtitle and no "Voltar". On a 320
+to 360px phone the title never shrinks and "Marcar todas como lidas"
+breaks onto two lines instead, since a cut title or label would not read.
+The list under it scrolls in `popupScrollClass`. The rows, faces and states are
+utilities in `notification-center.tsx`, the rows edge to edge as before,
+and `notification-item` stays on a row as the specs' hook. A moderation
+notice opens its reason in a dialog beside the panel, which closes, as the
+account menu opens its own dialog, focus returning to the bell after it.
+`layout.css` keeps only the bell's shared rule and that dialog's; the old
+modal's rules (its veil, its phone sheet, its header and toolbar) and the
+rows' left it (`notification-dropdown.test.mts`).
 
 **Selects (2026-10-21,** the owner: "deveria ser tudo a mesma cor"**).**
 Every select is one skin, the primitive's (`components/ui/select.tsx`): the

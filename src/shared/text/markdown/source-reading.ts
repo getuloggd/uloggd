@@ -13,7 +13,13 @@ import {
   remarkCompactStrike,
   remarkDisable,
 } from "./compact-syntax";
-import { DIALECTS, dialectHas, type DialectName } from "./dialects";
+import {
+  DIALECTS,
+  readsSpoilers,
+  writesFormat,
+  type DialectName,
+  type SpanFormat,
+} from "./dialects";
 import { GAME_SHORTCODES, type GameShortcodeKind } from "./game-shortcodes";
 import { mentionPattern } from "./mentions";
 import { CODE_PATTERN, SPOILER_PATTERN, wrapSpoiler } from "./spoiler-syntax";
@@ -122,8 +128,9 @@ export type LineLook =
 
 export type InlineMark = { from: number; to: number; look: InlineLook };
 
-/** What the shortcuts wrap with (`**`, `*`, `~~`, a backtick, `||`). */
-export type SpanFormat = "strong" | "emphasis" | "strike" | "code" | "spoiler";
+// What a dialect's page draws of the formats the shortcuts write, kept
+// beside the dialects and read from here as before.
+export { readsSpoilers, writesFormat, type SpanFormat };
 
 /** A formatted run: its whole range and the range inside its markers. */
 export type FormatSpan = {
@@ -223,32 +230,6 @@ type MdNode = {
   children?: MdNode[];
   position?: { start?: { offset?: number }; end?: { offset?: number } };
 };
-
-/** Whether the page draws `||spoilers||` for this dialect. */
-export function readsSpoilers(dialect: DialectName) {
-  return (
-    DIALECTS[dialect].renderer !== "compact" || dialectHas(dialect, "spoiler")
-  );
-}
-
-/** Which format a shortcut may write in this dialect, as the page reads. */
-export function writesFormat(dialect: DialectName, format: SpanFormat) {
-  const disabled = DIALECTS[dialect].disabledConstructs as readonly string[];
-  const full = DIALECTS[dialect].renderer !== "compact";
-  switch (format) {
-    case "strong":
-    case "emphasis":
-      return !disabled.includes("attention");
-    // A full renderer reads it with the rest of GitHub's syntax, a compact
-    // one alone, where the dialect holds the mark (`remarkCompactStrike`).
-    case "strike":
-      return full ? DIALECTS[dialect].gfm : dialectHas(dialect, "strike");
-    case "code":
-      return !disabled.includes("codeText");
-    case "spoiler":
-      return readsSpoilers(dialect);
-  }
-}
 
 /**
  * The author's HTML the note's page draws (the tags the review renderer's

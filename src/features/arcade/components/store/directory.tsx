@@ -29,12 +29,13 @@ export const arcadeColumnClass = cn(pageColumnClass, "min-w-0 gap-6 md:gap-6");
  * The search box, as every other search on the site draws it (the captures',
  * the lists', the blocked accounts'): the field's well and outline around
  * the magnifier, the words and the one search button (`SearchSubmit`)
- * inside it, ringed while anything in it has the keyboard.
+ * inside it, with a field's focus edge while anything in it has the
+ * keyboard.
  */
 const searchFieldClass = cn(
   "flex min-h-11 w-full max-w-[560px] min-w-0 items-center gap-2 rounded-9 border border-field bg-(--field-fill) py-1 pr-1 pl-3 text-muted",
-  "transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand",
-  "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
+  "transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand-bright",
+  "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-bright",
 );
 
 function Intro({ lang }: { lang: UiLang }) {

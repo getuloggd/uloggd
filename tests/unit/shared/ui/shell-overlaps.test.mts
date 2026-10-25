@@ -191,8 +191,6 @@ test("the modals drawn by their own stylesheets sit over the notices and under t
       ".drawer-backdrop",
       "sheet-backdrop",
     ],
-    ["src/styles/layout.css", ".notification-backdrop", "sheet-backdrop"],
-    ["src/styles/layout.css", ".notification-dialog", "sheet"],
     [
       "src/features/search/styles/global-search.css",
       ".search-modal-backdrop",
@@ -226,6 +224,22 @@ test("the modals drawn by their own stylesheets sit over the notices and under t
   assert.match(
     drawer,
     /className="mobile-drawer fixed inset-y-0 left-0 z-\(--layer-sheet\) /,
+  );
+
+  // The notifications were one of these sheets until they became the bell's
+  // dropdown (2026-10-25): the menus' panel, on the popovers' layer, which is
+  // over the notices too, and the moderation reason they open is a dialog.
+  assert.ok(layer("toast") < layer("popover"));
+  const inbox = await read(
+    "src/features/notifications/components/notification-center.tsx",
+  );
+  assert.match(inbox, /const PANEL = menuPanelClass\(/);
+  assert.match(inbox, /<Popover\.Content\b[^>]*\bclassName=\{PANEL\}/);
+  const layout = await read("src/styles/layout.css");
+  assert.doesNotMatch(layout, /\.notification-(dialog|backdrop)\b/);
+  assert.match(
+    rule(layout, ".notification-detail-backdrop"),
+    /z-index: var\(--layer-dialog-backdrop\);/,
   );
 
   // The notices: the tray and the mineral notice on the toast layer, the

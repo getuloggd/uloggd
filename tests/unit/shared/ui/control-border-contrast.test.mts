@@ -663,30 +663,52 @@ test("the chosen choice card carries the strongest edge in its row, in every the
  * Focus. The accent edge a focused field took was 3.7 to 4.6:1 against the
  * old outline and is 1.3 to 1.8:1 against the 3:1 one, and in the dark
  * themes a hovered field's edge is lighter than the accent: a field that
- * showed focus only by its edge's colour stopped showing it. The cue is the
- * site's 2px ring, which every field now draws on focus.
+ * showed focus only by its edge's colour stopped showing it. The cue became
+ * the site's 2px ring, 2px outside the field; beside the accent border it
+ * read as a second outline around the field (2026-10-25, "essa outline
+ * triste"). A text field's focus is now one edge, twice as thick as at
+ * rest: the accent border and a 1px outline just inside it
+ * (`-outline-offset-2`), with no ring outside. What is drawn with the field
+ * outline but pressed rather than typed into (a checkbox, a switch, a
+ * select's trigger, a drop zone, a share answer: `cursor-pointer`) is a
+ * button, and keeps a 2px ring of its own.
  */
 
 // A rich text editor's frame is a field whose input is its editable text:
-// it rings when that text has focus (`has-[[contenteditable]:focus]`), not
-// when a button in its bar does, which rings itself.
+// it takes the edge when that text has focus (`has-[[contenteditable]:focus]`),
+// not when a button in its bar does, which rings itself.
 const FOCUS =
   /^(?:focus|focus-visible|focus-within|has-\[(?:\[contenteditable\])?:focus(?:-visible)?\])$/;
 
-test("a field that has focus draws a ring, not only a different edge", async () => {
+test("a text field that has focus draws one accent edge, and a control on the field outline its ring", async () => {
   const failures: string[] = [];
   for (const file of await sources(/\.tsx?$/))
     for (const expression of fieldExpressions(await read(file))) {
       const all = utilities(expression);
-      const ring = all.some(
-        ({ variants, utility }) =>
-          variants.some((variant) => FOCUS.test(variant)) &&
-          utility === "outline-2",
-      );
-      if (!ring)
-        failures.push(
-          `${file}: ${expression.slice(0, 70)}... has no 2px ring on focus`,
+      const onFocus = (utility: string) =>
+        all.some(
+          ({ variants, utility: one }) =>
+            variants.some((variant) => FOCUS.test(variant)) && one === utility,
         );
+      const what = `${file}: ${expression.slice(0, 70)}...`;
+      if (/\bcursor-pointer\b/.test(expression)) {
+        if (!onFocus("outline-2"))
+          failures.push(`${what} is pressed and has no 2px ring on focus`);
+        continue;
+      }
+      // The edge: the accent border, and the 1px outline inside it.
+      for (const utility of [
+        "border-brand-bright",
+        "outline-solid",
+        "outline-1",
+        "-outline-offset-2",
+        "outline-brand-bright",
+      ])
+        if (!onFocus(utility))
+          failures.push(`${what} has no ${utility} on focus`);
+      for (const ring of ["outline-2", "outline-offset-2", "outline-offset-1"])
+        if (onFocus(ring))
+          failures.push(`${what} draws a ring outside it (${ring})`);
 
       // Tailwind writes hover before focus, so `focus:` wins over a plain
       // `hover:` and loses to anything that adds a condition to it
@@ -717,7 +739,7 @@ test("a field that has focus draws a ring, not only a different edge", async () 
   assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
 });
 
-test("a stylesheet that recolours a focused field's edge also draws a ring", async () => {
+test("a stylesheet that recolours a focused field's edge draws it as the one accent edge", async () => {
   const failures: string[] = [];
   for (const file of await sources(/\.css$/)) {
     if (file.endsWith("styles/tokens.css")) continue;
@@ -734,8 +756,18 @@ test("a stylesheet that recolours a focused field's edge also draws a ring", asy
         ),
       );
       if (!focused.length || !/\bborder-color\s*:/.test(rule.body)) continue;
-      if (!/\boutline\s*:\s*2px solid/.test(rule.body))
-        failures.push(`${file}: ${focused.join(", ")} changes only the edge`);
+      // The bright step on the border and a 1px outline just inside it, as
+      // the utilities draw it; never the 2px ring outside the field.
+      if (
+        !/\bborder-color\s*:\s*var\(--brand-blurple-bright\)/.test(rule.body) ||
+        !/\boutline\s*:\s*1px solid var\(--brand-blurple-bright\)/.test(
+          rule.body,
+        ) ||
+        !/\boutline-offset\s*:\s*-2px/.test(rule.body)
+      )
+        failures.push(
+          `${file}: ${focused.join(", ")} is not the field's focus edge`,
+        );
     }
   }
   assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
@@ -910,29 +942,46 @@ test("gray draws every accent ring in the bright step, and no other ring", async
   assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
 });
 
-test("the long editor's frame rings while its text has focus", async () => {
+test("the rich text fields' frames take the one focus edge while their text has focus", async () => {
   // The Markdown editor turned its own outline off, and its frame drew
   // nothing in its place: a focused editor looked like an idle one. The
-  // long editor's frame takes a field's focus, the accent edge and the 2px
-  // ring, after a click as after Tab, read from the editable itself so the
-  // tabs and the bar's buttons inside it do not ring it too.
-  const { fullFrameClass } =
+  // long editor's frame takes a field's focus, the accent border and the
+  // 1px outline just inside it, after a click as after Tab, read from the
+  // editable itself so the tabs and the bar's buttons inside it do not
+  // mark it too. The compact field's frame takes the same edge from the
+  // text inside it, never from its emoji or help buttons, which sit
+  // outside its element. Neither draws the old 2px ring outside the field
+  // (2026-10-25).
+  const { compactFrameClass, fullFrameClass } =
     await import("@/components/shared/rich-text/editor-classes.ts");
-  const classes = fullFrameClass.split(/\s+/);
-  for (const utility of [
-    "border-brand-bright",
-    "outline-solid",
-    "outline-2",
-    "outline-offset-2",
-    "outline-brand-bright",
-  ])
-    assert.ok(
-      classes.includes(`has-[[contenteditable]:focus]:${utility}`),
-      `the frame lost ${utility} while the text has focus`,
-    );
+  const frames: [string, string, string][] = [
+    ["long", fullFrameClass, "has-[[contenteditable]:focus]"],
+    ["compact", compactFrameClass, "has-[:focus-visible]"],
+  ];
+  for (const [name, frame, variant] of frames) {
+    const classes = frame.split(/\s+/);
+    for (const utility of [
+      "border-brand-bright",
+      "outline-solid",
+      "outline-1",
+      "-outline-offset-2",
+      "outline-brand-bright",
+    ])
+      assert.ok(
+        classes.includes(`${variant}:${utility}`),
+        `the ${name} frame lost ${utility} while the text has focus`,
+      );
+    for (const ring of ["outline-2", "outline-offset-2"])
+      assert.ok(
+        !classes.includes(`${variant}:${ring}`),
+        `the ${name} frame draws a ring outside it (${ring})`,
+      );
+  }
   assert.ok(
-    !classes.some((utility) => utility.includes("focus-within")),
-    "a focused toolbar button would ring the whole editor",
+    !fullFrameClass
+      .split(/\s+/)
+      .some((utility) => utility.includes("focus-within")),
+    "a focused toolbar button would mark the whole editor",
   );
 });
 
@@ -960,7 +1009,8 @@ test("the maths agrees with the reference values", () => {
 test("a focus ring's width always comes with its style, so outline-none cannot hide it", async () => {
   // Tailwind v4: `outline-none` sets --tw-outline-style: none, and
   // `outline-2` draws with var(--tw-outline-style). A field carrying both
-  // drew no ring at all until each ring width named its style.
+  // drew no ring at all until each ring width named its style; a text
+  // field's 1px edge (`outline-1`) and a frame's are held to the same.
   const root = path.join(process.cwd(), "src");
   const files: string[] = [];
   const walk = async (dir: string) => {
@@ -975,9 +1025,14 @@ test("a focus ring's width always comes with its style, so outline-none cannot h
   for (const file of files) {
     const lines = (await readFile(file, "utf8")).split(/\r?\n/);
     lines.forEach((line, index) => {
-      for (const prefix of ["focus-visible", "has-[:focus-visible]"]) {
+      for (const prefix of [
+        "focus-visible",
+        "focus-within",
+        "has-[:focus-visible]",
+        "has-[[contenteditable]:focus]",
+      ]) {
         const width = new RegExp(
-          `(?<![\w:\]\[-])${prefix.replace(/[[\]:]/g, "\$&")}:outline-2(?![\w-])`,
+          String.raw`(?<![\w:\]\[-])${prefix.replace(/[[\]]/g, "\\$&")}:outline-[12](?![\w-])`,
         );
         if (width.test(line) && !line.includes(`${prefix}:outline-solid`))
           missing.push(`${path.relative(root, file)}:${index + 1}`);

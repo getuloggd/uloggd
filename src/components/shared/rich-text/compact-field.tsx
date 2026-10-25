@@ -22,6 +22,7 @@ import type { CompactEditorApi } from "./compact-editor";
 import { compactFrameClass } from "./editor-classes";
 import { EmojiButton } from "./emoji-button";
 import { enterAction, isComposingKey } from "./enter-policy";
+import { FormatHelpButton } from "./format-help-button";
 import { keepsShell, type ShellFocus } from "./handover";
 import { submitImplicitly } from "./implicit-submit";
 import { fitText } from "./length";
@@ -112,7 +113,8 @@ export type CompactFieldProps = {
  * its text and caret. Someone typing in the textarea keeps it until they
  * leave it, and so does a finger that only tapped it, whose soft keyboard
  * would close (`keepsShell`). The emoji button sits in the frame, beside
- * the text.
+ * the text, after the "?" that lists the formatting the field accepts
+ * (`FormatHelpButton`).
  *
  * The root carries `data-compact-field`: a form's older stylesheet scopes
  * its `label`, `textarea` and `footer` rules with
@@ -329,7 +331,9 @@ export function CompactField({
       <div className="relative min-w-0">
         <div
           ref={frame}
-          className={compactFrameClass}
+          // Room for two buttons at the end, where the frame leaves room for
+          // one (`EmojiInput`'s).
+          className={cn(compactFrameClass, "pr-18 pointer-coarse:pr-22")}
           data-invalid={error ? "" : undefined}
           data-disabled={disabled ? "" : undefined}
         >
@@ -366,18 +370,27 @@ export function CompactField({
             </div>
           )}
         </div>
-        {/* In the frame's last corner, beside the text (the frame leaves it
-            room). Drawn by the server too, so nothing moves when the page
-            comes alive; off until then, as it needs the page's script. */}
-        <EmojiButton
-          lang={lang}
-          disabled={disabled || !hydrated}
-          className="absolute right-1 bottom-1"
-          onEmojiSelect={(emoji) => {
-            if (ready && editor.current) editor.current.insert(emoji);
-            else if (shell.current) insertAtCaret(shell.current, emoji);
-          }}
-        />
+        {/* In the frame's last corner, beside the text (the frame leaves
+            them room): the formatting this field accepts, then the emoji.
+            Drawn by the server too, so nothing moves when the page comes
+            alive; off until then, as they need the page's script. */}
+        <div className="absolute right-1 bottom-1 flex items-center gap-0.5">
+          <FormatHelpButton
+            dialect={dialect}
+            surface="compact"
+            lang={lang}
+            limit={limit}
+            disabled={disabled || !hydrated}
+          />
+          <EmojiButton
+            lang={lang}
+            disabled={disabled || !hydrated}
+            onEmojiSelect={(emoji) => {
+              if (ready && editor.current) editor.current.insert(emoji);
+              else if (shell.current) insertAtCaret(shell.current, emoji);
+            }}
+          />
+        </div>
       </div>
       {error && (
         <p

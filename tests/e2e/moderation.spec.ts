@@ -518,9 +518,10 @@ test.describe("moderation", () => {
       timeout: 30_000,
     });
     await bell.click();
-    await expect(theirPage.locator(".notification-dialog")).toBeVisible({
-      timeout: 15_000,
-    });
+    // The bell's dropdown, a non-modal popover named by its title.
+    await expect(
+      theirPage.getByRole("dialog", { name: "Notificações" }),
+    ).toBeVisible({ timeout: 15_000 });
     const item = theirPage.locator(".notification-item").first();
     await expect(item).toContainText(/Moderação/i, { timeout: 30_000 });
     await expect(item).not.toContainText(new RegExp(offender.username, "i"));

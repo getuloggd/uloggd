@@ -100,9 +100,9 @@
 .social-editor-form
   textarea:focus:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form select:focus {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .social-form-row {
   display: grid;
@@ -132,12 +132,6 @@
   border-top: 1px solid var(--shell-line);
   background: var(--overlay-panel-sticky);
   backdrop-filter: blur(10px);
-}
-@keyframes sheet-rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
 }
 .social-editor-form
   footer
@@ -217,9 +211,9 @@
   color: var(--screen-muted) !important;
 }
 .game-list-picker-search:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .game-list-picker-search input {
   min-height: 42px;
@@ -434,9 +428,9 @@
 .social-editor-form
   textarea:focus:where(:not([data-compact-field], [data-compact-field] *)),
 .social-editor-form select:focus {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .social-form-row {
   display: grid;
@@ -466,12 +460,6 @@
   border-top: 1px solid var(--shell-line);
   background: var(--overlay-panel-sticky);
   backdrop-filter: blur(10px);
-}
-@keyframes sheet-rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
 }
 .social-editor-form
   footer
@@ -551,9 +539,9 @@
   color: var(--screen-muted) !important;
 }
 .game-list-picker-search:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .game-list-picker-search input {
   min-height: 42px;
@@ -994,9 +982,9 @@
   color: var(--screen-muted);
 }
 .list-add-game > label:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .list-add-game input {
   width: 100%;
@@ -1504,8 +1492,7 @@ html
     .search-modal-backdrop,
     .cover-modal-backdrop,
     .cookie-modal-backdrop,
-    .verified-dialog-overlay,
-    .notification-backdrop
+    .verified-dialog-overlay
   )[data-open] {
   animation-duration: var(--motion-enter);
   animation-timing-function: var(--ease-out);
@@ -1518,8 +1505,7 @@ html
     .search-modal-backdrop,
     .cover-modal-backdrop,
     .cookie-modal-backdrop,
-    .verified-dialog-overlay,
-    .notification-backdrop
+    .verified-dialog-overlay
   )[data-closed] {
   animation-duration: var(--motion-quick);
   animation-timing-function: var(--ease-in);
@@ -1531,8 +1517,7 @@ html
     .mobile-search-modal,
     .cover-modal,
     .cookie-modal,
-    .verified-dialog,
-    .notification-dialog
+    .verified-dialog
   )[data-open] {
   animation-duration: var(--motion-normal);
   animation-timing-function: var(--ease-out);
@@ -1544,8 +1529,7 @@ html
     .mobile-search-modal,
     .cover-modal,
     .cookie-modal,
-    .verified-dialog,
-    .notification-dialog
+    .verified-dialog
   )[data-closed] {
   animation-duration: var(--motion-quick);
   animation-timing-function: var(--ease-in);
@@ -1637,9 +1621,9 @@ html
   color: var(--screen-muted);
 }
 .list-collab-search:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 /* A full list of people turns the search off: the box goes back to the well,
    as a disabled field does (`fieldClass`), and fades. */

@@ -498,8 +498,8 @@ export function CheckRow({
 /** A text box for a whole number, the field look of the rest of the site. */
 export const numberFieldClass = cn(
   "h-10 w-full min-w-0 rounded-8 border border-field bg-(--field-fill) px-3 text-13 text-fg outline-none",
-  "transition-colors duration-(--motion-quick) placeholder:text-muted hover:not-focus:border-field-hover focus:border-brand",
-  "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
+  "transition-colors duration-(--motion-quick) placeholder:text-muted hover:not-focus:border-field-hover focus:border-brand-bright",
+  "focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
   "aria-invalid:border-danger",
 );
 
@@ -723,7 +723,7 @@ export function OptionList<V extends number | string>({
         <label
           className={cn(
             "flex h-9.5 min-w-0 items-center gap-2 rounded-8 border border-field bg-(--field-fill) px-2.5 text-muted transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover",
-            "has-[:focus-visible]:border-brand has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-bright",
+            "has-[:focus-visible]:border-brand-bright has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-bright",
           )}
           data-filter-search
         >

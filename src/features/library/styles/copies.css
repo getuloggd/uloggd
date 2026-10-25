@@ -226,9 +226,9 @@
 }
 /* The ring follows the text box, not the clear button beside it. */
 .library-copies-search:has(input:focus-visible) {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .library-copies-search input {
   min-width: 0;

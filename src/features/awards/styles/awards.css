@@ -213,9 +213,9 @@
 .awards-category input:focus,
 .awards-category
   textarea:focus:where(:not([data-compact-field], [data-compact-field] *)) {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 /* While a save is pending, as the shared field (`fieldClass`): back in the
    well, which in light is the grey of a disabled control, and faded. */
@@ -251,9 +251,9 @@
   font-size: 0.875rem;
 }
 .awards-search:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .awards-picker-grid {
   display: grid;

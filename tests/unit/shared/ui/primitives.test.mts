@@ -254,10 +254,12 @@ test("the console's buttons are the site's, with its own outline danger and tint
   lacks(tinted, "bg-raised", "text-fg");
 });
 
-test("a field is filled with the field fill, with the 3:1 outline and one bright ring, 40px in a toolbar and 44px in a form", () => {
+test("a field is filled with the field fill, with the 3:1 outline and one bright focus edge, 40px in a toolbar and 44px in a form", () => {
   // The fill is the inset well in the dark themes and white in light, where
   // the grey well looked disabled (2026-10-18); a disabled field takes the
-  // well back.
+  // well back. Focus is one 2px edge inside the field, never a ring outside
+  // it (2026-10-25): a text field's border in the bright step with a 1px
+  // outline just inside, a select's trigger a 2px outline over its border.
   for (const make of [fieldClass, selectTriggerClass])
     for (const size of ["md", "lg"] as const) {
       const value = make({ size });
@@ -268,10 +270,21 @@ test("a field is filled with the field fill, with the 3:1 outline and one bright
         "disabled:bg-inset",
         "hover:border-field-hover",
         "focus-visible:outline-solid",
-        "focus-visible:outline-2",
+        "focus-visible:-outline-offset-2",
         "focus-visible:outline-brand-bright",
       );
-      lacks(value, "border-control", "focus-visible:outline-brand");
+      has(
+        value,
+        ...(make === fieldClass
+          ? ["focus:border-brand-bright", "focus-visible:outline-1"]
+          : ["focus-visible:outline-2"]),
+      );
+      lacks(
+        value,
+        "border-control",
+        "focus-visible:outline-brand",
+        "focus-visible:outline-offset-2",
+      );
       // A minimum, never a fixed height: a textarea grows with its text.
       assert.doesNotMatch(value, /(^|\s)h-\d/, value);
       assert.doesNotMatch(value, /resize-/, value);

@@ -34,7 +34,7 @@ const cellClass = cn(
   "text-center text-24 font-semibold text-fg tabular-nums caret-brand-bright outline-none",
   "transition-[border-color,background-color] duration-(--motion-quick)",
   "hover:not-disabled:not-focus:not-aria-invalid:border-field-hover data-filled:not-focus:not-aria-invalid:border-field-hover",
-  "focus:border-brand focus:bg-panel focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+  "focus:border-brand-bright focus:bg-panel focus-visible:outline-solid focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
   "aria-invalid:border-danger aria-invalid:bg-danger/5",
   "disabled:cursor-not-allowed disabled:bg-inset disabled:opacity-60",
 );

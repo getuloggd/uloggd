@@ -20,10 +20,10 @@
     background-color var(--motion-quick) var(--ease-out);
 }
 .catalog-search-field:focus-within {
-  border-color: var(--brand-blurple);
+  border-color: var(--brand-blurple-bright);
   background: var(--control-focus);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .catalog-search-field input {
   min-width: 0;

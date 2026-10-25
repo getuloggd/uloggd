@@ -103,8 +103,8 @@ export function SettingsSearch({ lang }: { lang: UiLang }) {
         ref={field}
         className={cn(
           "flex min-h-11 w-full min-w-0 cursor-text items-center gap-2 rounded-10 border border-field bg-(--field-fill) px-3 text-muted",
-          "transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand",
-          "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
+          "transition-colors duration-(--motion-quick) hover:not-focus-within:border-field-hover focus-within:border-brand-bright",
+          "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-bright",
           // Narrower until 768px, where the rail leaves the title and the
           // field less room than "Configurações" and 288px take side by side.
           "sm:min-h-10 sm:w-60 md:w-72",

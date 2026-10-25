@@ -59,13 +59,18 @@ test.describe("Tab in a comment", () => {
     expect(await sent.textContent()).toBe("```\n\tx\n```");
 
     // Outside a code block Tab is the page's: the focus moves on to the
-    // emoji button, and nothing is written.
+    // first button in the field's corner, the formatting guide's (the emoji
+    // button after it), and nothing is written.
     await text.click();
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.press("Backspace");
     await page.keyboard.type("fora");
     await page.keyboard.press("Tab");
     await expect(text).not.toBeFocused();
+    await expect(
+      comment.getByRole("button", { name: "Formatação aceita" }),
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(
       comment.getByRole("button", { name: "Inserir emoji" }),
     ).toBeFocused();

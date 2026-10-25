@@ -136,9 +136,9 @@
   transition: border-color var(--motion-quick) var(--ease-out);
 }
 .tierlist-pool-search:focus-within {
-  border-color: var(--brand-blurple);
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
+  border-color: var(--brand-blurple-bright);
+  outline: 1px solid var(--brand-blurple-bright);
+  outline-offset: -2px;
 }
 .tierlist-pool-search input {
   flex: 1;
