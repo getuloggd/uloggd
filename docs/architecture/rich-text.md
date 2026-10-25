@@ -614,13 +614,18 @@ Built on `work/phase456` on 2026-10-24, after the owner's second decision of tha
   - phase 2's editor chunk, with StarterKit and the codec, was 502.1 KB (157.7 KB gzip) without the highlighter;
   - no chunk of that build held `cm-content` or `Rich text save blocked (`.
 
-**Still to run** (wave 5's verification, after these documents):
+**The final run** (ec73cbe3, 2026-10-24 night into 2026-10-25, resumed after a power cut):
 
-- typecheck, lint, `check:architecture`, Prettier, the em dash check, the unit suite and the database tests on the final tree;
-- one build, then `check-editor-first-load.mjs`, the search of `.next/static/chunks` for `cm-content` and `Rich text save blocked (`, and the chunk sizes after phase 6;
-- the e2e of the three surfaces and the editor, spec by spec on both projects (the phone's counter case repeated), and the compact fields' regressions: `signed-in-flows`, `context-menu`, `awards`, `gallery-upload`, `list-marks`, `playlog`, `moderation`;
-- screenshots at 390 and 1440px, in the four themes, of the review dialog, the Vitrine and the Studio's sheet, each in full screen too;
-- the `settings-profile` visual baseline, which changes, after the owner has looked.
+- typecheck, lint, `check:architecture`, Prettier, the unit suite (3176 tests: 3175 passed, 1 skipped) and the database tests (635: 626 passed, 9 skipped) passed, and the build;
+- `check-editor-first-load.mjs`: no editor code in any route's first load (the harness's 1,376.4 KB, 446.8 KB gzip); no chunk holds `cm-content` or `Rich text save blocked (`;
+- the whole browser suite, spec by spec on both projects (122 runs) and the sideways-scroll walk: all passed but for these, each looked at:
+  - the new emoji reopen step in `rich-text-editor.spec.ts` failed on both projects because the test's click helper read the word's box before the page's smooth scroll had brought it into view; the helper now scrolls at once, and the `@` and emoji cases passed 9 of 9 on both;
+  - `share-cards` once answered 500 because the server could not resolve `cdn.jsdelivr.net` (the network was going down with the power); it passed on the rerun;
+  - the sideways-scroll walk once timed out loading a game page, and passed on the rerun;
+  - the phone's "the counter measures the stored text and the limit holds" passed 6 of 6 when repeated, so its one failure in wave 3 was the test's timing;
+  - `signed-in-flows`' "what opens over the fullscreen editor in a dialog is on top" failed 2 of 5 when repeated: the test hovered while the full screen frame was still scaling in (`animate-popover-in`, 150 ms), the button slid out from under a pointer that then never moved, and Base UI dropped the tooltip's pending open on that mouseleave. Any later movement opens it (16 of 16 in browser-qa's probe), so no person sees it; both full screen cases now wait for the frame's animation before hovering, and passed 16 of 16.
+- **Not measured again:** the chunk sizes after phase 6 (the figures above are the wave 3 build's).
+- **Left:** the screenshots of the review dialog, the Vitrine and the Studio's sheet at 390 and 1440px in the four themes, and the `settings-profile` visual baseline, which changes, after the owner has looked.
 
 **Not verifiable here:**
 

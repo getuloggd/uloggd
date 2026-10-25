@@ -214,6 +214,12 @@ async function clickInWord(text: Locator, word: string, at: number) {
       let offset = whole.indexOf(word) + at;
       for (const node of seen) {
         if (offset <= node.data.length) {
+          // A click is a point in the window: the word is brought into it,
+          // at once (the page scrolls smoothly, and the box is read now).
+          node.parentElement?.scrollIntoView({
+            block: "center",
+            behavior: "instant",
+          });
           const range = document.createRange();
           range.setStart(node, offset);
           range.setEnd(node, offset);

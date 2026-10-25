@@ -248,6 +248,14 @@ test.describe("signed in", () => {
         return hit && el.contains(hit) ? "on top" : "covered";
       }, selector);
 
+    // The frame scales in (150 ms); a hover while it does can have the
+    // button slide out from under a pointer that then never moves, before
+    // the tooltip's delay, which no person's moving hand leaves it in.
+    await frame
+      .locator("[data-full-editor]")
+      .evaluate((el) =>
+        Promise.all(el.getAnimations().map((a) => a.finished)).then(() => {}),
+      );
     await frame.locator("[role=toolbar] button").nth(1).hover();
     await expect(page.locator(".app-tooltip")).toBeVisible();
     expect(await topmostOf(".app-tooltip")).toBe("on top");
@@ -367,6 +375,14 @@ test.describe("signed in", () => {
         return hit && el.contains(hit) ? "on top" : "covered";
       }, selector);
 
+    // The frame scales in (150 ms); a hover while it does can have the
+    // button slide out from under a pointer that then never moves, before
+    // the tooltip's delay, which no person's moving hand leaves it in.
+    await frame
+      .locator("[data-full-editor]")
+      .evaluate((el) =>
+        Promise.all(el.getAnimations().map((a) => a.finished)).then(() => {}),
+      );
     await frame.locator("[role=toolbar] button").nth(1).hover();
     await expect(page.locator(".app-tooltip")).toBeVisible();
     expect(await topmostOf(".app-tooltip")).toBe("on top");
