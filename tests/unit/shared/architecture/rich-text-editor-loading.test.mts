@@ -99,7 +99,7 @@ test("the import reader sees what it is for", async () => {
   assert.ok(lazy.packages.includes("next/dynamic"));
   const full = await staticGraph(`${RICH}/full-editor.tsx`);
   assert.ok(full.packages.includes("@tiptap/react"));
-  assert.ok(full.files.includes(`${RICH}/use-markdown-editor.ts`));
+  assert.ok(full.files.includes(`${RICH}/use-source-editor.ts`));
 });
 
 for (const entry of [
@@ -448,15 +448,14 @@ test("the chunks load on demand, the editor made on the client only", async () =
   assert.match(compact, /ssr: false/);
   // The server's field, which works without the editor.
   assert.match(compact, /<textarea \{\.\.\.shellProps\}/);
-  // Each editor is made by its hook, on the client only: the full editor
-  // through the codec's, the compact field (a source editor) through its
-  // own, which carries no codec.
-  for (const hook of ["use-markdown-editor.ts", "use-source-editor.ts"])
-    assert.match(await read(hook), /immediatelyRender: false/, hook);
-  assert.match(await read("full-editor.tsx"), /useMarkdownEditor\(\{/);
-  const editor = await read("compact-editor.tsx");
-  assert.match(editor, /useSourceEditor\(\{/);
-  assert.doesNotMatch(editor, /useMarkdownEditor|extensionsFor|codec/);
+  // Both editors are source editors (the owner's decisions of 2026-10-24),
+  // made by the one hook, on the client only, which carries no codec.
+  assert.match(await read("use-source-editor.ts"), /immediatelyRender: false/);
+  for (const file of ["full-editor.tsx", "compact-editor.tsx"]) {
+    const editor = await read(file);
+    assert.match(editor, /useSourceEditor\(\{/, file);
+    assert.doesNotMatch(editor, /useMarkdownEditor|extensionsFor|codec/, file);
+  }
 });
 
 /*
@@ -467,34 +466,40 @@ test("the chunks load on demand, the editor made on the client only", async () =
  * loads statically must reach none of them, so the chunk is smaller than
  * the editor it replaced, not larger.
  */
+const WYSIWYG_EDITOR = [
+  "src/shared/text/markdown/codec/",
+  `${RICH}/extensions-for.ts`,
+  `${RICH}/use-markdown-editor.ts`,
+  `${RICH}/node-views/`,
+  `${RICH}/extensions/rich-paste.ts`,
+  `${RICH}/extensions/source-atoms.ts`,
+  `${RICH}/extensions/top-level-sources.ts`,
+];
+const WYSIWYG_PACKAGES = [/^@tiptap\/starter-kit$/, /^@tiptap\/extension-/];
+const SOURCE_EDITOR_FORBIDS = [
+  ...WYSIWYG_EDITOR,
+  "src/shared/text/markdown/pipeline.ts",
+  "src/shared/text/markdown/compact.ts",
+  "src/shared/text/markdown/highlight.ts",
+];
+const SOURCE_EDITOR_FORBIDS_PACKAGES = [
+  ...WYSIWYG_PACKAGES,
+  /^remark-rehype$/,
+  /^rehype-/,
+  /^lowlight$/,
+  /^highlight\.js/,
+];
+
 test("the compact editor's chunk carries no codec and no full editor", async () => {
   const { files, packages } = await staticGraph(`${RICH}/compact-editor.tsx`);
   for (const file of files)
     assert.ok(
-      ![
-        "src/shared/text/markdown/codec/",
-        "src/shared/text/markdown/pipeline.ts",
-        "src/shared/text/markdown/compact.ts",
-        "src/shared/text/markdown/highlight.ts",
-        `${RICH}/extensions-for.ts`,
-        `${RICH}/use-markdown-editor.ts`,
-        `${RICH}/node-views/`,
-        `${RICH}/extensions/rich-paste.ts`,
-        `${RICH}/extensions/source-atoms.ts`,
-        `${RICH}/extensions/top-level-sources.ts`,
-      ].some((heavy) => file.startsWith(heavy)),
+      !SOURCE_EDITOR_FORBIDS.some((heavy) => file.startsWith(heavy)),
       `the compact editor loads ${file}`,
     );
   for (const name of packages)
     assert.ok(
-      ![
-        /^@tiptap\/starter-kit$/,
-        /^@tiptap\/extension-/,
-        /^remark-rehype$/,
-        /^rehype-/,
-        /^lowlight$/,
-        /^highlight\.js/,
-      ].some((pattern) => pattern.test(name)),
+      !SOURCE_EDITOR_FORBIDS_PACKAGES.some((pattern) => pattern.test(name)),
       `the compact editor loads ${name}`,
     );
   // The highlighter only when a fence names a language, by `import()`.
@@ -505,4 +510,53 @@ test("the compact editor's chunk carries no codec and no full editor", async () 
     ),
     /import\("@\/shared\/text\/markdown\/highlight"\)/,
   );
+});
+
+/*
+ * The long editor is a source editor too (the review, the showcase and the
+ * Studio's text block, the owner's decision of 2026-10-24): the compact
+ * field's core with the bar and the preview. The preview is the page's own
+ * renderer (`MarkdownContent`, with its reading and its sanitizer), which
+ * the chunk carries on purpose, so what that renderer loads is allowed;
+ * past it, the chunk is held to the compact one's rule, so neither the
+ * codec nor the WYSIWYG editor's schema, node views or paste come back.
+ */
+test("the full editor's chunk carries no codec and no WYSIWYG editor", async () => {
+  const preview = await staticGraph(
+    "src/components/shared/markdown/markdown-content.tsx",
+  );
+  // The renderer itself brings neither the codec nor the WYSIWYG editor,
+  // so allowing it whole lets neither in.
+  for (const file of preview.files)
+    assert.ok(
+      !WYSIWYG_EDITOR.some((heavy) => file.startsWith(heavy)),
+      `the preview loads ${file}`,
+    );
+  for (const name of preview.packages)
+    assert.ok(
+      !WYSIWYG_PACKAGES.some((pattern) => pattern.test(name)),
+      `the preview loads ${name}`,
+    );
+
+  const allowedFiles = new Set(preview.files);
+  const allowedPackages = new Set(preview.packages);
+  const { files, packages } = await staticGraph(`${RICH}/full-editor.tsx`);
+  // The reader sees the source core and the preview in the chunk.
+  assert.ok(files.includes(`${RICH}/use-source-editor.ts`));
+  assert.ok(files.includes(`${RICH}/extensions/source-formatting.ts`));
+  assert.ok(
+    files.includes("src/components/shared/markdown/markdown-content.tsx"),
+  );
+  for (const file of files)
+    assert.ok(
+      allowedFiles.has(file) ||
+        !SOURCE_EDITOR_FORBIDS.some((heavy) => file.startsWith(heavy)),
+      `the full editor loads ${file}`,
+    );
+  for (const name of packages)
+    assert.ok(
+      allowedPackages.has(name) ||
+        !SOURCE_EDITOR_FORBIDS_PACKAGES.some((pattern) => pattern.test(name)),
+      `the full editor loads ${name}`,
+    );
 });

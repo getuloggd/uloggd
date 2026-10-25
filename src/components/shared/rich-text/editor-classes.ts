@@ -82,6 +82,20 @@ export const fullEditableClass = cn(
 );
 
 /**
+ * The long editor's text (the review, the showcase, the Studio's text
+ * block): a source editor's lines as typed, as the compact field's, at the
+ * long editor's 13px on 1.65, the size its looks are tuned to
+ * (`FULL_LOOKS` in `source-looks.ts`), in the interface's own face. Its
+ * minimum height is the caller's, on the text itself, so a click anywhere
+ * in the stage puts the caret in it. A tab is four columns, as in the
+ * compact field.
+ */
+export const fullSourceEditableClass = cn(
+  "min-w-0 px-4 py-4 text-13 leading-[calc(var(--text-13)*1.65)] whitespace-pre-wrap text-fg [overflow-wrap:anywhere] [tab-size:4]",
+  editableBase,
+);
+
+/**
  * The compact field's text: a comment field's type and spacing, its lines
  * as typed (the source editor's, docs/architecture/rich-text.md, section
  * 3). What the text's Markdown asks for is drawn by its decorations

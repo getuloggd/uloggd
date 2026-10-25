@@ -87,7 +87,7 @@ npm run deploy:local -- -ConfirmCommit <first 8 of HEAD>   # without a terminal
 5. `scripts/deploy/package-square.sh` (a Turbopack build, see "The bundler"
    below, then the editors' first load on that build:
    `check-editor-first-load.mjs` fails the deploy when a route's First Load
-   JS holds TipTap, ProseMirror or the codec), then
+   JS holds TipTap, ProseMirror, lowlight, highlight.js or emoji-mart), then
    `scripts/deploy/verify-deploy-tree.sh` (the workflow's
    "Verify the deploy tree" step, the same list; keep the two in step).
 6. One zip archive (Windows' own `tar`, which writes `/` separators), checked

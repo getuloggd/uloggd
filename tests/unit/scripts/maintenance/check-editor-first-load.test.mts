@@ -27,7 +27,6 @@ const SOURCES: Record<string, string[]> = {
   lowlight: ["node_modules/lowlight/lib/index.js"],
   "highlight.js": ["node_modules/highlight.js/lib/core.js"],
   "emoji-mart": ["node_modules/emoji-mart/dist/module.js"],
-  "the Markdown codec": ["src/shared/text/markdown/codec/markdown-codec.ts"],
 };
 
 async function files(directory: string): Promise<string[]> {
@@ -100,12 +99,11 @@ test("every build that is checked or ships is held to the budget", async () => {
   );
 });
 
-test("no fingerprint is written in the site's own code outside the codec", async () => {
-  const codec = path.join(ROOT, "src/shared/text/markdown/codec");
-  for (const file of await files(path.join(ROOT, "src"))) {
-    const found = librariesIn(await readFile(file, "utf8")).filter(
-      (name) => !(name === "the Markdown codec" && file.startsWith(codec)),
+test("no fingerprint is written in the site's own code", async () => {
+  for (const file of await files(path.join(ROOT, "src")))
+    assert.deepEqual(
+      librariesIn(await readFile(file, "utf8")),
+      [],
+      path.relative(ROOT, file),
     );
-    assert.deepEqual(found, [], path.relative(ROOT, file));
-  }
 });

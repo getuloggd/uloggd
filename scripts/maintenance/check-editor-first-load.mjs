@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
  * The rich text editors' load budget (docs/architecture/rich-text.md,
- * section 8): no route loads TipTap, ProseMirror, lowlight, highlight.js,
- * emoji-mart or the Markdown codec before an editor is asked for. They
- * arrive in lazy chunks only (`next/dynamic`, `import()`), so a route's
- * First Load JS must hold none of them, a route with a field included.
+ * section 8): no route loads TipTap, ProseMirror, lowlight, highlight.js or
+ * emoji-mart before an editor is asked for. They arrive in lazy chunks only
+ * (`next/dynamic`, `import()`), so a route's First Load JS must hold none of
+ * them, a route with a field included. The Markdown codec is not looked for:
+ * every editor writes the text as typed, so no client chunk holds it, and a
+ * fingerprint found nowhere in the build would fail the check (below).
  *
  *   node scripts/maintenance/check-editor-first-load.mjs [--json]
  *
@@ -42,7 +44,6 @@ export const FINGERPRINTS = {
   lowlight: ["Could not highlight with"],
   "highlight.js": ["did you forget to load/include a language module"],
   "emoji-mart": ["em-emoji-picker"],
-  "the Markdown codec": ["Rich text save blocked ("],
 };
 
 /** The libraries a chunk's text holds. */

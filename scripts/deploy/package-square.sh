@@ -17,8 +17,9 @@ cd "${root}"
 # checked below before anything can ship it.
 npm run build
 # The rich text editors' load budget (docs/architecture/rich-text.md): no
-# route's first load may hold TipTap, ProseMirror or the codec. Here because
-# this is the build that ships; deploy:local runs ci.ps1 without its build.
+# route's first load may hold TipTap, ProseMirror, lowlight, highlight.js or
+# emoji-mart. Here because this is the build that ships; deploy:local runs
+# ci.ps1 without its build.
 node scripts/maintenance/check-editor-first-load.mjs
 
 if [ ! -d "${root}/.next/standalone" ]; then
