@@ -162,7 +162,8 @@ test("the profile draws the bio and the thought as rich text", async () => {
   // The bubble's look is in its markup now: the stylesheet's rule for its
   // paragraph skips a rich text (`data-rich-text`).
   const bubble =
-    /<div class="profile-thought-bubble"><div ([^>]*)>/.exec(hero)?.[1] ?? "";
+    /<div class="profile-thought-bubble[^"]*"><div ([^>]*)>/.exec(hero)?.[1] ??
+    "";
   assert.match(bubble, /data-rich-text=""/);
   for (const look of [
     "text-11",

@@ -532,10 +532,14 @@ header[data-context-actions] .profile-secondary-actions {
   z-index: 2;
   width: max-content;
   max-width: min(280px, calc(100vw - 64px));
+  /* `--thought-fill`, black on the dark themes and white on the light one,
+     is set in the markup (identity-block.tsx): the bubble's own ground, set
+     apart from the picture behind it by its line alone (the owner,
+     2026-10-25). */
   --thought-line: color-mix(
     in srgb,
-    var(--screen-white) 16%,
-    var(--console-raised)
+    var(--screen-white) 18%,
+    var(--thought-fill)
   );
   padding: 11px 15px;
   border: 1px solid var(--thought-line);
@@ -543,7 +547,7 @@ header[data-context-actions] .profile-secondary-actions {
      where a speech bubble had a pointed tail (2026-10-21). The gap below
      is their room above the avatar. */
   border-radius: 20px;
-  background: var(--console-raised);
+  background: var(--thought-fill);
   color: var(--screen-white);
   transform-origin: left bottom;
   /* Only the idle float. The bubble used to pop in as well, which it did on

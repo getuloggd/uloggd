@@ -237,7 +237,7 @@ function IdentityHero({
       <header className="profile-header" data-context-actions style={flat}>
         <div className="profile-avatar-anchor" style={flat}>
           {profile.thought && (
-            <div className="profile-thought-bubble">
+            <div className="profile-thought-bubble [--thought-fill:black] [[data-theme=light]_&]:[--thought-fill:white]">
               {/* The bubble's own look, carried here: the stylesheet's rule
                   for its paragraph skips a rich text. */}
               <RichText
@@ -248,14 +248,17 @@ function IdentityHero({
               />
               {/* A thought, not a speech: two puffs trail down to the
                   avatar instead of a pointed tail, in the bubble's own
-                  fill and line. */}
+                  fill and line. The larger one is joined to the bubble,
+                  over its edge, with no line of its own on top, so the two
+                  read as one outline; only the smaller one floats free
+                  (the owner, 2026-10-25). */}
               <span
                 aria-hidden
-                className="absolute -bottom-3 left-2.5 size-2.5 rounded-full border border-(--thought-line) bg-(--console-raised)"
+                className="absolute -bottom-3 left-4 size-3.5 rounded-full border border-(--thought-line) border-t-transparent bg-(--thought-fill)"
               />
               <span
                 aria-hidden
-                className="absolute -bottom-5 left-1 size-1.5 rounded-full border border-(--thought-line) bg-(--console-raised)"
+                className="absolute -bottom-5 left-1.5 size-1.5 rounded-full border border-(--thought-line) bg-(--thought-fill)"
               />
             </div>
           )}
