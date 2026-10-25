@@ -46,6 +46,7 @@ import {
 import { EmojiSuggestions } from "./emoji-suggestions";
 import { isComposingKey } from "./enter-policy";
 import { CompactKeymap } from "./extensions/compact-keymap";
+import { EscapeGoesOn } from "./extensions/escape-goes-on";
 import { SelectionOnKeydown } from "./extensions/selection-on-keydown";
 import { sourceDocument } from "./extensions/source-document";
 import { SourceEmoji } from "./extensions/source-emoji";
@@ -209,6 +210,10 @@ export function FullEditor({
       dialect,
       onLink: () => linkRequest.get()?.(),
     }),
+    EscapeGoesOn.configure({
+      listing: () =>
+        mentions.store.getSnapshot().open || emoji.store.getSnapshot().open,
+    }),
   ]);
 
   const { editor, notice, hiddenInput } = useSourceEditor({
@@ -326,9 +331,10 @@ export function FullEditor({
    *   where it was typed;
    * - otherwise it goes on, and closes the dialog.
    *
-   * ProseMirror prevents every Escape typed in the text (`captureKeyDown`),
-   * so there a prevented key says nothing: an open people or emoji list
-   * stops its Escape before it gets here (`compact-keymap.ts`).
+   * A key from the text is never one taken: an open people or emoji list
+   * stops its Escape before it gets here (`compact-keymap.ts`), and any
+   * other goes on uncancelled (`EscapeGoesOn`), which the Studio needs to
+   * give the focus back to the block.
    *
    * It works because the editor is always inside a React portal (the
    * dialog's, or the full screen's), where React stops the key before the
