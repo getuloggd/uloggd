@@ -12,6 +12,7 @@ import {
   contentComments,
 } from "@/server/db/schema/domain";
 import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
+import { commentHref, postPath } from "@/features/comments/comment-paths";
 import type { PushKind } from "./push-copy";
 
 /**
@@ -38,28 +39,14 @@ type Notification = {
 };
 
 /**
- * Which route serves comments on each kind of post. A screenshot is a shot
- * or a clip, each with its own page: `screenshot` is a shot's, and
- * `CLIP_ROUTE` a clip's.
+ * A screenshot's address under `/{lang}/`: a shot's page or a clip's. Each
+ * page sends an id of the other kind on to its own, so a notification that
+ * names the wrong one still opens.
  */
-const POST_ROUTE: Record<string, string> = {
-  review: "review",
-  list: "lists",
-  screenshot: "shot",
-  diary: "entry",
-  award: "awards",
-};
-const CLIP_ROUTE = { screenshot: "clip" } as const;
-
-/**
- * A screenshot's address: a shot's page or a clip's. Each page sends an id of
- * the other kind on to its own, so a notification that names the wrong one
- * still opens.
- */
-async function screenshotRoute(
+async function screenshotPath(
   database: DomainDatabase,
   id: string,
-): Promise<{ publicId: string; segment: string } | null> {
+): Promise<string | null> {
   const [data] = await database
     .select({
       publicId: screenshots.publicId,
@@ -69,26 +56,43 @@ async function screenshotRoute(
     .where(eq(screenshots.id, id))
     .limit(1);
   if (!data?.publicId) return null;
-  return {
-    publicId: data.publicId,
-    segment:
-      data.mediaKind === "video"
-        ? CLIP_ROUTE.screenshot
-        : POST_ROUTE.screenshot,
-  };
+  return postPath(
+    "screenshot",
+    data.publicId,
+    data.mediaKind === "video" ? "clip" : null,
+  );
+}
+
+/**
+ * A comment's public id, read as the recipient, as the comment's page reads
+ * it: row level security shows a post's comment only while its item is
+ * visible to them, and a wall comment only while neither its author nor the
+ * wall's owner is hidden from them.
+ */
+async function commentPublicId(
+  database: DomainDatabase,
+  table: "content_comments" | "profile_comments",
+  id: string,
+): Promise<string | null> {
+  const model =
+    table === "profile_comments" ? profileComments : contentComments;
+  const [data] = await database
+    .select({ publicId: model.publicId })
+    .from(model)
+    .where(eq(model.id, id))
+    .limit(1);
+  return data?.publicId ?? null;
 }
 
 async function publicId(
   database: DomainDatabase,
-  table:
-    "reviews" | "game_lists" | "game_awards" | "screenshots" | "diary_entries",
+  table: "reviews" | "game_lists" | "game_awards" | "diary_entries",
   id: string,
 ): Promise<string | null> {
   const model = {
     reviews,
     game_lists: gameLists,
     game_awards: gameAwards,
-    screenshots,
     diary_entries: diaryEntries,
   }[table];
   const [data] = await database
@@ -242,11 +246,8 @@ export async function resolvePushTarget(
     }
     case "screenshot_like": {
       if (!target) return feed;
-      const shot = await screenshotRoute(database, target);
-      if (!shot) return feed;
-      return shot.segment === "clip"
-        ? `/${lang}/clip/${shot.publicId}`
-        : `/${lang}/shot/${shot.publicId}`;
+      const path = await screenshotPath(database, target);
+      return path ? `/${lang}/${path}` : feed;
     }
     case "journal_like": {
       if (!target) return feed;
@@ -255,66 +256,23 @@ export async function resolvePushTarget(
     }
 
     case "profile_comment":
-    case "profile_comment_like": {
-      if (!target) return feed;
-      // The wall it was written on, which is not always the recipient's: a like
-      // on your comment can arrive from someone else's profile.
-      const [comment] = await database
-        .select({
-          publicId: profileComments.publicId,
-          profileId: profileComments.profileId,
-        })
-        .from(profileComments)
-        .where(eq(profileComments.id, target))
-        .limit(1);
-      if (!comment?.publicId) return feed;
-      const [owner] = await database
-        .select({ username: profiles.username })
-        .from(profiles)
-        .where(eq(profiles.id, comment.profileId))
-        .limit(1);
-      return owner?.username
-        ? `/${lang}/u/${owner.username}#comment-${comment.publicId}`
-        : feed;
-    }
-
+    case "profile_comment_like":
     case "screenshot_comment":
     case "screenshot_comment_like":
     case "post_comment":
     case "post_comment_like": {
+      // The comment's own page, which shows it with what it answers and what
+      // answers it however deep in its thread it sits, and links to its item
+      // or wall. The target is the comment, so its item is not read here.
       if (!target) return feed;
-      const [comment] = await database
-        .select({
-          publicId: contentComments.publicId,
-          contentType: contentComments.contentType,
-          contentId: contentComments.contentId,
-        })
-        .from(contentComments)
-        .where(eq(contentComments.id, target))
-        .limit(1);
-      if (!comment?.publicId) return feed;
-      if (comment.contentType === "screenshot") {
-        const shot = await screenshotRoute(database, comment.contentId);
-        return shot
-          ? `/${lang}/${shot.segment}/${shot.publicId}#comment-${comment.publicId}`
-          : feed;
-      }
-      const segment = POST_ROUTE[comment.contentType];
-      if (!segment) return feed;
-      const table =
-        comment.contentType === "review"
-          ? "reviews"
-          : comment.contentType === "list"
-            ? "game_lists"
-            : comment.contentType === "screenshot"
-              ? "screenshots"
-              : comment.contentType === "award"
-                ? "game_awards"
-                : "diary_entries";
-      const postId = await publicId(database, table, comment.contentId);
-      return postId
-        ? `/${lang}/${segment}/${postId}#comment-${comment.publicId}`
-        : feed;
+      const id = await commentPublicId(
+        database,
+        notification.kind.startsWith("profile_")
+          ? "profile_comments"
+          : "content_comments",
+        target,
+      );
+      return id ? commentHref(lang, id) : feed;
     }
 
     case "moderation_comment_removed":

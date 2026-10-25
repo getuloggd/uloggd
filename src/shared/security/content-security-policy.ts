@@ -44,16 +44,31 @@ export function mediaOriginOf(base: string | undefined): string {
 }
 
 /**
+ * KLIPY's API, which the comment GIF picker calls from the reader's browser
+ * with the public key: KLIPY's rules have the requests come from the
+ * browser, never through our servers. Its media (`static`, `static1` and
+ * `static2.klipy.com`, a webp, an mp4 and a jpg poster) is drawn with plain
+ * `<img>` and `<video>`, which no directive here constrains, so only the API
+ * is named. An `img-src` or `media-src` added later would need those three
+ * hosts, and `data:` if the picker draws KLIPY's blur previews. The player
+ * documents carry it too, though they draw no picker: they keep every
+ * directive of the site's but the two frame ones (arcade.md 4.2), and their
+ * `connect-src` binds only uloggd's own code, never the game's frame.
+ */
+const KLIPY_API = "https://api.klipy.com";
+
+/**
  * Every directive the site sends, with the two that differ per document left
  * to the caller. No `default-src` or `script-src`: Next's inline hydration
- * scripts carry no nonce, and the policy has never constrained scripts.
+ * scripts carry no nonce, and the policy has never constrained scripts. No
+ * `img-src` or `media-src` either.
  */
 function policy(mediaOrigin: string, frameAncestors: string, frames: string) {
   return [
     "base-uri 'self'",
     "object-src 'none'",
     `frame-ancestors ${frameAncestors}`,
-    `connect-src 'self' blob: https://challenges.cloudflare.com https://cdn.jsdelivr.net ${mediaOrigin} https://blob.squarecloud.dev https://images.igdb.com https://cloudflareinsights.com`,
+    `connect-src 'self' blob: https://challenges.cloudflare.com https://cdn.jsdelivr.net ${mediaOrigin} https://blob.squarecloud.dev https://images.igdb.com https://cloudflareinsights.com ${KLIPY_API}`,
     `frame-src ${frames}`,
   ].join("; ");
 }

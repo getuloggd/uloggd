@@ -3,6 +3,8 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { routeEntries } from "../../../helpers/app-segments";
+import { commentHref, postPath } from "@/features/comments/comment-paths";
+import type { CommentOn } from "@/features/comments/comment-types";
 
 /**
  * The routes a push notification can open.
@@ -32,15 +34,24 @@ async function routeSegments() {
   );
 }
 
+/** The first segment of a path under `/{lang}/`, `clip` for `clip/x`. */
+const segmentOf = (path: string) => path.split("/")[0];
+
 test("every route a notification can open exists", async () => {
   const segments = await routeSegments();
 
   // Pulled out of the template literals rather than listed again, so the test
-  // reads what the code will actually build.
-  const used = new Set(
-    [...source.matchAll(/`\/\$\{lang\}\/([a-z]+)\//g)].map((match) => match[1]),
-  );
-  assert.ok(used.size > 0, "parsed no routes out of the resolver");
+  // reads what the code will actually build; a screenshot's page and a
+  // comment's come from the shared comment paths, asked for here.
+  const used = new Set([
+    ...[...source.matchAll(/`\/\$\{lang\}\/([a-z]+)\//g)].map(
+      (match) => match[1],
+    ),
+    segmentOf(postPath("screenshot", "x")),
+    segmentOf(postPath("screenshot", "x", "clip")),
+    commentHref("en", "x").split("/")[2],
+  ]);
+  assert.ok(used.size > 3, "parsed no routes out of the resolver");
 
   const missing = [...used].filter((segment) => !segments.has(segment));
   assert.deepEqual(
@@ -50,21 +61,45 @@ test("every route a notification can open exists", async () => {
   );
 });
 
-test("the comment routes cover every commentable post type", async () => {
-  // `content_comments.content_type` decides the route. A type present in the
-  // database and missing from the map falls back to the feed, so the person
-  // taps a reply to their review and lands on the timeline.
-  const table = source.match(/const POST_ROUTE[\s\S]*?\};/)?.[0];
-  assert.ok(table, "the post route map is gone");
-
+test("the item routes cover every kind a comment can be on", async () => {
+  // A comment's page links to its item through the shared map; a kind
+  // missing from it would send the person who opened the notice from the
+  // comment to a 404.
   const segments = await routeSegments();
-  const mapped = [...table.matchAll(/(\w+): "([a-z]+)"/g)];
-  assert.ok(mapped.length >= 4, "expected a route per commentable type");
-  for (const [, type, segment] of mapped)
+  const kinds: CommentOn[] = [
+    "review",
+    "list",
+    "screenshot",
+    "diary",
+    "award",
+    "profile",
+  ];
+  for (const kind of kinds) {
+    const segment = segmentOf(postPath(kind, "x"));
     assert.ok(
       segments.has(segment),
-      `comments on ${type} would open /${segment}, which is not a route`,
+      `comments on ${kind} would open /${segment}, which is not a route`,
     );
+  }
+});
+
+test("a notice about a comment opens the comment's own page", () => {
+  // Where the comment is shown with what it answers and what answers it,
+  // however deep in its thread; the item's page draws three levels inline.
+  const branch = source.match(
+    /case "profile_comment":[\s\S]*?commentHref\(lang, [a-z]+\)/,
+  )?.[0];
+  assert.ok(branch, "the comment kinds no longer open the comment's page");
+  for (const kind of [
+    "profile_comment",
+    "profile_comment_like",
+    "screenshot_comment",
+    "screenshot_comment_like",
+    "post_comment",
+    "post_comment_like",
+  ])
+    assert.match(branch, new RegExp(`case "${kind}":`), kind);
+  assert.doesNotMatch(source, /#comment-/);
 });
 
 test("a target that cannot be resolved falls back to the feed", () => {

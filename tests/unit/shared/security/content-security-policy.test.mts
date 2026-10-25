@@ -42,9 +42,10 @@ function only(policy: string, name: string) {
 }
 
 test("the site policy is today's, with the frames the site already draws added", () => {
-  // The policy that shipped before Arcade, verbatim: moving it into the
-  // builder must not change a directive.
-  const before = `base-uri 'self'; object-src 'none'; frame-ancestors 'self'; connect-src 'self' blob: https://challenges.cloudflare.com https://cdn.jsdelivr.net ${MEDIA} https://blob.squarecloud.dev https://images.igdb.com https://cloudflareinsights.com`;
+  // The policy that shipped before Arcade, verbatim, but for KLIPY's API at
+  // the end of connect-src (comment GIFs): moving it into the builder must
+  // not change a directive.
+  const before = `base-uri 'self'; object-src 'none'; frame-ancestors 'self'; connect-src 'self' blob: https://challenges.cloudflare.com https://cdn.jsdelivr.net ${MEDIA} https://blob.squarecloud.dev https://images.igdb.com https://cloudflareinsights.com https://api.klipy.com`;
   assert.equal(
     siteContentSecurityPolicy(MEDIA),
     `${before}; frame-src https://www.spawnd.gg https://www.youtube-nocookie.com https://challenges.cloudflare.com`,
@@ -52,6 +53,31 @@ test("the site policy is today's, with the frames the site already draws added",
   assert.deepEqual(only(siteContentSecurityPolicy(MEDIA), "frame-src"), [
     ...SITE_FRAME_SOURCES,
   ]);
+});
+
+test("comment GIFs reach KLIPY's API and load its media, and nothing wider", () => {
+  // The picker calls KLIPY from the browser (KLIPY's rules forbid a proxy);
+  // the GIF itself is a webp, an mp4 and a jpg poster from static,
+  // static1 or static2.klipy.com in plain <img> and <video>, which only an
+  // img-src or media-src could refuse. Neither exists, so the API is the
+  // one origin to name, exactly, with no wildcard host.
+  for (const policy of [
+    siteContentSecurityPolicy(MEDIA),
+    playerContentSecurityPolicy(MEDIA, "https://game.example.com"),
+  ]) {
+    const connect = only(policy, "connect-src");
+    assert.ok(connect.includes("https://api.klipy.com"));
+    assert.deepEqual(
+      connect.filter((source) => /klipy/.test(source)),
+      ["https://api.klipy.com"],
+    );
+    assert.ok(!connect.some((source) => source.includes("*")));
+    for (const directive of ["default-src", "img-src", "media-src"])
+      assert.doesNotMatch(policy, new RegExp(`(^|; )${directive} `), directive);
+    assert.ok(
+      !only(policy, "frame-src").some((source) => /klipy/.test(source)),
+    );
+  }
 });
 
 test("every frame the site draws today comes from a listed origin", async () => {

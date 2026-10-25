@@ -20,7 +20,10 @@ import { getTableName, type Table } from "drizzle-orm";
  * for, except the recipient's own row (see RECIPIENT). The gallery's kinds
  * are about one clip (see CLIP), which the recipient's own reads no longer
  * see once moderation removed it, as row level security hides a removed row
- * from everyone but staff.
+ * from everyone but staff. The six kinds about a comment name a comment
+ * under that clip, under a review or on a wall (see COMMENTS), and once one
+ * the recipient can no longer see (HIDDEN). Every table each notice reads is
+ * recorded by its id (`reads`).
  */
 
 const MODERATOR = {
@@ -36,20 +39,45 @@ const CLIP = {
   id: "77777777-7777-4777-8777-777777777777",
   public_id: "ClipPush01",
 };
-/** A comment under that clip, the target of a comment notice. */
-const COMMENT = {
-  id: "88888888-8888-4888-8888-888888888888",
-  public_id: "CommentPush1",
+/** The review a post's comment is under. */
+const REVIEW = { id: "99999999-9999-4999-8999-999999999999" };
+/**
+ * The comments the comment notices are about: one under the clip, one under
+ * the review and one on a wall.
+ */
+const COMMENTS = {
+  clip: {
+    id: "88888888-8888-4888-8888-888888888888",
+    public_id: "CommentPush1",
+  },
+  post: {
+    id: "88888888-8888-4888-8888-000000000001",
+    public_id: "PostPush01",
+  },
+  wall: {
+    id: "88888888-8888-4888-8888-000000000002",
+    public_id: "WallPush01",
+  },
 };
+/** A comment the recipient can no longer see: every read of it finds nothing. */
+const HIDDEN = "88888888-8888-4888-8888-000000000003";
 const TARGETS: Record<string, string> = {
   screenshot_like: CLIP.id,
   moderation_screenshot_removed: CLIP.id,
-  screenshot_comment: COMMENT.id,
+  screenshot_comment: COMMENTS.clip.id,
+  screenshot_comment_like: COMMENTS.clip.id,
+  post_comment: COMMENTS.post.id,
+  post_comment_like: COMMENTS.post.id,
+  profile_comment: COMMENTS.wall.id,
+  profile_comment_like: COMMENTS.wall.id,
 };
 let kind = "";
 let id = "";
+/** The target of this one notice, when it is not its kind's (TARGETS). */
+let target: string | undefined;
 const sent: { kind: string; id: string; payload: unknown; topic?: string }[] =
   [];
+const reads: Record<string, string[]> = {};
 
 mock.module("@/server/db/pool", {
   namedExports: {
@@ -67,7 +95,7 @@ mock.module("@/server/db/pool", {
                       kind,
                       target_id: kind.startsWith("arcade_")
                         ? GAME
-                        : (TARGETS[kind] ?? null),
+                        : (target ?? TARGETS[kind] ?? null),
                       target_title: null,
                     },
                     recipient: { locale: "en" },
@@ -115,31 +143,44 @@ function binds(condition: unknown, value: string): boolean {
 let backendReads = 0;
 function lookups(role: "owned" | "backend") {
   let table = "";
-  let askedForRecipient = false;
+  let condition: unknown = null;
   const builder = {
     select: () => builder,
     from: (from: Table) => {
       table = getTableName(from);
+      (reads[id] ??= []).push(table);
       if (role === "backend") backendReads += 1;
       return builder;
     },
-    where: (condition: unknown) => {
-      askedForRecipient = binds(condition, RECIPIENT.id);
+    where: (where: unknown) => {
+      condition = where;
       return builder;
     },
     limit: async () => {
+      const askedForRecipient = binds(condition, RECIPIENT.id);
+      if (binds(condition, HIDDEN)) return [];
       if (table === "screenshots")
         return role === "owned" && kind === "moderation_screenshot_removed"
           ? []
           : [{ publicId: CLIP.public_id, mediaKind: "video", igdbId: null }];
       if (table === "content_comments")
-        return [
-          {
-            publicId: COMMENT.public_id,
-            contentType: "screenshot",
-            contentId: CLIP.id,
-          },
-        ];
+        return binds(condition, COMMENTS.post.id)
+          ? [
+              {
+                publicId: COMMENTS.post.public_id,
+                contentType: "review",
+                contentId: REVIEW.id,
+              },
+            ]
+          : [
+              {
+                publicId: COMMENTS.clip.public_id,
+                contentType: "screenshot",
+                contentId: CLIP.id,
+              },
+            ];
+      if (table === "profile_comments")
+        return [{ publicId: COMMENTS.wall.public_id, profileId: RECIPIENT.id }];
       return [
         {
           username: askedForRecipient ? RECIPIENT.username : MODERATOR.username,
@@ -200,10 +241,18 @@ for (const next of [
   "screenshot_like",
   "screenshot_comment",
   "moderation_screenshot_removed",
+  // About a comment: under the clip, under the review, on a wall.
+  "screenshot_comment_like",
+  "post_comment",
+  "post_comment_like",
+  "profile_comment",
+  "profile_comment_like",
+  // A second like, on a comment the recipient can no longer see.
+  ["post_comment_like", HIDDEN] as const,
 ]) {
-  kind = next;
+  [kind, target] = typeof next === "string" ? [next, undefined] : next;
   id = `11111111-1111-4111-8111-${String(++rows).padStart(12, "0")}`;
-  statuses[next] = await dispatchClaimedPush(
+  statuses[kind] = await dispatchClaimedPush(
     "11111111-1111-4111-8111-111111111111",
     "55555555-5555-4555-8555-555555555555",
   );
@@ -218,7 +267,12 @@ console.log(
     recipient: RECIPIENT.username,
     game: GAME,
     clip: CLIP.public_id,
-    comment: COMMENT.public_id,
+    comments: {
+      clip: COMMENTS.clip.public_id,
+      post: COMMENTS.post.public_id,
+      wall: COMMENTS.wall.public_id,
+    },
+    reads,
     backendReads,
   }),
 );

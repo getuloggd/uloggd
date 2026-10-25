@@ -40,7 +40,9 @@ type Observed = {
   recipient: string;
   game: string;
   clip: string;
-  comment: string;
+  comments: { clip: string; post: string; wall: string };
+  /** Every table each notice read, by the notice's id. */
+  reads: Record<string, string[]>;
   backendReads: number;
 };
 
@@ -158,9 +160,10 @@ test("anything else is replaced only by a retry of itself", async () => {
   }
 });
 
-test("a gallery notice about a clip says clip and opens the clip's page", async () => {
-  // The item's kind is read with the link, as the recipient: a like and a
-  // comment on a clip name it, and land on /clip/, not on a shot's address.
+test("a gallery notice about a clip says clip, and a like opens the clip's page", async () => {
+  // The item's kind is read as the recipient: a like and a comment on a clip
+  // name it, and a like lands on /clip/, not on a shot's address. A comment
+  // opens its own page (below), which links to the clip.
   const observed = await probe();
   const like = payloadFor(observed, "screenshot_like");
   assert.equal(observed.statuses.screenshot_like, 204);
@@ -172,11 +175,89 @@ test("a gallery notice about a clip says clip and opens the clip's page", async 
     like?.body,
   );
   const comment = payloadFor(observed, "screenshot_comment");
-  assert.equal(
-    comment?.url,
-    `/en/clip/${observed.clip}#comment-${observed.comment}`,
-  );
+  assert.equal(comment?.url, `/en/comment/${observed.comments.clip}`);
   assert.ok(comment?.body.includes("commented on your clip"), comment?.body);
+});
+
+const COMMENT_KINDS = [
+  "screenshot_comment",
+  "screenshot_comment_like",
+  "post_comment",
+  "post_comment_like",
+  "profile_comment",
+  "profile_comment_like",
+] as const;
+
+/** Which of the probe's comments each kind is about. */
+function commentOf(observed: Observed, kind: (typeof COMMENT_KINDS)[number]) {
+  return kind.startsWith("screenshot_")
+    ? observed.comments.clip
+    : kind.startsWith("post_")
+      ? observed.comments.post
+      : observed.comments.wall;
+}
+
+test("a notice about a comment opens the comment's own page", async () => {
+  // However deep in its thread the comment sits, its page shows it with
+  // what it answers and what answers it, and links to its item or wall; an
+  // item's page draws only three levels inline, and a wall only its latest
+  // threads.
+  const observed = await probe();
+  for (const kind of COMMENT_KINDS) {
+    assert.equal(observed.statuses[kind], 204, kind);
+    assert.equal(
+      payloadFor(observed, kind)?.url,
+      `/en/comment/${commentOf(observed, kind)}`,
+      kind,
+    );
+  }
+});
+
+test("a comment's notice reads the comment, not the item it is under", async () => {
+  // The page finds the item itself, so the push no longer looks it up: no
+  // post's table and no wall owner's profile. The one screenshot read left
+  // is the clip's kind for the sentence's words, and the one profile read
+  // the recipient's own name.
+  const observed = await probe();
+  const items = [
+    "reviews",
+    "game_lists",
+    "game_awards",
+    "diary_entries",
+    "screenshots",
+  ];
+  for (const kind of COMMENT_KINDS) {
+    const entry = observed.sent.find((sent) => sent.kind === kind)!;
+    const reads = observed.reads[entry.id] ?? [];
+    assert.deepEqual(
+      reads.filter((table) => items.includes(table)),
+      kind.startsWith("screenshot_") ? ["screenshots"] : [],
+      `${kind}: ${reads.join(", ")}`,
+    );
+    assert.equal(
+      reads.filter((table) => table === "profiles").length,
+      1,
+      `${kind}: ${reads.join(", ")}`,
+    );
+    assert.ok(
+      reads.includes(
+        kind.startsWith("profile_") ? "profile_comments" : "content_comments",
+      ),
+      `${kind}: ${reads.join(", ")}`,
+    );
+  }
+});
+
+test("a comment the recipient can no longer see opens the feed", async () => {
+  // Row level security answers nothing for it, as the comment's page would
+  // answer 404: the notice still arrives, and opens the timeline.
+  const observed = await probe();
+  const likes = observed.sent.filter(
+    (entry) => entry.kind === "post_comment_like",
+  );
+  assert.equal(likes.length, 2);
+  assert.equal(likes[0].payload.url, `/en/comment/${observed.comments.post}`);
+  assert.equal(likes[1].payload.url, "/en");
 });
 
 test("a clip removed by moderation is named as a clip, read as its owner alone", async () => {

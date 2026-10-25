@@ -36,13 +36,14 @@ const pt: Record<LegalDocument, LegalContent> = {
     title: "Política de Cookies",
     intro:
       "Esta política descreve os cookies e armazenamentos realmente utilizados pelo uloggd.",
-    updated: "Última atualização: 24 de outubro de 2026",
+    updated: "Última atualização: 25 de outubro de 2026",
     sections: [
       {
         title: "1. Uso atual",
         paragraphs: [
           "Atualmente, o uloggd usa cookies estritamente necessários da própria aplicação para manter a sessão de autenticação. O Cloudflare Turnstile pode usar dados técnicos e armazenamento necessário para prevenção de abuso. A interface também pode usar armazenamento local para preferências funcionais.",
           "O player opcional do spawnd.gg não é carregado automaticamente. Ao selecionar “Jogar agora”, seu navegador se conecta ao spawnd, que pode usar armazenamento e dados técnicos conforme a própria política.",
+          "Os GIFs dos comentários vêm do KLIPY e são carregados direto dos servidores dele quando um comentário com GIF aparece na tela ou quando você abre o seletor de GIFs. Atualmente, essas conexões não gravam cookies; o KLIPY recebe seu endereço IP e dados técnicos do navegador, como descreve a Política de Privacidade.",
           "Os jogos do Arcade são carregados do site de cada desenvolvedor, nunca do uloggd, e só depois que você escolhe Jogar. Dentro de um jogo, o site do desenvolvedor e os serviços de terceiros que ele usa podem usar cookies e armazenamento no seu navegador conforme as próprias políticas; o uloggd não controla nem lê esses dados. O que um jogo guarda no armazenamento do navegador enquanto roda no uloggd fica separado do que ele guarda no próprio site e é apagado quando você limpa os dados do uloggd no navegador. Os cookies não ficam separados assim: em alguns navegadores, como o Chrome, os cookies do desenvolvedor e dos terceiros dele são os mesmos dentro do jogo e no site do próprio desenvolvedor, o que pode permitir que o jogo reconheça seu navegador entre os dois sites.",
         ],
       },
@@ -133,7 +134,7 @@ const pt: Record<LegalDocument, LegalContent> = {
     title: "Política de Privacidade",
     intro:
       "Esta política explica quais dados o uloggd usa, para quê e quais escolhas você tem.",
-    updated: "Última atualização: 13 de outubro de 2026",
+    updated: "Última atualização: 25 de outubro de 2026",
     sections: [
       {
         title: "1. Dados tratados",
@@ -142,6 +143,7 @@ const pt: Record<LegalDocument, LegalContent> = {
           "No cadastro, coletamos sua data de nascimento para aplicar proteção etária conforme a Classificação Indicativa brasileira. Ela não aparece no perfil e, como medida de integridade, não pode ser alterada depois da confirmação. A data informada pelo usuário é uma autodeclaração e poderá ser complementada por métodos de aferição adequados ao risco.",
           "A autenticação é gerenciada pelo uloggd com Better Auth; o PostgreSQL atualmente hospedado no Supabase armazena os dados da conta; Resend entrega e-mails transacionais; Cloudflare Turnstile previne abuso; e Square Cloud Blob hospeda avatares, banners e imagens enviados voluntariamente. Google, Discord ou Twitch tratam dados quando você escolhe o respectivo login. Dados de catálogo vêm da IGDB.",
           "Quando você escolhe carregar uma demo incorporada, o player do spawnd.gg é conectado e pode tratar endereço IP, dados técnicos, cookies e informações da sessão de jogo conforme os termos e a política do próprio spawnd. O player permanece bloqueado até essa ação explícita.",
+          "Os GIFs dos comentários vêm do KLIPY. Quando você abre o seletor de GIFs, seu navegador se conecta direto ao KLIPY, que recebe seu endereço IP, dados técnicos do navegador, o idioma do site e os termos que você pesquisa. Ao publicar um comentário com GIF, seu navegador avisa o KLIPY de que aquele GIF foi compartilhado, junto com o termo pesquisado que levou a ele. Sempre que um comentário com GIF aparece na tela, inclusive para quem não entrou na conta, seu navegador carrega o GIF dos servidores do KLIPY, que recebem seu endereço IP e dados técnicos do navegador. O comentário guarda só a referência do GIF escolhido no KLIPY (endereços, título e dimensões), nunca o arquivo. O KLIPY trata esses dados conforme os próprios termos e a própria política de privacidade.",
           "Quando você abre um jogo do Arcade, ele é carregado direto do site do desenvolvedor, fora do uloggd. Seu navegador se conecta aos servidores do desenvolvedor, que recebem seu endereço IP e dados técnicos do navegador e podem usar cookies, armazenamento e serviços de terceiros conforme a política de privacidade dele; o desenvolvedor é o controlador desses dados. Em alguns navegadores, como o Chrome, os cookies do desenvolvedor e dos terceiros dele são compartilhados com o site do próprio desenvolvedor, o que pode permitir que ele reconheça seu navegador fora do uloggd. O uloggd só informa a um jogo um identificador exclusivo daquele jogo e o apelido que você escolher, e só com a sua permissão; nunca envia seu e-mail, sua conta ou sua idade. Você pode revogar essa permissão em Configurações > Arcade, e avisamos o desenvolvedor quando você revoga, pede para esquecer o jogo, troca o apelido ou exclui a conta. Registramos as partidas (jogo, horário e duração) para segurança e moderação e as apagamos após 90 dias.",
           "Quando você solicita uma importação do Backloggd, enviamos ao serviço apenas a requisição necessária para ler a coleção pública indicada. Processamos somente links de jogos, validamos as correspondências com a IGDB e mantemos a prévia temporária pelo período necessário para sua confirmação; não coletamos credenciais, avaliações, notas ou diário do Backloggd.",
           "Usamos cookies de sessão necessários e armazenamento funcional conforme descrito na Política de Cookies. Não usamos atualmente analytics ou marketing.",
@@ -347,13 +349,14 @@ const en: Record<LegalDocument, LegalContent> = {
     title: "Cookie Policy",
     intro:
       "This policy describes the cookies and storage uloggd actually uses.",
-    updated: "Last updated: October 24, 2026",
+    updated: "Last updated: October 25, 2026",
     sections: [
       {
         title: "1. Current use",
         paragraphs: [
           "uloggd currently uses strictly necessary application cookies to maintain authentication sessions. Cloudflare Turnstile may use technical data and necessary storage to prevent abuse. The interface may also use local storage for functional preferences.",
           "The optional spawnd.gg player is not loaded automatically. When you select “Play now,” your browser connects to spawnd, which may use storage and technical data under its own policy.",
+          "Comment GIFs come from KLIPY and load straight from its servers when a comment with a GIF appears on screen or when you open the GIF picker. These connections do not currently set cookies; KLIPY receives your IP address and technical browser data, as the Privacy Policy describes.",
           "Arcade games load from each developer's own site, never from uloggd, and only after you choose Play. Inside a game, the developer's site and the third-party services it uses may use cookies and storage in your browser under their own policies; uloggd neither controls nor reads that data. What a game keeps in browser storage while it runs on uloggd stays separate from what it keeps on its own site and is deleted when you clear uloggd's data in your browser. Cookies are not kept apart in the same way: in some browsers, such as Chrome, the cookies of the developer and its third parties are the same inside the game and on the developer's own site, which can let the game recognize your browser across the two sites.",
         ],
       },
@@ -444,7 +447,7 @@ const en: Record<LegalDocument, LegalContent> = {
     title: "Privacy Policy",
     intro:
       "This policy explains which data uloggd uses, why it is used, and the choices available to you.",
-    updated: "Last updated: October 13, 2026",
+    updated: "Last updated: October 25, 2026",
     sections: [
       {
         title: "1. Data we process",
@@ -453,6 +456,7 @@ const en: Record<LegalDocument, LegalContent> = {
           "During registration, we collect your birth date to apply age protection based on Brazil's age-rating system. It is not shown on your profile and, as an integrity measure, cannot be changed after confirmation. The date entered by the user is self-declared and may be supplemented by risk-appropriate age-assurance methods.",
           "uloggd manages authentication with Better Auth; PostgreSQL currently hosted on Supabase stores account data; Resend delivers transactional email; Cloudflare Turnstile prevents abuse; and Square Cloud Blob hosts avatars, banners, and images you voluntarily upload. Google, Discord, or Twitch process data when you choose that sign-in provider. Catalog data comes from IGDB.",
           "When you choose to load an embedded demo, the spawnd.gg player connects and may process your IP address, technical data, cookies, and play-session information under spawnd's own terms and privacy policy. The player remains blocked until that explicit action.",
+          "Comment GIFs come from KLIPY. When you open the GIF picker, your browser connects directly to KLIPY, which receives your IP address, technical browser data, the site's language, and the terms you search for. When you publish a comment with a GIF, your browser tells KLIPY that the GIF was shared, along with the search term that led to it. Whenever a comment with a GIF appears on screen, including for people who are not signed in, your browser loads the GIF from KLIPY's servers, which receive your IP address and technical browser data. The comment stores only a reference to the chosen GIF on KLIPY (its addresses, title, and dimensions), never the file. KLIPY processes this data under its own terms and privacy policy.",
           "When you open an Arcade game, it loads directly from the developer's site, outside uloggd. Your browser connects to the developer's servers, which receive your IP address and technical browser data and may use cookies, storage, and third-party services under the developer's own privacy policy; the developer is the controller of that data. In some browsers, such as Chrome, the cookies of the developer and its third parties are shared with the developer's own site, which can let the developer recognize your browser outside uloggd. uloggd tells a game only an identifier unique to that game and the nickname you choose, and only with your permission; it never sends your email, your account, or your age. You can revoke that permission in Settings > Arcade, and we notify the developer when you revoke it, ask to forget the game, change the nickname, or delete your account. We record plays (game, time, and duration) for security and moderation and delete them after 90 days.",
           "When you request a Backloggd import, we send only the request needed to read the public collection you identify. We process game links only, validate matches against IGDB, and retain the temporary preview only as long as needed for your confirmation; we do not collect Backloggd credentials, reviews, notes, or journal data.",
           "We use necessary session cookies and functional storage as described in the Cookie Policy. We do not currently use analytics or marketing.",
