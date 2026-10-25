@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { FaGithub, FaXTwitter } from "react-icons/fa6";
+import { Server } from "lucide-react";
 import type { Dictionary, Locale } from "@/shared/i18n/dictionaries";
 import { CookieSettingsButton } from "@/features/cookies/components/cookie-settings-button";
 import { tri } from "@/shared/i18n/ui-text";
@@ -21,8 +22,13 @@ const linkClass =
 
 const headingClass = "text-11 font-semibold text-muted";
 
-const pillClass =
-  "rounded-5 bg-inset px-[5px] py-0.5 text-10 text-muted tabular-nums";
+/**
+ * The cluster's badge, beside the status pill and drawn like it (24px, a
+ * line, the inset fill), so the two read as one group about where the page
+ * came from and how the site is doing (the owner, 2026-10-25).
+ */
+const clusterClass =
+  "inline-flex min-h-6 items-center gap-1.5 rounded-7 border border-line bg-inset px-2 py-0.5 text-11 text-muted tabular-nums";
 
 type FooterLink = {
   label: string;
@@ -332,18 +338,6 @@ export function PlatformFooter({
       <div className="mt-6 flex flex-col items-start gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
           <strong className="font-semibold text-dim">© {year} uloggd</strong>
-          {cluster && (
-            <Tooltip
-              label={tri(
-                lang,
-                "Cluster da Square Cloud que serviu esta página",
-                "The Square Cloud cluster that served this page",
-                "Clúster de Square Cloud que sirvió esta página",
-              )}
-            >
-              <span className={pillClass}>{cluster}</span>
-            </Tooltip>
-          )}
           <span>
             {d.platform.gameData}{" "}
             <a
@@ -357,12 +351,29 @@ export function PlatformFooter({
             </a>
           </span>
         </div>
-        {/* The fallback is the neutral link, the same size and place, so
-            nothing moves if the status page is slow and nothing claims the
-            site is healthy before it is known. */}
-        <Suspense fallback={<SystemStatusLink state="unknown" lang={lang} />}>
-          <SystemStatusBadge lang={lang} />
-        </Suspense>
+        <div className="flex flex-wrap items-center gap-2">
+          {cluster && (
+            <Tooltip
+              label={tri(
+                lang,
+                "Cluster da Square Cloud que serviu esta página",
+                "The Square Cloud cluster that served this page",
+                "Clúster de Square Cloud que sirvió esta página",
+              )}
+            >
+              <span className={clusterClass}>
+                <Server size={12} aria-hidden />
+                {cluster}
+              </span>
+            </Tooltip>
+          )}
+          {/* The fallback is the neutral link, the same size and place, so
+              nothing moves if the status page is slow and nothing claims the
+              site is healthy before it is known. */}
+          <Suspense fallback={<SystemStatusLink state="unknown" lang={lang} />}>
+            <SystemStatusBadge lang={lang} />
+          </Suspense>
+        </div>
       </div>
     </footer>
   );
