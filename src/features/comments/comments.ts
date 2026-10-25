@@ -1,5 +1,23 @@
 export const COMMENT_MAX_CHARACTERS = 500;
 
+/**
+ * How many levels a thread holds, the comment answered by none counting as
+ * the first: the database refuses a reply below the last
+ * (`create_content_comment`, `create_profile_comment`), so Reply shows only
+ * above it.
+ */
+export const COMMENT_LEVELS = { content: 6, profile: 6 } as const;
+
+/**
+ * Levels a thread draws in place; below them a comment ends in "Continuar
+ * conversa", a link to its own page.
+ */
+export const INLINE_LEVELS = 3;
+
+/** More replies than this fold, leaving the first `COLLAPSED_SHOWN` open. */
+export const COLLAPSE_AFTER = 3;
+export const COLLAPSED_SHOWN = 2;
+
 /** PostgreSQL char_length counts Unicode code points, not UTF-16 units. */
 export function commentCharacterCount(value: string) {
   return Array.from(value).length;
