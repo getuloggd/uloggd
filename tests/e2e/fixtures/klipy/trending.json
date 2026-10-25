@@ -1,0 +1,84 @@
+{
+  "result": true,
+  "data": {
+    "data": [
+      {
+        "id": 8041071659142901,
+        "slug": "e2e-victory-dance",
+        "title": "Victory dance",
+        "type": "gif",
+        "file": {
+          "md": {
+            "mp4": {
+              "url": "https://static.klipy.com/ii/e2e0victory/md/victory.mp4",
+              "width": 480,
+              "height": 270
+            },
+            "webp": {
+              "url": "https://static1.klipy.com/ii/e2e0victory/md/victory.webp",
+              "width": 480,
+              "height": 270
+            },
+            "jpg": {
+              "url": "https://static2.klipy.com/ii/e2e0victory/md/victory.jpg",
+              "width": 480,
+              "height": 270
+            }
+          },
+          "sm": {
+            "webp": {
+              "url": "https://static.klipy.com/ii/e2e0victory/sm/victory.webp",
+              "width": 220,
+              "height": 124
+            },
+            "jpg": {
+              "url": "https://static.klipy.com/ii/e2e0victory/sm/victory.jpg",
+              "width": 220,
+              "height": 124
+            }
+          }
+        }
+      },
+      {
+        "id": 8041071659142902,
+        "slug": "e2e-thumbs-up",
+        "title": "Thumbs up",
+        "type": "gif",
+        "file": {
+          "md": {
+            "mp4": {
+              "url": "https://static.klipy.com/ii/e2e0thumbs/md/thumbs.mp4",
+              "width": 360,
+              "height": 360
+            },
+            "webp": {
+              "url": "https://static.klipy.com/ii/e2e0thumbs/md/thumbs.webp",
+              "width": 360,
+              "height": 360
+            },
+            "jpg": {
+              "url": "https://static.klipy.com/ii/e2e0thumbs/md/thumbs.jpg",
+              "width": 360,
+              "height": 360
+            }
+          },
+          "sm": {
+            "webp": {
+              "url": "https://static.klipy.com/ii/e2e0thumbs/sm/thumbs.webp",
+              "width": 160,
+              "height": 160
+            },
+            "jpg": {
+              "url": "https://static.klipy.com/ii/e2e0thumbs/sm/thumbs.jpg",
+              "width": 160,
+              "height": 160
+            }
+          }
+        }
+      }
+    ],
+    "current_page": 1,
+    "per_page": 24,
+    "has_next": false
+  }
+}

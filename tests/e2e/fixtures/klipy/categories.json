@@ -1,0 +1,23 @@
+{
+  "result": true,
+  "data": {
+    "locale": "pt_BR",
+    "categories": [
+      {
+        "category": "Vitória",
+        "query": "vitória",
+        "preview_url": "https://static.klipy.com/ii/e2e0cat/vitoria.webp"
+      },
+      {
+        "category": "Chefe final",
+        "query": "chefe final",
+        "preview_url": "https://static.klipy.com/ii/e2e0cat/chefe.webp"
+      },
+      {
+        "category": "Concordo",
+        "query": "concordo",
+        "preview_url": "https://static.klipy.com/ii/e2e0cat/concordo.webp"
+      }
+    ]
+  }
+}

@@ -7,18 +7,101 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import { commentHref } from "@/features/comments/comment-paths";
 import type {
+  CommentGif,
   CommentRow,
   CommentSource,
 } from "@/features/comments/comment-types";
 import {
   editSpoilerMark,
-  isValidCommentBody,
   normalizeCommentBody,
 } from "@/features/comments/comments";
-import { commentErrorMessage, reasonOf } from "./comment-parts";
+import {
+  commentErrorMessage,
+  commentSendable,
+  reasonOf,
+} from "./comment-parts";
+import type { CommentGifField, PickedGif } from "./gif-button";
 
 /** How long a write waits for the thread read again to show it. */
 const SETTLE_AT_MOST = 6000;
+
+/** Two GIFs alike in every field: an edit that picked the same one again keeps it. */
+function sameGif(a: CommentGif | null, b: CommentGif | null) {
+  if (!a || !b) return a === b;
+  return (
+    a.slug === b.slug &&
+    a.title === b.title &&
+    a.width === b.width &&
+    a.height === b.height &&
+    a.mp4 === b.mp4 &&
+    a.webp === b.webp &&
+    a.poster === b.poster
+  );
+}
+
+/**
+ * What `POST /api/v1/comments` is sent: the words, cleaned as the database
+ * cleans them (none beside a GIF), and the one GIF when there is one.
+ */
+export function commentPostBody({
+  source,
+  text,
+  parentId,
+  spoilers,
+  gif,
+}: {
+  source: CommentSource;
+  text: string;
+  parentId: string | null;
+  spoilers: boolean;
+  gif: CommentGif | null;
+}) {
+  return {
+    on: source.on,
+    id: source.id,
+    body: normalizeCommentBody(text),
+    parent_id: parentId,
+    contains_spoilers: spoilers,
+    ...(gif && { gif }),
+  };
+}
+
+/**
+ * What `PATCH /api/v1/comments/{id}` is sent. The spoiler mark only when
+ * it changed (an edit must not stamp the author's mark on a comment staff
+ * marked); the GIF as the route reads it: left out keeps the one there,
+ * null takes it away, a GIF replaces it.
+ */
+export function commentPatchBody({
+  text,
+  editSpoilers,
+  gif,
+}: {
+  text: string;
+  /** The author's own mark as the form found it and as it leaves it. */
+  editSpoilers: { from: boolean; to: boolean };
+  gif: { from: CommentGif | null; to: CommentGif | null };
+}) {
+  return {
+    body: normalizeCommentBody(text),
+    ...(editSpoilers.to !== editSpoilers.from && {
+      contains_spoilers: editSpoilers.to,
+    }),
+    ...(!sameGif(gif.from, gif.to) && { gif: gif.to }),
+  };
+}
+
+/**
+ * KLIPY's share event for a GIF just published with a comment, from the
+ * browser, as KLIPY asks; its client loads only now. Fire and forget.
+ */
+function shareGif(picked: PickedGif, lang: UiLang) {
+  void import("@/integrations/klipy/klipy-client")
+    .then(({ klipyShare }) =>
+      klipyShare(picked.gif.slug, { q: picked.q, lang }),
+    )
+    .catch(() => {});
+}
 
 type Like = { count: number; liked: boolean; pending: boolean };
 
@@ -65,12 +148,20 @@ export function useCommentThread({
   // does not also stamp the author's mark on a comment staff marked.
   const [draft, setDraft] = useState("");
   const [draftSpoilers, setDraftSpoilers] = useState(false);
+  // Each form's one GIF, with the search that found it for KLIPY's share
+  // event; an edit's starts as the comment's own (`from`).
+  const [draftGif, setDraftGif] = useState<PickedGif | null>(null);
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState("");
   const [replySpoilers, setReplySpoilers] = useState(false);
+  const [replyGif, setReplyGif] = useState<PickedGif | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editBody, setEditBody] = useState("");
   const [editSpoilers, setEditSpoilers] = useState(() => editSpoilerMark({}));
+  const [editGif, setEditGif] = useState<{
+    from: CommentGif | null;
+    to: PickedGif | null;
+  }>({ from: null, to: null });
   const [armedDelete, setArmedDelete] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [reporting, setReporting] = useState<CommentRow | null>(null);
@@ -178,16 +269,20 @@ export function useCommentThread({
     setErrorTarget(null);
   }
 
-  /** `create` for the composer's comment, `reply-<id>` for a reply box's. */
+  /**
+   * `create` for the composer's comment, `reply-<id>` for a reply box's:
+   * words, a GIF alone, or both.
+   */
   async function send(
     text: string,
     parentId: string | null,
     spoilers: boolean,
     pendingKey: string,
+    picked: PickedGif | null,
   ) {
     const clean = normalizeCommentBody(text);
-    if (!clean || pending) return;
-    if (!isValidCommentBody(clean)) {
+    if ((!clean && !picked) || pending) return;
+    if (!commentSendable(clean, picked?.gif ?? null)) {
       setError(commentErrorMessage("invalid comment", lang));
       setErrorTarget(pendingKey);
       return;
@@ -195,18 +290,17 @@ export function useCommentThread({
     setPending(pendingKey);
     setError(null);
     setErrorTarget(null);
+    const body = commentPostBody({
+      source,
+      text: clean,
+      parentId,
+      spoilers,
+      gif: picked?.gif ?? null,
+    });
     // The comments' renderer comes with the answer: on a thread that had
     // none, the first one would otherwise arrive with an empty body.
     const [{ data: created, error: createError }] = await Promise.all([
-      settle(
-        api.post<{ data: Record<string, unknown> }>("/comments", {
-          on: source.on,
-          id: source.id,
-          body: clean,
-          parent_id: parentId,
-          contains_spoilers: spoilers,
-        }),
-      ),
+      settle(api.post<{ data: Record<string, unknown> }>("/comments", body)),
       loadRichText().catch(() => null),
     ]);
     if (createError) {
@@ -229,13 +323,16 @@ export function useCommentThread({
       return;
     }
     requestMineralCheck();
+    if (picked) shareGif(picked, lang);
     if (pendingKey === "create") {
       setDraft("");
       setDraftSpoilers(false);
+      setDraftGif(null);
     } else {
       setReplyTo(null);
       setReplyBody("");
       setReplySpoilers(false);
+      setReplyGif(null);
     }
     const id = created?.id ? String(created.id) : null;
     if (id) {
@@ -248,13 +345,13 @@ export function useCommentThread({
 
   /** The composer's comment: on the thread's first level, or under `parentId`. */
   function submitDraft(text: string, parentId: string | null = null) {
-    return send(text, parentId, draftSpoilers, "create");
+    return send(text, parentId, draftSpoilers, "create", draftGif);
   }
 
   /** The reply in the open reply box. */
   function submitReply(text: string) {
     if (!replyTo) return Promise.resolve();
-    return send(text, replyTo, replySpoilers, `reply-${replyTo}`);
+    return send(text, replyTo, replySpoilers, `reply-${replyTo}`, replyGif);
   }
 
   async function saveEdit(text: string) {
@@ -262,8 +359,9 @@ export function useCommentThread({
     if (!commentId) return;
     const clean = normalizeCommentBody(text);
     const pendingKey = `edit-${commentId}`;
-    if (!clean || pending) return;
-    if (!isValidCommentBody(clean)) {
+    const gif = editGif.to?.gif ?? null;
+    if ((!clean && !gif) || pending) return;
+    if (!commentSendable(clean, gif)) {
       setError(commentErrorMessage("invalid comment", lang));
       setErrorTarget(pendingKey);
       return;
@@ -274,12 +372,14 @@ export function useCommentThread({
     setError(null);
     setErrorTarget(null);
     const { error: updateError } = await settle(
-      api.patch<{ data: unknown }>(`/comments/${commentId}`, {
-        body: clean,
-        ...(editSpoilers.to !== editSpoilers.from && {
-          contains_spoilers: editSpoilers.to,
+      api.patch<{ data: unknown }>(
+        `/comments/${commentId}`,
+        commentPatchBody({
+          text: clean,
+          editSpoilers,
+          gif: { from: editGif.from, to: gif },
         }),
-      }),
+      ),
     );
     if (updateError) {
       setError(commentErrorMessage(reasonOf(updateError), lang));
@@ -287,8 +387,45 @@ export function useCommentThread({
       setPending(null);
       return;
     }
+    // A GIF the edit attached is published with it, as a new comment's is.
+    if (editGif.to && !sameGif(editGif.from, gif)) shareGif(editGif.to, lang);
     setAwaitingEdit({ id: commentId, since });
     void refresh();
+  }
+
+  /**
+   * One form's GIF for `CommentComposer` and `CommentInlineForm`: the
+   * composer's (`draft`), the open reply box's, or the comment being
+   * edited, which can lose its GIF only while it holds words.
+   */
+  function gifField(form: "draft" | "reply" | "edit"): CommentGifField {
+    switch (form) {
+      case "draft":
+        return {
+          value: draftGif?.gif ?? null,
+          onChange: (picked) => {
+            setDraftGif(picked);
+            clearTargetedError("create");
+          },
+        };
+      case "reply":
+        return {
+          value: replyGif?.gif ?? null,
+          onChange: (picked) => {
+            setReplyGif(picked);
+            if (replyTo) clearTargetedError(`reply-${replyTo}`);
+          },
+        };
+      case "edit":
+        return {
+          value: editGif.to?.gif ?? null,
+          onChange: (picked) => {
+            setEditGif((now) => ({ ...now, to: picked }));
+            if (editing) clearTargetedError(`edit-${editing}`);
+          },
+          keepWithoutWords: true,
+        };
+    }
   }
 
   async function remove(comment: CommentRow) {
@@ -426,6 +563,7 @@ export function useCommentThread({
     setEditing(null);
     setReplyBody("");
     setReplySpoilers(false);
+    setReplyGif(null);
     setReplyTo((current) => (current === comment.id ? null : comment.id));
   }
 
@@ -440,6 +578,8 @@ export function useCommentThread({
     setReplyTo(null);
     setEditBody(comment.body);
     setEditSpoilers(editSpoilerMark(comment));
+    const gif = comment.gif ?? null;
+    setEditGif({ from: gif, to: gif && { gif, q: "" } });
     setEditing(comment.id);
   }
 
@@ -465,6 +605,7 @@ export function useCommentThread({
     setReplyBody,
     replySpoilers,
     setReplySpoilers,
+    gifField,
     startReply,
     cancelReply,
     submitReply,

@@ -16,7 +16,11 @@ import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { ApiError } from "@/shared/api/api-client";
-import { isValidCommentBody } from "@/features/comments/comments";
+import type { CommentGif } from "@/features/comments/comment-types";
+import {
+  isValidCommentBody,
+  normalizeCommentBody,
+} from "@/features/comments/comments";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { localDate } from "@/shared/utils/dates";
 import { cn } from "@/shared/utils/utils";
@@ -31,6 +35,7 @@ import {
   commentVacantAvatarClass,
   type CommentAvatarSize,
 } from "./comment-thread-classes";
+import { gifFormParts, type CommentGifField } from "./gif-button";
 
 /**
  * The pieces every comment thread on the platform shares.
@@ -115,6 +120,13 @@ export function commentErrorMessage(message: string, lang: UiLang) {
       "Use até 500 caracteres e remova caracteres de controle invisíveis.",
       "Use up to 500 characters and remove invisible control characters.",
       "Usa hasta 500 caracteres y elimina caracteres de control invisibles.",
+    );
+  if (detail.includes("gif"))
+    return tri(
+      lang,
+      "Não foi possível anexar este GIF. Escolha outro.",
+      "This GIF could not be attached. Choose another one.",
+      "No se pudo adjuntar este GIF. Elige otro.",
     );
   return tri(
     lang,
@@ -534,6 +546,17 @@ export function UnavailableComment({
   );
 }
 
+/**
+ * Whether a comment form may send: words the database takes, or no words
+ * at all beside a GIF (a comment may be a GIF alone).
+ */
+export function commentSendable(text: string, gif: CommentGif | null) {
+  return (
+    isValidCommentBody(text) ||
+    (gif !== null && normalizeCommentBody(text) === "")
+  );
+}
+
 /** A comment form's main action, Comentar under the thread. */
 export const commentSubmitClass =
   "inline-flex min-h-9 flex-none items-center justify-center gap-1.5 rounded-8 bg-brand px-3 text-11 font-[650] whitespace-nowrap text-white transition-colors duration-(--motion-quick) hover:not-disabled:bg-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-48";
@@ -580,6 +603,7 @@ export function CommentInlineForm({
   placeholder,
   error,
   spoiler,
+  gif,
   tools,
   attachment,
   className,
@@ -599,6 +623,12 @@ export function CommentInlineForm({
   placeholder?: string;
   error?: string;
   spoiler?: CommentSpoilerMark;
+  /**
+   * The comment's GIF: its button beside the emoji button, when this build
+   * has KLIPY's key, and the GIF attached under the field. With one
+   * attached the comment may go without words.
+   */
+  gif?: CommentGifField;
   /** More controls for what the comment carries, after the spoiler mark. */
   tools?: ReactNode;
   /** What is attached to the comment, under the field. */
@@ -615,6 +645,12 @@ export function CommentInlineForm({
   const staffNoteId = useId();
   const save = useCommentSave();
   const staffNote = spoiler?.staff === true;
+  const gifParts = gifFormParts({
+    field: gif,
+    lang,
+    text: value,
+    disabled: pending,
+  });
   return (
     <form
       className={cn("grid gap-1.75", className)}
@@ -651,6 +687,15 @@ export function CommentInlineForm({
         saveRef={save}
         onChange={onChange}
         onSubmit={onSubmit}
+        tools={gifParts.tools}
+        attachment={
+          (gifParts.preview || attachment) && (
+            <>
+              {gifParts.preview}
+              {attachment}
+            </>
+          )
+        }
         start={
           (spoiler || tools) && (
             <>
@@ -685,7 +730,7 @@ export function CommentInlineForm({
             <button
               type="submit"
               data-ui
-              disabled={!isValidCommentBody(value) || pending}
+              disabled={!commentSendable(value, gif?.value ?? null) || pending}
               className={cn(
                 inlineButtonClass,
                 "min-h-9.5 bg-brand px-3 text-white hover:not-disabled:bg-brand-bright",
@@ -697,7 +742,6 @@ export function CommentInlineForm({
           </span>
         }
       />
-      {attachment}
       {/* A span, as it was while the thread's unlayered `article p` rule
           drew every paragraph in a comment as the comment's text. */}
       {staffNote && (

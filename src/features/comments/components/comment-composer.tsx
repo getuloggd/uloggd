@@ -4,15 +4,16 @@ import { LoaderCircle, Send } from "lucide-react";
 import type { ReactNode } from "react";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
-import { isValidCommentBody } from "@/features/comments/comments";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
   commentSave,
+  commentSendable,
   commentSubmitClass,
   useCommentSave,
 } from "./comment-parts";
 import { commentComposerClass } from "./comment-thread-classes";
+import { gifFormParts } from "./gif-button";
 import type { CommentController } from "./use-comment-thread";
 
 /**
@@ -21,8 +22,11 @@ import type { CommentController } from "./use-comment-thread";
  * answers the opened comment (`parentId`), under its own words.
  * `profile-comment-composer` stays as the specs' hook.
  *
+ * The GIF button sits beside the emoji button, in a build with KLIPY's
+ * key, and the GIF picked under the field; with one attached the comment
+ * may go without words, and it is sent with them (`gifField("draft")`).
  * `tools` are more controls for what the comment carries, beside the
- * spoiler mark, and `attachment` what is attached, under the field.
+ * spoiler mark, and `attachment` what else is attached, under the field.
  */
 export function CommentComposer({
   controller,
@@ -51,6 +55,13 @@ export function CommentComposer({
   const t = uiText(lang);
   const save = useCommentSave();
   const sending = pending === "create";
+  const gif = controller.gifField("draft");
+  const gifParts = gifFormParts({
+    field: gif,
+    lang,
+    text: controller.draft,
+    disabled: sending,
+  });
   return (
     <form
       className={cn(
@@ -99,6 +110,15 @@ export function CommentComposer({
             ? (controller.error ?? undefined)
             : undefined
         }
+        tools={gifParts.tools}
+        attachment={
+          (gifParts.preview || attachment) && (
+            <>
+              {gifParts.preview}
+              {attachment}
+            </>
+          )
+        }
         start={
           <>
             <SpoilerFlagField
@@ -117,7 +137,9 @@ export function CommentComposer({
             type="submit"
             data-ui
             className={commentSubmitClass}
-            disabled={!isValidCommentBody(controller.draft) || Boolean(pending)}
+            disabled={
+              !commentSendable(controller.draft, gif.value) || Boolean(pending)
+            }
           >
             {sending ? (
               <LoaderCircle className="animate-spin" size={14} aria-hidden />
@@ -128,7 +150,6 @@ export function CommentComposer({
           </button>
         }
       />
-      {attachment}
     </form>
   );
 }

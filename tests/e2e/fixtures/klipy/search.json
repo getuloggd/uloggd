@@ -1,0 +1,84 @@
+{
+  "result": true,
+  "data": {
+    "data": [
+      {
+        "id": 8041071659142911,
+        "slug": "e2e-boss-down",
+        "title": "Boss down",
+        "type": "gif",
+        "file": {
+          "md": {
+            "mp4": {
+              "url": "https://static.klipy.com/ii/e2e0boss/md/boss.mp4",
+              "width": 498,
+              "height": 280
+            },
+            "webp": {
+              "url": "https://static.klipy.com/ii/e2e0boss/md/boss.webp",
+              "width": 498,
+              "height": 280
+            },
+            "jpg": {
+              "url": "https://static.klipy.com/ii/e2e0boss/md/boss.jpg",
+              "width": 498,
+              "height": 280
+            }
+          },
+          "sm": {
+            "webp": {
+              "url": "https://static.klipy.com/ii/e2e0boss/sm/boss.webp",
+              "width": 220,
+              "height": 124
+            },
+            "jpg": {
+              "url": "https://static.klipy.com/ii/e2e0boss/sm/boss.jpg",
+              "width": 220,
+              "height": 124
+            }
+          }
+        }
+      },
+      {
+        "id": 8041071659142912,
+        "slug": "e2e-tall-cheer",
+        "title": "Tall cheer",
+        "type": "gif",
+        "file": {
+          "md": {
+            "mp4": {
+              "url": "https://static.klipy.com/ii/e2e0cheer/md/cheer.mp4",
+              "width": 270,
+              "height": 480
+            },
+            "webp": {
+              "url": "https://static.klipy.com/ii/e2e0cheer/md/cheer.webp",
+              "width": 270,
+              "height": 480
+            },
+            "jpg": {
+              "url": "https://static.klipy.com/ii/e2e0cheer/md/cheer.jpg",
+              "width": 270,
+              "height": 480
+            }
+          },
+          "sm": {
+            "webp": {
+              "url": "https://static.klipy.com/ii/e2e0cheer/sm/cheer.webp",
+              "width": 124,
+              "height": 220
+            },
+            "jpg": {
+              "url": "https://static.klipy.com/ii/e2e0cheer/sm/cheer.jpg",
+              "width": 124,
+              "height": 220
+            }
+          }
+        }
+      }
+    ],
+    "current_page": 1,
+    "per_page": 24,
+    "has_next": false
+  }
+}

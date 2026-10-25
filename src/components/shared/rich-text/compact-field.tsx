@@ -92,6 +92,14 @@ export type CompactFieldProps = {
   start?: ReactNode;
   /** At the footer's end: the send button. */
   action?: ReactNode;
+  /**
+   * One more button in the frame's corner, beside the emoji button (a
+   * comment's GIF button); the frame leaves room for it. Only the comment
+   * forms fill it.
+   */
+  tools?: ReactNode;
+  /** What the text carries, under the frame (a comment's GIF). */
+  attachment?: ReactNode;
   /** Sends the text (checked by the editor once it is there). */
   onSubmit?: (text: string) => void;
   disabled?: boolean;
@@ -137,6 +145,8 @@ export function CompactField({
   error,
   start,
   action,
+  tools,
+  attachment,
   onSubmit,
   disabled = false,
   autoFocus,
@@ -332,8 +342,14 @@ export function CompactField({
         <div
           ref={frame}
           // Room for two buttons at the end, where the frame leaves room for
-          // one (`EmojiInput`'s).
-          className={cn(compactFrameClass, "pr-18 pointer-coarse:pr-22")}
+          // one (`EmojiInput`'s), and for a third when `tools` holds one:
+          // 32px each (40px under a finger), 2px between, 4px to the edge.
+          className={cn(
+            compactFrameClass,
+            tools
+              ? "pr-26.5 pointer-coarse:pr-32.5"
+              : "pr-18 pointer-coarse:pr-22",
+          )}
           data-invalid={error ? "" : undefined}
           data-disabled={disabled ? "" : undefined}
         >
@@ -371,9 +387,10 @@ export function CompactField({
           )}
         </div>
         {/* In the frame's last corner, beside the text (the frame leaves
-            them room): the formatting this field accepts, then the emoji.
-            Drawn by the server too, so nothing moves when the page comes
-            alive; off until then, as they need the page's script. */}
+            them room): the formatting this field accepts, a comment's GIF,
+            then the emoji. Drawn by the server too, so nothing moves when
+            the page comes alive; off until then, as they need the page's
+            script. */}
         <div className="absolute right-1 bottom-1 flex items-center gap-0.5">
           <FormatHelpButton
             dialect={dialect}
@@ -382,6 +399,7 @@ export function CompactField({
             limit={limit}
             disabled={disabled || !hydrated}
           />
+          {tools}
           <EmojiButton
             lang={lang}
             disabled={disabled || !hydrated}
@@ -392,6 +410,7 @@ export function CompactField({
           />
         </div>
       </div>
+      {attachment}
       {error && (
         <p
           id={errorId}

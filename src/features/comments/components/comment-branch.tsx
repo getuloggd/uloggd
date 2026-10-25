@@ -36,6 +36,7 @@ import {
   PendingComment,
   UnavailableComment,
 } from "./comment-parts";
+import { CommentGifView } from "./comment-gif";
 import {
   commentElbowClass,
   commentJoinedClass,
@@ -377,6 +378,7 @@ function ReplyBox({
         checked: controller.replySpoilers,
         onCheckedChange: controller.setReplySpoilers,
       }}
+      gif={controller.gifField("reply")}
     />
   );
 }
@@ -496,6 +498,13 @@ export function CommentBranch({
             )
           }
           body={comment.body}
+          // Its GIF under the words, behind the spoiler cover with them;
+          // a removed comment has none.
+          media={
+            comment.gif ? (
+              <CommentGifView gif={comment.gif} lang={lang} />
+            ) : undefined
+          }
           editor={
             editing ? (
               <CommentInlineForm
@@ -539,6 +548,7 @@ export function CommentBranch({
                       to,
                     })),
                 }}
+                gif={controller.gifField("edit")}
               />
             ) : null
           }
