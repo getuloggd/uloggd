@@ -16,13 +16,21 @@ The system's own notices, moderation's and Arcade's, arrive with
 `path` comes without the language prefix (that belongs to the reader),
 and comes back `null` when there is nowhere left to go.
 
+On the six kinds about a comment, `comment_path` is the comment's own
+page, `comment/{public_id}`, where it is shown with what it answers
+and what answers it, however deep in its thread it sits (the same as
+`GET /api/v1/comments/{id}`). `path` stays the item's page with the
+`#comment-{public_id}` anchor. `comment_path` is `null` on every other
+kind, and whenever `path` is `null`.
+
 On the six kinds whose `target_title` is the start of a comment
 (`profile_comment`, `screenshot_comment`, `post_comment`,
 `profile_comment_like`, `screenshot_comment_like` and
 `post_comment_like`), it is plain text: the comment's words without
 the Markdown markers, each spoiler an ellipsis and code blocks left
 out. It is `null` when nothing readable is left, as for a comment that
-is only a code block, and the sentence then stands without a title.
+is only a code block or only a GIF, and the sentence then stands
+without a title.
 
 On `profile_comment`, `screenshot_comment` and `post_comment`, which
 tell of a comment or a reply, it is also `null` when the comment is

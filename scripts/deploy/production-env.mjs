@@ -127,6 +127,16 @@ export const PRODUCTION_ENV = [
     required: false,
     format: url("https"),
   },
+  // KLIPY's app key for the GIFs in comments. Public by KLIPY's design: the
+  // reader's browser calls KLIPY with it, as KLIPY's terms require. Without
+  // it the comment forms show no GIF button; comments with a GIF still draw.
+  {
+    name: "NEXT_PUBLIC_KLIPY_APP_KEY",
+    phase: "build",
+    secret: false,
+    required: false,
+    format: nonEmpty,
+  },
 
   // The product database, the catalogue, Redis.
   {

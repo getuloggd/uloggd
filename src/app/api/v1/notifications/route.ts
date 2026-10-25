@@ -4,6 +4,8 @@ import { series } from "@/features/series/server/api/series";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import { isSystemPushKind } from "@/features/notifications/push-copy";
 import { notificationTitle } from "@/features/notifications/notification-title";
+import { commentPath, postPath } from "@/features/comments/comment-paths";
+import type { CommentOn } from "@/features/comments/comment-types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,35 +63,30 @@ function pathOf(row: Row) {
     case "profile_comment":
     case "profile_comment_like":
       return row.wall_owner
-        ? anchor(`u/${row.wall_owner}`, row.wall_public_id)
+        ? anchor(postPath("profile", row.wall_owner), row.wall_public_id)
         : null;
     case "screenshot_comment":
     case "screenshot_comment_like":
       return row.post_parent_public_id
         ? anchor(
-            `${gallery}/${row.post_parent_public_id}`,
+            postPath("screenshot", row.post_parent_public_id, gallery),
             row.post_comment_public_id,
           )
         : null;
     case "post_comment":
-    case "post_comment_like": {
-      const route =
-        row.post_parent_kind === "review"
-          ? "review"
-          : row.post_parent_kind === "list"
-            ? "lists"
-            : row.post_parent_kind === "diary"
-              ? "entry"
-              : row.post_parent_kind === "award"
-                ? "awards"
-                : null;
-      return route && row.post_parent_public_id
+    case "post_comment_like":
+      // A post's own kinds only: a screenshot's comments have kinds of their
+      // own, above.
+      return POST_KINDS.has(row.post_parent_kind ?? "") &&
+        row.post_parent_public_id
         ? anchor(
-            `${route}/${row.post_parent_public_id}`,
+            postPath(
+              row.post_parent_kind as CommentOn,
+              row.post_parent_public_id,
+            ),
             row.post_comment_public_id,
           )
         : null;
-    }
     case "review_like":
       return row.review_public_id ? `review/${row.review_public_id}` : null;
     case "list_like":
@@ -114,6 +111,34 @@ function pathOf(row: Row) {
     case "arcade_app_hidden":
       return row.target_id
         ? `developers/applications/${row.target_id}/arcade`
+        : null;
+    default:
+      return null;
+  }
+}
+
+const POST_KINDS = new Set(["review", "list", "diary", "award"]);
+
+/**
+ * The comment's own page, for the six kinds about a comment: where the
+ * comment is shown with what it answers and what answers it, however deep in
+ * its thread it sits. `path` stays the item's page with its anchor, as it
+ * always was. Null whenever `path` is: a comment's page needs its item
+ * readable, as the item's own page does, and null too when the reader can
+ * no longer see the comment.
+ */
+function commentPathOf(row: Row, path: string | null) {
+  if (!path) return null;
+  switch (row.kind) {
+    case "profile_comment":
+    case "profile_comment_like":
+      return row.wall_public_id ? commentPath(row.wall_public_id) : null;
+    case "screenshot_comment":
+    case "screenshot_comment_like":
+    case "post_comment":
+    case "post_comment_like":
+      return row.post_comment_public_id
+        ? commentPath(row.post_comment_public_id)
         : null;
     default:
       return null;
@@ -232,30 +257,37 @@ export const GET = apiRoute({
         ).map((game) => [game.id, game.name]),
       );
       return {
-        data: rows.map((row) => ({
-          id: row.id,
-          kind: row.kind,
-          created_at: row.created_at,
-          read_at: row.read_at,
-          // A comment's start is stored as written, in Markdown: its words.
-          target_title:
-            names.get(Number(row.target_igdb_id)) ??
-            notificationTitle(row.kind, row.target_title),
-          // A notice from moderation or from Arcade is about the account's
-          // own things, and its sentence stands alone: whoever decided it is
-          // never named or pictured, even where the row still records them
-          // (the moderation_* kinds always have).
-          actor:
-            row.actor_username && !isSystemPushKind(row.kind)
-              ? {
-                  username: row.actor_username,
-                  display_name: row.actor_display_name,
-                  avatar_url: row.actor_avatar_url,
-                }
-              : null,
-          path: pathOf(row),
-          is_reply: Boolean(row.wall_is_reply || row.post_comment_is_reply),
-        })),
+        data: rows.map((row) => {
+          const path = pathOf(row);
+          return {
+            id: row.id,
+            kind: row.kind,
+            created_at: row.created_at,
+            read_at: row.read_at,
+            // A comment's start is stored as written, in Markdown: its words.
+            // A like keeps the comment's first 80 characters, which for a
+            // comment that is a GIF alone are none: no title, then, as for
+            // any comment with nothing readable left.
+            target_title:
+              names.get(Number(row.target_igdb_id)) ??
+              (notificationTitle(row.kind, row.target_title) || null),
+            // A notice from moderation or from Arcade is about the account's
+            // own things, and its sentence stands alone: whoever decided it is
+            // never named or pictured, even where the row still records them
+            // (the moderation_* kinds always have).
+            actor:
+              row.actor_username && !isSystemPushKind(row.kind)
+                ? {
+                    username: row.actor_username,
+                    display_name: row.actor_display_name,
+                    avatar_url: row.actor_avatar_url,
+                  }
+                : null,
+            path,
+            comment_path: commentPathOf(row, path),
+            is_reply: Boolean(row.wall_is_reply || row.post_comment_is_reply),
+          };
+        }),
         preferences: preferences.rows[0] ?? null,
       };
     });

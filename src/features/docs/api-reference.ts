@@ -233,6 +233,22 @@ const COMMENT_BODY: Text = [
   `Markdown, solo con lo que tiene un comentario (ver el GET). De 1 a ${COMMENT_MAX_CHARACTERS} caracteres, contados como puntos de código después de quitar los espacios, tabulaciones y saltos de línea de los extremos, y sin caracteres de control aparte de la tabulación y el salto de línea; fuera de eso, la respuesta es 400 invalid_request, como también para más de 2000 unidades UTF-16 enviadas. Se guarda el texto así recortado, con los saltos de línea como \\n.`,
 ];
 
+// A comment may carry one GIF from KLIPY since migration 0140, and may then
+// be the GIF alone (the owner's decision of 2026-10-25). Said wherever a
+// comment is answered, because the empty body it allows used to mean
+// "removed".
+const COMMENT_GIF: Text = [
+  "gif é o GIF da resposta, do KLIPY, ou null: um objeto com provider (sempre klipy), slug, title, width e height em pixels, e três endereços, mp4, webp e poster, sempre https em static.klipy.com, static1.klipy.com ou static2.klipy.com. Mostre a mídia direto desses endereços, como vieram. Uma resposta tem no máximo um, e uma removida nunca tem. Uma resposta pode ser só o GIF, e então body vem vazio: antes dos GIFs, body vazio queria dizer resposta removida, e agora quem diz isso é deleted_at.",
+  "gif is the reply's GIF, from KLIPY, or null: an object with provider (always klipy), slug, title, width and height in pixels, and three addresses, mp4, webp and poster, always https on static.klipy.com, static1.klipy.com or static2.klipy.com. Show the media straight from those addresses, as they came. A reply has at most one, and a removed reply never has one. A reply may be the GIF alone, and its body is then empty: before GIFs, an empty body meant a removed reply, and deleted_at is now what says so.",
+  "gif es el GIF de la respuesta, de KLIPY, o null: un objeto con provider (siempre klipy), slug, title, width y height en píxeles, y tres direcciones, mp4, webp y poster, siempre https en static.klipy.com, static1.klipy.com o static2.klipy.com. Muestra el contenido directo desde esas direcciones, tal como llegaron. Una respuesta tiene como máximo uno, y una eliminada nunca tiene. Una respuesta puede ser solo el GIF, y entonces body viene vacío: antes de los GIF, body vacío quería decir respuesta eliminada, y ahora lo dice deleted_at.",
+];
+
+const COMMENT_GIF_SHAPE: Text = [
+  "Um GIF do KLIPY, no formato em que o GET o devolve e nenhum outro: exatamente provider (klipy), slug (letras, dígitos, _ e -, até 100), title (até 200 caracteres), width e height (inteiros de 1 a 4096) e mp4, webp e poster, cada um uma URL https em static.klipy.com, static1.klipy.com ou static2.klipy.com, com até 500 caracteres depois do host; nem title nem as URLs podem ter caracteres de controle. Qualquer outra coisa, uma chave a mais ou a menos incluída, é 400 invalid_request.",
+  "A GIF from KLIPY, in the shape the GET answers it and no other: exactly provider (klipy), slug (letters, digits, _ and -, up to 100), title (up to 200 characters), width and height (whole numbers from 1 to 4096) and mp4, webp and poster, each an https URL on static.klipy.com, static1.klipy.com or static2.klipy.com, with up to 500 characters after the host; neither title nor the URLs may hold control characters. Anything else, a key more or a key less included, is 400 invalid_request.",
+  "Un GIF de KLIPY, en el formato en que el GET lo devuelve y ningún otro: exactamente provider (klipy), slug (letras, dígitos, _ y -, hasta 100), title (hasta 200 caracteres), width y height (enteros de 1 a 4096) y mp4, webp y poster, cada uno una URL https en static.klipy.com, static1.klipy.com o static2.klipy.com, con hasta 500 caracteres después del host; ni title ni las URL pueden tener caracteres de control. Cualquier otra cosa, una clave de más o de menos incluida, es 400 invalid_request.",
+];
+
 // Every Arcade route that reads or changes somebody's games refuses keys in
 // phase 1 (docs/architecture/arcade.md 0.2), and the sensitive ones also want
 // a fresh sign-in. Said on each endpoint, because a reader lands on one.
@@ -3450,9 +3466,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. actor vem null nos avisos do próprio sistema, os da moderação e os do Arcade: eles nunca dizem qual pessoa da equipe agiu. Nos seis tipos cujo target_title é o começo de um comentário (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like e post_comment_like), ele vem como texto simples: as palavras do comentário sem as marcas do Markdown, cada spoiler como reticências e os blocos de código deixados de fora. Vem null quando nada legível sobra, como num comentário que é só um bloco de código. Em profile_comment, screenshot_comment e post_comment, que avisam de um comentário ou de uma resposta, vem null também quando o comentário está marcado como spoiler, pelo autor ou pela moderação (uma marca posta depois tira o título das notificações já escritas), e quando o texto tem uma crase e duas barras verticais seguidas (||), porque aí é o código que decide o que é spoiler. As três curtidas vão para quem escreveu o comentário e mantêm o título.",
-          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. actor is null on the system's own notices, moderation's and Arcade's: they never say which member of staff acted. On the six kinds whose target_title is the start of a comment (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like and post_comment_like), it is plain text: the comment's words without the Markdown markers, each spoiler an ellipsis and code blocks left out. It is null when nothing readable is left, as for a comment that is only a code block. On profile_comment, screenshot_comment and post_comment, which tell of a comment or a reply, it is also null when the comment is marked as a spoiler, by its author or by moderation (a mark set later takes the title off the notifications already written), and when its text holds a backtick and two pipes in a row (||), because its code then decides what a spoiler is. The three likes go to the comment's author and keep their title.",
-          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. actor viene null en los avisos del propio sistema, los de moderación y los de Arcade: nunca dicen qué persona del equipo actuó. En los seis tipos cuyo target_title es el comienzo de un comentario (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like y post_comment_like), viene como texto plano: las palabras del comentario sin las marcas de Markdown, cada spoiler como puntos suspensivos y los bloques de código fuera. Viene null cuando no queda nada legible, como en un comentario que es solo un bloque de código. En profile_comment, screenshot_comment y post_comment, que avisan de un comentario o una respuesta, viene null también cuando el comentario está marcado como spoiler, por su autor o por moderación (una marca puesta después quita el título de las notificaciones ya escritas), y cuando su texto tiene una comilla invertida y dos barras verticales seguidas (||), porque entonces es el código el que decide qué es spoiler. Los tres me gusta van a quien escribió el comentario y conservan su título.",
+          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. Nos seis tipos sobre um comentário, comment_path é a página do próprio comentário, comment/<public_id>, onde ele aparece com o que responde e com o que o responde, por mais fundo que esteja na conversa; path continua sendo a página do item com a âncora #comment-<public_id>. comment_path vem null nos outros tipos, e sempre que path vem null. actor vem null nos avisos do próprio sistema, os da moderação e os do Arcade: eles nunca dizem qual pessoa da equipe agiu. Nos seis tipos cujo target_title é o começo de um comentário (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like e post_comment_like), ele vem como texto simples: as palavras do comentário sem as marcas do Markdown, cada spoiler como reticências e os blocos de código deixados de fora. Vem null quando nada legível sobra, como num comentário que é só um bloco de código ou só um GIF. Em profile_comment, screenshot_comment e post_comment, que avisam de um comentário ou de uma resposta, vem null também quando o comentário está marcado como spoiler, pelo autor ou pela moderação (uma marca posta depois tira o título das notificações já escritas), e quando o texto tem uma crase e duas barras verticais seguidas (||), porque aí é o código que decide o que é spoiler. As três curtidas vão para quem escreveu o comentário e mantêm o título.",
+          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. On the six kinds about a comment, comment_path is the comment's own page, comment/<public_id>, where it is shown with what it answers and what answers it, however deep in the thread it sits; path stays the item's page with the #comment-<public_id> anchor. comment_path is null on the other kinds, and whenever path is null. actor is null on the system's own notices, moderation's and Arcade's: they never say which member of staff acted. On the six kinds whose target_title is the start of a comment (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like and post_comment_like), it is plain text: the comment's words without the Markdown markers, each spoiler an ellipsis and code blocks left out. It is null when nothing readable is left, as for a comment that is only a code block or only a GIF. On profile_comment, screenshot_comment and post_comment, which tell of a comment or a reply, it is also null when the comment is marked as a spoiler, by its author or by moderation (a mark set later takes the title off the notifications already written), and when its text holds a backtick and two pipes in a row (||), because its code then decides what a spoiler is. The three likes go to the comment's author and keep their title.",
+          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. En los seis tipos sobre un comentario, comment_path es la página del propio comentario, comment/<public_id>, donde aparece con lo que responde y con lo que le responde, por profundo que esté en la conversación; path sigue siendo la página del elemento con el ancla #comment-<public_id>. comment_path viene null en los otros tipos, y siempre que path viene null. actor viene null en los avisos del propio sistema, los de moderación y los de Arcade: nunca dicen qué persona del equipo actuó. En los seis tipos cuyo target_title es el comienzo de un comentario (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like y post_comment_like), viene como texto plano: las palabras del comentario sin las marcas de Markdown, cada spoiler como puntos suspensivos y los bloques de código fuera. Viene null cuando no queda nada legible, como en un comentario que es solo un bloque de código o solo un GIF. En profile_comment, screenshot_comment y post_comment, que avisan de un comentario o una respuesta, viene null también cuando el comentario está marcado como spoiler, por su autor o por moderación (una marca puesta después quita el título de las notificaciones ya escritas), y cuando su texto tiene una comilla invertida y dos barras verticales seguidas (||), porque entonces es el código el que decide qué es spoiler. Los tres me gusta van a quien escribió el comentario y conservan su título.",
         ],
         query: [
           {
@@ -3475,6 +3491,7 @@ curl {{siteUrl}}/api/v1/screenshots \\
       "target_title": "That ending, when … shows up again",
       "actor": { "username": "ada", "display_name": "Ada", "avatar_url": null },
       "path": "review/aB3xY#comment-9kQ2",
+      "comment_path": "comment/9kQ2",
       "is_reply": true
     }
   ],
@@ -3668,9 +3685,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Relações, conversa do perfil e membros da organização. A carteira do visitante vem apenas com sua própria sessão ou chave. Em comments, a conversa do perfil, body é o mesmo Markdown das respostas de GET /api/v1/comments: mostre-o da mesma forma, ou como texto simples.",
-          "Relationships and the profile conversation. The visitor wallet is returned only for its own session or key. In comments, the profile conversation, body is the same Markdown as in the replies of GET /api/v1/comments: draw it the same way, or show it as plain text.",
-          "Relaciones, conversación del perfil y miembros de la organización. La cartera del visitante requiere su propia sesión o llave. En comments, la conversación del perfil, body es el mismo Markdown de las respuestas de GET /api/v1/comments: muéstralo de la misma forma, o como texto plano.",
+          "Relações, conversa do perfil e membros da organização. A carteira do visitante vem apenas com sua própria sessão ou chave. Em comments, a conversa do perfil, body é o mesmo Markdown das respostas de GET /api/v1/comments: mostre-o da mesma forma, ou como texto simples. Cada uma traz também gif, o GIF da resposta ou null, como lá, e pode ser só o GIF, com body vazio; uma removida nunca tem GIF.",
+          "Relationships and the profile conversation. The visitor wallet is returned only for its own session or key. In comments, the profile conversation, body is the same Markdown as in the replies of GET /api/v1/comments: draw it the same way, or show it as plain text. Each one also carries gif, the reply's GIF or null, as there, and may be the GIF alone, with an empty body; a removed one never has a GIF.",
+          "Relaciones, conversación del perfil y miembros de la organización. La cartera del visitante requiere su propia sesión o llave. En comments, la conversación del perfil, body es el mismo Markdown de las respuestas de GET /api/v1/comments: muéstralo de la misma forma, o como texto plano. Cada una trae también gif, el GIF de la respuesta o null, como allí, y puede ser solo el GIF, con body vacío; una eliminada nunca tiene GIF.",
         ],
       },
       {
@@ -4131,6 +4148,7 @@ curl {{siteUrl}}/api/v1/screenshots \\
             "Las respuestas en algo, de las más antiguas a las más nuevas, con el autor de cada una y su cuenta de me gusta. Una respuesta eliminada sigue en su lugar, con body vacío y deleted_at lleno, para que las respuestas a ella no pierdan el hilo; removed_by_staff dice si la eliminó moderación, y no su autor o el dueño de lo que comenta. contains_spoilers dice que la respuesta revela algo, para preguntar antes de mostrarla: es verdadero cuando su autor o moderación la marcó como spoiler. Las dos marcas vienen también por separado, author_spoilers la del autor y staff_spoilers la de moderación, que el autor no puede deshacer.",
           ],
           COMMENT_MARKDOWN,
+          COMMENT_GIF,
         ),
         query: [
           {
@@ -4156,14 +4174,94 @@ curl {{siteUrl}}/api/v1/screenshots \\
         ],
       },
       {
+        method: "GET",
+        path: "/api/v1/comments/{id}",
+        scope: "comments.read",
+        bucket: "read",
+        summary: join(
+          [
+            "Uma resposta com a conversa em volta: o que a página de um comentário mostra. id é o uuid da resposta ou o public_id de 10 caracteres dos links; outra coisa é 400 invalid_request. Os public_id são únicos em cada uma das duas tabelas, não entre elas: se um dia um coincidir, vale a resposta sob uma publicação. data é a resposta, com on, o tipo do que ela comenta (o mesmo on do POST). ancestors são as respostas acima dela, da primeira da conversa até a que ela responde, e replies, todas as respostas abaixo dela, das mais antigas para as mais novas, numa lista só com parent_id. Todas têm os campos das linhas de GET /api/v1/comments, com like_count como número. Uma resposta removida também é respondida, com body vazio e deleted_at preenchido, porque as respostas a ela continuam lá. Uma resposta, ou o que ela comenta, que quem lê não pode ver (o autor está bloqueado ou suspenso, a publicação é privada ou só para seguidores, a sessão ainda está aberta) é 404 not_found, igual a uma que não existe. ancestors para na primeira resposta acima que quem lê não pode ver (aí a primeira de ancestors, ou a própria data, ainda tem parent_id), e uma resposta abaixo de uma escondida fica de fora de replies. target é o que ela comenta: on e id são o que o POST /api/v1/comments recebe para responder ali (o uuid da publicação, ou o username num perfil); path é a página, sem o prefixo de idioma; variant é shot ou clip numa screenshot, collection ou tierlist numa lista, e null no resto; title é o nome do item ou, sem um, o nome do jogo (um shot ou clip tem como nome as palavras da descrição, a menos que esteja marcado como spoiler); thumbnail_url é a capa do jogo numa avaliação ou sessão, a imagem de um shot ou clip e a foto num perfil; ele e game vêm null quando não há. comments_scope (null em premiações e perfis), author.comment_scope e viewer_follows_author são o que decide se quem lê pode responder, mas é o banco que decide, no POST.",
+            "One reply with the conversation around it: what a comment's own page shows. id is the reply's uuid or the 10-character public_id its links carry; anything else is 400 invalid_request. Public ids are unique within each of the two tables, not across them: should one ever match in both, the reply under a post wins. data is the reply, with on, the kind of thing it sits under (the POST's on). ancestors are the replies above it, from the first of the conversation down to the one it answers, and replies is every reply below it, oldest first, in one list with parent_id. All of them carry the fields of GET /api/v1/comments's rows, with like_count as a number. A removed reply is answered too, with an empty body and deleted_at set, because the replies to it are still there. A reply, or what it sits under, that the reader may not see (its author is blocked or suspended, the post is private or for followers only, the session is still open) is 404 not_found, the same as one that does not exist. ancestors stops at the first reply above that the reader may not see (the first of ancestors, or data itself, then still has a parent_id), and a reply below a hidden one is left out of replies. target is what it sits under: on and id are what POST /api/v1/comments takes to reply there (the post's uuid, or the username on a profile); path is its page, without the language prefix; variant is shot or clip on a screenshot, collection or tierlist on a list, and null otherwise; title is the item's name or, without one, its game's name (a shot's or clip's name is its description's words, unless it is marked as a spoiler); thumbnail_url is the game's cover on a review or a session, a shot's or clip's picture, and the picture on a profile; it and game are null when there is none. comments_scope (null on awards and profiles), author.comment_scope and viewer_follows_author are what decides whether the reader may reply, but the database decides, on the POST.",
+            "Una respuesta con la conversación alrededor: lo que muestra la página de un comentario. id es el uuid de la respuesta o el public_id de 10 caracteres de los enlaces; cualquier otra cosa es 400 invalid_request. Los public_id son únicos en cada una de las dos tablas, no entre ellas: si algún día uno coincidiera, gana la respuesta bajo una publicación. data es la respuesta, con on, el tipo de lo que comenta (el on del POST). ancestors son las respuestas por encima de ella, desde la primera de la conversación hasta la que ella responde, y replies, todas las respuestas por debajo, de las más antiguas a las más nuevas, en una sola lista con parent_id. Todas tienen los campos de las filas de GET /api/v1/comments, con like_count como número. Una respuesta eliminada también se devuelve, con body vacío y deleted_at lleno, porque las respuestas a ella siguen ahí. Una respuesta, o lo que comenta, que quien lee no puede ver (su autor está bloqueado o suspendido, la publicación es privada o solo para seguidores, la sesión sigue abierta) es 404 not_found, igual que una que no existe. ancestors se detiene en la primera respuesta de arriba que quien lee no puede ver (entonces la primera de ancestors, o la propia data, aún tiene parent_id), y una respuesta por debajo de una oculta queda fuera de replies. target es lo que comenta: on e id son lo que POST /api/v1/comments recibe para responder ahí (el uuid de la publicación, o el username en un perfil); path es su página, sin el prefijo de idioma; variant es shot o clip en una screenshot, collection o tierlist en una lista, y null en lo demás; title es el nombre del elemento o, sin uno, el nombre del juego (el nombre de un shot o clip son las palabras de su descripción, salvo que esté marcado como spoiler); thumbnail_url es la portada del juego en una reseña o sesión, la imagen de un shot o clip y la foto en un perfil; él y game vienen null cuando no hay. comments_scope (null en premiaciones y perfiles), author.comment_scope y viewer_follows_author son lo que decide si quien lee puede responder, pero quien decide es la base, en el POST.",
+          ],
+          COMMENT_MARKDOWN,
+          COMMENT_GIF,
+        ),
+        example: `{
+  "data": {
+    "id": "6f1d2c34-...",
+    "public_id": "9kQ2mV7xRt",
+    "parent_id": "0b7e9a12-...",
+    "author_id": "3c5a...",
+    "body": "Same here, the last boss took me **ages**.",
+    "deleted_at": null,
+    "created_at": "2026-10-25T14:32:00.000Z",
+    "updated_at": "2026-10-25T14:32:00.000Z",
+    "like_count": 2,
+    "liked_by_viewer": false,
+    "username": "ada",
+    "display_name": "Ada",
+    "avatar_url": null,
+    "verified": false,
+    "contains_spoilers": false,
+    "removed_by_staff": false,
+    "author_spoilers": false,
+    "staff_spoilers": false,
+    "gif": null,
+    "on": "review"
+  },
+  "target": {
+    "on": "review",
+    "id": "a41f...",
+    "public_id": "aB3xY7kQ2m",
+    "path": "review/aB3xY7kQ2m",
+    "variant": null,
+    "title": "Hades",
+    "game": { "igdb_id": 113112, "name": "Hades" },
+    "thumbnail_url": "https://images.igdb.com/igdb/image/upload/t_cover_big/...jpg",
+    "contains_spoilers": false,
+    "sensitive": false,
+    "comments_scope": "EVERYONE",
+    "author": {
+      "id": "8d2e...",
+      "username": "ana",
+      "display_name": "Ana",
+      "avatar_url": null,
+      "verified": false,
+      "comment_scope": "EVERYONE"
+    },
+    "viewer_follows_author": false
+  },
+  "ancestors": [{ "...": "the same fields as data, without on" }],
+  "replies": [
+    {
+      "public_id": "Hn4sWq8ZeP",
+      "parent_id": "6f1d2c34-...",
+      "body": "",
+      "gif": {
+        "provider": "klipy",
+        "slug": "victory-dance",
+        "title": "Victory dance",
+        "width": 220,
+        "height": 124,
+        "mp4": "https://static.klipy.com/...mp4",
+        "webp": "https://static.klipy.com/...webp",
+        "poster": "https://static.klipy.com/...jpg"
+      },
+      "...": "the same fields as data, without on"
+    }
+  ]
+}`,
+      },
+      {
         method: "POST",
         path: "/api/v1/comments",
         scope: "comments.write",
         bucket: "write",
         summary: [
-          "Responde. Quem publicou decide quem pode: um espaço fechado responde 403 forbidden e a mensagem diz que foi isso.",
-          "Reply. The author decides who may: a closed space answers 403 forbidden and the message says so.",
-          "Responde. Quien publicó decide quién puede: un espacio cerrado responde 403 forbidden y el mensaje lo dice.",
+          "Responde. Quem publicou decide quem pode: um espaço fechado responde 403 forbidden e a mensagem diz que foi isso. A resposta volta com gif, o GIF guardado ou null.",
+          "Reply. The author decides who may: a closed space answers 403 forbidden and the message says so. The reply comes back with gif, the GIF stored or null.",
+          "Responde. Quien publicó decide quién puede: un espacio cerrado responde 403 forbidden y el mensaje lo dice. La respuesta vuelve con gif, el GIF guardado o null.",
         ],
         body: [
           {
@@ -4186,7 +4284,15 @@ curl {{siteUrl}}/api/v1/screenshots \\
               "El mismo del GET.",
             ],
           },
-          { name: "body", type: "string", required: true, note: COMMENT_BODY },
+          {
+            name: "body",
+            type: "string",
+            note: join(COMMENT_BODY, [
+              "Obrigatório, a menos que gif venha junto: com um GIF, body pode faltar, vir vazio ou só com espaços e quebras de linha, e a resposta é só o GIF.",
+              "Required unless gif comes with it: with a GIF, body may be left out, empty or only spaces and line breaks, and the reply is the GIF alone.",
+              "Obligatorio, salvo que gif venga con él: con un GIF, body puede faltar, venir vacío o solo con espacios y saltos de línea, y la respuesta es solo el GIF.",
+            ]),
+          },
           {
             name: "parent_id",
             type: "string",
@@ -4205,6 +4311,15 @@ curl {{siteUrl}}/api/v1/screenshots \\
               "true cuando la respuesta revela algo, para que quien lee sea avisado antes de abrirla. Es la marca del propio autor; false por defecto.",
             ],
           },
+          {
+            name: "gif",
+            type: "object",
+            note: join(COMMENT_GIF_SHAPE, [
+              "Um por resposta, no máximo. Sem ele, ou com null, a resposta não tem GIF.",
+              "One per reply, at most. Without it, or with null, the reply has no GIF.",
+              "Uno por respuesta, como máximo. Sin él, o con null, la respuesta no tiene GIF.",
+            ]),
+          },
         ],
       },
       {
@@ -4213,12 +4328,21 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "comments.write",
         bucket: "write",
         summary: [
-          "Reescreve uma resposta sua. O id basta: as duas tabelas tiram os ids do mesmo gerador, então não é preciso dizer de qual delas ele é.",
-          "Rewrite one of your replies. The id is enough: both tables take their ids from the same generator, so there is no need to say which one it belongs to.",
-          "Reescribe una respuesta tuya. El id basta: ambas tablas sacan sus ids del mismo generador, así que no hace falta decir de cuál es.",
+          "Reescreve uma resposta sua. id é o uuid da resposta, não o public_id. O id basta: as duas tabelas tiram os ids do mesmo gerador, então não é preciso dizer de qual delas ele é. A resposta volta com gif, o GIF que ficou ou null.",
+          "Rewrite one of your replies. id is the reply's uuid, not its public_id. The id is enough: both tables take their ids from the same generator, so there is no need to say which one it belongs to. The reply comes back with gif, the GIF it kept or null.",
+          "Reescribe una respuesta tuya. id es el uuid de la respuesta, no el public_id. El id basta: ambas tablas sacan sus ids del mismo generador, así que no hace falta decir de cuál es. La respuesta vuelve con gif, el GIF que quedó o null.",
         ],
         body: [
-          { name: "body", type: "string", required: true, note: COMMENT_BODY },
+          {
+            name: "body",
+            type: "string",
+            required: true,
+            note: join(COMMENT_BODY, [
+              "Obrigatório, e pode vir vazio, ou só com espaços e quebras de linha, quando a resposta fica com um GIF, o que já tinha ou um novo: ela passa a ser só o GIF.",
+              "Required, and it may be empty, or only spaces and line breaks, when the reply is left with a GIF, the one it had or a new one: it becomes the GIF alone.",
+              "Obligatorio, y puede venir vacío, o solo con espacios y saltos de línea, cuando la respuesta se queda con un GIF, el que ya tenía o uno nuevo: pasa a ser solo el GIF.",
+            ]),
+          },
           {
             name: "contains_spoilers",
             type: "boolean",
@@ -4228,6 +4352,18 @@ curl {{siteUrl}}/api/v1/screenshots \\
               "La marca de spoiler del autor. Sin él, o con null, la marca queda como está. false quita solo la del autor: una respuesta que moderación marcó sigue con contains_spoilers verdadero.",
             ],
           },
+          {
+            name: "gif",
+            type: "object",
+            note: join(
+              [
+                "O GIF da resposta, no formato do POST. Sem ele, o GIF fica como está; null o tira; um GIF o troca. Não é a regra de contains_spoilers, em que null mantém a marca: aqui null quer dizer tirar. Tirar o GIF de uma resposta sem palavras é 400 invalid_request, porque ela ficaria vazia.",
+                "The reply's GIF, in the POST's shape. Without it the GIF stays as it is; null removes it; a GIF replaces it. This is not contains_spoilers' rule, where null keeps the mark: here null means remove. Removing the GIF from a reply with no words is 400 invalid_request, since it would be left empty.",
+                "El GIF de la respuesta, en el formato del POST. Sin él, el GIF queda como está; null lo quita; un GIF lo cambia. No es la regla de contains_spoilers, en la que null mantiene la marca: aquí null quiere decir quitar. Quitar el GIF de una respuesta sin palabras es 400 invalid_request, porque quedaría vacía.",
+              ],
+              COMMENT_GIF_SHAPE,
+            ),
+          },
         ],
       },
       {
@@ -4236,9 +4372,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "comments.write",
         bucket: "write",
         summary: [
-          "Remove uma resposta sua, ou uma resposta sob algo seu.",
-          "Remove one of your replies, or a reply under something of yours.",
-          "Elimina una respuesta tuya, o una respuesta bajo algo tuyo.",
+          "Remove uma resposta sua, ou uma resposta sob algo seu. id é o uuid da resposta, não o public_id. A resposta perde as palavras e o GIF e fica no lugar como removida, com deleted_at preenchido, como os GET a mostram.",
+          "Remove one of your replies, or a reply under something of yours. id is the reply's uuid, not its public_id. The reply loses its words and its GIF and stays in its place as removed, with deleted_at set, as the GETs show it.",
+          "Elimina una respuesta tuya, o una respuesta bajo algo tuyo. id es el uuid de la respuesta, no el public_id. La respuesta pierde sus palabras y su GIF y queda en su lugar como eliminada, con deleted_at lleno, como la muestran los GET.",
         ],
       },
     ],

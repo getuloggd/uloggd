@@ -7,7 +7,7 @@ full: true
 
 In the database they are two tables, an accident of the order they
 were built in. Here they are one resource: `on` says what the reply
-sits under, and a reply's id is enough to change or remove it,
+sits under, and a reply's uuid is enough to change or remove it,
 because both tables take their ids from the same generator.
 
 The author decides who may reply, and the refusal is `403 forbidden`
@@ -15,9 +15,10 @@ with the reason in the message.
 
 A removed reply does not leave the list: it stays in its place with an
 empty `body` and `deleted_at` set, because a conversation is a tree and
-the replies to it would otherwise come back as roots.
-`removed_by_staff` says whether moderation removed it, rather than its
-author or the owner of what it sits under.
+the replies to it would otherwise come back as roots. `deleted_at` is
+what says a reply was removed; an empty `body` alone no longer does
+(see GIFs below). `removed_by_staff` says whether moderation removed
+it, rather than its author or the owner of what it sits under.
 
 `contains_spoilers` says the reply gives something away: ask before
 showing it. There are two marks, and either is enough: the author's,
@@ -37,6 +38,52 @@ show it as plain text. The same goes for the profile conversation in
 
 The text is stored as it came, with its line breaks as `\n` and the
 spaces, tabs and line breaks at either end trimmed, and it holds 1 to
-500 characters counted as code points: a family emoji is seven.
+500 characters counted as code points: a family emoji is seven. A
+reply that is a GIF alone holds none.
+
+## One reply and its conversation [#one-reply]
+
+`GET /api/v1/comments/{id}` answers one reply with what surrounds it,
+the way a comment's own page shows it: `data` is the reply, with `on`;
+`ancestors` the chain above it, from the first reply of the
+conversation down to the one it answers; `replies` every reply below
+it, oldest first, flat with `parent_id`; and `target` the thing it
+sits under, with `on` and `id` exactly as `POST /api/v1/comments`
+takes them, so a client can answer from there.
+
+`{id}` is the reply's uuid or the 10-character public id its links
+carry. Public ids are unique within each table, not across the two;
+should one ever match in both, the reply under a post wins. A removed
+reply is answered too, so a removed reply that has replies keeps its
+page.
+
+What the reader may not see answers `404 not_found`, like a reply that
+does not exist: a reply by a blocked or suspended author, and a reply
+on something private, for followers only, or still being played. The
+chain in `ancestors` stops at the first reply above that the reader
+may not see, and a reply below a hidden one is not in `replies`.
+
+## GIFs [#gifs]
+
+A reply may carry one GIF from KLIPY, as `gif`, or `null`: `provider`
+(always `klipy`), `slug`, `title`, `width` and `height` in pixels, and
+three addresses, `mp4`, `webp` and `poster`, always https on
+`static.klipy.com`, `static1.klipy.com` or `static2.klipy.com`. Show the
+media straight from those addresses, as they came. A removed reply
+never has one. The profile conversation in
+`GET /api/v1/profiles/{username}/social` carries `gif` on each reply
+the same way.
+
+A reply may be the GIF alone, with an empty `body`. This changes what
+an empty `body` means: before GIFs it meant a removed reply, and
+`deleted_at` is now what says that.
+
+To attach one, send `gif` with `POST /api/v1/comments` in exactly that
+shape; anything else, an extra or a missing key included, is
+`400 invalid_request`, and with a GIF `body` may be left out. On
+`PATCH /api/v1/comments/{id}`, leaving `gif` out keeps the GIF, `null`
+removes it and a GIF replaces it. That is not how `contains_spoilers`
+works, where `null` keeps the mark. Removing the GIF from a reply with
+no words is refused, since it would be left empty.
 
 <Resource slug="comments" />

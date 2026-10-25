@@ -7,7 +7,7 @@ full: true
 
 No banco são duas tabelas, por causa da ordem em que foram
 construídas. Aqui são um recurso só: `on` diz sob o que a resposta
-está, e o id de uma resposta basta para alterá-la ou removê-la,
+está, e o uuid de uma resposta basta para alterá-la ou removê-la,
 porque as duas tabelas tiram os ids do mesmo gerador.
 
 Quem publicou decide quem pode responder, e a recusa é `403
@@ -15,8 +15,10 @@ forbidden` com a razão na mensagem.
 
 Uma resposta removida não some da lista: fica no lugar, com `body`
 vazio e `deleted_at` preenchido, porque a conversa é uma árvore e as
-respostas a ela voltariam como raízes. `removed_by_staff` diz se foi a
-moderação que a removeu, e não o autor ou o dono do que ela comenta.
+respostas a ela voltariam como raízes. Quem diz que uma resposta foi
+removida é `deleted_at`; `body` vazio sozinho já não diz isso (veja
+GIFs, abaixo). `removed_by_staff` diz se foi a moderação que a
+removeu, e não o autor ou o dono do que ela comenta.
 
 `contains_spoilers` diz que a resposta revela algo: pergunte antes de
 mostrar. São duas marcas, e basta uma: a do autor, que ele põe ao
@@ -37,6 +39,52 @@ em `GET /api/v1/profiles/{username}/social`.
 O texto é guardado como chegou, com as quebras de linha como `\n` e
 sem os espaços, tabulações e quebras de linha das pontas, e tem de 1 a
 500 caracteres contados como pontos de código: um emoji de família
-são sete.
+são sete. Uma resposta que é só um GIF não tem nenhum.
+
+## Uma resposta e a conversa dela [#one-reply]
+
+`GET /api/v1/comments/{id}` devolve uma resposta com o que está em
+volta, como a página de um comentário a mostra: `data` é a resposta,
+com `on`; `ancestors`, a cadeia acima dela, da primeira resposta da
+conversa até a que ela responde; `replies`, todas as respostas abaixo
+dela, das mais antigas para as mais novas, numa lista só com
+`parent_id`; e `target`, o que ela comenta, com `on` e `id` exatamente
+como o `POST /api/v1/comments` os recebe, para responder dali.
+
+`{id}` é o uuid da resposta ou o public id de 10 caracteres dos links.
+Os public ids são únicos em cada tabela, não entre as duas; se um dia
+um coincidir nas duas, vale a resposta sob uma publicação. Uma
+resposta removida também é devolvida, para que uma removida que tem
+respostas continue tendo página.
+
+O que quem lê não pode ver responde `404 not_found`, como uma resposta
+que não existe: uma resposta de um autor bloqueado ou suspenso, e uma
+resposta em algo privado, só para seguidores ou ainda sendo jogado. A
+cadeia em `ancestors` para na primeira resposta acima que quem lê não
+pode ver, e uma resposta abaixo de uma escondida não entra em
+`replies`.
+
+## GIFs [#gifs]
+
+Uma resposta pode ter um GIF do KLIPY, em `gif`, ou `null`:
+`provider` (sempre `klipy`), `slug`, `title`, `width` e `height` em
+pixels, e três endereços, `mp4`, `webp` e `poster`, sempre https em
+`static.klipy.com`, `static1.klipy.com` ou `static2.klipy.com`.
+Mostre a mídia direto desses endereços, como vieram. Uma resposta
+removida nunca tem. A conversa do perfil em
+`GET /api/v1/profiles/{username}/social` traz `gif` em cada resposta
+do mesmo jeito.
+
+Uma resposta pode ser só o GIF, com `body` vazio. Isso muda o que um
+`body` vazio quer dizer: antes dos GIFs, era uma resposta removida, e
+agora quem diz isso é `deleted_at`.
+
+Para pôr um, mande `gif` no `POST /api/v1/comments` exatamente nesse
+formato; qualquer outra coisa, uma chave a mais ou a menos incluída, é
+`400 invalid_request`, e com um GIF o `body` pode ficar de fora. No
+`PATCH /api/v1/comments/{id}`, deixar `gif` de fora mantém o GIF,
+`null` o tira e um GIF o troca. Não é como `contains_spoilers`
+funciona, em que `null` mantém a marca. Tirar o GIF de uma resposta
+sem palavras é recusado, porque ela ficaria vazia.
 
 <Resource slug="comments" />

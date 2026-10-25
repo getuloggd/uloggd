@@ -1,3 +1,5 @@
+import type { CommentScope } from "@/features/privacy/comment-scope";
+
 /**
  * The shapes every comment surface shares: the item threads, the profile
  * wall and the comment page, their API routes and their readers. Plain
@@ -110,7 +112,7 @@ export type CommentTarget = {
   contains_spoilers: boolean;
   sensitive: boolean;
   /** The post's own comment setting; null for awards and walls. */
-  comments_scope: "EVERYONE" | "FOLLOWERS" | "NOBODY" | null;
+  comments_scope: CommentScope | null;
   author: {
     id: string;
     username: string;

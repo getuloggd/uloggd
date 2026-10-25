@@ -213,15 +213,19 @@ test("a comment thread carries the spoiler mark and who removed a reply, on both
   // Every column the route names is one the function returns, so the read
   // cannot ask for something the database does not have.
   const returned = await returnedColumns("get_content_comments");
+  // The body and the GIF are each blanked on a tombstone by a case
+  // expression; what it reads and what it is answered as are both a column.
   const named = read
     .slice("select ".length, read.indexOf(" from public.get_content_comments"))
-    .replace(/case when .*? end as /, "")
+    .replace(/case when deleted_at is null then (\w+) .*?end as \1/g, "$1")
     .split(",")
     .map((column) => column.trim());
   for (const column of named)
     assert.ok(returned.has(column), `get_content_comments has no ${column}`);
   assert.ok(named.includes("contains_spoilers"));
   assert.ok(named.includes("removed_by_staff"));
+  assert.ok(named.includes("body"));
+  assert.ok(named.includes("gif"));
 
   const onProfile = await answer("commentsOnProfile");
   assert.equal(onProfile.status, 200);
@@ -234,12 +238,12 @@ test("a comment thread carries the author's and staff's spoiler marks apart, on 
   const read = (await answer("commentsOnReview")).calls.at(-1)!.sql;
   assert.match(
     read,
-    /contains_spoilers, removed_by_staff, author_spoilers, staff_spoilers from public\.get_content_comments\(/,
+    /contains_spoilers, removed_by_staff, author_spoilers, staff_spoilers, case when deleted_at is null then gif end as gif from public\.get_content_comments\(/,
   );
   const wall = (await answer("commentsOnProfile")).calls.at(-1)!.sql;
   assert.match(
     wall,
-    /comment\.removed_by_staff, comment\.author_spoilers, comment\.staff_spoilers from public\.profile_comments comment/,
+    /comment\.removed_by_staff, comment\.author_spoilers, comment\.staff_spoilers, case when comment\.deleted_at is null then comment\.gif end as gif from public\.profile_comments comment/,
   );
 });
 
@@ -249,7 +253,7 @@ test("a new reply carries its author's spoiler mark, false unless asked, on both
   const create = marked.calls.at(-1)!;
   assert.match(
     create.sql,
-    /^select id, public_id, parent_id, author_id, body, created_at, contains_spoilers, author_spoilers, staff_spoilers from public\.create_content_comment\( target_type => \$1, target_id => \$2, comment_body => \$3, parent_comment => \$4, spoilers => \$5::boolean\)$/,
+    /^select id, public_id, parent_id, author_id, body, created_at, contains_spoilers, author_spoilers, staff_spoilers, gif from public\.create_content_comment\( target_type => \$1, target_id => \$2, comment_body => \$3, parent_comment => \$4, spoilers => \$5::boolean, gif => \$6::jsonb\)$/,
   );
   assert.equal(create.values[4], true);
   assert.equal(
@@ -272,9 +276,11 @@ test("a new reply carries its author's spoiler mark, false unless asked, on both
   const onWall = wall.calls.at(-1)!;
   assert.match(
     onWall.sql,
-    /from public\.create_profile_comment\( target_profile => \$1, comment_body => \$2, parent_comment => \$3, spoilers => \$4::boolean\)$/,
+    /from public\.create_profile_comment\( target_profile => \$1, comment_body => \$2, parent_comment => \$3, spoilers => \$4::boolean, gif => \$5::jsonb\)$/,
   );
   assert.equal(onWall.values[3], true);
+  // No GIF sent is none stored.
+  assert.equal(onWall.values[4], null);
 });
 
 test("rewriting a reply keeps its author's mark unless the body names one", async () => {
@@ -286,9 +292,11 @@ test("rewriting a reply keeps its author's mark unless the body names one", asyn
     const update = found.calls.at(-1)!;
     assert.match(
       update.sql,
-      /contains_spoilers, author_spoilers, staff_spoilers from public\.update_content_comment\( target_comment => \$1, comment_body => \$2, spoilers => \$3::boolean\)$/,
+      /contains_spoilers, author_spoilers, staff_spoilers, gif from public\.update_content_comment\( target_comment => \$1, comment_body => \$2, spoilers => \$3::boolean, gif => \$4::jsonb, keep_gif => \$5::boolean\)$/,
     );
     assert.equal(update.values[2], null, name);
+    // Nor does one that has never heard of GIFs take its GIF away.
+    assert.deepEqual([update.values[3], update.values[4]], [null, true], name);
   }
   const cleared = await answer("rewriteClears");
   assert.equal(cleared.status, 200);

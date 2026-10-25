@@ -16,14 +16,22 @@ llegan con `actor` null: nunca dicen qué persona del equipo actuó.
 `path` viene sin el prefijo de idioma (es de quien lee), y viene
 `null` cuando ya no hay adónde ir.
 
+En los seis tipos sobre un comentario, `comment_path` es la página
+del propio comentario, `comment/{public_id}`, donde aparece con lo que
+responde y con lo que le responde, por profundo que esté en la
+conversación (lo mismo que `GET /api/v1/comments/{id}`). `path` sigue
+siendo la página del elemento con el ancla `#comment-{public_id}`.
+`comment_path` viene `null` en todos los demás tipos, y siempre que
+`path` viene `null`.
+
 En los seis tipos cuyo `target_title` es el comienzo de un comentario
 (`profile_comment`, `screenshot_comment`, `post_comment`,
 `profile_comment_like`, `screenshot_comment_like` y
 `post_comment_like`), viene como texto plano: las palabras del
 comentario sin las marcas de Markdown, cada spoiler como puntos
 suspensivos y los bloques de código fuera. Viene `null` cuando no queda
-nada legible, como en un comentario que es solo un bloque de código, y
-entonces la frase queda sin el título.
+nada legible, como en un comentario que es solo un bloque de código o
+solo un GIF, y entonces la frase queda sin el título.
 
 En `profile_comment`, `screenshot_comment` y `post_comment`, que avisan
 de un comentario o una respuesta, viene `null` también cuando el

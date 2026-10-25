@@ -64,28 +64,42 @@ changing freely.
 Scopes are named `<resource>.<read|write>`. A token carries a set, and the
 middleware refuses anything outside it before the request reaches the database.
 
-| Scope               | Covers                                        |
-| ------------------- | --------------------------------------------- |
-| `profile.read`      | the owner's profile, counts, minerals         |
-| `profile.write`     | display name, bio, links, pronouns            |
-| `library.read`      | `user_games`, play status, ratings            |
-| `library.write`     | add, update and remove entries                |
-| `reviews.read`      | the owner's reviews, public reviews of others |
-| `reviews.write`     | create, edit and delete own reviews           |
-| `journal.read`      | diary entries and journeys                    |
-| `journal.write`     | log, edit and delete sessions                 |
-| `lists.read`        | lists and tierlists, and their items          |
-| `lists.write`       | create lists, add and reorder items           |
-| `screenshots.read`  | own and public screenshots                    |
-| `screenshots.write` | upload and delete                             |
-| `social.read`       | followers, following, blocks                  |
-| `social.write`      | follow and unfollow                           |
-| `catalog.read`      | IGDB-backed game lookups                      |
+The scopes a key may hold, as the database's `api_keys_scopes_known` and
+`developer_apps_scopes_known` constraints list them and
+`src/features/developers/app-scopes.ts` shows them:
+
+| Scope               | Covers                                                           |
+| ------------------- | ---------------------------------------------------------------- |
+| `profile.read`      | profiles, counts, minerals, the owner's notifications            |
+| `profile.write`     | display name, bio, links, pronouns, settings, notifications read |
+| `library.read`      | `user_games`, play status, ratings                               |
+| `library.write`     | add, update and remove entries                                   |
+| `reviews.read`      | the owner's reviews, public reviews of others                    |
+| `reviews.write`     | create, edit and delete own reviews                              |
+| `journal.read`      | diary entries and journeys                                       |
+| `journal.write`     | log, edit and delete sessions                                    |
+| `lists.read`        | lists and tierlists, and their items                             |
+| `lists.write`       | create lists, add and reorder items                              |
+| `screenshots.read`  | own and public shots and clips (the Galeria)                     |
+| `screenshots.write` | upload and delete                                                |
+| `social.read`       | followers, following, blocks                                     |
+| `social.write`      | follow and unfollow, block, report                               |
+| `comments.read`     | the threads on posts and walls, and one comment with its thread  |
+| `comments.write`    | reply, rewrite and remove replies                                |
+| `likes.write`       | like and unlike posts and comments                               |
+| `catalog.read`      | IGDB-backed game lookups                                         |
+
+The comment scopes were left out at first: comments are the surface abuse
+arrives through, and a posting API is an abuse API. They were added in
+September 2026 (`20260906000100_comment_and_like_scopes.sql`), when the
+website's own comment boxes moved onto v1, and a key replies under the same
+rules as the site: the author's comment settings, blocks, and the
+database's own per-account allowances (`create_profile_comment` counts
+replies per minute and per day). Liking is a scope of its own because it
+leaves no words under the owner's name.
 
 Deliberately absent, and worth saying out loud rather than discovering later:
 
-- No comment scope. Comments are the surface abuse arrives through, and a
-  posting API is an abuse API. It waits until there is a reason for it.
 - No moderation scope. Moderator powers are not delegable to a key.
 - No account deletion. That goes through the second factor and a typed
   confirmation, and a key is neither.
@@ -275,6 +289,85 @@ read `standing` where its arithmetic needs it (the wallet's progress towards
 the next draw), but nothing reaches the screen as a level. `profile.read` no
 longer lists the level among what it covers, though it still returns it.
 
+## Comments
+
+Replies under a post and replies on a profile's wall are two tables
+(`content_comments`, `profile_comments`) with two sets of definer functions,
+and one resource here: `on` says which, and a reply's uuid finds its table on
+`PATCH` and `DELETE`. The shapes every surface shares (`CommentRow`,
+`CommentTarget`, `CommentConversation`) are in
+`src/features/comments/comment-types.ts`; the readers the routes use are in
+`src/features/comments/server/api/comment-thread.ts`.
+
+**One comment, `GET /api/v1/comments/{id}` (October 2026).** The comment's
+own page reads it, and the notifications' `comment_path` points at that page.
+It answers the comment (`data`, with `on`), the chain above it
+(`ancestors`, root first), every reply below it (`replies`, oldest first,
+flat with `parent_id`) and the item (`target`). `{id}` is the uuid or the
+public id. Everything is read as the caller, so a comment or item the reader
+may not see is `404`, never `403`: a post's thread comes whole from
+`get_content_comments`, the list's own reader, and is cut by the plain
+`sliceConversation` (`src/features/comments/comment-conversation.ts`); a
+wall's is walked up from the comment and down again through the table's read
+policy. The chain stops at the first comment the reader cannot see, and a
+reply under a hidden one cannot be tied to the comment and is left out.
+Reading a post's whole thread is fine at today's sizes, and the item's page
+already reads it; if threads grow, read only the comment's subtree.
+
+`target` carries what `POST /api/v1/comments` takes (`on` and `id`) and the
+three inputs a page decides its reply box from (`comments_scope`,
+`author.comment_scope`, `viewer_follows_author`). No `can_reply` is worked
+out in the handler: the database decides on the `POST`, and a second copy
+of the rule in a route is one that can disagree with it.
+
+Public ids are unique within each table, not across the two. The lookup
+prefers a post's comment; two random ten-character ids from a 57-letter
+alphabet meeting is not a case worth a cross-table constraint.
+
+`like_count` is answered as a number by the wall's rows and by the single
+read, and as text by the list's rows for a post (`get_content_comments`
+returns a `bigint`, which the driver reads as text). The list keeps it:
+turning it into a number changes an existing field's type, which waits for
+the owner's decision or v2.
+
+**Notifications.** The six kinds about a comment gained `comment_path`
+(`comment/<public id>`), null on the others and whenever `path` is. `path`
+keeps its item page and `#comment-` anchor, which clients and tests already
+read.
+
+**GIFs (October 2026).** A comment may carry one GIF from KLIPY as `gif`, an
+object in exactly the stored shape (`isCommentGif` in
+`src/features/comments/comment-gif.ts`, repeated by the database's
+`private.comment_gif_valid`, migration 0140), its addresses always on
+KLIPY's media hosts. KLIPY's terms decide the rest: the reader's browser
+searches KLIPY with the public `NEXT_PUBLIC_KLIPY_APP_KEY` and loads the
+media straight from KLIPY, and the server never proxies, re-hosts or caches
+either. So there is no GIF search in v1: it would turn our key into a public
+proxy for KLIPY, and its order is KLIPY's to set. A key with
+`comments.write` may attach a GIF; "only in comments" holds because no other
+resource takes the field.
+
+- `POST` takes an optional `gif`; `PATCH` keeps the GIF when `gif` is left
+  out, removes it on `null` and replaces it on a value. That is the opposite
+  of `contains_spoilers`, where `null` keeps the mark, and the reference says
+  so on the field: a GIF can be taken away, a mark is only ever true or false.
+- The routes also refuse control characters and half surrogate pairs in the
+  title and the addresses (`commentGifInput`), which the shape lets through:
+  jsonb refuses a NUL or a lone surrogate itself, with a code the routes do
+  not translate, so the caller's mistake would come back as a 500. The
+  database check stays the shape alone; the other control characters it
+  would store are harmless where the host is fixed.
+- A comment may be a GIF alone, stored with `body = ''`. Before, an empty
+  body meant a removed comment. The owner accepted this meaning change on
+  2026-10-25: `deleted_at` has always been set on a removed comment, and is
+  now the only thing that says so; a client that read the empty body instead
+  shows a GIF-only comment as removed until it reads `gif`. The reference
+  and the comments page say it in those words.
+- A removed comment never has a GIF: the database clears it on every
+  deletion, and the readers blank it as they blank the body. The wall in
+  `/profiles/{username}/social` carries `gif` through
+  `get_profile_comment_threads`, which returns the table's rows.
+
 ## What this does not change
 
 The 23 existing routes stay where they are. They are the website's own
@@ -326,7 +419,7 @@ it.
 no account can make: the contact page's message to the team. Because nobody
 may write there, it is the website's form and nothing else. A key is refused
 (`403 forbidden`; an integration has no reason to write to the team in its
-owner's name, and there is no scope for it, as there is none for comments),
+owner's name, and there is no scope for it),
 and so is a request a browser says came from another site, which would
 otherwise let any page make its visitors send messages from their own
 addresses (`sameOrigin`, the check the cookie path already makes).

@@ -1508,6 +1508,317 @@ test.describe("api v1", () => {
     expect(missing.status()).toBe(404);
   });
 
+  test("one comment opens with its chain, its replies and its item, by uuid or public id", async ({
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await account("apione");
+    const stranger = await account("apionex");
+    const key = await issueApiKey(owner, [
+      "reviews.write",
+      "comments.read",
+      "comments.write",
+    ]);
+    const noScope = await issueApiKey(owner, ["reviews.read"]);
+    const strangerKey = await issueApiKey(stranger, ["comments.read"]);
+
+    const posted = await request.post("/api/v1/reviews", {
+      headers: bearer(key.token),
+      data: {
+        igdb_id: 900_033,
+        game_slug: "e2e-game-33",
+        content: "A thread to open.",
+        rating: 60,
+        rating_mode: "score_100",
+      },
+    });
+    expect(posted.status(), await posted.text()).toBe(201);
+    const review = (await posted.json()).data as {
+      id: string;
+      public_id: string;
+    };
+
+    type Row = {
+      id: string;
+      public_id: string;
+      parent_id: string | null;
+      body: string;
+      deleted_at: string | null;
+    };
+    const say = async (
+      on: string,
+      id: string,
+      body: string,
+      parent?: string,
+    ) => {
+      const said = await request.post("/api/v1/comments", {
+        headers: bearer(key.token),
+        data: { on, id, body, parent_id: parent },
+      });
+      expect(said.status(), await said.text()).toBe(201);
+      return (await said.json()).data as Row;
+    };
+    const root = await say("review", review.id, "The root.");
+    const middle = await say("review", review.id, "In between.", root.id);
+    const focal = await say("review", review.id, "This one.", middle.id);
+    const reply = await say("review", review.id, "Below it.", focal.id);
+    const below = await say("review", review.id, "Further down.", reply.id);
+    await say("review", review.id, "Another thread.");
+
+    const open = async (id: string, headers = bearer(key.token)) =>
+      request.get(`/api/v1/comments/${id}`, { headers });
+    const byUuid = await open(focal.id);
+    expect(byUuid.status(), await byUuid.text()).toBe(200);
+    const one = await byUuid.json();
+    expect(one.data).toMatchObject({
+      id: focal.id,
+      public_id: focal.public_id,
+      body: "This one.",
+      on: "review",
+      gif: null,
+    });
+    expect(typeof one.data.like_count).toBe("number");
+    expect(one.ancestors.map((row: Row) => row.id)).toEqual([
+      root.id,
+      middle.id,
+    ]);
+    expect(one.replies.map((row: Row) => row.id)).toEqual([reply.id, below.id]);
+    // What POST takes to answer there, and the item's own page.
+    expect(one.target).toMatchObject({
+      on: "review",
+      id: review.id,
+      public_id: review.public_id,
+      path: `review/${review.public_id}`,
+      variant: null,
+      game: { igdb_id: 900_033 },
+      comments_scope: "EVERYONE",
+      author: { id: owner.id, username: owner.username },
+      viewer_follows_author: false,
+    });
+    expect(one.target.title).toBe(one.target.game.name);
+
+    // The links' public id finds the same comment.
+    const byPublicId = await open(focal.public_id);
+    expect(byPublicId.status(), await byPublicId.text()).toBe(200);
+    expect((await byPublicId.json()).data.id).toBe(focal.id);
+
+    // A visitor reads a public review's comment; a key needs comments.read.
+    const visitor = await request.get(`/api/v1/comments/${focal.public_id}`);
+    expect(visitor.status(), await visitor.text()).toBe(200);
+    const refused = await open(focal.id, bearer(noScope.token));
+    expect(refused.status()).toBe(403);
+    expect((await refused.json()).error.code).toBe("insufficient_scope");
+    expect((await open("not-a-comment-id", bearer(key.token))).status()).toBe(
+      400,
+    );
+    expect((await open("00000000-0000-4000-8000-000000000000")).status()).toBe(
+      404,
+    );
+
+    // A removed comment keeps its page and its place in the chain.
+    const removed = await request.delete(`/api/v1/comments/${middle.id}`, {
+      headers: bearer(key.token),
+    });
+    expect(removed.status()).toBe(200);
+    const after = await (await open(focal.id)).json();
+    expect(after.ancestors[1]).toMatchObject({ id: middle.id, body: "" });
+    expect(after.ancestors[1].deleted_at).toBeTruthy();
+    const tombstone = await open(middle.public_id);
+    expect(tombstone.status()).toBe(200);
+    const page = await tombstone.json();
+    expect(page.data.deleted_at).toBeTruthy();
+    expect(page.replies.map((row: Row) => row.id)).toEqual([
+      focal.id,
+      reply.id,
+      below.id,
+    ]);
+
+    // A private review's comment is not found by anybody else.
+    const hidden = await request.post("/api/v1/reviews", {
+      headers: bearer(key.token),
+      data: {
+        igdb_id: 900_034,
+        game_slug: "e2e-game-34",
+        content: "Only for me.",
+        rating: 50,
+        rating_mode: "score_100",
+        visibility: "PRIVATE",
+      },
+    });
+    expect(hidden.status(), await hidden.text()).toBe(201);
+    const secret = await say(
+      "review",
+      (await hidden.json()).data.id,
+      "A note to myself.",
+    );
+    expect((await open(secret.id)).status()).toBe(200);
+    expect(
+      (await request.get(`/api/v1/comments/${secret.public_id}`)).status(),
+    ).toBe(404);
+    expect((await open(secret.id, bearer(strangerKey.token))).status()).toBe(
+      404,
+    );
+
+    // A wall's comment: its item is the profile, addressed by name.
+    const wallRoot = await say("profile", owner.username, "On my wall.");
+    const wallReply = await say(
+      "profile",
+      owner.username,
+      "Answering on my wall.",
+      wallRoot.id,
+    );
+    const wall = await open(wallReply.public_id);
+    expect(wall.status(), await wall.text()).toBe(200);
+    const onWall = await wall.json();
+    expect(onWall.data.on).toBe("profile");
+    expect(onWall.ancestors.map((row: Row) => row.id)).toEqual([wallRoot.id]);
+    expect(onWall.target).toMatchObject({
+      on: "profile",
+      id: owner.username,
+      public_id: null,
+      path: `u/${owner.username}`,
+      comments_scope: null,
+      author: { id: owner.id, username: owner.username },
+    });
+  });
+
+  test("a comment carries one GIF from KLIPY, or is the GIF alone", async ({
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await account("apigif");
+    const key = await issueApiKey(owner, [
+      "reviews.write",
+      "comments.read",
+      "comments.write",
+    ]);
+    const GIF = {
+      provider: "klipy",
+      slug: "victory-dance",
+      title: "Victory dance",
+      width: 220,
+      height: 124,
+      mp4: "https://static.klipy.com/ii/e2e/victory.mp4",
+      webp: "https://static1.klipy.com/ii/e2e/victory.webp",
+      poster: "https://static2.klipy.com/ii/e2e/victory.jpg",
+    };
+
+    const posted = await request.post("/api/v1/reviews", {
+      headers: bearer(key.token),
+      data: {
+        igdb_id: 900_035,
+        game_slug: "e2e-game-35",
+        content: "Answer with a GIF.",
+        rating: 70,
+        rating_mode: "score_100",
+      },
+    });
+    expect(posted.status(), await posted.text()).toBe(201);
+    const reviewId = (await posted.json()).data.id as string;
+    const comment = (data: Record<string, unknown>) =>
+      request.post("/api/v1/comments", {
+        headers: bearer(key.token),
+        data: { on: "review", id: reviewId, ...data },
+      });
+
+    // A GIF alone is a comment, stored with an empty body.
+    const alone = await comment({ gif: GIF });
+    expect(alone.status(), await alone.text()).toBe(201);
+    const gifOnly = (await alone.json()).data;
+    expect(gifOnly).toMatchObject({ body: "", gif: GIF });
+    const withWords = (
+      await (await comment({ body: "Look.", gif: GIF })).json()
+    ).data;
+    expect(withWords).toMatchObject({ body: "Look.", gif: GIF });
+    const plain = (await (await comment({ body: "No GIF." })).json()).data;
+    expect(plain.gif).toBeNull();
+
+    // Only KLIPY's media, in exactly the stored shape; and words or a GIF.
+    for (const gif of [
+      { ...GIF, mp4: "https://media.example/victory.mp4" },
+      { ...GIF, webp: "http://static.klipy.com/ii/e2e/victory.webp" },
+      { ...GIF, id: 42 },
+      { ...GIF, width: 5000 },
+      [GIF, GIF],
+      // What jsonb cannot keep: a 400 here, not the database's 500.
+      { ...GIF, title: "Victory\u0000dance" },
+      { ...GIF, title: "Victory \ud83d" },
+    ]) {
+      const refused = await comment({ body: "With this.", gif });
+      expect(refused.status(), JSON.stringify(gif)).toBe(400);
+      expect((await refused.json()).error.code).toBe("invalid_request");
+    }
+    expect((await comment({})).status()).toBe(400);
+    expect((await comment({ body: "   " })).status()).toBe(400);
+
+    const listed = async () =>
+      (
+        await (
+          await request.get(`/api/v1/comments?on=review&id=${reviewId}`, {
+            headers: bearer(key.token),
+          })
+        ).json()
+      ).data as {
+        id: string;
+        body: string;
+        gif: unknown;
+        deleted_at: string | null;
+      }[];
+    const rows = await listed();
+    expect(rows.find((row) => row.id === gifOnly.id)).toMatchObject({
+      body: "",
+      gif: GIF,
+      deleted_at: null,
+    });
+    expect(rows.find((row) => row.id === plain.id)?.gif).toBeNull();
+
+    // A rewrite without gif keeps it, null removes it, a GIF replaces it.
+    const patch = (id: string, data: Record<string, unknown>) =>
+      request.patch(`/api/v1/comments/${id}`, {
+        headers: bearer(key.token),
+        data,
+      });
+    const kept = await patch(withWords.id, { body: "Look again." });
+    expect(kept.status(), await kept.text()).toBe(200);
+    expect((await kept.json()).data.gif).toEqual(GIF);
+    const dropped = await patch(withWords.id, {
+      body: "Look again.",
+      gif: null,
+    });
+    expect((await dropped.json()).data.gif).toBeNull();
+    const swapped = await patch(plain.id, { body: "", gif: GIF });
+    expect(swapped.status(), await swapped.text()).toBe(200);
+    expect((await swapped.json()).data).toMatchObject({ body: "", gif: GIF });
+    // Taking the GIF from a comment with no words would leave it empty.
+    const emptied = await patch(gifOnly.id, { body: "", gif: null });
+    expect(emptied.status()).toBe(400);
+
+    // Deleting clears the GIF with the words.
+    const deleted = await request.delete(`/api/v1/comments/${gifOnly.id}`, {
+      headers: bearer(key.token),
+    });
+    expect(deleted.status()).toBe(200);
+    const tombstone = (await listed()).find((row) => row.id === gifOnly.id);
+    expect(tombstone).toMatchObject({ body: "", gif: null });
+    expect(tombstone?.deleted_at).toBeTruthy();
+
+    // The wall carries it through the profile's social read too.
+    const onWall = await request.post("/api/v1/comments", {
+      headers: bearer(key.token),
+      data: { on: "profile", id: owner.username, gif: GIF },
+    });
+    expect(onWall.status(), await onWall.text()).toBe(201);
+    const wallId = (await onWall.json()).data.id;
+    const social = await request.get(
+      `/api/v1/profiles/${owner.username}/social`,
+    );
+    expect(social.status(), await social.text()).toBe(200);
+    const wallRow = (
+      (await social.json()).data.comments as { id: string; gif: unknown }[]
+    ).find((row) => row.id === wallId);
+    expect(wallRow?.gif).toEqual(GIF);
+  });
+
   test("a report says it arrived and nothing else", async ({
     request,
   }, testInfo) => {
@@ -1675,12 +1986,17 @@ test.describe("api v1", () => {
       read_at: string | null;
       actor: { username: string } | null;
       path: string | null;
+      comment_path: string | null;
     }[];
     const item = rows.find((one) => one.kind === "post_comment");
     expect(item).toBeTruthy();
     expect(item?.actor?.username).toBe(reader.username);
     // Resolved, not a bare id: the address of the post plus the anchor.
     expect(item?.path).toMatch(/^review\/[^/]+#comment-[^/]+$/);
+    // And the comment's own page, named by the same public id.
+    const replied = (await said.json()).data.public_id;
+    expect(item?.path?.endsWith(`#comment-${replied}`)).toBe(true);
+    expect(item?.comment_path).toBe(`comment/${replied}`);
     expect(item?.read_at).toBeNull();
 
     const read = await request.patch(`/api/v1/notifications/${item!.id}`, {
