@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getSchema } from "@tiptap/core";
-import { extensionsFor } from "@/components/shared/rich-text/extensions-for";
 import {
   TOOL_SHORTCUTS,
   toolAvailable,
@@ -10,15 +8,20 @@ import {
   toolsOf,
   type RichTool,
 } from "@/components/shared/rich-text/toolbar-tools";
-import { DIALECT_NAMES } from "@/shared/text/markdown/dialects";
+import {
+  DIALECT_NAMES,
+  dialectHas,
+  type RichMarkName,
+  type RichNodeName,
+} from "@/shared/text/markdown/dialects";
 
 /** Written by its code, so this file holds none. */
 const LONG_DASH = String.fromCharCode(0x2014);
 
 /**
  * The full editor's bar (docs/architecture/rich-text.md, section 3): the
- * Markdown editor's groups, labels and "+" menu, each tool now a command,
- * and only what the dialect can hold.
+ * Markdown editor's groups, labels and "+" menu, each tool writing its
+ * Markdown (`source-commands.ts`), and only what the dialect can hold.
  */
 
 test("the review keeps the Markdown editor's bar, with no menu", () => {
@@ -68,8 +71,8 @@ test("the showcase keeps its bar and its five groups under +", () => {
 });
 
 test("a tool is offered only where the dialect holds what it makes", () => {
-  // What each tool puts in, which the dialect's schema must hold.
-  const makes: Record<RichTool, string> = {
+  // What each tool writes, which the dialect must hold (its page reads it).
+  const makes: Record<RichTool, RichNodeName | RichMarkName> = {
     bold: "bold",
     italic: "italic",
     strikethrough: "strike",
@@ -100,17 +103,20 @@ test("a tool is offered only where the dialect holds what it makes", () => {
     lang: "region",
     theme: "region",
   };
-  for (const dialect of DIALECT_NAMES) {
-    const schema = getSchema(extensionsFor(dialect));
+  for (const dialect of DIALECT_NAMES)
     for (const tool of toolsOf(toolbarFor(dialect))) {
-      const name = makes[tool];
-      assert.ok(
-        schema.nodes[name] ?? schema.marks[name],
-        `${dialect}: ${tool}`,
-      );
+      assert.ok(dialectHas(dialect, makes[tool]), `${dialect}: ${tool}`);
       assert.ok(toolAvailable(dialect, tool), `${dialect}: ${tool}`);
     }
-  }
+  // And a tool whose construct the dialect lacks is never offered.
+  for (const dialect of DIALECT_NAMES)
+    for (const tool of Object.keys(makes) as RichTool[])
+      if (!dialectHas(dialect, makes[tool]))
+        assert.equal(
+          toolAvailable(dialect, tool),
+          false,
+          `${dialect}: ${tool}`,
+        );
   // A comment's bar, were it to have one: no link, quote or picture.
   assert.deepEqual(toolbarFor("comment").groups, [
     ["bold", "italic", "strikethrough"],

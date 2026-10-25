@@ -36,7 +36,7 @@ import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type { Visibility } from "@/features/privacy/visibility";
-import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
+import type { SaveResult } from "@/components/shared/rich-text/notices";
 import { editedDescription } from "./screenshot-edit";
 import {
   ShotDescriptionField,

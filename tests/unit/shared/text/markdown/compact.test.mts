@@ -9,13 +9,13 @@ import {
   readText,
   sanitized,
   type HastNode,
-} from "@/shared/text/markdown/codec/reading";
+} from "@/shared/text/markdown/reading";
 import type { DialectName } from "@/shared/text/markdown/dialects";
 
 /**
  * How the compact dialects are read (docs/architecture/rich-text.md,
- * section 6): the steps `RichText` will draw comments, captions, the bio and
- * the thought with, which the codec reads them through today.
+ * section 6): the steps `RichText` draws comments, captions, the bio and the
+ * thought with, read here through `reading.ts`, as the plain text reads them.
  */
 
 /** A drawn text as a short outline: tags and their words. */

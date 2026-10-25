@@ -1008,8 +1008,11 @@ export function StudioWorkspace({
   // leave the preview, go back to what is selected or let go of it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      // Somebody nearer used the key already: an open suggestion list in the
-      // Markdown editor closes on Escape and must not also deselect.
+      // Somebody nearer used the key already, so it must not also deselect.
+      // The text block's long editor leaves a plain Escape uncancelled
+      // (`EscapeGoesOn`; ProseMirror alone cancels every one), so it gives
+      // the focus back to the block, as CodeMirror's did; the Escape that
+      // closes its people or emoji list is stopped before it gets here.
       if (event.defaultPrevented) return;
       const target = event.target as Element | null;
       const command = workspaceCommand(event, typingTarget(event.target));

@@ -3,22 +3,20 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { getExtensionField, resolveExtensions } from "@tiptap/core";
-import { extensionsFor } from "@/components/shared/rich-text/extensions-for";
+import { Placeholder, UndoRedo } from "@tiptap/extensions";
 import { CompactKeymap } from "@/components/shared/rich-text/extensions/compact-keymap";
-import { RichPaste } from "@/components/shared/rich-text/extensions/rich-paste";
-import { RichShortcuts } from "@/components/shared/rich-text/extensions/rich-shortcuts";
+import { EscapeGoesOn } from "@/components/shared/rich-text/extensions/escape-goes-on";
 import {
   SelectionOnKeydown,
   selectionOnKeydownPlugin,
 } from "@/components/shared/rich-text/extensions/selection-on-keydown";
 import { sourceDocument } from "@/components/shared/rich-text/extensions/source-document";
+import { SourceEmoji } from "@/components/shared/rich-text/extensions/source-emoji";
 import { SourceFormatting } from "@/components/shared/rich-text/extensions/source-formatting";
 import { SourceInput } from "@/components/shared/rich-text/extensions/source-input";
 import { SourceMentions } from "@/components/shared/rich-text/extensions/source-mentions";
 import { SourceShortcuts } from "@/components/shared/rich-text/extensions/source-shortcuts";
-import { TopLevelSources } from "@/components/shared/rich-text/extensions/top-level-sources";
-import { TwemojiDecorations } from "@/components/shared/rich-text/extensions/twemoji-decorations";
-import { DIALECT_NAMES } from "@/shared/text/markdown/dialects";
+import { SourceToolShortcuts } from "@/components/shared/rich-text/extensions/source-tool-shortcuts";
 
 /**
  * Keys act on the caret the page shows (the phase 1 acceptance's caret
@@ -74,26 +72,22 @@ test("without ProseMirror's reader the key goes on as before", () => {
 
 test("it runs ahead of every keymap both editors have", async () => {
   const own = getExtensionField<number>(SelectionOnKeydown, "priority");
+  // Both are source editors: the compact field's list, and the long
+  // editor's, which adds its bar's keys and lets a plain Escape go on.
+  const compact = [
+    ...sourceDocument(true),
+    SourceFormatting,
+    SourceShortcuts,
+    SourceMentions,
+    SourceEmoji,
+    UndoRedo,
+    Placeholder,
+    SourceInput,
+    CompactKeymap,
+  ];
   const others = [
-    ...DIALECT_NAMES.flatMap((dialect) =>
-      resolveExtensions([
-        ...extensionsFor(dialect),
-        CompactKeymap,
-        RichPaste,
-        RichShortcuts,
-        TopLevelSources,
-        TwemojiDecorations,
-      ]),
-    ),
-    // The compact field's (a source editor's).
-    ...resolveExtensions([
-      ...sourceDocument(true),
-      SourceFormatting,
-      SourceShortcuts,
-      SourceMentions,
-      SourceInput,
-      CompactKeymap,
-    ]),
+    ...resolveExtensions(compact),
+    ...resolveExtensions([...compact, SourceToolShortcuts, EscapeGoesOn]),
   ];
   for (const extension of others)
     assert.ok(

@@ -910,34 +910,30 @@ test("gray draws every accent ring in the bright step, and no other ring", async
   assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
 });
 
-test("the Markdown editor's frame rings while its editor has focus", async () => {
-  // CodeMirror turns its own outline off, and the frame drew nothing in its
-  // place: a focused editor looked like an idle one. The frame takes a
-  // field's focus, after a click as after Tab, read from CodeMirror's class
-  // so the tabs and toolbar buttons inside it do not ring it too.
-  const sheet = rules(
-    await read("src/components/shared/markdown/styles/editor.css"),
-  );
-  const focused = sheet.find(({ selectors }) =>
-    selectors.includes(".md-editor:has(.cm-editor.cm-focused)"),
-  );
-  assert.ok(focused, "the editor's focused frame is gone");
-  assert.match(
-    focused.body,
-    /outline: 2px solid var\(--brand-blurple-bright\);/,
-  );
-  assert.match(focused.body, /outline-offset: 2px;/);
-  assert.match(focused.body, /border-color: var\(--brand-blurple-bright\);/);
+test("the long editor's frame rings while its text has focus", async () => {
+  // The Markdown editor turned its own outline off, and its frame drew
+  // nothing in its place: a focused editor looked like an idle one. The
+  // long editor's frame takes a field's focus, the accent edge and the 2px
+  // ring, after a click as after Tab, read from the editable itself so the
+  // tabs and the bar's buttons inside it do not ring it too.
+  const { fullFrameClass } =
+    await import("@/components/shared/rich-text/editor-classes.ts");
+  const classes = fullFrameClass.split(/\s+/);
+  for (const utility of [
+    "border-brand-bright",
+    "outline-solid",
+    "outline-2",
+    "outline-offset-2",
+    "outline-brand-bright",
+  ])
+    assert.ok(
+      classes.includes(`has-[[contenteditable]:focus]:${utility}`),
+      `the frame lost ${utility} while the text has focus`,
+    );
   assert.ok(
-    !sheet.some(({ selectors }) =>
-      selectors.some((selector) => /^\.md-editor:focus-within/.test(selector)),
-    ),
+    !classes.some((utility) => utility.includes("focus-within")),
     "a focused toolbar button would ring the whole editor",
   );
-  const editor = await read(
-    "src/components/shared/markdown/markdown-editor.tsx",
-  );
-  assert.match(editor, /"&\.cm-focused": \{ outline: "none" \}/);
 });
 
 test("the maths agrees with the reference values", () => {

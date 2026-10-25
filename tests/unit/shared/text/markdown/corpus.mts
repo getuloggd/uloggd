@@ -6,9 +6,11 @@
  * boundaries the shared grammar settled (`shared/text/markdown/mentions.ts`).
  *
  * Phase 0 renders each one and keeps the result (`corpus-render.test.mts`), so
- * moving the pipeline is proven to change nothing. Phase 1's codec reads the
- * same list: `serialize(parse(text)) === text` for every entry, and the page
- * drawn from the written text equals the page drawn from the original.
+ * moving the pipeline is proven to change nothing. The source editors read
+ * the same list: typed into a field, each text is held exactly as written
+ * (`rich-text-source-editor.test.mts`), and the field's reading draws the
+ * characters the page draws (`source-reading-parity.test.mts`). Phase 1's
+ * codec read it too, until it was removed with the WYSIWYG editor.
  *
  * Inputs only: what each test asserts about them stays in that test. Add a
  * text here whenever a test gains one, under the file it comes from.
@@ -396,14 +398,16 @@ const MENTION_BOUNDARIES = entries(
 );
 
 /**
- * What the codec's first review found it could not open or edit
- * (docs/architecture/rich-text.md, section 2): pieces that draw nothing (a
- * pair of bars around nothing, a line of no-break or em spaces at either
- * end, an HTML comment, declaration, processing instruction or CDATA left
- * open) and a byte order mark that opens the text, which micromark drops.
+ * What phase 1's codec could not open or edit at its first review
+ * (docs/architecture/rich-text.md, section 2), kept in the corpus after the
+ * codec was removed, as edges every reading of a text must take: pieces
+ * that draw nothing (a pair of bars around nothing, a line of no-break or
+ * em spaces at either end, an HTML comment, declaration, processing
+ * instruction or CDATA left open) and a byte order mark that opens the
+ * text, which micromark drops.
  */
 const CODEC_EDGES = [
-  ...entries("tests/unit/shared/text/markdown/codec.test.mts", "review", [
+  ...entries("tests/unit/shared/text/markdown/corpus.mts", "review", [
     "|| ||",
     "||\n||",
     "\u00a0\n\na",
@@ -420,7 +424,7 @@ const CODEC_EDGES = [
     "\ufeffum\n\ndois\n\ntrês.",
     "\ufeff\n\n\n# Título\n\n- um\n- dois",
   ]),
-  ...entries("tests/unit/shared/text/markdown/codec.test.mts", "comment", [
+  ...entries("tests/unit/shared/text/markdown/corpus.mts", "comment", [
     "|| ||",
     "||\n||",
     "\ufeffa\n\n\nb",

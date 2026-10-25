@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
-import type { SaveRef } from "@/components/shared/rich-text/notices";
+import type {
+  SaveRef,
+  SaveResult,
+} from "@/components/shared/rich-text/notices";
 import type { UiLang } from "@/shared/i18n/ui-text";
-import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
 import { dialectLimit } from "@/shared/text/markdown/dialects";
 
 /**

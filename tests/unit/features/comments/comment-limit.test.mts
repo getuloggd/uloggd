@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import { getSchema } from "@tiptap/core";
+import {
+  sourceDocument,
+  sourceJSON,
+  sourceText,
+} from "@/components/shared/rich-text/extensions/source-document";
 import { allowsLength, fitText } from "@/components/shared/rich-text/length";
 import {
   COMMENT_MAX_CHARACTERS,
@@ -9,10 +15,6 @@ import {
   isValidCommentBody,
   normalizeCommentBody,
 } from "@/features/comments/comments";
-import {
-  markdownLength,
-  parseMarkdown,
-} from "@/shared/text/markdown/codec/markdown-codec";
 import { dialectLimit, measureText } from "@/shared/text/markdown/dialects";
 
 /**
@@ -20,8 +22,8 @@ import { dialectLimit, measureText } from "@/shared/text/markdown/dialects";
  * (docs/architecture/rich-text.md, phase 2): 500 code points of the text
  * `normalizeCommentBody` leaves, line endings as `\n` and no spaces, tabs or
  * line breaks around it. The counter (`measureText`), the editor's refusal
- * (`LengthLimit` over `markdownLength`) and the textarea's cut (`fitText`)
- * must agree with the check the forms run before sending
+ * (`SourceInput`, over the lines the field holds) and the textarea's cut
+ * (`fitText`) must agree with the check the forms run before sending
  * (`isValidCommentBody`), with the comment routes and with the database's
  * `normalize_comment_body`, which the routes hand the text to. Held on the
  * texts where counting goes wrong: emoji (two UTF-16 units, or several code
@@ -67,6 +69,11 @@ const EDGES = [
 const routeCount = (text: string) =>
   commentCharacterCount(normalizeCommentBody(text));
 
+/** The text the comment field holds once it has loaded `text`. */
+const SCHEMA = getSchema(sourceDocument(true));
+const fieldText = (text: string) =>
+  sourceText(SCHEMA.nodeFromJSON(sourceJSON(text)));
+
 test("the counter counts what the routes count", () => {
   assert.equal(dialectLimit("comment"), COMMENT_MAX_CHARACTERS);
   for (const text of EDGES) {
@@ -75,7 +82,7 @@ test("the counter counts what the routes count", () => {
     assert.equal(measureText("comment", text), routeCount(text), label);
     // The editor's limit, measured on the document it loaded.
     assert.equal(
-      markdownLength(parseMarkdown(text, "comment"), "comment", text),
+      measureText("comment", fieldText(text)),
       routeCount(text),
       label,
     );

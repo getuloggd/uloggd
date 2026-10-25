@@ -4,9 +4,7 @@
  * section 8): no route loads TipTap, ProseMirror, lowlight, highlight.js or
  * emoji-mart before an editor is asked for. They arrive in lazy chunks only
  * (`next/dynamic`, `import()`), so a route's First Load JS must hold none of
- * them, a route with a field included. The Markdown codec is not looked for:
- * every editor writes the text as typed, so no client chunk holds it, and a
- * fingerprint found nowhere in the build would fail the check (below).
+ * them, a route with a field included.
  *
  *   node scripts/maintenance/check-editor-first-load.mjs [--json]
  *

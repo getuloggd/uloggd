@@ -6,10 +6,11 @@ import path from "node:path";
 import test from "node:test";
 
 /**
- * TipTap, ProseMirror and the codec stay out of a route's bundle until an
- * editor is wanted (docs/architecture/rich-text.md, section 8): the full
- * editor loads through `next/dynamic` with `ssr: false`, and the compact
- * field draws a plain textarea, loading the editor's chunk by `import()`.
+ * TipTap, ProseMirror and the page's reading stay out of a route's bundle
+ * until an editor is wanted (docs/architecture/rich-text.md, section 8):
+ * the full editor loads through `next/dynamic` with `ssr: false`, and the
+ * compact field draws a plain textarea, loading the editor's chunk by
+ * `import()`.
  * The compact renderer (`RichText`, on every comment thread) loads the
  * highlighter only for a code block that names a language. What any of
  * these entries imports statically, followed through the site's own
@@ -20,10 +21,9 @@ const ROOT = process.cwd();
 const RICH = "src/components/shared/rich-text";
 const HEAVY = [/^@tiptap\//, /^prosemirror-/, /^lowlight$/, /^highlight\.js/];
 const HEAVY_LOCAL = [
-  "src/shared/text/markdown/codec/",
+  "src/shared/text/markdown/reading.ts",
   "src/shared/text/markdown/highlight.ts",
   `${RICH}/extensions/`,
-  `${RICH}/use-markdown-editor.ts`,
   `${RICH}/use-source-editor.ts`,
   `${RICH}/full-editor.tsx`,
   `${RICH}/compact-editor.tsx`,
@@ -147,7 +147,7 @@ const RENDERER_LOCAL = [
   "src/shared/text/markdown/compact.ts",
   "src/shared/text/markdown/pipeline.ts",
   "src/shared/text/markdown/plain-text.ts",
-  "src/shared/text/markdown/codec/",
+  "src/shared/text/markdown/reading.ts",
   "src/features/comments/comment-text.ts",
 ];
 
@@ -192,8 +192,8 @@ for (const entry of [
  * all rather than a list each change would have to remember. The plain
  * text a page needs (an `alt`, a tooltip, a notification's title) is
  * worked out on the server too: `plain-text.ts` and `comment-text.ts`
- * bring the codec's reading with them, so no client module reaches them
- * either.
+ * bring the page's reading (`reading.ts`) with them, so no client module
+ * reaches them either.
  */
 const SERVER_ONLY_READINGS = new Set(
   [
@@ -449,7 +449,8 @@ test("the chunks load on demand, the editor made on the client only", async () =
   // The server's field, which works without the editor.
   assert.match(compact, /<textarea \{\.\.\.shellProps\}/);
   // Both editors are source editors (the owner's decisions of 2026-10-24),
-  // made by the one hook, on the client only, which carries no codec.
+  // made by the one hook, on the client only; the removed WYSIWYG hook and
+  // codec must not come back.
   assert.match(await read("use-source-editor.ts"), /immediatelyRender: false/);
   for (const file of ["full-editor.tsx", "compact-editor.tsx"]) {
     const editor = await read(file);
@@ -461,23 +462,16 @@ test("the chunks load on demand, the editor made on the client only", async () =
 /*
  * The compact field is a source editor (docs/architecture/rich-text.md,
  * section 3, the owner's decision of 2026-10-24): its chunk reads the text
- * with the dialect's reading and draws decorations, and needs neither the
- * codec nor the full editor's schema, node views or paste. What its chunk
- * loads statically must reach none of them, so the chunk is smaller than
- * the editor it replaced, not larger.
+ * with the dialect's reading (`source-reading.ts`) and draws decorations,
+ * and needs neither the page's own reading (`reading.ts`, the plain text's,
+ * with its sanitizer) nor the packages of the WYSIWYG editor, which phase 6
+ * removed with the codec. What its chunk loads statically must reach none
+ * of them, so the chunk is smaller than the editor it replaced, not larger.
  */
-const WYSIWYG_EDITOR = [
-  "src/shared/text/markdown/codec/",
-  `${RICH}/extensions-for.ts`,
-  `${RICH}/use-markdown-editor.ts`,
-  `${RICH}/node-views/`,
-  `${RICH}/extensions/rich-paste.ts`,
-  `${RICH}/extensions/source-atoms.ts`,
-  `${RICH}/extensions/top-level-sources.ts`,
-];
+const PAGE_READING = ["src/shared/text/markdown/reading.ts"];
 const WYSIWYG_PACKAGES = [/^@tiptap\/starter-kit$/, /^@tiptap\/extension-/];
 const SOURCE_EDITOR_FORBIDS = [
-  ...WYSIWYG_EDITOR,
+  ...PAGE_READING,
   "src/shared/text/markdown/pipeline.ts",
   "src/shared/text/markdown/compact.ts",
   "src/shared/text/markdown/highlight.ts",
@@ -490,7 +484,7 @@ const SOURCE_EDITOR_FORBIDS_PACKAGES = [
   /^highlight\.js/,
 ];
 
-test("the compact editor's chunk carries no codec and no full editor", async () => {
+test("the compact editor's chunk carries no page reading and no full editor", async () => {
   const { files, packages } = await staticGraph(`${RICH}/compact-editor.tsx`);
   for (const file of files)
     assert.ok(
@@ -519,17 +513,17 @@ test("the compact editor's chunk carries no codec and no full editor", async () 
  * renderer (`MarkdownContent`, with its reading and its sanitizer), which
  * the chunk carries on purpose, so what that renderer loads is allowed;
  * past it, the chunk is held to the compact one's rule, so neither the
- * codec nor the WYSIWYG editor's schema, node views or paste come back.
+ * page's plain-text reading nor the WYSIWYG editor's packages come in.
  */
-test("the full editor's chunk carries no codec and no WYSIWYG editor", async () => {
+test("the full editor's chunk carries no page reading and no WYSIWYG editor", async () => {
   const preview = await staticGraph(
     "src/components/shared/markdown/markdown-content.tsx",
   );
-  // The renderer itself brings neither the codec nor the WYSIWYG editor,
-  // so allowing it whole lets neither in.
+  // The renderer itself brings neither the page's plain-text reading nor
+  // the WYSIWYG editor's packages, so allowing it whole lets neither in.
   for (const file of preview.files)
     assert.ok(
-      !WYSIWYG_EDITOR.some((heavy) => file.startsWith(heavy)),
+      !PAGE_READING.some((heavy) => file.startsWith(heavy)),
       `the preview loads ${file}`,
     );
   for (const name of preview.packages)

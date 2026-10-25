@@ -1,24 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getSchema } from "@tiptap/core";
-import type { Node as PmNode, Schema } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
-import { extensionsFor } from "@/components/shared/rich-text/extensions-for";
+import {
+  positionOf,
+  sourceDocument,
+  sourceJSON,
+} from "@/components/shared/rich-text/extensions/source-document";
+import {
+  inSourceCode,
+  sourceFormattingPlugin,
+} from "@/components/shared/rich-text/extensions/source-formatting";
 import {
   createMentionStore,
   findMentionQuery,
   mentionSuggestion,
   mentionSuggestionKey,
+  sourceMentionOptions,
   type MentionPerson,
 } from "@/components/shared/rich-text/mention-suggestion";
 
 /**
  * The `@` people list (docs/architecture/rich-text.md, section 5): where it
- * opens (the site's one mention grammar, at the caret), and the small store
- * its keys and its popover read.
+ * opens (the site's one mention grammar, at the caret, in the source
+ * editors' text), and the small store its keys and its popover read.
  */
 
-const schema: Schema = getSchema(extensionsFor("comment"));
+const schema = getSchema(sourceDocument(true));
 const person = (username: string): MentionPerson => ({
   id: `id-${username}`,
   username,
@@ -27,77 +35,59 @@ const person = (username: string): MentionPerson => ({
   verified: false,
 });
 
-/** The query found with the caret at the end of `nodes`' paragraph. */
-function queryAtEnd(...nodes: PmNode[]) {
-  const doc = schema.nodes.doc.create(null, [
-    schema.nodes.paragraph.create(null, nodes),
-  ]);
+/** The query found with the caret at the end of the text. */
+function queryAtEnd(text: string) {
+  const doc = schema.nodeFromJSON(sourceJSON(text));
   return findMentionQuery(doc.resolve(doc.content.size - 1));
 }
-const text = (value: string, marks: string[] = []) =>
-  schema.text(
-    value,
-    marks.map((mark) => schema.marks[mark].create()),
-  );
 
 test("the list opens where the page would draw a mention", () => {
-  assert.deepEqual(queryAtEnd(text("oi @an")), {
+  assert.deepEqual(queryAtEnd("oi @an"), {
     range: { from: 4, to: 7 },
     query: "an",
     text: "@an",
   });
-  assert.equal(queryAtEnd(text("@"))?.query, "");
-  assert.equal(queryAtEnd(text("@ana_b"))?.query, "ana_b");
+  assert.equal(queryAtEnd("@")?.query, "");
+  assert.equal(queryAtEnd("@ana_b")?.query, "ana_b");
   // An address, a URL or a word go on: not a mention.
-  assert.equal(queryAtEnd(text("ana@exa")), null);
-  assert.equal(queryAtEnd(text("josé@exa")), null);
-  assert.equal(queryAtEnd(text("site.com/@ana")), null);
-  assert.equal(queryAtEnd(text("@ana b")), null);
-  // Bold before the `@` is still the same line of text.
-  assert.equal(queryAtEnd(text("oi ", ["bold"]), text("@bo"))?.query, "bo");
-  // After another mention (an atom), a new one may start.
-  assert.equal(
-    queryAtEnd(schema.nodes.mention.create({ username: "ana" }), text(" @jo"))
-      ?.range.from,
-    3,
-  );
+  assert.equal(queryAtEnd("ana@exa"), null);
+  assert.equal(queryAtEnd("josé@exa"), null);
+  assert.equal(queryAtEnd("site.com/@ana"), null);
+  assert.equal(queryAtEnd("@ana b"), null);
+  // Bold's markers before the `@` are not a word.
+  assert.equal(queryAtEnd("**oi** @bo")?.query, "bo");
+  // After another mention, a new one may start; on a later line too.
+  assert.equal(queryAtEnd("@ana @jo")?.range.from, 6);
+  assert.equal(queryAtEnd("um\n@jo")?.query, "jo");
 });
 
-test("never inside a code block or inline code", () => {
-  const code = schema.nodes.doc.create(null, [
-    schema.nodes.codeBlock.create(null, schema.text("@ana")),
-  ]);
-  assert.equal(findMentionQuery(code.resolve(5)), null);
-  const options = mentionSuggestion(
-    createMentionStore(),
-    mentionSuggestionKey(),
-  );
-  const inline = EditorState.create({
-    schema,
-    doc: schema.nodes.doc.create(null, [
-      schema.nodes.paragraph.create(null, [text("@ana", ["code"])]),
-    ]),
-  });
-  const plain = EditorState.create({
-    schema,
-    doc: schema.nodes.doc.create(null, [
-      schema.nodes.paragraph.create(null, [text("@ana")]),
-    ]),
-  });
-  const allow = (state: EditorState) =>
-    options.allow!({
+test("never in code, as the page reads it", () => {
+  const { allow } = sourceMentionOptions(inSourceCode);
+  /** Whether the list may open for the `@` at `offset` in `text`. */
+  const opens = (text: string, offset: number) => {
+    const state = EditorState.create({
+      schema,
+      doc: schema.nodeFromJSON(sourceJSON(text)),
+      plugins: [sourceFormattingPlugin("comment")],
+    });
+    const from = positionOf(state.doc, offset);
+    return allow!({
       editor: null as never,
       state,
-      range: { from: 1, to: 5 },
+      range: { from, to: from + "@ana".length },
     });
-  assert.equal(allow(inline), false);
-  assert.equal(allow(plain), true);
+  };
+  assert.equal(opens("`@ana`", 1), false);
+  assert.equal(opens("```\n@ana\n```", 4), false);
+  assert.equal(opens("oi `x` @ana", 7), true);
+  assert.equal(opens("@ana", 0), true);
 });
 
 test("the suggestions ask after 150 ms, from the first letter", () => {
   const options = mentionSuggestion(
     createMentionStore(),
     mentionSuggestionKey(),
+    sourceMentionOptions(inSourceCode),
   );
   assert.equal(options.debounce, 150);
   assert.equal(options.minQueryLength, 1);

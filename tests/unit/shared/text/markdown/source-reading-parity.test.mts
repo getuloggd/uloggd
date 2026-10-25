@@ -4,7 +4,7 @@ import {
   readText,
   sanitized,
   type HastNode,
-} from "@/shared/text/markdown/codec/reading";
+} from "@/shared/text/markdown/reading";
 import { DIALECTS, type DialectName } from "@/shared/text/markdown/dialects";
 import {
   readSource,

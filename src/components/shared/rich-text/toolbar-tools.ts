@@ -9,9 +9,9 @@ import {
 
 /**
  * The full editor's tools (docs/architecture/rich-text.md, section 3): the
- * same groups, labels and "+" menu as the Markdown editor had, each one now
- * a command of the editor rather than text typed in. Plain data, so a test
- * holds the toolbar of each dialect.
+ * same groups, labels and "+" menu as CodeMirror's Markdown editor had, each
+ * one an edit of the text as typed (`source-commands.ts`). Plain data, so a
+ * test holds the toolbar of each dialect.
  */
 export type RichTool =
   | "bold"
@@ -214,8 +214,10 @@ export function toolsOf(toolbar: Toolbar) {
 
 /**
  * The keys of the shortcuts the labels name (TipTap's key names: `Mod` is
- * Ctrl, or Cmd on a Mac). Bold, italic and inline code are the kit's own;
- * the others are added by `RichShortcuts`.
+ * Ctrl, or Cmd on a Mac). Bold, italic, inline code and strikethrough are
+ * every source field's (`SourceShortcuts`); the link, the lists and the code
+ * block are the long editor's own (`SourceToolShortcuts`), each where the
+ * dialect's bar offers the tool.
  */
 export const TOOL_SHORTCUTS: Partial<Record<RichTool, string>> = {
   bold: "Mod-b",

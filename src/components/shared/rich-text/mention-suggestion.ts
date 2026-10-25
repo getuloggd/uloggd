@@ -1,4 +1,3 @@
-import type { Editor } from "@tiptap/core";
 import type { ResolvedPos } from "@tiptap/pm/model";
 import { PluginKey, type EditorState } from "@tiptap/pm/state";
 import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
@@ -231,19 +230,15 @@ type MentionOptions = Omit<
 >;
 
 /**
- * The options `RichMention.configure({ suggestion })` takes: the grammar,
- * the request (150 ms after the last letter, from the first letter on), an
- * insert that writes `{username, id}` with a space after it, and render
- * callbacks that only feed `store`.
- *
- * `own` replaces where the list may open and what picking writes: the
- * compact field, whose text has no mention node, writes the name as text
- * (`sourceMentionOptions`).
+ * The options `SourceMentions.configure({ suggestion })` takes: the
+ * grammar, the request (150 ms after the last letter, from the first
+ * letter on), and render callbacks that only feed `store`. `own` says where
+ * the list may open and what picking writes (`sourceMentionOptions`).
  */
 export function mentionSuggestion(
   store: MentionStore,
   pluginKey: PluginKey,
-  own: Partial<Pick<MentionOptions, "allow" | "command">> = {},
+  own: Pick<MentionOptions, "allow" | "command">,
 ): MentionOptions {
   return {
     pluginKey,
@@ -254,17 +249,7 @@ export function mentionSuggestion(
     findSuggestionMatch: ({ $position }) => findMentionQuery($position),
     shouldResetDismissed: ({ transaction }) =>
       reopensSuggestion(transaction, pluginKey),
-    allow: ({ state, range }) => {
-      const $from = state.doc.resolve(range.from);
-      const mention = state.schema.nodes.mention;
-      const code = state.schema.marks.code;
-      return (
-        Boolean(mention && $from.parent.type.contentMatch.matchType(mention)) &&
-        !(code && state.doc.rangeHasMark(range.from, range.to, code))
-      );
-    },
     items: ({ query, signal }) => suggestPeople(query, signal),
-    command: ({ editor, range, props }) => insertMention(editor, range, props),
     render: () => {
       const feed = (props: SuggestionProps<MentionPerson>) =>
         store.update({
@@ -287,7 +272,7 @@ export function mentionSuggestion(
 }
 
 /**
- * The compact field's own: the list opens wherever the page would draw a
+ * The source editors' own: the list opens wherever the page would draw a
  * mention, never in code as the page reads it (`inCode`), and the person
  * picked is written as `@name` text with a space after it.
  */
@@ -312,28 +297,4 @@ export function sourceMentionOptions(
         .run();
     },
   };
-}
-
-/** The mention in place of what was typed, and a space after it. */
-function insertMention(
-  editor: Editor,
-  range: { from: number; to: number },
-  person: { username: string; id: string },
-) {
-  const next = editor.state.doc.resolve(range.to).nodeAfter;
-  const spaced = Boolean(next?.text?.startsWith(" "));
-  editor
-    .chain()
-    .focus()
-    .insertContentAt(
-      { from: range.from, to: spaced ? range.to + 1 : range.to },
-      [
-        {
-          type: "mention",
-          attrs: { username: person.username, id: person.id },
-        },
-        { type: "text", text: " " },
-      ],
-    )
-    .run();
 }

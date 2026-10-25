@@ -1,4 +1,4 @@
-import { readText, sanitized, type HastNode } from "./codec/reading";
+import { readText, sanitized, type HastNode } from "./reading";
 import type { DialectName } from "./dialects";
 
 /**

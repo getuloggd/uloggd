@@ -7,14 +7,16 @@ import { Avatar } from "@/components/shared/avatar";
 import { Tooltip } from "@/components/ui/tooltip";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
-import type { SaveRef } from "@/components/shared/rich-text/notices";
+import type {
+  SaveRef,
+  SaveResult,
+} from "@/components/shared/rich-text/notices";
 import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
 import { SpoilerCover } from "@/components/shared/spoiler-cover";
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
 import { ApiError } from "@/shared/api/api-client";
 import { isValidCommentBody } from "@/features/comments/comments";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
 import { cn } from "@/shared/utils/utils";
 import { motion } from "motion/react";
 import { useStill } from "@/shared/hooks/use-still";

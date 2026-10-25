@@ -26,7 +26,10 @@ import {
   loadRichText,
   RichText,
 } from "@/components/shared/rich-text/lazy-rich-text";
-import type { SaveRef } from "@/components/shared/rich-text/notices";
+import type {
+  SaveRef,
+  SaveResult,
+} from "@/components/shared/rich-text/notices";
 import { buttonClass, iconButtonClass } from "@/components/ui/button";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -48,7 +51,6 @@ import {
 } from "@/features/screenshots/upload/upload-text";
 import { shotNoteFlowClass } from "@/features/screenshots/screenshot-classes";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
 import { cn } from "@/shared/utils/utils";
 import { LocalClipPreview } from "./clip-preview";
 import { ClipTrimEditor } from "./clip-trim-editor";

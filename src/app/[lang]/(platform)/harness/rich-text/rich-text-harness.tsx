@@ -4,7 +4,10 @@ import { X } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
 import { FullEditor } from "@/components/shared/rich-text/lazy-full-editor";
-import type { SaveRef } from "@/components/shared/rich-text/notices";
+import type {
+  SaveRef,
+  SaveResult,
+} from "@/components/shared/rich-text/notices";
 import { sectionTitleClass } from "@/components/shared/page-sections";
 import { buttonClass } from "@/components/ui/button";
 import * as Dialog from "@/components/ui/dialog";
@@ -18,7 +21,6 @@ import {
   dialogActionClass,
 } from "@/components/ui/dialog-skin";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
 
 export type HarnessField =
   "review" | "showcase" | "comment" | "bio" | "thought";

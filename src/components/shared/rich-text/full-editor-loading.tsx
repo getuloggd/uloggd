@@ -20,12 +20,10 @@ import {
  * placeholder's. `next/dynamic` passes no props, so the language comes
  * from the route unless it is given.
  *
- * Moved from `lazy-markdown-editor.tsx`, which draws it too until the
- * Markdown editor goes (phase 6): both editors have the same frame, but
- * the rich text editor shows its length at the foot (`lengthRow`), in the
- * same height, where the Markdown editor has it by the tabs. A file of its
- * own because the editor draws it as well, until TipTap has made the
- * editor, and the loader importing the editor that imports the loader
+ * The length row at the foot (`lengthRow`) stands for the editor's counter
+ * and meter, inside the same 336px. A file of its own because both the loader
+ * (`lazy-full-editor.tsx`) and the editor draw it, the editor until TipTap
+ * has made it, and the loader importing the editor that imports the loader
  * would be a cycle.
  */
 export function FullEditorLoading({

@@ -26,7 +26,7 @@ export function typingTarget(target: EventTarget | null) {
   const element = target as Element;
   return Boolean(
     element.closest(
-      'input, textarea, select, [contenteditable=""], [contenteditable="true"], .cm-editor',
+      'input, textarea, select, [contenteditable=""], [contenteditable="true"]',
     ),
   );
 }
@@ -37,6 +37,10 @@ export function workspaceCommand(
 ): WorkspaceCommand | null {
   const mod = event.ctrlKey || event.metaKey;
   const key = event.key.toLowerCase();
+  // Escape is the workspace's from a field too, the text block's long
+  // editor included: it leaves a plain Escape uncancelled (`EscapeGoesOn`,
+  // as CodeMirror's did), so the focus goes back to the block. The Escape
+  // that closes its people or emoji list never gets here.
   if (event.key === "Escape") return "escape";
   // "?" takes Shift on most layouts, so Shift is not checked; typed into a
   // field it is a question mark.

@@ -57,12 +57,6 @@
    colour and the liked colour for the reader's own like (cardCountClass in
    components/shared/card-caption.tsx). */
 
-/* Insert menu: the tools that are reached for occasionally, grouped and
-   labelled instead of sitting as anonymous icons in a scrolling strip. */
-.md-editor-toolbar .md-insert-trigger {
-  color: var(--brand-blurple-bright);
-}
-
 /* A pulsing placeholder is still motion; hold it still when motion is
    unwelcome, but keep the fill so the layout still reads as loading. */
 @media (prefers-reduced-motion: reduce) {

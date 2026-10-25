@@ -1,11 +1,10 @@
 import { cn } from "@/shared/utils/utils";
 
 /*
- * The rich text editors' looks, as class strings, so the editors, their
- * skeletons and the views inside them read one set. ProseMirror draws the
- * text's elements itself (paragraphs, lists, the spoiler span, the
- * suggestion being typed), so they are reached from the editable with
- * arbitrary variants rather than a stylesheet.
+ * The rich text editors' looks, as class strings, so the editors and their
+ * skeletons read one set. ProseMirror draws the text's elements itself (the
+ * lines, the placeholder, the suggestion being typed), so they are reached
+ * from the editable with arbitrary variants rather than a stylesheet.
  */
 
 /**
@@ -27,21 +26,14 @@ const editableBase = cn(
   "outline-none",
   // The placeholder, on the empty document's one line.
   "[&_.is-editor-empty]:before:pointer-events-none [&_.is-editor-empty]:before:float-left [&_.is-editor-empty]:before:h-0 [&_.is-editor-empty]:before:text-muted [&_.is-editor-empty]:before:content-[attr(data-placeholder)]",
-  // A spoiler while it is written: a dashed underline on the hover fill,
-  // the words still readable (the page covers them with a hatch).
-  "[&_[data-type=spoiler]]:rounded-4 [&_[data-type=spoiler]]:bg-hover [&_[data-type=spoiler]]:underline [&_[data-type=spoiler]]:decoration-muted [&_[data-type=spoiler]]:decoration-dashed [&_[data-type=spoiler]]:decoration-1 [&_[data-type=spoiler]]:underline-offset-3",
   // The `@name` being typed while its people are listed.
   "[&_.suggestion]:rounded-4 [&_.suggestion]:bg-brand-wash [&_.suggestion]:text-brand-bright",
-  // A selected atom (a picture, a game, a source block).
-  "[&_.ProseMirror-selectednode]:rounded-6 [&_.ProseMirror-selectednode]:outline-solid [&_.ProseMirror-selectednode]:outline-2 [&_.ProseMirror-selectednode]:outline-offset-2 [&_.ProseMirror-selectednode]:outline-brand-bright",
-  // The cursor between two blocks, in the theme's text colour.
-  "[&_.ProseMirror-gapcursor]:after:border-fg",
   codeHighlightClass,
 );
 
 /**
- * Lists, with the page's markers for each depth (`MarkdownList`): the
- * editors' and the compact texts' (`RichText`).
+ * Lists, with the page's markers for each depth (`MarkdownList`), for the
+ * compact texts (`RichText`).
  */
 export const listClass = cn(
   "[&_ul]:grid [&_ul]:gap-1 [&_ul]:pl-5 [&_ul]:list-disc [&_ul_ul]:list-[circle] [&_ul_ul_ul]:list-[square]",
@@ -57,29 +49,14 @@ export const listClass = cn(
 );
 
 /*
- * Inline code's fill, in both editors: `bg-line`, not the page's inset.
- * The page draws the chip in the inset well, a step darker than the card it
- * sits on, but in the dark themes the inset well is the field's own fill
- * (`--field-fill`), so in an editor the chip vanished and only its padding
- * showed. The line tone is translucent, a step off whatever is under it:
- * the field, the full screen's surface, white in light.
+ * Inline code's fill, in both editors (the code looks of
+ * `source-looks.ts`): `bg-line`, not the page's inset. The page draws the
+ * chip in the inset well, a step darker than the card it sits on, but in
+ * the dark themes the inset well is the field's own fill (`--field-fill`),
+ * so in an editor the chip vanished and only its padding showed. The line
+ * tone is translucent, a step off whatever is under it: the field, the
+ * full screen's surface, white in light.
  */
-
-/**
- * The full editor's text: the page's own Markdown look (`markdown-body`,
- * the class `MarkdownContent` draws in), so what is written looks as it
- * will be read, with the editor's additions. 224px at least, which with the
- * length row under it is the Markdown editor's 250 and its 2px bar, so the
- * frame keeps the loading shell's height.
- */
-export const fullEditableClass = cn(
-  "markdown-body min-h-56 px-4 py-4",
-  editableBase,
-  listClass,
-  // Inline code only, not a code block's. Important because
-  // `.markdown-body code` is unlayered, so a plain utility loses to it.
-  "[&_:not(pre)>code]:bg-line!",
-);
 
 /**
  * The long editor's text (the review, the showcase, the Studio's text

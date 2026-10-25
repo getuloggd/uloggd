@@ -7,7 +7,10 @@ import { editorDialogClass } from "@/components/shared/editor-dialog-class";
 import { playtimeClock } from "@/features/play/playtime";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SafeImage } from "@/features/media/components/safe-image";
-import type { SaveRef } from "@/components/shared/rich-text/notices";
+import type {
+  SaveRef,
+  SaveResult,
+} from "@/components/shared/rich-text/notices";
 import { PlaySessionShot } from "./play-session-shot";
 import {
   Check,
@@ -40,7 +43,6 @@ import {
   type PlayEvent,
 } from "@/features/play/play-session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import type { SaveResult } from "@/shared/text/markdown/codec/markdown-codec";
 import { dialectLimit } from "@/shared/text/markdown/dialects";
 import { requestMineralCheck } from "@/features/wallet/mineral-check";
 

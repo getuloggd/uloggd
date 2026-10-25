@@ -15,7 +15,6 @@ const IGNORED_SELECTOR = [
   "[contenteditable]",
   "[data-no-twemoji]",
   "img.twemoji",
-  ".cm-editor",
 ].join(",");
 
 function canParse(element: HTMLElement) {
@@ -70,10 +69,10 @@ function drawn(text: string) {
  *
  * twemoji.parse(), handed an element, rewrites every emoji text node beneath
  * it, and it knows nothing about our ignore list or about hydration
- * (it once walked into CodeMirror and swapped the emoji you had just typed for
- * an <img>, corrupting the document the editor thought it had). So the text is
- * found here, one node at a time, and only a node that is safe to change is
- * rewritten: outside the ignore list, and already React's.
+ * (it once walked into an editor's text and swapped the emoji you had just
+ * typed for an <img>, corrupting the document the editor thought it had). So
+ * the text is found here, one node at a time, and only a node that is safe to
+ * change is rewritten: outside the ignore list, and already React's.
  */
 function parseSafely(element: HTMLElement) {
   if (!canParse(element)) return false;

@@ -214,14 +214,10 @@ test("a layer drawn with React's createPortal holds no popup it would cover", as
   // A React portal is not a Base UI one: what opens inside it still goes to
   // the Base UI portal around it, or the body, and on one layer that came
   // first. The Markdown editor's full screen opened its menus and tooltips
-  // under itself inside the review editor and the studio's sheet. It is
-  // drawn inside that Base UI portal now, after the dialog's popup and
-  // before anything opened from it. The rich text editor draws its full
-  // screen the same way (the Markdown editor goes in phase 6).
-  const editors = [
-    "src/components/shared/markdown/markdown-editor.tsx",
-    "src/components/shared/rich-text/full-editor.tsx",
-  ];
+  // under itself inside the review editor and the studio's sheet. The long
+  // editor that replaced it draws its full screen inside that Base UI
+  // portal, after the dialog's popup and before anything opened from it.
+  const editors = ["src/components/shared/rich-text/full-editor.tsx"];
   for (const file of editors) {
     const editor = squash(await read(file));
     assert.ok(

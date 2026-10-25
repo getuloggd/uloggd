@@ -105,18 +105,16 @@ test("the text box always has a name, as the full editor's does", async () => {
 });
 
 test("the page's form saves only on its own submit, not on one drawn inside the editor", async () => {
-  // "Editar código" is a form inside the editor, so inside the page's
-  // form; its submit passed through the save, which could cancel it.
-  // The compact field's hook keeps to its own form's submit the same way.
-  for (const file of ["use-markdown-editor.ts", "use-source-editor.ts"]) {
-    const hook = await readFile(
-      `src/components/shared/rich-text/${file}`,
-      "utf8",
-    );
-    assert.match(
-      hook,
-      /const flush = \(event: SubmitEvent\) => \{(?:\s*\/\/[^\n]*)*\s*if \(event\.target !== form\) return;/,
-      file,
-    );
-  }
+  // A form drawn inside the editor is inside the page's form (the WYSIWYG
+  // editor's "Editar código" was one), and its submit passed through the
+  // save, which could cancel it. The source editors' hook keeps to its own
+  // form's submit.
+  const hook = await readFile(
+    "src/components/shared/rich-text/use-source-editor.ts",
+    "utf8",
+  );
+  assert.match(
+    hook,
+    /const flush = \(event: SubmitEvent\) => \{(?:\s*\/\/[^\n]*)*\s*if \(event\.target !== form\) return;/,
+  );
 });
