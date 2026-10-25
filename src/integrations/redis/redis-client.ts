@@ -1,6 +1,6 @@
 import "server-only";
 import { readFileSync } from "node:fs";
-import { createClient } from "redis";
+import { createClient, RESP_TYPES } from "redis";
 
 /**
  * The shared Redis connection discipline, extracted from the catalogue's
@@ -92,6 +92,30 @@ export type RedisKeyValue = {
   del(keys: string[]): Promise<void>;
 };
 
+/**
+ * The commands a cache of bytes needs, on the same connection and under the
+ * same deadlines. A share image is a JPEG: read as a string it would be
+ * decoded as UTF-8 and come back damaged, and base64 would cost a third more
+ * of an instance that has no room to spare.
+ */
+export type RedisBytes = {
+  getBytes(key: string): Promise<Buffer | null>;
+  setBytes(key: string, value: Buffer, ttlSeconds: number): Promise<void>;
+  /**
+   * `SET NX PX`: true when this call created the key, false when it was
+   * already there. A lease: whoever creates it does the work, and it lapses
+   * on its own if they die doing it.
+   */
+  setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean>;
+  eval(
+    script: string,
+    keys: string[],
+    args: (string | Buffer)[],
+  ): Promise<unknown>;
+};
+
+export type SharedRedis = RedisKeyValue & RedisBytes;
+
 const UNAVAILABLE = "Redis unavailable";
 const RESPONSE_TIMEOUT = "Redis response timeout";
 
@@ -109,7 +133,7 @@ export function createRedisClient(
     deadlineMs = 400,
     connectMs = 1800,
   } = {},
-): RedisKeyValue & { close(): void } {
+): SharedRedis & { close(): void } {
   let client: ReturnType<typeof createClient> | undefined;
   let connecting: Promise<void> | undefined;
   let retryAt = 0;
@@ -187,6 +211,33 @@ export function createRedisClient(
       if (!keys.length) return;
       await run((current) => current.del(keys));
     },
+    // Blob replies as Buffers for this one command; the connection's other
+    // replies stay strings.
+    getBytes: (key) =>
+      run(
+        (current) =>
+          current
+            .withTypeMapping({ [RESP_TYPES.BLOB_STRING]: Buffer })
+            .get(key) as Promise<Buffer | null>,
+      ),
+    async setBytes(key, value, ttlSeconds) {
+      await run((current) =>
+        current.set(key, value, {
+          expiration: { type: "EX", value: Math.max(1, Math.ceil(ttlSeconds)) },
+        }),
+      );
+    },
+    async setIfAbsent(key, value, ttlMs) {
+      const reply = await run((current) =>
+        current.set(key, value, {
+          condition: "NX",
+          expiration: { type: "PX", value: Math.max(1, Math.ceil(ttlMs)) },
+        }),
+      );
+      return reply === "OK";
+    },
+    eval: (script, keys, args) =>
+      run((current) => current.eval(script, { keys, arguments: args })),
     close,
   };
 }
@@ -199,7 +250,7 @@ declare global {
  * This process's key-value client, or null when no Redis is configured, in
  * which case callers read the database directly.
  */
-export function sharedRedis(): RedisKeyValue | null {
+export function sharedRedis(): SharedRedis | null {
   if (!process.env.REDIS_URL) return null;
   return (globalThis.uloggdSharedRedis ??= createRedisClient(redisOptions()));
 }

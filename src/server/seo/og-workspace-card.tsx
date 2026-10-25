@@ -1,7 +1,7 @@
 import "server-only";
-import { clamp, ogResponse } from "./og-card";
+import { clamp, ogImage, plainOgImage, type ShareDrawing } from "./og-card";
 import { renderableImage } from "./og-image-source";
-import { cachedCardData } from "./og-data";
+import { readCardData } from "./og-data";
 import type {
   ProfileResponse,
   ProfileSummary,
@@ -53,34 +53,31 @@ export async function workspaceCard(
   kind: WorkspaceKind,
   username: string,
   lang: UiLang,
-) {
+): Promise<ShareDrawing> {
   const workspace = WORKSPACES[kind];
   const eyebrow = workspace.eyebrow(lang);
-  const data = await cachedCardData(
-    ["workspace", kind, username],
-    async (api) => {
-      const profile = (
-        await api.optional<ProfileResponse>(
-          `/profiles/${encodeURIComponent(username)}`,
-        )
-      )?.data;
-      if (!profile) return null;
-      const [count, avatar] = await Promise.all([
-        profile.is_private
-          ? Promise.resolve(null)
-          : api
-              .get<{ data: ProfileSummary }>(
-                `/profiles/${encodeURIComponent(username)}/summary`,
-              )
-              .then((result) => result.data[workspace.summary]),
-        renderableImage(profile.avatar_url),
-      ]);
-      return { profile, count, avatar };
-    },
-  );
+  const data = await readCardData(async (api) => {
+    const profile = (
+      await api.optional<ProfileResponse>(
+        `/profiles/${encodeURIComponent(username)}`,
+      )
+    )?.data;
+    if (!profile) return null;
+    const [count, avatar] = await Promise.all([
+      profile.is_private
+        ? Promise.resolve(null)
+        : api
+            .get<{ data: ProfileSummary }>(
+              `/profiles/${encodeURIComponent(username)}/summary`,
+            )
+            .then((result) => result.data[workspace.summary]),
+      renderableImage(profile.avatar_url),
+    ]);
+    return { profile, count, avatar };
+  });
   const profile = data?.profile;
   if (!profile)
-    return ogResponse({
+    return plainOgImage({
       eyebrow,
       title: "uloggd",
       body: tri(
@@ -93,7 +90,7 @@ export async function workspaceCard(
 
   const { count, avatar } = data;
 
-  return ogResponse({
+  return ogImage({
     eyebrow,
     title: profile.display_name || `@${profile.username}`,
     subtitle: `@${profile.username}`,

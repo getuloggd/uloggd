@@ -9,16 +9,20 @@ import type {
 } from "@/features/activity/content-types";
 import {
   clamp,
-  ogResponse,
+  ogImage,
+  plainCard,
+  plainOgImage,
   OG_CONTENT_TYPE,
   OG_SIZE,
+  type ShareDrawing,
 } from "@/server/seo/og-card";
-import { renderableImage } from "@/server/seo/og-image-source";
-import { tierlistResponse } from "@/server/seo/og-tierlist-card";
-import { cachedCardData } from "@/server/seo/og-data";
+import { coverStrip, renderableImage } from "@/server/seo/og-image-source";
+import { tierlistImage } from "@/server/seo/og-tierlist-card";
+import { readCardData } from "@/server/seo/og-data";
+import { shareImage } from "@/server/seo/share-image";
 import { contentKey } from "@/shared/utils/public-id";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-import { tri, uiText } from "@/shared/i18n/ui-text";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 
 export const alt = "Lista no uloggd";
@@ -34,33 +38,30 @@ type Props = { params: Promise<{ lang: string; id: string }> };
  * the generic card rather than its name. That is the same rule the page
  * follows, reached the same way, rather than a second copy of the check.
  */
-export default async function Image({ params }: Props) {
-  const { lang: rawLang, id } = await params;
-  const lang = resolveLocale(rawLang);
+async function card(id: string, lang: UiLang): Promise<ShareDrawing> {
   const key = contentKey(id);
   const eyebrow = tri(lang, "LISTA", "LIST", "LISTA");
 
   if (!key) {
-    const index = await cachedCardData(["lists-index", id], async (api) => {
+    const index = await readCardData(async (api) => {
       const profile = (
         await api.optional<ProfileResponse>(
           `/profiles/${encodeURIComponent(id)}`,
         )
       )?.data;
       if (!profile?.username) return null;
-      const { data: summary } = await api.get<{ data: ProfileSummary }>(
-        `/profiles/${encodeURIComponent(id)}/summary`,
-      );
+      const [{ data: summary }, avatar] = await Promise.all([
+        api.get<{ data: ProfileSummary }>(
+          `/profiles/${encodeURIComponent(id)}/summary`,
+        ),
+        renderableImage(getMediaUrl(profile.avatar_url)),
+      ]);
       const count = summary.lists;
-      return {
-        profile,
-        count: count ?? 0,
-        avatar: await renderableImage(getMediaUrl(profile.avatar_url)),
-      };
+      return { profile, count: count ?? 0, avatar };
     });
     if (index) {
       const name = index.profile.display_name || `@${index.profile.username}`;
-      return ogResponse({
+      return ogImage({
         eyebrow: uiText(lang).lists.toUpperCase(),
         title: tri(
           lang,
@@ -83,7 +84,7 @@ export default async function Image({ params }: Props) {
   }
 
   const data = key
-    ? await cachedCardData(["list", key[0], key[1]], async (api) => {
+    ? await readCardData(async (api) => {
         const list = (
           await api.optional<ListResponse>(`/lists/${encodeURIComponent(id)}`)
         )?.data;
@@ -91,40 +92,45 @@ export default async function Image({ params }: Props) {
         const owner = Array.isArray(list.profiles)
           ? list.profiles[0]
           : list.profiles;
-        const avatar = await renderableImage(getMediaUrl(owner?.avatar_url));
+        const avatarUrl = getMediaUrl(owner?.avatar_url);
         if (list.kind === "TIERLIST") {
-          const { data: tier } = await api.get<TierlistResponse>(
-            `/lists/${list.public_id}/tiers`,
-          );
-          const preview = {
-            count: tier.rankedCount,
-            rows: tier.tiers.slice(0, 4).map((row) => ({
-              ...row,
-              covers: tier.items
-                .filter((item) => item.tierId === row.id)
-                .slice(0, 6)
-                .map((item) => ({ url: item.coverUrl })),
+          // The board and the author's picture side by side (the picture used
+          // to be awaited first), then the covers: at most 24, fetched
+          // together at the size drawn and put together a row at a time, so
+          // the renderer fetches nothing itself. The author is drawn at 48
+          // points here.
+          const [{ data: tier }, avatar] = await Promise.all([
+            api.get<TierlistResponse>(`/lists/${list.public_id}/tiers`),
+            renderableImage(avatarUrl, { width: 96, height: 96 }),
+          ]);
+          const rows = await Promise.all(
+            tier.tiers.slice(0, 4).map(async (row) => ({
+              label: row.label,
+              color: row.color,
+              covers: await coverStrip(
+                tier.items
+                  .filter((item) => item.tierId === row.id)
+                  .slice(0, 6)
+                  .map((item) => item.coverUrl),
+              ),
             })),
-          };
+          );
           return {
             list,
             avatar,
-            preview: {
-              count: preview.count,
-              rows: preview.rows.map((row) => ({
-                label: row.label,
-                color: row.color,
-                covers: row.covers.map((cover) => cover.url),
-              })),
-            },
+            preview: { count: tier.rankedCount, rows },
           };
         }
-        return { list, avatar, preview: null };
+        return {
+          list,
+          avatar: await renderableImage(avatarUrl),
+          preview: null,
+        };
       })
     : null;
 
   if (!data)
-    return ogResponse({
+    return plainOgImage({
       eyebrow,
       title: "uloggd",
       body: tri(
@@ -144,7 +150,7 @@ export default async function Image({ params }: Props) {
 
   if (preview) {
     const author = owner?.display_name || owner?.username || "uloggd";
-    return tierlistResponse({
+    return tierlistImage({
       title: list.name,
       body: clamp(description, 105),
       author,
@@ -163,7 +169,7 @@ export default async function Image({ params }: Props) {
     });
   }
 
-  return ogResponse({
+  return ogImage({
     // `kind` was not selected, so every tierlist unfurled as "LIST" and every
     // ranked tierlist as "RANKING". The card has to name the thing the link
     // opens, or the preview is telling people something the page contradicts.
@@ -183,4 +189,21 @@ export default async function Image({ params }: Props) {
       },
     ],
   });
+}
+
+/**
+ * The card, through `shareImage`. A list's address is its public id; a
+ * username in its place is that person's shelf of lists, a different card
+ * kept for less time, told apart from the address alone.
+ */
+export default async function Image(props: Props) {
+  const { lang: rawLang, id } = await props.params;
+  const lang = resolveLocale(rawLang);
+  return shareImage(
+    contentKey(id)
+      ? { kind: "list", lang, subject: id }
+      : { kind: "lists-shelf", lang, subject: id.toLowerCase() },
+    () => card(id, lang),
+    plainCard(lang),
+  );
 }

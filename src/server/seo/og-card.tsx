@@ -1,6 +1,5 @@
-import { ImageResponse } from "next/og";
-import { createHash } from "node:crypto";
-import { createOgRenderCache } from "./og-render-cache";
+import type { ReactElement } from "react";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
  * The shared share card.
@@ -17,9 +16,14 @@ import { createOgRenderCache } from "./og-render-cache";
  * visibility rules it already applies, and passes only what a signed-out
  * visitor would see; an unresolvable subject renders the generic frame instead
  * of leaking the reason it could not be resolved.
+ *
+ * This module only draws. A route hands its drawing to `shareImage`
+ * (share-image.ts), which serves the finished JPEG from Redis or renders it
+ * once (og-render.ts).
  */
 export const OG_SIZE = { width: 1200, height: 630 };
-export const OG_CONTENT_TYPE = "image/png";
+/** JPEG, drawn opaque; converted from the renderer's PNG in og-render.ts. */
+export const OG_CONTENT_TYPE = "image/jpeg";
 
 export const OG_BACKGROUND =
   "linear-gradient(135deg, #17151b 0%, #211d2a 58%, #191722 100%)";
@@ -302,73 +306,36 @@ export function ogCard({
 }
 
 /**
- * How long a rendered card may be reused, and by whom.
- *
- * This is the whole reason unfurls were slow, and it was a header, not a
- * query. Next answers a dynamic route with `max-age=0, must-revalidate`, which
- * tells every cache in the path to keep nothing: each time somebody pasted a
- * link, the card was drawn again from scratch, avatar fetch and PNG encode
- * included.
- *
- * `s-maxage` is the one that matters, since the shared cache in front of the
- * app is what a link previewer actually talks to. A day, because a card is a
- * snapshot of something that changes slowly and redrawing it is the expensive
- * part. `stale-while-revalidate` means the boundary costs nobody a wait: for a
- * week after it, the old card is served instantly and the new one is drawn
- * behind it.
- *
- * `max-age=0` keeps browsers honest, so somebody who opens the image URL
- * directly to check a change is not shown a copy from yesterday.
+ * What a route hands to `shareImage`: the element to draw, and whether it is
+ * the plain card drawn because the subject could not be read (missing,
+ * private, deleted). A plain card is kept for a minute, not for its kind's
+ * hours, so a subject that becomes readable shows its own card soon after.
  */
-const OG_CACHE_CONTROL =
-  "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800";
+export type ShareDrawing = { element: ReactElement; plain?: boolean };
 
-const renderCard = createOgRenderCache();
-
-/** Repeated unfurls reuse the same PNG, including concurrent Discord crawlers. */
-export function ogResponse(props: OgCardProps) {
-  const key = createHash("sha256").update(JSON.stringify(props)).digest("hex");
-  return renderCard(
-    key,
-    () =>
-      new ImageResponse(ogCard(props), {
-        ...OG_SIZE,
-        headers: { "Cache-Control": OG_CACHE_CONTROL },
-      }),
-  );
+/** The shared frame, as a drawing. */
+export function ogImage(props: OgCardProps): ShareDrawing {
+  return { element: ogCard(props) };
 }
 
-/**
- * A share card that cannot fail.
- *
- * These routes read the catalogue, and the catalogue is a service that can be
- * briefly unreachable or rate limited. A card is decoration: the right answer
- * to "IGDB said 429" is the plain uloggd card, not a five hundred handed to
- * whichever crawler asked. Crawlers are also what generate most of this
- * traffic, so an error here comes back every few seconds until it is fixed.
- *
- * The failure is logged once with the route that hit it, so a real outage is
- * still visible without a line per request.
- */
-export async function safeOgResponse(
-  what: string,
-  render: () => Promise<Response>,
-  fallback: OgCardProps,
-) {
-  try {
-    return await render();
-  } catch (reason) {
-    console.warn(
-      `[og] ${what} fell back to the plain card: ${
-        reason instanceof Error ? reason.message : String(reason)
-      }`,
-    );
-    return ogResponse(fallback);
-  }
+/** The frame for a subject that could not be read. */
+export function plainOgImage(props: OgCardProps): ShareDrawing {
+  return { element: ogCard(props), plain: true };
 }
 
-/** The same caching for the cards that build their own `ImageResponse`. */
-export const ogHeaders = { "Cache-Control": OG_CACHE_CONTROL };
+/** The card drawn when a route's own card could not be. */
+export function plainCard(lang: UiLang): OgCardProps {
+  return {
+    eyebrow: "uloggd",
+    title: "uloggd",
+    body: tri(
+      lang,
+      "Diário e comunidade de jogos.",
+      "A game journal and community.",
+      "Diario y comunidad de juegos.",
+    ),
+  };
+}
 
 /**
  * Clamps text to something that fits, breaking on a word rather than mid-token

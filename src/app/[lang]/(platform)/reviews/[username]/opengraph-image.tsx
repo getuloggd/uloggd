@@ -1,5 +1,6 @@
-import { OG_CONTENT_TYPE, OG_SIZE } from "@/server/seo/og-card";
+import { plainCard, OG_CONTENT_TYPE, OG_SIZE } from "@/server/seo/og-card";
 import { workspaceCard } from "@/server/seo/og-workspace-card";
+import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 
 export const alt = "Avaliações no uloggd";
@@ -10,7 +11,12 @@ type Props = { params: Promise<{ lang: string; username: string }> };
 
 // The card itself lives in `workspaceCard`: this route, the two beside it and
 // their Twitter twins differ only in which word goes on top.
-export default async function Image({ params }: Props) {
-  const { lang, username } = await params;
-  return workspaceCard("reviews", username, resolveLocale(lang));
+export default async function Image(props: Props) {
+  const { lang: rawLang, username } = await props.params;
+  const lang = resolveLocale(rawLang);
+  return shareImage(
+    { kind: "reviews", lang, subject: username.toLowerCase() },
+    () => workspaceCard("reviews", username, lang),
+    plainCard(lang),
+  );
 }

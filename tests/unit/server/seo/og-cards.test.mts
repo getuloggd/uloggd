@@ -42,7 +42,7 @@ test("every share card carries the brand mark", async () => {
   ]) {
     const builder = await readFile(path.join(process.cwd(), file), "utf8");
     assert.ok(
-      builder.includes("ogResponse"),
+      builder.includes("ogImage("),
       `the shared ${name} card stopped using the shared card`,
     );
   }
@@ -50,7 +50,7 @@ test("every share card carries the brand mark", async () => {
     const source = await readFile(route, "utf8");
     const relative = path.relative(process.cwd(), route);
     assert.ok(
-      source.includes("ogResponse") ||
+      source.includes("ogImage(") ||
         source.includes("BRAND_MARK") ||
         source.includes("workspaceCard") ||
         source.includes("screenshotCard"),
@@ -124,11 +124,18 @@ test("a sensitive shot or clip never reaches an unfurl", async () => {
     /image:\s*shot\.sensitive/.test(card),
     "the sensitive flag does not gate the image",
   );
-  // A covered item draws nothing of its own: not the picture, and not a
-  // clip's poster, which is the same column.
+  // A covered item draws nothing of its own: not the picture (its thumbnail,
+  // or the capture when it has none), and not a clip's poster, which is the
+  // same column. Not even fetched.
   assert.match(
     card,
-    /covered\s*\?\s*Promise\.resolve\(null\)\s*:\s*renderableImage\(getMediaUrl\(shot\.image_url\)\)/,
+    /covered\s*\?\s*null\s*:\s*await renderableImage\(\s*getMediaUrl\(shot\.thumbnail_url \?\? shot\.image_url\)/,
+  );
+  // And a sensitive one does not fetch the game's cover either: it draws
+  // neither.
+  assert.match(
+    card,
+    /rendered \|\| shot\.sensitive \? null : await renderableImage\(game\?\.coverUrl\)/,
   );
   for (const route of ["shot", "clip"]) {
     const source = await readFile(
@@ -138,7 +145,7 @@ test("a sensitive shot or clip never reaches an unfurl", async () => {
       ),
       "utf8",
     );
-    assert.match(source, /safeOgResponse\(/, route);
+    assert.match(source, /shareImage\(/, route);
     assert.ok(
       source.includes(`screenshotCard(id, lang, "${route}")`),
       `${route} draws another kind's card`,
@@ -169,9 +176,19 @@ test("a tierlist unfurls as a tierlist", async () => {
   );
   assert.match(
     route,
-    /tierlistResponse/,
+    /tierlistImage/,
     "the tierlist card does not preview its tier rows",
   );
+  // Its covers reach the renderer as one picture per row, fetched first
+  // with a time limit; the renderer was handed up to 24 remote addresses
+  // and fetched them itself on every render.
+  assert.match(route, /covers: await coverStrip\(/);
+  const frame = await readFile(
+    path.join(process.cwd(), "src/server/seo/og-tierlist-card.tsx"),
+    "utf8",
+  );
+  assert.match(frame, /src=\{row\.covers\.image\}/);
+  assert.doesNotMatch(frame, /row\.covers\.(slice|map)\(/);
 });
 
 test("share-card images are detected from bytes instead of filename", async () => {

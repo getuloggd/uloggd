@@ -6,15 +6,18 @@ import { reviewPlainText } from "@/features/reviews/review-excerpt";
 import { formatRating } from "@/features/reviews/review-rating";
 import { getGameBySlug } from "@/integrations/igdb/igdb";
 import {
-  ogResponse,
-  safeOgResponse,
+  ogImage,
+  plainCard,
+  plainOgImage,
   OG_CONTENT_TYPE,
   OG_SIZE,
+  type ShareDrawing,
 } from "@/server/seo/og-card";
 import { renderableImage } from "@/server/seo/og-image-source";
-import { cachedCardData } from "@/server/seo/og-data";
+import { readCardData } from "@/server/seo/og-data";
+import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-import { tri, uiText } from "@/shared/i18n/ui-text";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { contentKey } from "@/shared/utils/public-id";
 
 export const alt = "Avaliação no uloggd";
@@ -35,14 +38,9 @@ type Props = { params: Promise<{ lang: string; id: string }> };
  * flag is that the words are not safe to read yet, and an unfurl in a group
  * chat is the last place someone consents to reading them.
  */
-async function card({ params }: Props) {
-  const { lang: rawLang, id } = await params;
-  const lang = resolveLocale(rawLang);
-  const key = contentKey(id);
-
-  const data = key
-    ? await cachedCardData(["review", key[0], key[1]], async (api) => {
-        if (!contentKey(id)) return null;
+async function card(id: string, lang: UiLang): Promise<ShareDrawing> {
+  const data = contentKey(id)
+    ? await readCardData(async (api) => {
         const review = (
           await api.optional<ContentResponse<ReviewRecord>>(
             `/reviews/${encodeURIComponent(id)}`,
@@ -62,7 +60,7 @@ async function card({ params }: Props) {
 
   const eyebrow = tri(lang, "AVALIAÇÃO", "REVIEW", "RESEÑA");
   if (!data)
-    return ogResponse({
+    return plainOgImage({
       eyebrow,
       title: "uloggd",
       body: tri(
@@ -79,7 +77,7 @@ async function card({ params }: Props) {
     : review.profiles;
   const author = owner?.display_name || `@${owner?.username ?? ""}`;
 
-  return ogResponse({
+  return ogImage({
     eyebrow,
     title: gameName || review.title || eyebrow,
     subtitle: `${uiText(lang).by} ` + author,
@@ -101,23 +99,17 @@ async function card({ params }: Props) {
 }
 
 /**
- * The card, behind a guard.
- *
- * A share card reads the catalogue, and the catalogue can be rate limited or
- * briefly unreachable. Crawlers are most of this traffic, so a throw here
- * comes back every few seconds: the plain card is the right answer, not a
- * five hundred.
+ * The card, through `shareImage`: from Redis when it is there, and the plain
+ * card rather than a five hundred when the catalogue is rate limited or
+ * briefly unreachable, since crawlers are most of this traffic and a throw
+ * comes back every few seconds.
  */
 export default async function Image(props: Props) {
-  const { lang } = await props.params;
-  return safeOgResponse("review", () => card(props), {
-    eyebrow: "uloggd",
-    title: "uloggd",
-    body: tri(
-      resolveLocale(lang),
-      "Diário e comunidade de jogos.",
-      "A game journal and community.",
-      "Diario y comunidad de juegos.",
-    ),
-  });
+  const { lang: rawLang, id } = await props.params;
+  const lang = resolveLocale(rawLang);
+  return shareImage(
+    { kind: "review", lang, subject: id },
+    () => card(id, lang),
+    plainCard(lang),
+  );
 }

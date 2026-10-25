@@ -5,16 +5,19 @@ import type {
 import { getGamesForRows } from "@/integrations/igdb/igdb";
 import {
   clamp,
-  ogResponse,
-  safeOgResponse,
+  ogImage,
+  plainCard,
+  plainOgImage,
   OG_CONTENT_TYPE,
   OG_SIZE,
+  type ShareDrawing,
 } from "@/server/seo/og-card";
 import { renderableImage } from "@/server/seo/og-image-source";
 import { contentKey } from "@/shared/utils/public-id";
-import { cachedCardData } from "@/server/seo/og-data";
+import { readCardData } from "@/server/seo/og-data";
+import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-import { tri } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 
@@ -36,15 +39,11 @@ type Props = { params: Promise<{ lang: string; id: string }> };
  * runs as an anonymous reader, so row level security simply returns nothing,
  * and that is the correct answer for a picture posted in a group chat.
  */
-async function card({ params }: Props) {
-  const { lang: rawLang, id } = await params;
-  const lang = resolveLocale(rawLang);
+async function card(id: string, lang: UiLang): Promise<ShareDrawing> {
   const eyebrow = tri(lang, "SESSÃO", "SESSION", "SESIÓN");
-  const key = contentKey(id);
-  if (!key) return ogResponse({ eyebrow, title: "uloggd" });
+  if (!contentKey(id)) return plainOgImage({ eyebrow, title: "uloggd" });
 
-  const data = await cachedCardData(["entry", key[0], key[1]], async (api) => {
-    if (!contentKey(id)) return null;
+  const data = await readCardData(async (api) => {
     const entry = (
       await api.optional<ContentResponse<DiaryRecord>>(
         `/journal/entries/${encodeURIComponent(id)}`,
@@ -60,7 +59,7 @@ async function card({ params }: Props) {
   });
 
   if (!data)
-    return ogResponse({
+    return plainOgImage({
       eyebrow,
       title: "uloggd",
       body: tri(
@@ -78,7 +77,7 @@ async function card({ params }: Props) {
   const hours = Math.floor((entry.minutes ?? 0) / 60);
   const minutes = (entry.minutes ?? 0) % 60;
 
-  return ogResponse({
+  return ogImage({
     eyebrow,
     title: gameName ?? slugTitle(entry.game_slug),
     subtitle: author?.display_name
@@ -107,23 +106,17 @@ async function card({ params }: Props) {
 }
 
 /**
- * The card, behind a guard.
- *
- * A share card reads the catalogue, and the catalogue can be rate limited or
- * briefly unreachable. Crawlers are most of this traffic, so a throw here
- * comes back every few seconds: the plain card is the right answer, not a
- * five hundred.
+ * The card, through `shareImage`: from Redis when it is there, and the plain
+ * card rather than a five hundred when the catalogue is rate limited or
+ * briefly unreachable, since crawlers are most of this traffic and a throw
+ * comes back every few seconds.
  */
 export default async function Image(props: Props) {
-  const { lang } = await props.params;
-  return safeOgResponse("entry", () => card(props), {
-    eyebrow: "uloggd",
-    title: "uloggd",
-    body: tri(
-      resolveLocale(lang),
-      "Diário e comunidade de jogos.",
-      "A game journal and community.",
-      "Diario y comunidad de juegos.",
-    ),
-  });
+  const { lang: rawLang, id } = await props.params;
+  const lang = resolveLocale(rawLang);
+  return shareImage(
+    { kind: "entry", lang, subject: id },
+    () => card(id, lang),
+    plainCard(lang),
+  );
 }

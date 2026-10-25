@@ -2,15 +2,18 @@ import { getGameBySlug } from "@/integrations/igdb/igdb";
 import { formatRating } from "@/features/reviews/review-rating";
 import {
   clamp,
-  ogResponse,
-  safeOgResponse,
+  ogImage,
+  plainCard,
+  plainOgImage,
   OG_CONTENT_TYPE,
   OG_SIZE,
+  type ShareDrawing,
 } from "@/server/seo/og-card";
 import { renderableImage } from "@/server/seo/og-image-source";
-import { cachedCardData } from "@/server/seo/og-data";
+import { readCardData } from "@/server/seo/og-data";
+import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-import { tri } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 export const alt = "Jogo no uloggd";
 export const size = OG_SIZE;
@@ -26,13 +29,11 @@ type Props = { params: Promise<{ lang: string; slug: string }> };
  * community thought. A game nobody has rated shows the year instead of a
  * number, since an empty average reads as a bad one.
  */
-async function card({ params }: Props) {
-  const { lang: rawLang, slug } = await params;
-  const lang = resolveLocale(rawLang);
+async function card(slug: string, lang: UiLang): Promise<ShareDrawing> {
   const game = await getGameBySlug(slug);
 
   if (!game)
-    return ogResponse({
+    return plainOgImage({
       eyebrow: tri(lang, "JOGO", "GAME", "JUEGO"),
       title: "uloggd",
       body: tri(
@@ -46,30 +47,27 @@ async function card({ params }: Props) {
   // The cover goes through `renderableImage` like every other card's does.
   // This one handed satori the raw URL, which works only as long as the URL is
   // absolute and the bytes are PNG or JPEG: a relative path kills the request
-  // outright, and a WebP draws nothing. It also skips the fetch cache and the
-  // size cap the others get for free.
-  const { community, cover } = await cachedCardData(
-    ["game", slug],
-    async (api) => {
-      const [ratings, rendered] = await Promise.all([
-        api.get<{ data: { rating: number; rating_count: number }[] }>(
-          `/games/ratings?ids=${game.id}`,
-        ),
-        renderableImage(game.coverUrl),
-      ]);
-      return {
-        community: ratings.data[0]
-          ? {
-              rating: Number(ratings.data[0].rating),
-              count: Number(ratings.data[0].rating_count),
-            }
-          : null,
-        cover: rendered,
-      };
-    },
-  );
+  // outright, and a WebP draws nothing. It also skips the size cap the others
+  // get.
+  const { community, cover } = await readCardData(async (api) => {
+    const [ratings, rendered] = await Promise.all([
+      api.get<{ data: { rating: number; rating_count: number }[] }>(
+        `/games/ratings?ids=${game.id}`,
+      ),
+      renderableImage(game.coverUrl),
+    ]);
+    return {
+      community: ratings.data[0]
+        ? {
+            rating: Number(ratings.data[0].rating),
+            count: Number(ratings.data[0].rating_count),
+          }
+        : null,
+      cover: rendered,
+    };
+  });
 
-  return ogResponse({
+  return ogImage({
     eyebrow: tri(lang, "JOGO", "GAME", "JUEGO"),
     title: game.name,
     subtitle: [game.releaseYear, game.platforms?.[0]]
@@ -86,23 +84,17 @@ async function card({ params }: Props) {
 }
 
 /**
- * The card, behind a guard.
- *
- * A share card reads the catalogue, and the catalogue can be rate limited or
- * briefly unreachable. Crawlers are most of this traffic, so a throw here
- * comes back every few seconds: the plain card is the right answer, not a
- * five hundred.
+ * The card, through `shareImage`: from Redis when it is there, and the plain
+ * card rather than a five hundred when the catalogue is rate limited or
+ * briefly unreachable, since crawlers are most of this traffic and a throw
+ * comes back every few seconds.
  */
 export default async function Image(props: Props) {
-  const { lang } = await props.params;
-  return safeOgResponse("game", () => card(props), {
-    eyebrow: "uloggd",
-    title: "uloggd",
-    body: tri(
-      resolveLocale(lang),
-      "Diário e comunidade de jogos.",
-      "A game journal and community.",
-      "Diario y comunidad de juegos.",
-    ),
-  });
+  const { lang: rawLang, slug } = await props.params;
+  const lang = resolveLocale(rawLang);
+  return shareImage(
+    { kind: "game", lang, subject: slug },
+    () => card(slug, lang),
+    plainCard(lang),
+  );
 }

@@ -1,4 +1,10 @@
-import { ogResponse, OG_CONTENT_TYPE, OG_SIZE } from "@/server/seo/og-card";
+import {
+  ogImage,
+  plainCard,
+  OG_CONTENT_TYPE,
+  OG_SIZE,
+} from "@/server/seo/og-card";
+import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 import { tri } from "@/shared/i18n/ui-text";
 
@@ -24,20 +30,30 @@ type Props = { params: Promise<{ lang: string }> };
  * Anything with something specific to say still says it. A profile, a game, a
  * review and the rest each define their own and override this.
  *
- * Reads nothing, so it renders from the parameters alone and caches as well as
- * anything on the site can.
+ * Reads nothing, so it is the same for a day (share-image-core.ts) and is
+ * drawn once a day per locale for the whole fleet.
  */
-export default async function Image({ params }: Props) {
-  const { lang: rawLang } = await params;
+export default async function Image(props: Props) {
+  const { lang: rawLang } = await props.params;
   const lang = resolveLocale(rawLang);
-  return ogResponse({
-    eyebrow: tri(lang, "DIÁRIO DE JOGOS", "GAME JOURNAL", "DIARIO DE JUEGOS"),
-    title: "uloggd",
-    body: tri(
-      lang,
-      "Registre o que você joga, escreva sobre isso e acompanhe quem joga com você.",
-      "Log what you play, write about it, and follow the people who play alongside you.",
-      "Registra lo que juegas, escribe sobre ello y sigue a quienes juegan contigo.",
-    ),
-  });
+  return shareImage(
+    { kind: "site", lang, subject: "home" },
+    async () =>
+      ogImage({
+        eyebrow: tri(
+          lang,
+          "DIÁRIO DE JOGOS",
+          "GAME JOURNAL",
+          "DIARIO DE JUEGOS",
+        ),
+        title: "uloggd",
+        body: tri(
+          lang,
+          "Registre o que você joga, escreva sobre isso e acompanhe quem joga com você.",
+          "Log what you play, write about it, and follow the people who play alongside you.",
+          "Registra lo que juegas, escribe sobre ello y sigue a quienes juegan contigo.",
+        ),
+      }),
+    plainCard(lang),
+  );
 }

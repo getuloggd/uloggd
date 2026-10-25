@@ -1,17 +1,22 @@
-import { ImageResponse } from "next/og";
 import {
   BRAND_MARK,
   clamp,
   OG_BACKGROUND,
-  OG_SIZE,
-  ogHeaders,
   VERIFIED_MARK,
+  type ShareDrawing,
 } from "./og-card";
 
 export type OgTierlistRow = {
   label: string;
   color: string;
-  covers: string[];
+  /**
+   * The row's covers as one picture (`coverStrip`: up to six 50x68 tiles,
+   * 8 apart, drawn at twice that size), or null for a row with none. They
+   * used to be the remote addresses themselves, which the renderer fetched
+   * on every render, up to 24 of them at 264x374 to draw at 50x68, with no
+   * time limit.
+   */
+  covers: { image: string; width: number } | null;
 };
 
 type OgTierlistProps = {
@@ -31,7 +36,7 @@ function safeTierColor(color: string) {
   return /^#[0-9a-f]{6}$/i.test(color) ? color : "#5865f2";
 }
 
-export function tierlistResponse({
+export function tierlistImage({
   title,
   body,
   author,
@@ -42,10 +47,10 @@ export function tierlistResponse({
   gameCount,
   gamesLabel,
   emptyLabel,
-}: OgTierlistProps) {
+}: OgTierlistProps): ShareDrawing {
   const authorInitial = (author || authorHandle).trim().charAt(0).toUpperCase();
   const displayTitle = clamp(title, 72) ?? title;
-  return new ImageResponse(
+  const element = (
     <div
       style={{
         position: "relative",
@@ -297,24 +302,21 @@ export function tierlistResponse({
                     padding: "7px 9px",
                   }}
                 >
-                  {row.covers.slice(0, 6).map((cover, coverIndex) => (
+                  {row.covers ? (
+                    // The covers' corners and borders are in the picture.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      key={`${cover}-${coverIndex}`}
-                      src={cover}
+                      src={row.covers.image}
                       alt=""
-                      width={50}
+                      width={row.covers.width}
                       height={68}
                       style={{
-                        width: 50,
+                        width: row.covers.width,
                         height: 68,
                         flexShrink: 0,
-                        borderRadius: 5,
-                        border: "1px solid rgba(255,255,255,.12)",
-                        objectFit: "cover",
                       }}
                     />
-                  ))}
+                  ) : null}
                 </span>
               </div>
             ))
@@ -334,7 +336,7 @@ export function tierlistResponse({
           )}
         </div>
       </div>
-    </div>,
-    { ...OG_SIZE, headers: ogHeaders },
+    </div>
   );
+  return { element };
 }

@@ -3,15 +3,19 @@ import type { ProfileResponse } from "@/features/profile/profile-types";
 import { awardsLabel, type AwardAnswer } from "@/features/awards/awards";
 import {
   clamp,
-  ogResponse,
+  ogImage,
+  plainCard,
+  plainOgImage,
   OG_CONTENT_TYPE,
   OG_SIZE,
+  type ShareDrawing,
 } from "@/server/seo/og-card";
 import { renderableImage } from "@/server/seo/og-image-source";
-import { cachedCardData } from "@/server/seo/og-data";
+import { readCardData } from "@/server/seo/og-data";
+import { shareImage } from "@/server/seo/share-image";
 import { contentKey } from "@/shared/utils/public-id";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-import { tri } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 
 export const alt = "Premiação no uloggd";
@@ -28,32 +32,29 @@ type Props = { params: Promise<{ lang: string; id: string }> };
  * a shelf and gets the author's card, the way a list shelf does. A draft or
  * a private edition draws the plain card, by the same rule the page uses.
  */
-export default async function Image({ params }: Props) {
-  const { lang: rawLang, id } = await params;
-  const lang = resolveLocale(rawLang);
+async function card(id: string, lang: UiLang): Promise<ShareDrawing> {
   const key = contentKey(id);
   const label = awardsLabel(lang);
 
   if (!key) {
-    const shelf = await cachedCardData(["awards-index", id], async (api) => {
+    const shelf = await readCardData(async (api) => {
       const profile = (
         await api.optional<ProfileResponse>(
           `/profiles/${encodeURIComponent(id)}`,
         )
       )?.data;
       if (!profile?.username) return null;
-      const { matching } = await api.get<{ matching: number }>(
-        `/awards?username=${encodeURIComponent(profile.username)}&limit=1`,
-      );
-      return {
-        profile,
-        count: matching ?? 0,
-        avatar: await renderableImage(getMediaUrl(profile.avatar_url)),
-      };
+      const [{ matching }, avatar] = await Promise.all([
+        api.get<{ matching: number }>(
+          `/awards?username=${encodeURIComponent(profile.username)}&limit=1`,
+        ),
+        renderableImage(getMediaUrl(profile.avatar_url)),
+      ]);
+      return { profile, count: matching ?? 0, avatar };
     });
     if (shelf) {
       const name = shelf.profile.display_name || `@${shelf.profile.username}`;
-      return ogResponse({
+      return ogImage({
         eyebrow: label.toUpperCase(),
         title: tri(
           lang,
@@ -72,7 +73,7 @@ export default async function Image({ params }: Props) {
   }
 
   const data = key
-    ? await cachedCardData(["award", key[0], key[1]], async (api) => {
+    ? await readCardData(async (api) => {
         const answer = await api.optional<AwardAnswer>(
           `/awards/${encodeURIComponent(id)}`,
         );
@@ -96,7 +97,7 @@ export default async function Image({ params }: Props) {
     : null;
 
   if (!data)
-    return ogResponse({
+    return plainOgImage({
       eyebrow: label.toUpperCase(),
       title: "uloggd",
       body: tri(
@@ -111,7 +112,7 @@ export default async function Image({ params }: Props) {
   const award = answer.data;
   const decided = award.categories.filter((category) => category.winner);
   const author = answer.author.display_name || `@${answer.author.username}`;
-  return ogResponse({
+  return ogImage({
     eyebrow: `${label.toUpperCase()} · ${award.year}`,
     title: award.name,
     subtitle: tri(lang, `por ${author}`, `by ${author}`, `por ${author}`),
@@ -136,4 +137,21 @@ export default async function Image({ params }: Props) {
       },
     ],
   });
+}
+
+/**
+ * The card, through `shareImage`. An edition's address is its public id; a
+ * username in its place is that person's shelf, a different card kept for
+ * less time, told apart from the address alone.
+ */
+export default async function Image(props: Props) {
+  const { lang: rawLang, id } = await props.params;
+  const lang = resolveLocale(rawLang);
+  return shareImage(
+    contentKey(id)
+      ? { kind: "award", lang, subject: id }
+      : { kind: "awards-shelf", lang, subject: id.toLowerCase() },
+    () => card(id, lang),
+    plainCard(lang),
+  );
 }

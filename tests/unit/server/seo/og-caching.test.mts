@@ -20,6 +20,10 @@ import path from "node:path";
  * So three things have to hold. Every card carries a shared-cache header. No
  * card route, and nothing it calls, touches cookies. And the card routes stay
  * reachable without an account, since a previewer arrives with no session.
+ *
+ * Since 2026-10-25 the finished card is kept in Redis (share-image.ts): every
+ * route answers through `shareImage`, the one place that sets the headers,
+ * and the one renderer (og-render.ts) is the only `ImageResponse` left.
  */
 
 const ROOT = process.cwd();
@@ -41,36 +45,55 @@ async function imageRoutes(): Promise<string[]> {
 
 test("every card answers with a shared-cache header", async () => {
   // One place sets it, so the assertion is that nothing builds an
-  // `ImageResponse` without going through it.
-  const card = await readFile(
-    path.join(ROOT, "src/server/seo/og-card.tsx"),
+  // `ImageResponse` or answers a card without going through it.
+  const core = await readFile(
+    path.join(ROOT, "src/server/seo/share-image-core.ts"),
     "utf8",
   );
   assert.match(
-    card,
-    /s-maxage=\d+/,
+    core,
+    /OG_CACHE_CONTROL =\s*"[^"]*s-maxage=\d+/,
     "the shared card no longer tells the CDN it may keep anything",
   );
   assert.match(
-    card,
-    /stale-while-revalidate=\d+/,
-    "the hour boundary now costs somebody a full render",
+    core,
+    /OG_CACHE_CONTROL =\s*"[^"]*stale-while-revalidate=\d+/,
+    "the day boundary now costs somebody a full render",
   );
+  assert.match(core, /"Cache-Control": image\.brief/);
 
-  const routes = [
-    ...(await imageRoutes()),
-    "src/server/seo/og-tierlist-card.tsx",
-  ];
-  const uncached: string[] = [];
-  for (const route of routes) {
-    const source = await readFile(path.join(ROOT, route), "utf8");
-    if (!source.includes("new ImageResponse")) continue;
-    if (!source.includes("ogHeaders")) uncached.push(route);
+  const drawers: string[] = [];
+  for (const dir of ["src/app", "src/server", "src/features"]) {
+    const stack = [path.join(ROOT, dir)];
+    while (stack.length) {
+      const current = stack.pop()!;
+      for (const entry of await readdir(current, { withFileTypes: true })) {
+        const full = path.join(current, entry.name);
+        if (entry.isDirectory()) stack.push(full);
+        else if (/\.tsx?$/.test(entry.name)) {
+          const source = await readFile(full, "utf8");
+          if (source.includes("new ImageResponse"))
+            drawers.push(path.relative(ROOT, full).split(path.sep).join("/"));
+        }
+      }
+    }
   }
   assert.deepEqual(
-    uncached,
+    drawers,
+    ["src/server/seo/og-render.ts"],
+    "a card drawn outside the one renderer skips the Redis cache and its headers",
+  );
+
+  const unserved: string[] = [];
+  for (const route of await imageRoutes()) {
+    if (!route.endsWith("opengraph-image.tsx")) continue;
+    const source = await readFile(path.join(ROOT, route), "utf8");
+    if (!/return shareImage\(/.test(source)) unserved.push(route);
+  }
+  assert.deepEqual(
+    unserved,
     [],
-    `these draw their own image and forgot the cache header:\n${uncached.join("\n")}`,
+    `these answer without shareImage, so uncached and unguarded:\n${unserved.join("\n")}`,
   );
 });
 
@@ -134,6 +157,11 @@ test("nothing the cards call reaches for cookies either", async () => {
     "src/server/seo/og-card.tsx",
     "src/server/seo/og-image-source.ts",
     "src/server/seo/og-workspace-card.tsx",
+    "src/server/seo/og-screenshot-card.tsx",
+    "src/server/seo/og-tierlist-card.tsx",
+    "src/server/seo/og-render.ts",
+    "src/server/seo/share-image-core.ts",
+    "src/server/cache/share-image-cache.ts",
     "src/features/stats/server/year-wrapped.ts",
   ]) {
     const source = await readFile(path.join(ROOT, helper), "utf8");
@@ -142,6 +170,17 @@ test("nothing the cards call reaches for cookies either", async () => {
       `${helper} reads cookies, so every card that calls it is uncacheable`,
     );
   }
+  // The entry point reads one request header, for the 304, and no cookie:
+  // a previewer has none, and a card is the same for everybody.
+  const entry = await readFile(
+    path.join(ROOT, "src/server/seo/share-image.ts"),
+    "utf8",
+  );
+  assert.doesNotMatch(entry, /cookies/);
+  assert.deepEqual(
+    [...entry.matchAll(/\.get\("([^"]+)"\)/g)].map((match) => match[1]),
+    ["if-none-match"],
+  );
 });
 
 test("the profile card shows no level and no check mark", async () => {

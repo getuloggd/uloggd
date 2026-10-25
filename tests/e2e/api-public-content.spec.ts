@@ -408,7 +408,13 @@ test.describe("public content API", () => {
         image.status(),
         url + " " + (image.status() === 200 ? "" : await image.text()),
       ).toBe(200);
-      expect(image.headers()["content-type"]).toContain("image/png");
+      expect(image.headers()["content-type"]).toContain("image/jpeg");
+      const bytes = await image.body();
+      expect([...bytes.subarray(0, 3)], url + " is not a JPEG").toEqual([
+        0xff, 0xd8, 0xff,
+      ]);
+      expect(bytes.byteLength, url).toBeGreaterThan(5_000);
+      expect(bytes.byteLength, url).toBeLessThan(300_000);
       expect(image.headers()["cache-control"], url).toContain("s-maxage=");
       if (path.includes(reviews.PRIVATE.public_id)) {
         const signedImage = await context.request.get(url);

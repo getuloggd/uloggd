@@ -571,7 +571,7 @@ Phase 3 moved every text section 3 gives a compact dialect ("Where each field go
 **Found, not fixed:**
 
 - The two page faults of section 3's "Held to the page" (`spoiler-syntax.ts` after a backslash, `processContent` in code its shield does not know).
-- `clamp()` in `src/server/seo/og-card.tsx` cuts by UTF-16 units, so a share card can split an emoji where there is no space to break on (it backs off to a space only past 60% of the limit).
+- Share cards leave emoji out (`src/server/seo/og-text.ts`, `docs/operations/share-images.md`); `clamp()` in `src/server/seo/og-card.tsx` still cuts by UTF-16 units, and a half pair it leaves is dropped before drawing.
 - Session drafts saved before `sessionDraftTitle` keep their titles as written, Markdown included (part H).
 
 ### Phases 4 to 6, as built

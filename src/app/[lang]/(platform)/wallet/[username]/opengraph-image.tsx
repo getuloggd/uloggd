@@ -3,11 +3,19 @@ import type {
   ProfileResponse,
   ProfileWallet,
 } from "@/features/profile/profile-types";
-import { ogResponse, OG_CONTENT_TYPE, OG_SIZE } from "@/server/seo/og-card";
+import {
+  ogImage,
+  plainCard,
+  plainOgImage,
+  OG_CONTENT_TYPE,
+  OG_SIZE,
+  type ShareDrawing,
+} from "@/server/seo/og-card";
 import { renderableImage } from "@/server/seo/og-image-source";
-import { cachedCardData } from "@/server/seo/og-data";
+import { readCardData } from "@/server/seo/og-data";
+import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-import { tri } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 export const alt = "Carteira no uloggd";
 export const size = OG_SIZE;
@@ -26,29 +34,27 @@ type Props = { params: Promise<{ lang: string; username: string }> };
  * how much of the set, and the rarest one held. A list of six counts would be
  * unreadable at this size and says less.
  */
-export default async function Image({ params }: Props) {
-  const { lang: rawLang, username } = await params;
-  const lang = resolveLocale(rawLang);
-  const data = await cachedCardData(["wallet", username], async (api) => {
+async function card(username: string, lang: UiLang): Promise<ShareDrawing> {
+  const data = await readCardData(async (api) => {
     const profile = (
       await api.optional<ProfileResponse>(
         `/profiles/${encodeURIComponent(username)}`,
       )
     )?.data;
     if (!profile) return null;
-    const { data: holdings } = await api.get<ProfileWallet>(
-      `/profiles/${encodeURIComponent(username)}/minerals`,
-    );
-    return {
-      profile,
-      holdings,
-      avatar: await renderableImage(getMediaUrl(profile.avatar_url)),
-    };
+    // The holdings and the picture side by side: neither needs the other.
+    const [{ data: holdings }, avatar] = await Promise.all([
+      api.get<ProfileWallet>(
+        `/profiles/${encodeURIComponent(username)}/minerals`,
+      ),
+      renderableImage(getMediaUrl(profile.avatar_url)),
+    ]);
+    return { profile, holdings, avatar };
   });
 
   const eyebrow = tri(lang, "CARTEIRA", "WALLET", "CARTERA");
   if (!data)
-    return ogResponse({
+    return plainOgImage({
       eyebrow,
       title: "uloggd",
       body: tri(
@@ -76,7 +82,7 @@ export default async function Image({ params }: Props) {
     RUBY: tri(lang, "RUBI", "RUBY", "RUBÍ"),
   };
 
-  return ogResponse({
+  return ogImage({
     eyebrow,
     title: profile.display_name || `@${profile.username}`,
     subtitle: `@${profile.username}`,
@@ -114,4 +120,15 @@ export default async function Image({ params }: Props) {
       },
     ],
   });
+}
+
+/** The card, through `shareImage`, stored under the lower-cased username. */
+export default async function Image(props: Props) {
+  const { lang: rawLang, username } = await props.params;
+  const lang = resolveLocale(rawLang);
+  return shareImage(
+    { kind: "wallet", lang, subject: username.toLowerCase() },
+    () => card(username, lang),
+    plainCard(lang),
+  );
 }

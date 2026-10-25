@@ -1,5 +1,5 @@
 import "server-only";
-import { cachedCardData } from "@/server/seo/og-data";
+import { readCardData } from "@/server/seo/og-data";
 import type {
   ProfileResponse,
   ProfileYear,
@@ -15,7 +15,7 @@ export function parseWrappedYear(raw: string): number | null {
 }
 
 export async function getYearShareSummary(username: string, year: number) {
-  return cachedCardData(["year", username, String(year)], async (api) => {
+  return readCardData(async (api) => {
     const [profileResponse, yearResponse] = await Promise.all([
       api.optional<ProfileResponse>(
         `/profiles/${encodeURIComponent(username)}`,

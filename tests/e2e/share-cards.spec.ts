@@ -14,10 +14,12 @@ import { expect, test } from "@playwright/test";
  * the address out of the page's own markup.
  */
 
-/** The first eight bytes of every PNG. Satori's output has to start with them. */
-const PNG_SIGNATURE = Buffer.from([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-]);
+/**
+ * The first three bytes of every JPEG. The cards are drawn as PNG and sent
+ * as JPEG since 2026-10-25 (src/server/seo/og-render.ts): four to seven
+ * times smaller, and under the size some previewers are reported to skip.
+ */
+const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
 
 const PAGES = [
   ["home", "/pt-BR"],
@@ -49,15 +51,18 @@ for (const [label, path] of PAGES) {
       response.status(),
       `${label} advertises ${target}, which answered ${response.status()}`,
     ).toBe(200);
-    expect(response.headers()["content-type"]).toContain("image/png");
+    expect(response.headers()["content-type"]).toContain("image/jpeg");
 
     const body = await response.body();
     expect(
-      body.subarray(0, 8).equals(PNG_SIGNATURE),
-      `${target} answered 200 but the bytes are not a PNG`,
+      body.subarray(0, 3).equals(JPEG_SIGNATURE),
+      `${target} answered 200 but the bytes are not a JPEG`,
     ).toBe(true);
-    // A card that renders to almost nothing is a card that failed quietly.
+    // A card that renders to almost nothing is a card that failed quietly;
+    // one past 300 KB is one some previewers are reported to skip.
     expect(body.byteLength).toBeGreaterThan(5_000);
+    expect(body.byteLength).toBeLessThan(300_000);
+    expect(Number(response.headers()["content-length"])).toBe(body.byteLength);
   });
 }
 
@@ -74,6 +79,15 @@ test("a card is cached by whatever sits in front of it", async ({
     /s-maxage=\d+/,
   );
   expect(cacheControl).toMatch(/stale-while-revalidate=\d+/);
+
+  // A previewer that already has it is told so, and sent no bytes.
+  const etag = response.headers()["etag"];
+  expect(etag, "the card carries no ETag").toBeTruthy();
+  const again = await request.get("/pt-BR/opengraph-image", {
+    headers: { "If-None-Match": etag },
+  });
+  expect(again.status()).toBe(304);
+  expect((await again.body()).byteLength).toBe(0);
 });
 
 test("cards are reachable without an account", async ({ request }) => {

@@ -158,6 +158,11 @@ jobs:
           .next/standalone/src/server/runtime/catalog-sync.mjs
           .next/standalone/src/server/runtime/verify-runtime.mjs
           .next/standalone/src/server/cache/next-handler.js
+          .next/standalone/src/server/seo/fonts/Inter-Regular.ttf
+          .next/standalone/src/server/seo/fonts/Inter-SemiBold.ttf
+          .next/standalone/src/server/seo/fonts/Inter-Bold.ttf
+          .next/standalone/src/server/seo/fonts/Inter-ExtraBold.ttf
+          .next/standalone/src/server/seo/fonts/Inter-OFL.txt
           .next/standalone/node_modules/redis/dist/index.js
           .next/standalone/node_modules/@redis/client/dist/index.js
           .next/standalone/node_modules/@aws-sdk/client-s3/dist-cjs/index.js

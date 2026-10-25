@@ -5,14 +5,18 @@ import type {
 } from "@/features/profile/profile-types";
 import {
   clamp,
-  ogResponse,
+  ogImage,
+  plainCard,
+  plainOgImage,
   OG_CONTENT_TYPE,
   OG_SIZE,
+  type ShareDrawing,
 } from "@/server/seo/og-card";
 import { renderableImage } from "@/server/seo/og-image-source";
-import { cachedCardData } from "@/server/seo/og-data";
+import { readCardData } from "@/server/seo/og-data";
+import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-import { tri, uiText } from "@/shared/i18n/ui-text";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 
 export const alt = "Perfil no uloggd";
@@ -25,45 +29,40 @@ type Props = { params: Promise<{ lang: string; username: string }> };
  * The card for a profile link.
  *
  * Counts come from head queries rather than from loading rows, since the card
- * needs three numbers and nothing else, and these run on every unfurl.
+ * needs three numbers and nothing else.
  *
  * A private profile still gets a card: hiding the existence of an account
  * whose URL someone already has protects nothing, while an empty card looks
  * like the site is broken. What it does not get is the counts, since those are
  * exactly what the setting is about.
  */
-export default async function Image({ params }: Props) {
-  const { lang: rawLang, username } = await params;
-  const lang = resolveLocale(rawLang);
-  const data = await cachedCardData(
-    ["profile-avatar", username],
-    async (api) => {
-      const profile = (
-        await api.optional<ProfileResponse>(
-          `/profiles/${encodeURIComponent(username)}`,
-        )
-      )?.data;
-      if (!profile) return null;
+async function card(username: string, lang: UiLang): Promise<ShareDrawing> {
+  const data = await readCardData(async (api) => {
+    const profile = (
+      await api.optional<ProfileResponse>(
+        `/profiles/${encodeURIComponent(username)}`,
+      )
+    )?.data;
+    if (!profile) return null;
 
-      // Counts and pictures together. They were three stages in a row before,
-      // and nothing in the second needs anything from the first.
-      const [[games, reviews, followers], avatar] = await Promise.all([
-        profile.is_private
-          ? Promise.resolve([null, null, null])
-          : api
-              .get<{ data: ProfileSummary }>(
-                `/profiles/${encodeURIComponent(username)}/summary`,
-              )
-              .then(({ data }) => [data.library, data.reviews, data.followers]),
-        renderableImage(getMediaUrl(profile.avatar_url)),
-      ]);
-      return { profile, games, reviews, followers, avatar };
-    },
-  );
+    // Counts and pictures together. They were three stages in a row before,
+    // and nothing in the second needs anything from the first.
+    const [[games, reviews, followers], avatar] = await Promise.all([
+      profile.is_private
+        ? Promise.resolve([null, null, null])
+        : api
+            .get<{ data: ProfileSummary }>(
+              `/profiles/${encodeURIComponent(username)}/summary`,
+            )
+            .then(({ data }) => [data.library, data.reviews, data.followers]),
+      renderableImage(getMediaUrl(profile.avatar_url)),
+    ]);
+    return { profile, games, reviews, followers, avatar };
+  });
   const profile = data?.profile;
 
   if (!profile)
-    return ogResponse({
+    return plainOgImage({
       eyebrow: tri(lang, "PERFIL", "PROFILE", "PERFIL"),
       title: "uloggd",
       body: tri(
@@ -78,7 +77,7 @@ export default async function Image({ params }: Props) {
 
   const { games, reviews, followers, avatar } = data;
 
-  return ogResponse({
+  return ogImage({
     eyebrow,
     title: profile.display_name || `@${profile.username}`,
     subtitle: `@${profile.username}`,
@@ -113,4 +112,19 @@ export default async function Image({ params }: Props) {
             },
           ],
   });
+}
+
+/**
+ * The card, through `shareImage`. Usernames are looked up without regard to
+ * case, so the card is stored under the lower-cased one: `/u/Name` and
+ * `/u/name` are one card.
+ */
+export default async function Image(props: Props) {
+  const { lang: rawLang, username } = await props.params;
+  const lang = resolveLocale(rawLang);
+  return shareImage(
+    { kind: "profile", lang, subject: username.toLowerCase() },
+    () => card(username, lang),
+    plainCard(lang),
+  );
 }

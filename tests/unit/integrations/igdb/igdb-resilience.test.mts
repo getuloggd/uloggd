@@ -41,11 +41,14 @@ test("every share card that reads the catalogue is guarded", async () => {
     "src/app/[lang]/(platform)/review/[id]/opengraph-image.tsx",
     "src/app/[lang]/(platform)/shot/[id]/opengraph-image.tsx",
   ];
+  // `shareImage` is the guard: a card that throws, or takes past its
+  // deadline, answers as the plain card (share-image-core.ts). Every card
+  // route answers through it (og-caching.test.mts); these read the catalogue.
   for (const card of cards) {
     const source = await readFile(path.join(ROOT, card), "utf8");
     assert.match(
       source,
-      /safeOgResponse\(/,
+      /return shareImage\(/,
       `${card} can still throw at a crawler`,
     );
     assert.doesNotMatch(
@@ -54,6 +57,12 @@ test("every share card that reads the catalogue is guarded", async () => {
       `${card} exports the unguarded card directly`,
     );
   }
+  const core = await readFile(
+    path.join(ROOT, "src/server/seo/share-image-core.ts"),
+    "utf8",
+  );
+  assert.match(core, /fell back to the plain card/);
+  assert.match(core, /return drawPlain\(fallback\)/);
 });
 
 test("the series asks for editions only when they can matter", async () => {
