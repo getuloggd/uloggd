@@ -17,15 +17,22 @@ import {
 import { SourceToolShortcuts } from "@/components/shared/rich-text/extensions/source-tool-shortcuts";
 import {
   activeTools,
+  gameAt,
+  gameEditKind,
   headingLevelAt,
   indentLines,
   insertBlock,
+  linkAt,
+  replaceGame,
+  replaceLink,
   setHeading,
+  takesSeveralGames,
   toggleCodeFence,
   toggleLines,
   toolEdit,
   toolSource,
   typeMention,
+  unlink,
   wrapLines,
   writeInline,
   type LineFormat,
@@ -681,6 +688,233 @@ test("Ctrl+] and Ctrl+[ indent the lines, a list item under the one above it", (
   assert.equal(indentLines(at("showcase", "‸"), 1), null);
 });
 
+const SITE = "ver [o site](https://a.com) já";
+
+test("the link the caret is on is found as the page reads it, for the form to edit", () => {
+  const link = (source: string, dialect: DialectName = "showcase") =>
+    linkAt(at(dialect, source));
+  // In its words or its address, in both dialects; a selection within it,
+  // the whole of it included.
+  assert.equal(link("ver [o si‸te](https://a.com) já")?.url, "https://a.com");
+  assert.equal(link("ver [o site](https://a.c‸om) já")?.url, "https://a.com");
+  assert.equal(
+    link("ver [o si‸te](https://a.com) já", "review")?.url,
+    "https://a.com",
+  );
+  assert.equal(link("ver ⟦[o site](https://a.com)⟧ já")?.url, "https://a.com");
+  const found = link("ver [o si‸te](https://a.com) já");
+  assert.deepEqual(
+    found && [found.from, found.to, found.wordsFrom, found.wordsTo],
+    [4, 27, 5, 11],
+  );
+  // At its edges typing goes on beside it, so it is not being edited.
+  assert.equal(link("ver ‸[o site](https://a.com) já"), null);
+  assert.equal(link("ver [o site](https://a.com)‸ já"), null);
+  assert.equal(link("⟦ver [o site](https://a.com)⟧ já"), null);
+  // The address of a title's link, without its title.
+  assert.equal(link('[si‸te](https://a.com "o título")')?.url, "https://a.com");
+  assert.equal(link("[si‸te](<https://a.com/x y>)")?.url, "https://a.com/x y");
+  // An address alone: no words, and an e-mail one with its `mailto:`.
+  const bare = link("veja https://a.c‸om hoje");
+  assert.equal(bare?.url, "https://a.com");
+  assert.equal(bare?.wordsFrom, null);
+  assert.equal(link("<https://a.c‸om>")?.url, "https://a.com");
+  assert.equal(link("<ana@exam‸ple.com>")?.url, "mailto:ana@example.com");
+  // Not a link: a reference link is edited by hand, code is code.
+  assert.equal(link("[si‸te][ref]\n\n[ref]: https://a.com"), null);
+  assert.equal(link("`[si‸te](https://a.com)`"), null);
+});
+
+test("the link form's Save replaces the address, written as the page reads it", () => {
+  const relink = (source: string, url: string) => {
+    const state = at("showcase", source);
+    return after(state, replaceLink(state, url));
+  };
+  assert.equal(
+    relink("ver [o si‸te](https://a.com) já", "b.com"),
+    "ver [o si‸te](https://b.com) já",
+  );
+  // A caret in the address goes after the new one.
+  assert.equal(
+    relink("[site](https://a.c‸om)", "https://b.com"),
+    "[site](https://b.com‸)",
+  );
+  assert.equal(
+    relink('[si‸te](https://a.com "o título")', "b.com"),
+    '[si‸te](https://b.com "o título")',
+  );
+  // Angle brackets where a parenthesis would end it, and not otherwise.
+  assert.equal(
+    relink("[si‸te](https://a.com)", "pt.wikipedia.org/wiki/Zelda_(série)"),
+    "[si‸te](<https://pt.wikipedia.org/wiki/Zelda_(série)>)",
+  );
+  assert.equal(
+    relink("[si‸te](<https://a.com/(x)>)", "b.com"),
+    "[si‸te](https://b.com)",
+  );
+  // An autolink keeps its brackets; a bare address stays bare where the
+  // page links it so, and takes brackets where it would not.
+  assert.equal(relink("<https://a.c‸om>", "b.com"), "<https://b.com‸>");
+  assert.equal(
+    relink("veja https://a.c‸om hoje", "b.com"),
+    "veja https://b.com‸ hoje",
+  );
+  assert.equal(
+    relink("veja https://a.c‸om hoje", "mailto:ana@example.com"),
+    "veja <mailto:ana@example.com>‸ hoje",
+  );
+  // The same address (as the form would complete it), or no link: nothing.
+  for (const url of ["https://a.com", "a.com", ""])
+    assert.equal(
+      replaceLink(at("showcase", "[si‸te](https://a.com)"), url),
+      null,
+      url,
+    );
+  assert.equal(
+    replaceLink(at("showcase", "<ana@exam‸ple.com>"), "mailto:ana@example.com"),
+    null,
+  );
+  assert.equal(replaceLink(at("showcase", "texto‸"), "b.com"), null);
+});
+
+test("the link form's Remove keeps a link's words, and is not offered on an address alone", () => {
+  const remove = (source: string, dialect: DialectName = "showcase") => {
+    const state = at(dialect, source);
+    return after(state, unlink(state));
+  };
+  assert.equal(remove("ver [o si‸te](https://a.com) já"), "ver o si‸te já");
+  assert.equal(remove("ver [o site](https://a.c‸om) já"), "ver o site‸ já");
+  assert.equal(remove("ver ⟦[o site](https://a.com)⟧ já"), "ver ⟦o site⟧ já");
+  assert.equal(remove("[**o** si‸te](https://a.com)", "review"), "**o** si‸te");
+  // Written bare, an address alone would still be a link on the page.
+  assert.equal(unlink(at("showcase", "<https://a.c‸om>")), null);
+  assert.equal(unlink(at("showcase", "veja https://a.c‸om")), null);
+  assert.equal(unlink(at("showcase", "texto‸")), null);
+});
+
+test("the link button is pressed on a link, as the form would edit it", () => {
+  const reading = readSource(SITE, "showcase");
+  const offset = (words: string, past = 0) => SITE.indexOf(words) + past;
+  assert.deepEqual(activeTools(reading, offset("site")), { link: true });
+  assert.deepEqual(activeTools(reading, offset("a.com")), { link: true });
+  assert.deepEqual(activeTools(reading, offset("["), offset(") já", 1)), {
+    link: true,
+  });
+  assert.deepEqual(activeTools(reading, offset("[")), {});
+  assert.deepEqual(activeTools(reading, offset(") já", 1)), {});
+  assert.deepEqual(activeTools(reading, offset("ver"), offset("site")), {});
+});
+
+test("the game shortcode the caret is on opens the picker with its games, and is written again", () => {
+  const game = (source: string, dialect: DialectName = "showcase") =>
+    gameAt(at(dialect, source));
+  const grid = game("uma !game:grid(e2e-game-1, e2e-g‸ame-2+) aqui");
+  assert.equal(grid?.kind, "grid");
+  assert.deepEqual(grid?.games, [
+    { slug: "e2e-game-1", favorite: false },
+    { slug: "e2e-game-2", favorite: true },
+  ]);
+  assert.equal(game("!game:mi‸ni(e2e-game-1)")?.kind, "mini");
+  assert.equal(game("⟦!game(e2e-game-1)⟧")?.kind, "card");
+  // At its edges, in code, and outside a showcase there is none.
+  assert.equal(game("‸!game(e2e-game-1)"), null);
+  assert.equal(game("!game(e2e-game-1)‸"), null);
+  assert.equal(game("`!game(e2e-g‸ame-1)`"), null);
+  assert.equal(game("!game(e2e-g‸ame-1)", "review"), null);
+
+  const replace = (
+    source: string,
+    kind: "card" | "mini" | "grid" | "grid-auto",
+    slugs: string[],
+  ) => {
+    const state = at("showcase", source);
+    return after(
+      state,
+      replaceGame(
+        state,
+        kind,
+        slugs.map((slug) => ({
+          slug: slug.replace(/\+$/, ""),
+          favorite: slug.endsWith("+"),
+        })),
+      ),
+    );
+  };
+  assert.equal(
+    replace("uma !game(e2e-g‸ame-1) aqui", "card", ["e2e-game-2"]),
+    "uma !game(e2e-game-2)‸ aqui",
+  );
+  assert.equal(
+    replace("!game:grid(e2e-game-1, e2e-g‸ame-2+)", "grid", [
+      "e2e-game-2+",
+      "e2e-game-3",
+    ]),
+    "!game:grid(e2e-game-2+, e2e-game-3)‸",
+  );
+  // Written as another kind, the shortcode becomes it.
+  assert.equal(
+    replace("!game:grid(e2e-game-1, e2e-g‸ame-2+)", "card", ["e2e-game-1"]),
+    "!game(e2e-game-1)‸",
+  );
+  // The same games, none, or no shortcode: nothing.
+  const same = at("showcase", "!game(e2e-g‸ame-1)");
+  assert.equal(
+    replaceGame(same, "card", [{ slug: "e2e-game-1", favorite: false }]),
+    null,
+  );
+  assert.equal(replaceGame(same, "card", []), null);
+  assert.equal(
+    replaceGame(at("showcase", "texto‸"), "card", [
+      { slug: "e2e-game-1", favorite: false },
+    ]),
+    null,
+  );
+});
+
+test("a game tool over a shortcode writes its own kind, but a card's never takes a grid's games away", () => {
+  // The tool's kind: a grid over a card, a mini card over a card, a
+  // carousel over a grid, and the picker takes several games for a grid.
+  assert.equal(gameEditKind("grid", "card"), "grid");
+  assert.equal(gameEditKind("mini", "card"), "mini");
+  assert.equal(gameEditKind("grid-auto", "grid"), "grid-auto");
+  assert.equal(gameEditKind("card", "mini"), "card");
+  // A card's picker takes one game and shows none: over a grid it edits the
+  // grid, with its games and its crown, rather than drop them at one tap.
+  assert.equal(gameEditKind("card", "grid"), "grid");
+  assert.equal(gameEditKind("mini", "grid-auto"), "grid-auto");
+  assert.equal(takesSeveralGames("grid"), true);
+  assert.equal(takesSeveralGames("grid-auto"), true);
+  assert.equal(takesSeveralGames("card"), false);
+  assert.equal(takesSeveralGames("mini"), false);
+});
+
+test("the bar reads what is pressed from the drawn reading, and edits through the commands", async () => {
+  const source = await readFile(
+    "src/components/shared/rich-text/full-editor-toolbar.tsx",
+    "utf8",
+  );
+  // A fresh reading on every change would parse a long text on every key.
+  assert.doesNotMatch(source, /sourceReadingOf/);
+  assert.match(source, /drawnReading\(current\.state\)/);
+  // No WYSIWYG command or node is left in it.
+  assert.doesNotMatch(
+    source,
+    /insertBlocks|insertContent|toggleHeading|isActive\(|extensions\/game-embed|GameEmbedKind/,
+  );
+  for (const command of [
+    "toolEdit(",
+    "setHeading(",
+    "replaceLink(",
+    "unlink",
+    "replaceGame(",
+    "linkAt(",
+    "gameAt(",
+    "gameEditKind(",
+    "takesSeveralGames(",
+  ])
+    assert.ok(source.includes(command), command);
+});
+
 /** A key pressed in a running editor, as ProseMirror hands it to keymaps. */
 function press(
   editor: Editor,
@@ -759,6 +993,7 @@ test("the commands' module holds no long dash and no Portuguese-only words to ty
   for (const file of [
     "src/components/shared/rich-text/source-commands.ts",
     "src/components/shared/rich-text/extensions/source-tool-shortcuts.ts",
+    "src/components/shared/rich-text/full-editor-toolbar.tsx",
   ]) {
     const source = await readFile(file, "utf8");
     assert.ok(!source.includes(LONG_DASH), file);

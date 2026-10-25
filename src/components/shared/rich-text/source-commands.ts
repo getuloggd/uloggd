@@ -10,6 +10,8 @@ import {
   type GameShortcodeKind,
 } from "@/shared/text/markdown/game-shortcodes";
 import type {
+  GameReading,
+  LinkReading,
   ListItemReading,
   SourceReading,
   SpanFormat,
@@ -22,7 +24,7 @@ import {
 } from "./extensions/source-document";
 import { sourceReadingOf } from "./extensions/source-formatting";
 import { toggleFormat } from "./extensions/source-shortcuts";
-import { slugsRawOf, type PickedGame } from "./game-slugs";
+import { gamesOf, slugsRawOf, type PickedGame } from "./game-slugs";
 import { linkAddress } from "./media-form";
 import type { RichTool } from "./toolbar-tools";
 
@@ -33,8 +35,9 @@ import type { RichTool } from "./toolbar-tools";
  * person would by hand, and the field then draws it as the page will.
  *
  * Each command reads the text as the page does (`sourceReadingOf`), so a
- * list item, a quote, a heading or a fence is found where the page finds
- * one, and returns one transaction, or null when nothing would change.
+ * list item, a quote, a heading, a fence, a link or a game shortcode is
+ * found where the page finds one, and returns one transaction, or null
+ * when nothing would change.
  * The pressed state of the bar takes a reading instead of the editor's
  * state (`activeTools`, `headingLevelAt`), so the bar can be drawn from the
  * reading already drawn and never asks for a fresh one.
@@ -879,12 +882,22 @@ const ITEM_TOOLS: Record<Exclude<LineFormat, "quote">, RichTool> = {
 };
 
 /**
+ * Whether a selection from `from` to `to` is on what runs from `start` to
+ * `end` (a link, a game shortcode): a caret inside it, not at its edges,
+ * where typing goes on beside it; a selection within it, the whole of it
+ * included.
+ */
+function onRange(from: number, to: number, start: number, end: number) {
+  return from === to ? start < from && from < end : start <= from && to <= end;
+}
+
+/**
  * The bar's pressed buttons for an offset (and the end of a selection):
  * bold, italic, strikethrough, code and spoiler when it is inside such a
- * run's words; a list kind when its line belongs to an item of that kind
- * (the innermost); quote when its line is quoted; code block when its line
- * is a code block's. Over a reading, so the bar can be drawn from the one
- * already drawn.
+ * run's words; link when it is on a link; a list kind when its line
+ * belongs to an item of that kind (the innermost); quote when its line is
+ * quoted; code block when its line is a code block's. Over a reading, so
+ * the bar can be drawn from the one already drawn.
  */
 export function activeTools(
   reading: SourceReading,
@@ -895,6 +908,8 @@ export function activeTools(
   for (const span of reading.spans)
     if (offset >= span.innerFrom && to <= span.innerTo)
       on[FORMAT_TOOLS[span.format]] = true;
+  if (reading.links.some((link) => onRange(offset, to, link.from, link.to)))
+    on.link = true;
   const lines = linesOf(reading);
   const line = lines.of(offset);
   const item = itemAt(reading, lines, line);
@@ -997,6 +1012,13 @@ function destination(url: string) {
 }
 
 /**
+ * Whether the page links an address written bare, a space or a line's edge
+ * on both sides of it: a web one with nothing in it that would end it.
+ */
+const linksBare = (href: string) =>
+  /^https?:\/\//i.test(href) && !/[\s<>()]/.test(href);
+
+/**
  * The text a tool writes from what its form gave, in the reader's language
  * where it holds words to type over; null for a tool that edits what is
  * there instead (the formats, the lists, the quote, the mention) or for a
@@ -1056,11 +1078,7 @@ export function toolSource(
       const href = linkAddress(url);
       if (!href) return null;
       if (words) return inline(`[${words}](${destination(href)})`);
-      return inline(
-        apart && /^https?:\/\//i.test(href) && !/[\s<>()]/.test(href)
-          ? href
-          : `<${encoded(href)}>`,
-      );
+      return inline(apart && linksBare(href) ? href : `<${encoded(href)}>`);
     }
     case "image":
       return url ? inline(`![${words}](${destination(url)})`) : null;
@@ -1180,4 +1198,170 @@ export function toolEdit(
   return source.block
     ? insertBlock(state, source.text, source.select)
     : writeAt(state, from, to, source.text, source.select);
+}
+
+/**
+ * What the selection is on among a reading's links or games (`onRange`),
+ * read as the text is now, with the selection's offsets.
+ */
+function under<T extends { from: number; to: number }>(
+  state: EditorState,
+  among: (reading: SourceReading) => readonly T[],
+) {
+  const reading = sourceReadingOf(state);
+  if (!reading) return null;
+  const from = offsetOf(state.doc, state.selection.from);
+  const to = offsetOf(state.doc, state.selection.to);
+  const found = among(reading).find((each) =>
+    onRange(from, to, each.from, each.to),
+  );
+  return found ? { reading, found, from, to } : null;
+}
+
+// An e-mail address, which the page links with `mailto:` when it is
+// written alone (`<ana@example.com>`, or bare).
+const EMAIL = /^[^\s@/:<>]+@[^\s@/:<>]+$/;
+
+/**
+ * A link's address as the form shows it: as written, with the `mailto:`
+ * the page adds to an e-mail address written alone, so saving it unchanged
+ * keeps it an e-mail one.
+ */
+function shownAddress(text: string, link: LinkReading) {
+  const written = text.slice(link.urlFrom, link.urlTo);
+  return link.wordsFrom === null && EMAIL.test(written)
+    ? `mailto:${written}`
+    : written;
+}
+
+/** A link the selection is on, and its address as the form shows it. */
+export type LinkUnder = LinkReading & { url: string };
+
+/**
+ * The link the selection is on, for the link form to edit (Ctrl+K and the
+ * bar's button), or null off a link.
+ */
+export function linkAt(state: EditorState): LinkUnder | null {
+  const at = under(state, (reading) => reading.links);
+  if (!at) return null;
+  return { ...at.found, url: shownAddress(at.reading.text, at.found) };
+}
+
+/**
+ * The link form's Save on a link already there: its address replaced, the
+ * rest as written. In an inline link's parentheses it is written as a new
+ * link's (`destination`); between an autolink's angle brackets, encoded as
+ * they need; an address written alone stays bare where the page links it
+ * bare, and goes in angle brackets otherwise. Null off a link, or when the
+ * address is the one there.
+ */
+export function replaceLink(
+  state: EditorState,
+  url: string,
+): Transaction | null {
+  const at = under(state, (reading) => reading.links);
+  if (!at) return null;
+  const { found: link, reading } = at;
+  const { text } = reading;
+  const href = linkAddress(url);
+  if (!href || href === linkAddress(shownAddress(text, link))) return null;
+  let from = link.urlFrom;
+  let to = link.urlTo;
+  let insert: string;
+  if (link.wordsFrom !== null) {
+    // An address in angle brackets is replaced with them.
+    if (text[from - 1] === "<" && text[to] === ">") {
+      from -= 1;
+      to += 1;
+    }
+    insert = destination(href);
+  } else if (text[link.from] === "<") insert = encoded(href);
+  else insert = linksBare(href) ? href : `<${encoded(href)}>`;
+  return applyChanges(
+    state,
+    text,
+    [{ from, to, insert }],
+    carried(state, at.from, at.to),
+  );
+}
+
+/**
+ * The link form's Remove: an inline link's brackets and address taken out,
+ * its words left as they are. Null off a link, and on an address written
+ * alone, whose words are the address: written bare, the page would link it
+ * again, so the form offers no Remove there.
+ */
+export function unlink(state: EditorState): Transaction | null {
+  const at = under(state, (reading) => reading.links);
+  if (!at) return null;
+  const { found: link } = at;
+  if (link.wordsFrom === null || link.wordsTo === null) return null;
+  return applyChanges(
+    state,
+    at.reading.text,
+    [
+      { from: link.from, to: link.wordsFrom, insert: "" },
+      { from: link.wordsTo, to: link.to, insert: "" },
+    ],
+    carried(state, at.from, at.to),
+  );
+}
+
+/** A game shortcode the selection is on, and the games it names. */
+export type GameUnder = GameReading & { games: PickedGame[] };
+
+/**
+ * The game shortcode the selection is on, for the game picker to open
+ * with its games. Null off one (and always outside a showcase, whose page
+ * alone reads them).
+ */
+export function gameAt(state: EditorState): GameUnder | null {
+  const at = under(state, (reading) => reading.games);
+  if (!at) return null;
+  const { found: game, reading } = at;
+  return {
+    ...game,
+    games: gamesOf(reading.text.slice(game.slugsFrom, game.slugsTo)),
+  };
+}
+
+/** Whether a game shortcode of this kind names several games: a grid. */
+export function takesSeveralGames(kind: GameShortcodeKind) {
+  return kind === "grid" || kind === "grid-auto";
+}
+
+/**
+ * The kind a game tool's picker writes a shortcode the caret is on again
+ * as: the tool's own, so a grid chosen over a card makes it a grid, except
+ * a card's or a mini card's over a grid, which stays a grid. A card's
+ * picker takes the first game tapped and shows none, so one tap would put
+ * that game in place of all the grid's and its crown, with nothing on
+ * screen saying a grid was being edited.
+ */
+export function gameEditKind(
+  tool: GameShortcodeKind,
+  under: GameShortcodeKind,
+): GameShortcodeKind {
+  return takesSeveralGames(under) && !takesSeveralGames(tool) ? under : tool;
+}
+
+/**
+ * The game picker's answer on a shortcode already there: the whole
+ * shortcode written again as `kind` (`gameEditKind`) with these games, the
+ * caret after it. Null off a shortcode, with no game, or when nothing would
+ * change.
+ */
+export function replaceGame(
+  state: EditorState,
+  kind: GameShortcodeKind,
+  games: readonly PickedGame[],
+): Transaction | null {
+  const at = under(state, (reading) => reading.games);
+  if (!at || !games.length) return null;
+  return writeAt(
+    state,
+    at.found.from,
+    at.found.to,
+    gameShortcode(kind, slugsRawOf(games)),
+  );
 }

@@ -73,6 +73,16 @@ export function GamePicker({
           )}
         />
       </label>
+      {/* A card being changed: the game it holds now, which the search
+          below would otherwise not show (a card takes the game tapped). */}
+      {!multiple && editing && initial[0] && (
+        <p className="min-w-0 truncate text-12 text-muted">
+          {tri(lang, "Agora: ", "Now: ", "Ahora: ")}
+          <span className="text-fg">
+            {initial[0].name ?? slugTitle(initial[0].slug)}
+          </span>
+        </p>
+      )}
       {multiple && picked.length > 0 && (
         <ul
           className="flex flex-wrap gap-1.5"

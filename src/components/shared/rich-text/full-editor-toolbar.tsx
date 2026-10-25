@@ -1,6 +1,7 @@
 "use client";
 
-import type { Editor, JSONContent } from "@tiptap/core";
+import type { Editor } from "@tiptap/core";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { useTiptap, useTiptapState } from "@tiptap/react";
 import {
   AlertCircle,
@@ -53,7 +54,7 @@ import { useScrollFade } from "@/shared/hooks/use-scroll-fade";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { DIALECTS, type DialectName } from "@/shared/text/markdown/dialects";
 import { cn } from "@/shared/utils/utils";
-import { insertBlocks, typeText } from "./editor-commands";
+import { typeText } from "./editor-commands";
 import type { Holder } from "./holder";
 import { EmojiButton } from "./emoji-button";
 import {
@@ -61,16 +62,33 @@ import {
   fullToolbarRowClass,
   toolbarButtonClass,
 } from "./editor-classes";
+import { offsetOf } from "./extensions/source-document";
+import { drawnReading } from "./extensions/source-formatting";
 import { GamePicker } from "./game-picker";
-import { slugsRawOf, type PickedGame } from "./game-slugs";
-import { linkAddress, MediaForm, type MediaValues } from "./media-form";
+import type { PickedGame } from "./game-slugs";
+import { MediaForm, type MediaValues } from "./media-form";
+import {
+  activeTools,
+  GAME_TOOL_KINDS,
+  gameAt,
+  gameEditKind,
+  headingLevelAt,
+  linkAt,
+  replaceGame,
+  replaceLink,
+  setHeading,
+  takesSeveralGames,
+  toolEdit,
+  unlink,
+  type GameUnder,
+  type LinkUnder,
+} from "./source-commands";
 import {
   TOGGLE_TOOLS,
   toolLabel,
   toolbarFor,
   type RichTool,
 } from "./toolbar-tools";
-import type { GameEmbedKind } from "./extensions/game-embed";
 
 const ICONS: Record<RichTool, LucideIcon> = {
   bold: Bold,
@@ -104,21 +122,6 @@ const ICONS: Record<RichTool, LucideIcon> = {
   theme: Contrast,
 };
 
-/** The mark or node each toggle tool shows the state of. */
-const ACTIVE: Partial<Record<RichTool, string>> = {
-  bold: "bold",
-  italic: "italic",
-  strikethrough: "strike",
-  link: "link",
-  code: "code",
-  codeblock: "codeBlock",
-  ul: "bulletList",
-  ol: "orderedList",
-  checklist: "taskList",
-  quote: "blockquote",
-  spoiler: "spoiler",
-};
-
 /** Tools that ask for something (an address, games) before inserting. */
 type FormTool =
   | "link"
@@ -143,210 +146,65 @@ const FORM_TOOLS = new Set<RichTool>([
   "gamegridauto",
 ]);
 
-const GAME_KINDS: Partial<Record<RichTool, GameEmbedKind>> = {
-  game: "card",
-  gamemini: "mini",
-  gamegrid: "grid",
-  gamegridauto: "grid-auto",
-};
+/**
+ * A command of `source-commands.ts` on the text: its change dispatched as
+ * one, and focus back in the text, the selection as the change left it.
+ */
+function edit(
+  editor: Editor,
+  command: (state: EditorState) => Transaction | null,
+) {
+  const tr = command(editor.state);
+  if (tr) editor.view.dispatch(tr.scrollIntoView());
+  editor.commands.focus();
+}
 
-const paragraph = (text: string): JSONContent => ({
-  type: "paragraph",
-  content: text ? [{ type: "text", text }] : [],
-});
+/** The bar's pressed toggles and the heading level of the caret's line. */
+type Pressed = { on: Partial<Record<RichTool, boolean>>; heading: number };
 
-const region = (tag: string, text: string): JSONContent => ({
-  type: "region",
-  attrs: { tag },
-  content: [paragraph(text)],
-});
+const NOTHING_PRESSED: Pressed = { on: {}, heading: 0 };
 
 /**
- * What a tool does that needs nothing asked (a mark, a list, a block put
- * in), as editor commands. The words put in a new block are the Markdown
- * editor's, so the block shows where to write.
+ * Whether the bar draws two pressed states alike. One not read (null,
+ * while a long text waits to be read again) is taken as the one shown, so
+ * the bar keeps what it last showed rather than ask for a reading.
  */
-function runCommand(editor: Editor, tool: RichTool, lang: UiLang) {
-  const chain = () => editor.chain().focus();
-  const text = tri(lang, "texto", "text", "texto");
-  switch (tool) {
-    case "bold":
-      return chain().toggleBold().run();
-    case "italic":
-      return chain().toggleItalic().run();
-    case "strikethrough":
-      return chain().toggleStrike().run();
-    case "code":
-      return chain().toggleCode().run();
-    case "codeblock":
-      return chain().toggleCodeBlock().run();
-    case "ul":
-      return chain().toggleBulletList().run();
-    case "ol":
-      return chain().toggleOrderedList().run();
-    case "checklist":
-      return chain().toggleTaskList().run();
-    case "quote":
-      return chain().toggleBlockquote().run();
-    case "spoiler":
-      return chain().toggleSpoiler().run();
-    case "hr":
-      return chain().setHorizontalRule().run();
-    case "alert":
-      return (
-        chain().wrapIn("callout", { type: "info", form: "container" }).run() ||
-        insertBlocks(editor, [
-          {
-            type: "callout",
-            attrs: { type: "info", form: "container" },
-            content: [
-              paragraph(
-                tri(lang, "Texto do alerta", "Alert text", "Texto del aviso"),
-              ),
-            ],
-          },
-        ])
-      );
-    case "center":
-    case "desktop":
-    case "mobile":
-      return (
-        chain().wrapIn("region", { tag: tool }).run() ||
-        insertBlocks(editor, [region(tool, text)])
-      );
-    case "theme":
-      return insertBlocks(editor, [
-        region(
-          "dark",
-          tri(
-            lang,
-            "Aparece no tema escuro",
-            "Shows on the dark theme",
-            "Aparece en el tema oscuro",
-          ),
-        ),
-        region(
-          "light",
-          tri(
-            lang,
-            "Aparece no tema claro",
-            "Shows on the light theme",
-            "Aparece en el tema claro",
-          ),
-        ),
-      ]);
-    case "lang":
-      return insertBlocks(editor, [
-        region("pt", "Texto em português"),
-        region("en", "English text"),
-        region("es", "Texto en español"),
-      ]);
-    case "details":
-      return insertBlocks(editor, [
-        {
-          type: "details",
-          content: [
-            {
-              type: "detailsSummary",
-              content: [
-                {
-                  type: "text",
-                  text: tri(
-                    lang,
-                    "Título da seção",
-                    "Section title",
-                    "Título de la sección",
-                  ),
-                },
-              ],
-            },
-            paragraph(text),
-          ],
-        },
-      ]);
-    case "table": {
-      const column = tri(lang, "Coluna", "Column", "Columna");
-      const cell = tri(lang, "dado", "data", "dato");
-      return insertBlocks(editor, [
-        {
-          type: "sourceBlock",
-          attrs: {
-            source: `| ${column} 1 | ${column} 2 |\n| --- | --- |\n| ${cell} | ${cell} |`,
-          },
-        },
-      ]);
-    }
-    case "mention": {
-      // The `@` opens the people list where it is typed; a space first
-      // when it would touch a word.
-      const { $from } = editor.state.selection;
-      const before = $from.parent.textBetween(
-        Math.max(0, $from.parentOffset - 1),
-        $from.parentOffset,
-        undefined,
-        " ",
-      );
-      return typeText(editor, /[\p{L}\p{N}_@/.]/u.test(before) ? " @" : "@");
-    }
-    default:
-      return false;
-  }
+function samePressed(shown: Pressed | null, next: Pressed | null) {
+  if (next === null) return true;
+  if (shown === null || shown.heading !== next.heading) return false;
+  return [...TOGGLE_TOOLS].every(
+    (tool) => Boolean(shown.on[tool]) === Boolean(next.on[tool]),
+  );
 }
 
-/** What a form's answer inserts. */
-function runForm(
-  editor: Editor,
+/**
+ * A form asked for, and what it edits, read from the text once, when it
+ * is asked for: the link or the game shortcode the selection is on, if
+ * any, and whether a new link needs its words asked for (nothing is
+ * selected to be them).
+ */
+type Pending = {
+  tool: FormTool;
+  anchor: HTMLElement | null;
+  link: LinkUnder | null;
+  game: GameUnder | null;
+  withText: boolean;
+};
+
+function pendingFor(
+  state: EditorState,
   tool: FormTool,
-  values: MediaValues,
-  dialect: DialectName,
-) {
-  const chain = () => editor.chain().focus();
-  const url = values.url.trim();
-  const alt = values.text.trim() || null;
-  const width = values.width.trim() ? Number(values.width) : null;
-  switch (tool) {
-    case "link": {
-      const href = linkAddress(url);
-      if (editor.state.selection.empty && !editor.isActive("link"))
-        return chain()
-          .insertContent({
-            type: "text",
-            text: values.text.trim() || href,
-            marks: [{ type: "link", attrs: { href } }],
-          })
-          .run();
-      return chain().extendMarkRange("link").setLink({ href }).run();
-    }
-    case "image":
-      return chain()
-        .insertContent({ type: "image", attrs: { form: "md", src: url, alt } })
-        .run();
-    case "imagesize":
-      return chain()
-        .insertContent({
-          type: "image",
-          attrs: { form: "html", src: url, alt, width },
-        })
-        .run();
-    case "spoilerimage":
-      return chain()
-        .insertContent({
-          type: "spoilerImage",
-          attrs: {
-            src: url,
-            alt,
-            width: DIALECTS[dialect].imageSize ? width : null,
-          },
-        })
-        .run();
-    case "youtube":
-      return insertBlocks(editor, [paragraph(url)]);
-    default:
-      return false;
-  }
+  anchor: HTMLElement | null,
+): Pending {
+  const link = tool === "link" ? linkAt(state) : null;
+  return {
+    tool,
+    anchor,
+    link,
+    game: GAME_TOOL_KINDS[tool] ? gameAt(state) : null,
+    withText: tool === "link" && !link && state.selection.empty,
+  };
 }
-
-type Pending = { tool: FormTool; anchor: HTMLElement | null };
 
 /**
  * The full editor's formatting bar (docs/architecture/rich-text.md,
@@ -355,9 +213,13 @@ type Pending = { tool: FormTool; anchor: HTMLElement | null };
  * with one stop for Tab, the arrows moving between its buttons, and each
  * toggle saying whether it is on (`aria-pressed`).
  *
- * The tools that ask for something (an address, a picture, games) answer in
- * one popover, anchored to the button that asked; `linkRequest` is where the
- * editor's Ctrl+K asks for the link's.
+ * Every tool writes its Markdown into the text, or takes it out, as a
+ * person would type it (`source-commands.ts`); what is pressed is read
+ * from the reading the field is drawn from. The tools that ask for
+ * something (an address, a picture, games) answer in one popover, anchored
+ * to the button that asked, and edit the link or the game shortcode the
+ * caret is on; `linkRequest` is where the editor's Ctrl+K asks for the
+ * link's.
  */
 export function FullEditorToolbar({
   dialect,
@@ -379,32 +241,35 @@ export function FullEditorToolbar({
   const [pending, setPending] = useState<Pending | null>(null);
   const sized = DIALECTS[dialect].imageSize;
 
-  const state = useTiptapState(({ editor: current }) => {
-    const has = (name: string) =>
-      Boolean(current.schema.nodes[name] ?? current.schema.marks[name]);
-    const on: Partial<Record<RichTool, boolean>> = {};
-    for (const [tool, name] of Object.entries(ACTIVE))
-      on[tool as RichTool] = has(name) && current.isActive(name);
-    const heading = has("heading")
-      ? ([1, 2, 3, 4, 5, 6].find((level) =>
-          current.isActive("heading", { level }),
-        ) ?? 0)
-      : 0;
-    return { on, heading };
-  });
+  const pressed =
+    useTiptapState(({ editor: current }): Pressed | null => {
+      // The reading the field is drawn from, never a fresh one: this runs
+      // on every change, and a long text is read once the typing pauses
+      // (null until then, which `samePressed` keeps as it was shown).
+      const reading = drawnReading(current.state);
+      if (!reading) return null;
+      const { doc, selection } = current.state;
+      const from = offsetOf(doc, selection.from);
+      return {
+        on: activeTools(reading, from, offsetOf(doc, selection.to)),
+        heading: headingLevelAt(reading, from),
+      };
+    }, samePressed) ?? NOTHING_PRESSED;
 
   function ask(tool: FormTool, anchor: HTMLElement | null) {
     answered.current = false;
-    setPending({ tool, anchor });
+    setPending(pendingFor(editor.state, tool, anchor));
   }
 
   useEffect(() => {
     linkRequest.set(() => {
       answered.current = false;
-      setPending({ tool: "link", anchor: linkButton.current ?? bar.current });
+      setPending(
+        pendingFor(editor.state, "link", linkButton.current ?? bar.current),
+      );
     });
     return () => linkRequest.set(null);
-  }, [linkRequest]);
+  }, [editor, linkRequest]);
 
   function apply(tool: RichTool, anchor: HTMLElement | null, fromMenu = false) {
     if (FORM_TOOLS.has(tool)) {
@@ -413,7 +278,7 @@ export function FullEditorToolbar({
       else ask(tool as FormTool, anchor);
       return;
     }
-    runCommand(editor, tool, lang);
+    edit(editor, (current) => toolEdit(current, tool, { lang, dialect }));
   }
 
   function answer(run: () => void) {
@@ -467,7 +332,7 @@ export function FullEditorToolbar({
           className={toolbarButtonClass}
           aria-label={label}
           aria-pressed={
-            TOGGLE_TOOLS.has(tool) ? Boolean(state.on[tool]) : undefined
+            TOGGLE_TOOLS.has(tool) ? Boolean(pressed.on[tool]) : undefined
           }
           // The text keeps its selection; the command puts focus back.
           onMouseDown={(event) => event.preventDefault()}
@@ -485,6 +350,13 @@ export function FullEditorToolbar({
 
   const headingLabel = tri(lang, "Título", "Heading", "Encabezado");
   const pendingLabel = pending ? toolLabel(pending.tool, lang) : "";
+  const toolGameKind = pending ? GAME_TOOL_KINDS[pending.tool] : undefined;
+  // Over a shortcode, what the picker writes it again as: a card's tool
+  // over a grid edits the grid, its games shown, rather than drop them.
+  const gameKind =
+    toolGameKind && pending?.game
+      ? gameEditKind(toolGameKind, pending.game.kind)
+      : toolGameKind;
 
   return (
     <div
@@ -514,7 +386,7 @@ export function FullEditorToolbar({
                   "w-auto px-1.5 data-active:bg-brand-wash data-active:text-brand-bright",
                 )}
                 data-ui
-                data-active={state.heading > 0 || undefined}
+                data-active={pressed.heading > 0 || undefined}
                 aria-label={headingLabel}
               >
                 <Heading size={16} aria-hidden />
@@ -526,20 +398,15 @@ export function FullEditorToolbar({
                 {[1, 2, 3, 4, 5, 6].map((level) => (
                   <DropdownMenu.Item
                     key={level}
+                    // The ticked level again takes the heading away.
                     onSelect={() =>
-                      editor
-                        .chain()
-                        .focus()
-                        .toggleHeading({
-                          level: level as 1 | 2 | 3 | 4 | 5 | 6,
-                        })
-                        .run()
+                      edit(editor, (current) => setHeading(current, level))
                     }
                     className="items-baseline gap-2.25"
                   >
                     <strong className="min-w-5.5 text-12">H{level}</strong>
                     <span className="text-10 text-muted">{headingLabel}</span>
-                    {state.heading === level && (
+                    {pressed.heading === level && (
                       <Check size={13} aria-hidden className="self-center" />
                     )}
                   </DropdownMenu.Item>
@@ -573,7 +440,12 @@ export function FullEditorToolbar({
             <Tooltip label={t.insert}>
               <DropdownMenu.Trigger
                 ref={plus}
-                className={toolbarButtonClass}
+                // In the accent colour, as the Markdown editor drew it: where
+                // the tools reached for now and then are.
+                className={cn(
+                  toolbarButtonClass,
+                  "text-brand-bright hover:text-brand-bright data-popup-open:text-brand-bright",
+                )}
                 data-ui
                 aria-label={t.insert}
               >
@@ -634,27 +506,24 @@ export function FullEditorToolbar({
               // the button that asked.
               finalFocus={() => !answered.current}
             >
-              {GAME_KINDS[pending.tool] ? (
+              {gameKind ? (
                 <GamePicker
                   lang={lang}
-                  multiple={
-                    pending.tool === "gamegrid" ||
-                    pending.tool === "gamegridauto"
-                  }
+                  multiple={takesSeveralGames(gameKind)}
+                  initial={pending.game?.games}
+                  editing={pending.game !== null}
                   onCancel={() => setPending(null)}
                   onPick={(games: PickedGame[]) =>
                     answer(() =>
-                      editor
-                        .chain()
-                        .focus()
-                        .insertContent({
-                          type: "gameEmbed",
-                          attrs: {
-                            kind: GAME_KINDS[pending.tool],
-                            slugsRaw: slugsRawOf(games),
-                          },
-                        })
-                        .run(),
+                      edit(editor, (current) =>
+                        pending.game
+                          ? replaceGame(current, gameKind, games)
+                          : toolEdit(current, pending.tool, {
+                              lang,
+                              dialect,
+                              values: { games },
+                            }),
+                      ),
                     )
                   }
                 />
@@ -674,33 +543,29 @@ export function FullEditorToolbar({
                     pending.tool === "imagesize" ||
                     (pending.tool === "spoilerimage" && sized)
                   }
-                  withText={
-                    pending.tool === "link" &&
-                    editor.state.selection.empty &&
-                    !editor.isActive("link")
-                  }
-                  editing={pending.tool === "link" && editor.isActive("link")}
-                  initial={
-                    pending.tool === "link"
-                      ? { url: String(editor.getAttributes("link").href ?? "") }
-                      : undefined
-                  }
+                  withText={pending.withText}
+                  editing={pending.link !== null}
+                  initial={pending.link ? { url: pending.link.url } : undefined}
                   onCancel={() => setPending(null)}
+                  // Only a link with words loses its link and keeps them; an
+                  // address alone would still be one, written bare.
                   onRemove={
-                    pending.tool === "link" && editor.isActive("link")
-                      ? () =>
-                          answer(() =>
-                            editor
-                              .chain()
-                              .focus()
-                              .extendMarkRange("link")
-                              .unsetLink()
-                              .run(),
-                          )
+                    pending.link && pending.link.wordsFrom !== null
+                      ? () => answer(() => edit(editor, unlink))
                       : undefined
                   }
-                  onSubmit={(values) =>
-                    answer(() => runForm(editor, pending.tool, values, dialect))
+                  onSubmit={(values: MediaValues) =>
+                    answer(() =>
+                      edit(editor, (current) =>
+                        pending.link
+                          ? replaceLink(current, values.url)
+                          : toolEdit(current, pending.tool, {
+                              lang,
+                              dialect,
+                              values,
+                            }),
+                      ),
+                    )
                   }
                 />
               )}
