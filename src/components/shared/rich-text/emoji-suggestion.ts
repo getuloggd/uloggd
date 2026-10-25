@@ -6,6 +6,7 @@ import {
 } from "@tiptap/pm/state";
 import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 import { loadEmojiData, searchEmoji, type EmojiFound } from "./emoji-data";
+import { reopensSuggestion } from "./suggestion-reopen";
 
 /**
  * Emoji by `:`, as Discord offers them (docs/architecture/rich-text.md,
@@ -196,11 +197,20 @@ export function shortcodeAtEnd(before: string, lineStart = true) {
   return { index: match.index, query: match[1] };
 }
 
+/** A shortcode's letters right after the caret. */
+const SHORTCODE_AFTER = /^[\p{L}\p{N}_+-]*/u;
+
+/** A whole shortcode's letters, as `SHORTCODE_AT_END` reads them. */
+const WHOLE_SHORTCODE = /^(?:[\p{L}\p{N}]|[+-](?=\p{N}))[\p{L}\p{N}_+-]*$/u;
+
 /**
- * The `:` being typed before the caret, as the suggestion plugin asks for
- * it: a shortcode where one may start, two letters long or more. The text
- * before the caret in its line, an atom counting as one character that is
- * not a space.
+ * The shortcode the caret is in, as the suggestion plugin asks for it:
+ * where one may start, two letters long or more. The text before the caret
+ * in its line, an atom counting as one character that is not a space, and
+ * the shortcode's letters after it: a caret put back anywhere in ":fire",
+ * right after the `:` included, asks for "fire", as Discord's list does,
+ * and picking replaces the whole shortcode, its closing `:` too if it has
+ * one.
  */
 export function findEmojiQuery($position: ResolvedPos) {
   const parent = $position.parent;
@@ -212,13 +222,30 @@ export function findEmojiQuery($position: ResolvedPos) {
     undefined,
     "\ufffc",
   );
-  const found = shortcodeAtEnd(before, from === 0);
-  if (!found || found.query.length < EMOJI_QUERY_MIN) return null;
+  const found =
+    shortcodeAtEnd(before, from === 0) ??
+    // The caret right after the `:`, with no letters before it yet.
+    (before.endsWith(":") && opensShortcode(before.slice(0, -1), from === 0)
+      ? { index: before.length - 1, query: "" }
+      : null);
+  if (!found) return null;
+  const after = parent.textBetween(
+    $position.parentOffset,
+    Math.min(parent.content.size, $position.parentOffset + SHORTCODE_LOOKBACK),
+    undefined,
+    "\ufffc",
+  );
+  const rest = SHORTCODE_AFTER.exec(after)![0];
+  const whole = found.query + rest;
+  const read = rest && WHOLE_SHORTCODE.test(whole) ? rest.length : 0;
+  const query = found.query + rest.slice(0, read);
+  if (query.length < EMOJI_QUERY_MIN) return null;
+  const closing = after[read] === ":" ? 1 : 0;
   const start = $position.start() + from + found.index;
   return {
-    range: { from: start, to: $position.pos },
-    query: found.query,
-    text: before.slice(found.index),
+    range: { from: start, to: $position.pos + read + closing },
+    query,
+    text: before.slice(found.index) + after.slice(0, read + closing),
   };
 }
 
@@ -267,6 +294,8 @@ export function emojiSuggestion(
     allowedPrefixes: null,
     minQueryLength: EMOJI_QUERY_MIN,
     findSuggestionMatch: ({ $position }) => findEmojiQuery($position),
+    shouldResetDismissed: ({ transaction }) =>
+      reopensSuggestion(transaction, pluginKey),
     allow: ({ editor, state, range }) =>
       !editor.view.composing && !inCode(state, range.from),
     items: async ({ query }) => searchEmoji(query, await loadEmojiData()),

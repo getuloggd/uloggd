@@ -9,6 +9,7 @@ import * as Popover from "@/components/ui/popover";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { iconId, twemojiSrc } from "@/shared/text/emoji-match";
 import type { EmojiStore } from "./emoji-suggestion";
+import { reopenSuggestion } from "./suggestion-reopen";
 
 /**
  * The emoji a `:` offers (docs/architecture/rich-text.md, section 5), drawn
@@ -62,14 +63,30 @@ export function EmojiSuggestions({
       ?.scrollIntoView({ block: "nearest" });
   }, [open, active, listId]);
 
-  // Leaving the text closes the list (and keeps it closed for this `:`).
+  // Leaving the text closes the list, and a click or a tap back in it
+  // opens it again where the caret is (`suggestion-reopen.ts`), even
+  // where the caret already was, which moves nothing ProseMirror would
+  // dispatch; a frame later, once the caret the click put is read.
   useEffect(() => {
     const leave = () => {
       if (store.getSnapshot().open) exitSuggestion(editor.view, pluginKey);
     };
+    let frame = 0;
+    const back = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const { view } = editor;
+        if (editor.isDestroyed || !view.hasFocus() || view.composing) return;
+        if (!store.getSnapshot().open) reopenSuggestion(view, pluginKey);
+      });
+    };
+    const dom = editor.view.dom;
     editor.on("blur", leave);
+    dom.addEventListener("click", back);
     return () => {
+      cancelAnimationFrame(frame);
       editor.off("blur", leave);
+      dom.removeEventListener("click", back);
     };
   }, [editor, pluginKey, store]);
 

@@ -199,6 +199,37 @@ async function drop(target: Locator, data: Record<string, string>) {
   }, data);
 }
 
+/**
+ * A click in `text` between the `at`-th and the next character of the
+ * first occurrence of `word`, as a person puts the caret back there.
+ */
+async function clickInWord(text: Locator, word: string, at: number) {
+  const point = await text.evaluate(
+    (element, [word, at]) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const seen: Text[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode())
+        seen.push(node as Text);
+      const whole = seen.map((node) => node.data).join("");
+      let offset = whole.indexOf(word) + at;
+      for (const node of seen) {
+        if (offset <= node.data.length) {
+          const range = document.createRange();
+          range.setStart(node, offset);
+          range.setEnd(node, offset);
+          const box = range.getBoundingClientRect();
+          return { x: box.left, y: box.top + box.height / 2 };
+        }
+        offset -= node.data.length;
+      }
+      return null;
+    },
+    [word, at] as const,
+  );
+  expect(point, `${word} is in the text`).not.toBeNull();
+  await text.page().mouse.click(point!.x, point!.y);
+}
+
 /** Whether the element drawn at the middle of `target` belongs to it. */
 async function onTop(target: Locator) {
   return target.evaluate((element) => {
@@ -472,6 +503,23 @@ test("the @ list is worked by the keyboard and puts the person in the comment", 
   await page.keyboard.type("n");
   await expect(list).toBeHidden();
 
+  // Out of the text and back, as Discord's list does: a click anywhere in
+  // the last "@an" lists the people for the whole name again, right after
+  // the `@` too, and a click outside it does not.
+  await page.keyboard.press("Tab");
+  await expect(text).not.toBeFocused();
+  await clickInWord(text, "e @an", 4);
+  await expect(list).toBeVisible();
+  await expect(list).not.toHaveAttribute("aria-busy", "true");
+  await expect(list.getByRole("option")).toHaveCount(2);
+  await clickInWord(text, "Oi", 1);
+  await expect(list).toBeHidden();
+  await clickInWord(text, "e @an", 3);
+  await expect(list).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await moveCaret(page, text, "End", "line end");
+
   await expect(sentText(comment)).toHaveAttribute("data-count", "0");
   await comment.getByRole("button", { name: "Enviar" }).click();
   await expectSent(comment, 1, "Oi @andre e @an");
@@ -600,6 +648,13 @@ test("an emoji lands at the caret, from the picker in a comment and in the revie
   // becomes its emoji as it is typed.
   await page.keyboard.type(" :fi");
   const emojiList = page.getByRole("listbox", { name: "Emojis para inserir" });
+  await expect(emojiList).toBeVisible();
+  // Closed, then a click back between its letters lists them again.
+  await page.keyboard.press("Escape");
+  await expect(emojiList).toBeHidden();
+  await clickInWord(full, ":fi", 2);
+  await expect(emojiList).toBeVisible();
+  await moveCaret(page, full, "End", "line end");
   await expect(emojiList).toBeVisible();
   await page.keyboard.type("re:");
   await expect(emojiList).toBeHidden();

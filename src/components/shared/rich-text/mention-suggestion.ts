@@ -3,6 +3,7 @@ import type { ResolvedPos } from "@tiptap/pm/model";
 import { PluginKey, type EditorState } from "@tiptap/pm/state";
 import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 import { MENTION_QUERY } from "@/shared/text/markdown/mentions";
+import { reopensSuggestion } from "./suggestion-reopen";
 
 /**
  * The `@` suggestions (docs/architecture/rich-text.md, section 5), without
@@ -157,13 +158,21 @@ export function createMentionStore() {
 
 const QUERY_AT_CARET = new RegExp(`${MENTION_QUERY.source}$`, "u");
 
+/** A name's letters right after the caret. */
+const NAME_AFTER = /^[a-zA-Z0-9_]{0,32}/;
+
+/** A whole `@name` as the grammar allows one (`MENTION_QUERY`). */
+const WHOLE_MENTION = /^@(?:[a-zA-Z0-9][a-zA-Z0-9_]{0,31})?$/;
+
 /**
- * The `@` being typed before the caret, read with the site's one mention
- * grammar (`MENTION_QUERY`), so the list opens exactly where the page would
- * draw a mention: not after a letter, a digit, a dot or a slash
+ * The `@` the caret is in, read with the site's one mention grammar
+ * (`MENTION_QUERY`), so the list opens exactly where the page would draw a
+ * mention: not after a letter, a digit, a dot or a slash
  * (`ana@example.com`), not inside code. The text before the caret in its
  * line, an atom or a break counting as one character that is not part of a
- * word.
+ * word, and the name's letters after it: a caret put back anywhere in
+ * "@er", right after the `@` included, asks for "er", as Discord's list
+ * does, and picking replaces the whole name.
  */
 export function findMentionQuery($position: ResolvedPos) {
   const parent = $position.parent;
@@ -176,11 +185,19 @@ export function findMentionQuery($position: ResolvedPos) {
   );
   const match = QUERY_AT_CARET.exec(before);
   if (!match) return null;
+  const after = parent.textBetween(
+    $position.parentOffset,
+    Math.min(parent.content.size, $position.parentOffset + 32),
+    undefined,
+    "\ufffc",
+  );
+  const whole = match[0] + NAME_AFTER.exec(after)![0];
+  const text = WHOLE_MENTION.test(whole) ? whole : match[0];
   const from = $position.start() + match.index;
   return {
-    range: { from, to: $position.pos },
-    query: match[0].slice(1),
-    text: match[0],
+    range: { from, to: from + text.length },
+    query: text.slice(1),
+    text,
   };
 }
 
@@ -235,6 +252,8 @@ export function mentionSuggestion(
     debounce: 150,
     minQueryLength: 1,
     findSuggestionMatch: ({ $position }) => findMentionQuery($position),
+    shouldResetDismissed: ({ transaction }) =>
+      reopensSuggestion(transaction, pluginKey),
     allow: ({ state, range }) => {
       const $from = state.doc.resolve(range.from);
       const mention = state.schema.nodes.mention;
