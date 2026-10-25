@@ -17,7 +17,7 @@ export function VerifiedMark({ size = 18 }: { size?: number }) {
   return (
     <Image
       className="verified-mark"
-      src="/twitter-verified-badge.svg"
+      src="/verified-badge.svg"
       width={size}
       height={size}
       alt=""
