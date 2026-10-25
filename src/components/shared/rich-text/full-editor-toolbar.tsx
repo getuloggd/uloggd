@@ -502,8 +502,10 @@ export function FullEditorToolbar({
               sideOffset={6}
               className={menuPanelClass("w-80 p-3")}
               aria-label={pendingLabel}
-              // After an insert the text has focus again; otherwise back to
-              // the button that asked.
+              // The form focuses its own field once drawn, without scrolling
+              // (`useFocusWhenDrawn`). After an insert the text has focus
+              // again; otherwise back to the button that asked.
+              initialFocus={false}
               finalFocus={() => !answered.current}
             >
               {gameKind ? (

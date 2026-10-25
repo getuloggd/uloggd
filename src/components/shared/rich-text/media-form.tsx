@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { fieldClass, fieldLabelClass } from "@/components/ui/field";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -9,6 +9,7 @@ import {
   LINK_PROTOCOLS,
   usesProtocol,
 } from "@/shared/text/markdown/dialects";
+import { useFocusWhenDrawn } from "./focus-when-drawn";
 
 /** What a form asks for: a link, a picture (with a size or not) or a video. */
 export type MediaKind = "link" | "image" | "spoilerimage" | "youtube";
@@ -119,6 +120,8 @@ export function MediaForm({
     width: initial?.width ?? "",
   });
   const [problem, setProblem] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  useFocusWhenDrawn(field);
   const picture = kind === "image" || kind === "spoilerimage";
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -161,7 +164,7 @@ export function MediaForm({
           inputMode="url"
           autoComplete="off"
           spellCheck={false}
-          autoFocus
+          ref={field}
           value={values.url}
           placeholder={
             kind === "youtube"

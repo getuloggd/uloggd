@@ -2,12 +2,13 @@
 
 import { Check, Search, X } from "lucide-react";
 import Image from "next/image";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { fieldClass } from "@/components/ui/field";
 import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
+import { useFocusWhenDrawn } from "./focus-when-drawn";
 import type { PickedGame } from "./game-slugs";
 
 /**
@@ -36,6 +37,8 @@ export function GamePicker({
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<PickedGame[]>(initial);
   const search = useCatalogSearch(query);
+  const field = useRef<HTMLInputElement>(null);
+  useFocusWhenDrawn(field);
   const short = query.trim().length < 2;
 
   function toggle(game: { slug: string; name: string }) {
@@ -62,7 +65,7 @@ export function GamePicker({
           type="search"
           className={fieldClass({ size: "md", className: "pl-9" })}
           value={query}
-          autoFocus
+          ref={field}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t.search}
           aria-label={tri(

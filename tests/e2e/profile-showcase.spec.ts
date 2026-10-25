@@ -202,17 +202,25 @@ test.describe("the Vitrine written in the settings", () => {
     await page.keyboard.press("Enter");
 
     // "+", then "Card de jogo": the game picked from the search is written
-    // as its shortcode where the caret is, its slug drawn as a game.
+    // as its shortcode where the caret is, its slug drawn as a game. The
+    // page stays where it was while the picker opens with its search
+    // focused: focused before the picker was placed, it sent the page to
+    // its top (2026-10-25).
     const insert = card.getByRole("button", { name: "Inserir", exact: true });
     await insert.click();
+    const scrolled = await page.evaluate(() => window.scrollY);
+    expect(scrolled).toBeGreaterThan(0);
     await page
       .getByRole("menuitem", { name: "Card de jogo", exact: true })
       .click();
     const picker = page.getByRole("dialog", { name: "Card de jogo" });
     await expect(picker).toBeVisible();
-    await picker
-      .getByRole("searchbox", { name: "Buscar jogos" })
-      .fill("e2e game");
+    const search = picker.getByRole("searchbox", { name: "Buscar jogos" });
+    await expect(search).toBeFocused();
+    expect(
+      Math.abs((await page.evaluate(() => window.scrollY)) - scrolled),
+    ).toBeLessThanOrEqual(1);
+    await search.fill("e2e game");
     await picker
       .getByRole("button", { name: "E2E Game 01", exact: true })
       .click();
