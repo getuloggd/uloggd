@@ -322,9 +322,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.read",
         bucket: "read",
         summary: [
-          "24 edições visíveis por página. view=mine ou community; username filtra o autor; page=1..1000. Rascunhos aparecem somente ao dono.",
-          "24 visible editions per page. view=mine or community; username filters the author; page=1..1000. Drafts are owner-only.",
-          "24 ediciones visibles por página. view=mine o community; username filtra el autor; page=1..1000. Borradores solo para el dueño.",
+          "24 edições visíveis por página. view=mine ou community; username filtra o autor; page=1..1000. Rascunhos aparecem somente ao dono. Com username, totals traz os números dessa pessoa que você pode ler: total, published, public (publicadas e públicas), drafts (só os seus) e categories (nas publicadas).",
+          "24 visible editions per page. view=mine or community; username filters the author; page=1..1000. Drafts are owner-only. With username, totals holds that person's numbers you can read: total, published, public (published and public), drafts (your own only) and categories (in published editions).",
+          "24 ediciones visibles por página. view=mine o community; username filtra el autor; page=1..1000. Borradores solo para el dueño. Con username, totals trae los números de esa persona que puedes leer: total, published, public (publicadas y públicas), drafts (solo los tuyos) y categories (en las publicadas).",
         ],
       },
       {

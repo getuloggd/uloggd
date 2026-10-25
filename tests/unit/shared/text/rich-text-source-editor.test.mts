@@ -149,6 +149,26 @@ test("what is typed is what is stored, markers and all, for every text of the co
   assert.ok(checked > 100, `only ${checked} texts`);
 });
 
+test("a stored review or showcase loads and reads back as it was stored", () => {
+  // What the long editors were given before phase 4 (CodeMirror's raw
+  // text) is what they now load: every corpus text, as the review and the
+  // showcase, comes back the same, so opening and saving changes nothing.
+  // Only a carriage return becomes a plain line break, as CodeMirror's did.
+  let checked = 0;
+  for (const dialect of ["review", "showcase"] as const)
+    for (const entry of RICH_TEXT_CORPUS) {
+      const stored = entry.text.replace(/\r\n?/g, "\n");
+      const state = start(dialect, stored);
+      assert.equal(sourceText(state.doc), stored, `${dialect}: ${entry.text}`);
+      for (const decoration of sourceFormattingKey
+        .getState(state)
+        ?.set.find() ?? [])
+        assert.ok(decoration.to <= state.doc.content.size, entry.text);
+      checked += 1;
+    }
+  assert.ok(checked > 200, `only ${checked} texts`);
+});
+
 test("a loaded text is the document's lines, and offsets map both ways", () => {
   const text = "um\n\n**dois**\ntrês";
   const state = start("comment", text);

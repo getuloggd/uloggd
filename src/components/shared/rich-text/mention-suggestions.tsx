@@ -69,8 +69,14 @@ export function MentionSuggestions({
   // where the caret already was, which moves nothing ProseMirror would
   // dispatch; a frame later, once the caret the click put is read.
   useEffect(() => {
+    // One still loading too: its people would otherwise open it under
+    // whatever has the focus now (a quick Escape in the Studio's text).
     const leave = () => {
-      if (store.getSnapshot().open) exitSuggestion(editor.view, pluginKey);
+      const active = (
+        pluginKey.getState(editor.state) as { active?: boolean } | undefined
+      )?.active;
+      if (active || store.getSnapshot().open)
+        exitSuggestion(editor.view, pluginKey);
     };
     let frame = 0;
     const back = () => {
