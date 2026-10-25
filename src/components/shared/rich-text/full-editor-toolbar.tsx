@@ -209,10 +209,12 @@ function pendingFor(
 
 /**
  * The full editor's formatting bar (docs/architecture/rich-text.md,
- * section 3): the heading menu, the dialect's groups, the emoji button and,
- * in a showcase, the "+" menu, as the Markdown editor had them. A toolbar
- * with one stop for Tab, the arrows moving between its buttons, and each
- * toggle saying whether it is on (`aria-pressed`).
+ * section 3): the heading menu and the dialect's groups in a row that
+ * scrolls, then, held at the bar's end, the formatting guide's "?", the
+ * emoji button and, in a showcase, the "+" menu, as the Markdown editor had
+ * them with the guide added. A toolbar with one stop for Tab, the arrows
+ * moving between its buttons, and each toggle saying whether it is on
+ * (`aria-pressed`).
  *
  * Every tool writes its Markdown into the text, or takes it out, as a
  * person would type it (`source-commands.ts`); what is pressed is read
@@ -372,10 +374,12 @@ export function FullEditorToolbar({
     >
       <div
         ref={row}
+        // No right padding: the buttons held at the end always follow, and
+        // the fade meets their divider.
         className={cn(
           fullToolbarRowClass,
           dialect === "review" && "px-1.5",
-          toolbar.insert && "pr-0",
+          "pr-0",
           fade,
         )}
       >
@@ -427,15 +431,20 @@ export function FullEditorToolbar({
             {group.map(button)}
           </div>
         ))}
-        {/* The emoji, then the formatting this text accepts, as in the
-            compact field's corner. */}
+      </div>
+      {/* The formatting this text accepts, then the emoji, as in the
+          compact field's corner, and in a showcase the "+": at the bar's
+          end, outside the row, so on a phone the groups scroll and fade out
+          before them and none of them ever starts off screen. */}
+      <div
+        // The gap between groups before the divider, and the edge of the
+        // row after the last button.
+        className={cn(
+          "flex flex-none items-center pl-0.5",
+          dialect === "review" ? "pr-1.5" : "pr-2",
+        )}
+      >
         <div className="flex gap-0.5 border-l border-line pl-1">
-          <EmojiButton
-            lang={lang}
-            className={cn(toolbarButtonClass, "pointer-coarse:size-7.75")}
-            side="bottom"
-            onEmojiSelect={(emoji) => typeText(editor, emoji)}
-          />
           <FormatHelpButton
             dialect={dialect}
             surface="full"
@@ -443,63 +452,68 @@ export function FullEditorToolbar({
             limit={limit}
             className={cn(toolbarButtonClass, "pointer-coarse:size-7.75")}
           />
+          <EmojiButton
+            lang={lang}
+            className={cn(toolbarButtonClass, "pointer-coarse:size-7.75")}
+            side="bottom"
+            onEmojiSelect={(emoji) => typeText(editor, emoji)}
+          />
         </div>
+        {toolbar.insert && (
+          // The "+" at the bar's far end, as the Markdown editor had it.
+          <div className="flex flex-none pl-1.5">
+            <DropdownMenu.Root>
+              <Tooltip label={t.insert}>
+                <DropdownMenu.Trigger
+                  ref={plus}
+                  // In the accent colour, as the Markdown editor drew it: where
+                  // the tools reached for now and then are.
+                  className={cn(
+                    toolbarButtonClass,
+                    "text-brand-bright hover:text-brand-bright data-popup-open:text-brand-bright",
+                  )}
+                  data-ui
+                  aria-label={t.insert}
+                >
+                  <Plus size={16} aria-hidden />
+                </DropdownMenu.Trigger>
+              </Tooltip>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  className="grid max-h-[min(420px,70dvh)] min-w-52 gap-1 overflow-y-auto p-1.5"
+                  align="end"
+                  sideOffset={6}
+                  collisionPadding={12}
+                >
+                  {toolbar.insert.map((group) => (
+                    <div
+                      key={group.titleEn}
+                      className="[&+&]:mt-1 [&+&]:border-t [&+&]:border-line [&+&]:pt-1.5"
+                    >
+                      <span className="block px-2 pt-0.5 pb-1.25 text-[0.59375rem] font-[680] tracking-[0.08em] text-muted uppercase">
+                        {tri(lang, group.titlePt, group.titleEn, group.titleEs)}
+                      </span>
+                      {group.tools.map((tool) => {
+                        const Icon = ICONS[tool];
+                        return (
+                          <DropdownMenu.Item
+                            key={tool}
+                            onSelect={() => apply(tool, plus.current, true)}
+                            className="gap-2.25 text-12 [&>svg]:text-muted data-highlighted:[&>svg]:text-brand-bright"
+                          >
+                            <Icon size={15} aria-hidden />
+                            {toolLabel(tool, lang)}
+                          </DropdownMenu.Item>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          </div>
+        )}
       </div>
-      {toolbar.insert && (
-        // The "+" stays at the bar's far end, outside the row: the groups
-        // scroll and fade out before it.
-        <div className="flex flex-none pr-2 pl-1.5">
-          <DropdownMenu.Root>
-            <Tooltip label={t.insert}>
-              <DropdownMenu.Trigger
-                ref={plus}
-                // In the accent colour, as the Markdown editor drew it: where
-                // the tools reached for now and then are.
-                className={cn(
-                  toolbarButtonClass,
-                  "text-brand-bright hover:text-brand-bright data-popup-open:text-brand-bright",
-                )}
-                data-ui
-                aria-label={t.insert}
-              >
-                <Plus size={16} aria-hidden />
-              </DropdownMenu.Trigger>
-            </Tooltip>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                className="grid max-h-[min(420px,70dvh)] min-w-52 gap-1 overflow-y-auto p-1.5"
-                align="end"
-                sideOffset={6}
-                collisionPadding={12}
-              >
-                {toolbar.insert.map((group) => (
-                  <div
-                    key={group.titleEn}
-                    className="[&+&]:mt-1 [&+&]:border-t [&+&]:border-line [&+&]:pt-1.5"
-                  >
-                    <span className="block px-2 pt-0.5 pb-1.25 text-[0.59375rem] font-[680] tracking-[0.08em] text-muted uppercase">
-                      {tri(lang, group.titlePt, group.titleEn, group.titleEs)}
-                    </span>
-                    {group.tools.map((tool) => {
-                      const Icon = ICONS[tool];
-                      return (
-                        <DropdownMenu.Item
-                          key={tool}
-                          onSelect={() => apply(tool, plus.current, true)}
-                          className="gap-2.25 text-12 [&>svg]:text-muted data-highlighted:[&>svg]:text-brand-bright"
-                        >
-                          <Icon size={15} aria-hidden />
-                          {toolLabel(tool, lang)}
-                        </DropdownMenu.Item>
-                      );
-                    })}
-                  </div>
-                ))}
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-        </div>
-      )}
       <Popover.Root
         open={pending !== null}
         onOpenChange={(open) => {

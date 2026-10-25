@@ -46,8 +46,8 @@ type Format = {
   group: FormatGroupId;
   /** Whether the dialect's page draws it. */
   drawn: (dialect: DialectName) => boolean;
-  /** What to type, in the reader's language. */
-  source: Words;
+  /** What to type, in the reader's language, as the field's page reads it. */
+  source: (lang: UiLang, dialect: DialectName) => string;
   /** What the page is given to show the look, where it is not the source. */
   shown?: Words;
   /**
@@ -58,6 +58,15 @@ type Format = {
   look?: Words;
   /** A line under the name: how to bring it up, or what else it takes. */
   hint?: (lang: UiLang, dialect: DialectName) => string | null;
+  /**
+   * Whether its look takes the entry's whole width, under what to type,
+   * rather than the half beside it: the page draws a table at least 320px
+   * wide (`.markdown-body table`), which the half cut off on a phone and
+   * on a computer alike. On a 320px phone the whole width is 280px, and an
+   * inert look cannot scroll, so there the guide's table takes the width
+   * it has (`format-help-body.tsx`).
+   */
+  wide?: true;
 };
 
 const disabled = (dialect: DialectName, construct: string) =>
@@ -76,6 +85,17 @@ const fullPage = (dialect: DialectName) =>
  */
 const showcasePage = (dialect: DialectName) =>
   DIALECTS[dialect].renderer === "showcase";
+
+/**
+ * Whether the page colours a code block by the language its fence names.
+ * The compact renderer (`RichText`) draws each block through `CodeBlock`,
+ * which loads the highlighter for a language it knows (`highlight.ts`);
+ * `MarkdownContent`, the review's, the note's and the showcase's, draws the
+ * code as read, in one colour, whatever the fence names.
+ * `format-help.test.mts` holds this to the two renderers.
+ */
+const highlightsCode = (dialect: DialectName) =>
+  DIALECTS[dialect].renderer === "compact";
 
 const FORMATS: readonly Format[] = [
   {
@@ -222,23 +242,27 @@ const FORMATS: readonly Format[] = [
       ),
   },
   {
+    // A language after the fence, and the line saying what it does, only
+    // where the page colours by it: elsewhere the name changes nothing the
+    // reader sees, and the sample would promise colours the page never draws.
     id: "codeblock",
     group: "blocks",
     drawn: (dialect) => !disabled(dialect, "codeFenced"),
-    source: (lang) =>
-      tri(
-        lang,
-        "```js\nconst nota = 10;\n```",
-        "```js\nconst score = 10;\n```",
-        "```js\nconst nota = 10;\n```",
-      ),
-    hint: (lang) =>
-      tri(
-        lang,
-        "O nome de uma linguagem depois de ```, como js ou py, colore o código.",
-        "A language's name after ```, such as js or py, colours the code.",
-        "El nombre de un lenguaje tras ```, como js o py, colorea el código.",
-      ),
+    source: (lang, dialect) =>
+      [
+        `\`\`\`${highlightsCode(dialect) ? "js" : ""}`,
+        tri(lang, "const nota = 10;", "const score = 10;", "const nota = 10;"),
+        "```",
+      ].join("\n"),
+    hint: (lang, dialect) =>
+      highlightsCode(dialect)
+        ? tri(
+            lang,
+            "O nome de uma linguagem depois de ```, como js ou py, colore o código.",
+            "A language's name after ```, such as js or py, colours the code.",
+            "El nombre de un lenguaje tras ```, como js o py, colorea el código.",
+          )
+        : null,
   },
   {
     id: "hr",
@@ -250,6 +274,7 @@ const FORMATS: readonly Format[] = [
     id: "table",
     group: "blocks",
     drawn: (dialect) => showcasePage(dialect) && DIALECTS[dialect].gfm,
+    wide: true,
     source: (lang) =>
       tri(
         lang,
@@ -539,11 +564,14 @@ export const FORMAT_IDS: readonly FormatId[] = FORMATS.map(
   (format) => format.id,
 );
 
-/** A format's sample as typed, in a language, for the tests. */
-export function formatSource(id: FormatId, lang: UiLang) {
+/** A format's sample as typed in a dialect's field, for the tests. */
+export function formatSource(id: FormatId, lang: UiLang, dialect: DialectName) {
   const format = FORMATS.find((one) => one.id === id);
   if (!format) throw new Error(`no format ${id}`);
-  return { source: format.source(lang), shown: format.shown?.(lang) ?? null };
+  return {
+    source: format.source(lang, dialect),
+    shown: format.shown?.(lang) ?? null,
+  };
 }
 
 /** The keys that write a format in this field, or null. */
@@ -576,6 +604,8 @@ export type FormatEntry = {
   look: string | null;
   keys: string | null;
   hint: string | null;
+  /** Whether the look sits under what to type, the entry's whole width. */
+  wide: boolean;
 };
 
 export type FormatGroup = {
@@ -684,11 +714,14 @@ export function formatGuide(
       name: ownFormat(format.id)
         ? OWN_NAMES[format.id](lang)
         : toolName(format.id, lang),
-      source: format.source(lang),
-      shown: format.look ? null : (format.shown ?? format.source)(lang),
+      source: format.source(lang, dialect),
+      shown: format.look
+        ? null
+        : (format.shown?.(lang) ?? format.source(lang, dialect)),
       look: format.look?.(lang) ?? null,
       keys: keysFor(format.id, dialect, surface, apple),
       hint: format.hint?.(lang, dialect) ?? null,
+      wide: format.wide ?? false,
     })),
   })).filter((group) => group.entries.length);
 
@@ -705,13 +738,15 @@ export function formatGuide(
         "En el ordenador, Enter envía y Shift+Enter empieza otra línea; en el móvil, Enter empieza otra línea.",
       ),
     );
+  // A note naming a key says it is the computer's, as the Enter one does:
+  // the list shows on a phone too, where the keys' chips are hidden.
   if (ids.has("codeblock"))
     notes.push(
       tri(
         lang,
-        "Dentro de um bloco de código, Tab recua a linha e Shift+Tab desfaz o recuo.",
-        "Inside a code block, Tab indents the line and Shift+Tab outdents it.",
-        "Dentro de un bloque de código, Tab sangra la línea y Shift+Tab quita la sangría.",
+        "No computador, dentro de um bloco de código, Tab recua a linha e Shift+Tab desfaz o recuo.",
+        "On a computer, inside a code block, Tab indents the line and Shift+Tab outdents it.",
+        "En el ordenador, dentro de un bloque de código, Tab sangra la línea y Shift+Tab quita la sangría.",
       ),
     );
   if (surface === "full") {
@@ -721,9 +756,9 @@ export function formatGuide(
     notes.push(
       tri(
         lang,
-        `${indent} e ${outdent} aumentam e diminuem o recuo das linhas selecionadas.`,
-        `${indent} and ${outdent} indent and outdent the selected lines.`,
-        `${indent} y ${outdent} aumentan y reducen la sangría de las líneas seleccionadas.`,
+        `No computador, ${indent} e ${outdent} aumentam e diminuem o recuo das linhas selecionadas.`,
+        `On a computer, ${indent} and ${outdent} indent and outdent the selected lines.`,
+        `En el ordenador, ${indent} y ${outdent} aumentan y reducen la sangría de las líneas seleccionadas.`,
       ),
     );
   }

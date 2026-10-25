@@ -162,9 +162,12 @@ function divEnd(source: string, start: number) {
  * The long editor's bar (`full-editor-toolbar.tsx`) keeps the "+" out of
  * the row that scrolls, beside it in a wrapper that never shrinks, so it
  * covers nothing: the row's groups scroll under no button and fade out at
- * its edge (`useScrollFade`) before the "+".
+ * its edge (`useScrollFade`) before the "+". The formatting guide's "?" and
+ * the emoji share that end in every dialect (review, showcase, the Studio's
+ * text block), before the "+" where there is one: as the row's last group
+ * they started off screen on a phone.
  */
-test("the Vitrine toolbar's insert button sits outside the scrolling row", async () => {
+test("the long editor's guide, emoji and Vitrine insert button sit outside the scrolling row", async () => {
   const source = await readFile(
     new URL("src/components/shared/rich-text/full-editor-toolbar.tsx", root),
     "utf8",
@@ -191,17 +194,34 @@ test("the Vitrine toolbar's insert button sits outside the scrolling row", async
   const rowTag = squash(row[0].tag);
   assert.match(rowTag, /className=\{cn\(fullToolbarRowClass,/);
   assert.match(rowTag, /,fade\)\}/);
-  // Its right padding goes where the "+" follows it, so the fade meets the
-  // "+" wrapper's own edge.
-  assert.match(rowTag, /toolbar\.insert&&"pr-0"/);
+  // Its right padding goes, as the end's buttons always follow it, so the
+  // fade meets their wrapper's own edge.
+  assert.match(rowTag, /"pr-0",fade\)\}/);
   const rowEnd = divEnd(source, row[0].index);
   assert.ok(row[0].index > bar[0].index && rowEnd > row[0].index);
+
+  // The formatting guide's "?" and the emoji, in that order as in the
+  // compact field's corner, after the row has closed and before the "+",
+  // in one wrapper that keeps its width with the "+": on a phone they sat
+  // at the scrolling row's far end and started off screen.
+  const guide = source.indexOf("<FormatHelpButton");
+  const emoji = source.indexOf("<EmojiButton");
+  assert.ok(guide > rowEnd, 'the "?" is inside the scrolling row');
+  assert.ok(emoji > guide, 'the emoji comes before the "?"');
+  const end = openingTags(source.slice(rowEnd, guide), /<div\b/g).filter(
+    ({ tag }) => !tag.endsWith("/>"),
+  )[0];
+  assert.ok(end, "the end's buttons have no wrapper");
+  assert.match(squash(end.tag), /"flexflex-noneitems-center/);
+  const endEnd = divEnd(source, rowEnd + end.index);
+  assert.ok(endEnd < barEnd, "the end's wrapper left the bar");
 
   // The "+" after the row has closed, inside the bar, in a wrapper of its
   // own that keeps its width.
   const plus = source.indexOf("ref={plus}");
   assert.ok(plus > rowEnd, 'the "+" is inside the scrolling row');
-  assert.ok(plus < barEnd, 'the "+" left the bar');
+  assert.ok(plus > emoji, 'the "+" is no longer at the far end');
+  assert.ok(plus < endEnd, 'the "+" left the end\'s wrapper');
   const wrappers = openingTags(source.slice(rowEnd, plus), /<div\b/g).filter(
     ({ tag }) => !tag.endsWith("/>"),
   );

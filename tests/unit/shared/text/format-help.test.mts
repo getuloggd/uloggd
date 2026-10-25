@@ -165,7 +165,7 @@ test("the guide lists a format exactly where the field's page draws it, in every
       (tree: HastNode) => boolean,
     ][])
       for (const lang of LANGS) {
-        const { source } = formatSource(id, lang);
+        const { source } = formatSource(id, lang, dialect);
         const page = drawn(pageOf(source, dialect));
         if (page !== listed.has(id) && !faulty(dialect, id))
           failures.push(
@@ -231,7 +231,9 @@ test("what the guide leaves out does what its last line says, in every dialect",
     const samples = new Set([
       ...FORMAT_IDS.filter(
         (id) => !listed.has(id) && !faulty(dialect, id),
-      ).flatMap((id) => LANGS.map((lang) => formatSource(id, lang).source)),
+      ).flatMap((id) =>
+        LANGS.map((lang) => formatSource(id, lang, dialect).source),
+      ),
       ...OTHER,
       ...named,
     ]);
@@ -286,7 +288,7 @@ test("each page fault the guide sets aside is still there", () => {
     for (const dialect of dialects) {
       assert.ok(!formatIds(dialect).includes(id), `${dialect} lists ${id}`);
       assert.ok(
-        DRAWN[id](pageOf(formatSource(id, "pt-BR").source, dialect)),
+        DRAWN[id](pageOf(formatSource(id, "pt-BR", dialect).source, dialect)),
         `${dialect} ${id} agrees with its page now (${why}): take it out of PAGE_FAULTS`,
       );
     }
@@ -397,13 +399,32 @@ test("the keys listed are the field's own: the formats' everywhere, the long edi
     },
   );
   assert.ok(
-    apple.notes.includes("⌘] and ⌘[ indent and outdent the selected lines."),
+    apple.notes.includes(
+      "On a computer, ⌘] and ⌘[ indent and outdent the selected lines.",
+    ),
   );
   assert.ok(
     formatGuide("showcase", "full", "en", null).notes.includes(
-      "Ctrl+] and Ctrl+[ indent and outdent the selected lines.",
+      "On a computer, Ctrl+] and Ctrl+[ indent and outdent the selected lines.",
     ),
   );
+  // The notes show on a phone too, where the keys' chips are hidden, so a
+  // note naming a key says it is the computer's, in every language.
+  const computer = {
+    "pt-BR": "No computador, ",
+    en: "On a computer, ",
+    es: "En el ordenador, ",
+  } as const;
+  let keyed = 0;
+  for (const dialect of DIALECT_NAMES)
+    for (const surface of ["compact", "full"] as const)
+      for (const lang of ["pt-BR", "en", "es"] as const)
+        for (const note of formatGuide(dialect, surface, lang, null).notes)
+          if (/\b(?:Tab|Enter|Ctrl)\b|⌘/.test(note)) {
+            keyed += 1;
+            assert.ok(note.startsWith(computer[lang]), `${dialect}: ${note}`);
+          }
+  assert.ok(keyed > 0);
 });
 
 test("the limit is said as the field counts it", () => {
@@ -505,12 +526,158 @@ test("a look is the page's own drawing, shut to the pointer and the keyboard", a
     /<div inert="" [^>]*><div data-rich-text=""[^>]*><p><strong>negrito<\/strong><\/p><\/div><\/div>/,
   );
   assert.match(bold, /<kbd[^>]*>Ctrl\+B<\/kbd>/);
+  // Every key is a keyboard's: none under a finger, where there is none to
+  // press it, and each on a computer.
+  const keys = [...markup.matchAll(/<kbd class="([^"]*)"/g)];
+  assert.ok(keys.length >= 4);
+  for (const [, classes] of keys) {
+    assert.ok(classes.split(" ").includes("pointer-coarse:hidden"), classes);
+    assert.ok(!/(?:^| )(?:hidden|pointer-fine:\S+)(?: |$)/.test(classes));
+  }
   // The emoji's look is the emoji the field writes, as Twemoji.
   const emoji = /<li data-format="emoji"[\s\S]*?<\/li>/.exec(markup)?.[0] ?? "";
   assert.match(emoji, /<code[^>]*>:fire:<\/code>/);
   assert.match(emoji, /class="twemoji"/);
   // A comment's page draws no heading, link or picture: none is listed.
   assert.doesNotMatch(markup, /data-format="(?:heading|link|image)"/);
+});
+
+test("the guide promises coloured code only where the page colours it", async () => {
+  const read = (file: string) =>
+    readFile(`src/components/shared/${file}`, "utf8");
+  // The compact renderer draws a fenced block through `CodeBlock`, with the
+  // fence's language, and the block loads the highlighter for it.
+  assert.match(
+    await read("rich-text/rich-text.tsx"),
+    /return <CodeBlock code=\{[^}]*\} language=\{language\} \/>;/,
+  );
+  assert.match(
+    await read("rich-text/code-block.tsx"),
+    /import\("@\/shared\/text\/markdown\/highlight"\)/,
+  );
+  // `MarkdownContent` draws its code as read: no block of its own, no
+  // highlighter, none among its plugins.
+  const content = await read("markdown/markdown-content.tsx");
+  assert.doesNotMatch(content, /^\s*(?:pre|code): /m);
+  assert.doesNotMatch(content, /CodeBlock|highlight|lowlight|hljs/i);
+  for (const plugins of [rehypePlugins, reviewRehypePlugins] as unknown as (
+    { name?: string } | [{ name?: string }, unknown]
+  )[][])
+    for (const plugin of plugins) {
+      const named = Array.isArray(plugin) ? plugin[0] : plugin;
+      assert.doesNotMatch(named.name ?? "", /highlight|lowlight/i);
+    }
+
+  const codeblock = (dialect: DialectName, lang: UiLang) =>
+    formatGuide(dialect, "full", lang, null)
+      .groups.flatMap((group) => group.entries)
+      .find((entry) => entry.id === "codeblock");
+  for (const dialect of DIALECT_NAMES)
+    for (const lang of LANGS) {
+      const entry = codeblock(dialect, lang);
+      if (!formatIds(dialect).includes("codeblock")) {
+        assert.equal(entry, undefined);
+        continue;
+      }
+      assert.ok(entry);
+      const colours = DIALECTS[dialect].renderer === "compact";
+      // The line on colours, and a language after the fence, together and
+      // only where the page colours by it.
+      assert.equal(entry.hint !== null, colours, `${dialect} ${lang}`);
+      assert.equal(/^```\w/.test(entry.source), colours, `${dialect} ${lang}`);
+      if (entry.hint) {
+        const [, name] = /^```(\w+)/.exec(entry.source)!;
+        assert.ok(entry.hint.includes(` ${name} `), entry.hint);
+      }
+    }
+  assert.deepEqual(
+    DIALECT_NAMES.filter((dialect) => codeblock(dialect, "pt-BR")?.hint),
+    ["comment", "caption"],
+  );
+
+  // A comment's look is its page's block, the language handed to it, so it
+  // is coloured as the page colours it once the highlighter has come.
+  await loadRichText();
+  const markup = renderToStaticMarkup(
+    createElement(FormatHelpBody, {
+      dialect: "comment",
+      surface: "compact",
+      lang: "en",
+      limit: 500,
+    }),
+  );
+  const block =
+    /<li data-format="codeblock"[\s\S]*?<\/li>/.exec(markup)?.[0] ?? "";
+  assert.match(
+    block,
+    /<div inert=""[^>]*><div data-rich-text=""[^>]*><pre [^>]*><code class="language-js">const score = 10;\n<\/code><\/pre>/,
+  );
+  assert.match(block, /colours the code/);
+});
+
+test("a wide look sits under what to type, with the dialog's whole width", async () => {
+  // The page's table is at least 320px wide, more than half the dialog on
+  // a 390px phone (168px) or on a computer (223px), where it was cut.
+  const content = await readFile(
+    "src/components/shared/markdown/styles/content.css",
+    "utf8",
+  );
+  const least = Number(
+    /\.markdown-body table \{[^}]*min-width: (\d+)px/.exec(content)?.[1],
+  );
+  assert.ok(least > 223, `${least}`);
+  const wide = (dialect: DialectName) =>
+    formatGuide(dialect, "full", "pt-BR", null)
+      .groups.flatMap((group) => group.entries)
+      .filter((entry) => entry.wide)
+      .map((entry) => entry.id);
+  assert.deepEqual(wide("showcase"), ["table"]);
+  for (const dialect of DIALECT_NAMES)
+    if (dialect !== "showcase") assert.deepEqual(wide(dialect), [], dialect);
+
+  const markup = renderToStaticMarkup(
+    createElement(FormatHelpBody, {
+      dialect: "showcase",
+      surface: "full",
+      lang: "pt-BR",
+      limit: 10_000,
+    }),
+  );
+  const pairs = [
+    ...markup.matchAll(
+      /<li data-format="([\w-]+)"[\s\S]*?<div class="(grid min-w-0 items-start [^"]*)"><code/g,
+    ),
+  ];
+  assert.equal(pairs.length, formatIds("showcase").length);
+  for (const [, id, classes] of pairs)
+    assert.equal(
+      classes.split(" ").includes("grid-cols-1"),
+      id === "table",
+      `${id}: ${classes}`,
+    );
+
+  // On a 320px phone the whole width is 280px (the body's 20px each side),
+  // less than the page's table, and an inert look cannot scroll its wrap:
+  // the guide's table takes the width there is, marked important to beat
+  // the renderer's unlayered rule, and only the wide look does.
+  const button = await readFile(
+    "src/components/shared/rich-text/format-help-button.tsx",
+    "utf8",
+  );
+  assert.match(button, /overscroll-contain px-5 /);
+  assert.ok(320 - 2 * 20 < least);
+  const looks = [
+    ...markup.matchAll(
+      /<li data-format="([\w-]+)"(?:(?!<\/li>)[\s\S])*?<div inert="" class="([^"]*)"/g,
+    ),
+  ];
+  assert.ok(looks.some(([, id]) => id === "table"));
+  for (const [, id, classes] of looks)
+    assert.equal(
+      classes.split(" ").includes("[&amp;_table]:min-w-0!"),
+      id === "table",
+      `${id}: ${classes}`,
+    );
 });
 
 test("every rich text field has the button beside its emoji button, and a plain line has none", async () => {
@@ -544,15 +711,19 @@ test("every rich text field has the button beside its emoji button, and a plain 
   );
   assert.match(line, /aria-label="Inserir emoji"/);
   assert.doesNotMatch(line, /Formatação aceita/);
-  // The long editor's bar: the emoji, then the guide, in its last group.
+  // The long editor's bar: the guide, then the emoji, as in the compact
+  // field's corner (`settings-controls.test.mts` holds them at the bar's
+  // end, outside the row that scrolls).
   const bar = await readFile(
     "src/components/shared/rich-text/full-editor-toolbar.tsx",
     "utf8",
   );
   assert.match(
     bar,
-    /<EmojiButton[\s\S]*?\/>\s*<FormatHelpButton\s+dialect=\{dialect\}\s+surface="full"\s+lang=\{lang\}\s+limit=\{limit\}/,
+    /<FormatHelpButton\s+dialect=\{dialect\}\s+surface="full"\s+lang=\{lang\}\s+limit=\{limit\}[\s\S]*?\/>\s*<EmojiButton\b/,
   );
+  assert.equal(bar.match(/<FormatHelpButton\b/g)?.length, 1);
+  assert.equal(bar.match(/<EmojiButton\b/g)?.length, 1);
   assert.match(
     await readFile("src/components/shared/rich-text/full-editor.tsx", "utf8"),
     /<FullEditorToolbar[^>]*\slimit=\{limit\}/,

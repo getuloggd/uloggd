@@ -73,9 +73,13 @@ function useAppleKeys() {
   );
 }
 
-/** A key, as the moderation queue's "?" panel draws its keys. */
+/**
+ * A key, as the moderation queue's "?" panel draws its keys. Only where a
+ * keyboard is the likely way in: under a finger (`pointer: coarse`) there
+ * is none to press it, so a phone's guide shows no key.
+ */
 const keyClass =
-  "inline-grid min-w-7 flex-none place-items-center rounded-6 border border-control bg-raised px-1.5 py-0.5 font-mono text-11 text-fg shadow-[0_1px_0_var(--shell-line-strong)]";
+  "inline-grid min-w-7 flex-none place-items-center rounded-6 border border-control bg-raised px-1.5 py-0.5 font-mono text-11 text-fg shadow-[0_1px_0_var(--shell-line-strong)] pointer-coarse:hidden";
 
 export type FormatHelpBodyProps = {
   dialect: DialectName;
@@ -96,6 +100,8 @@ export type FormatHelpBodyProps = {
  * and out of the Tab order, and a screen reader hears the name and what to
  * type instead. A look that needs what the author links to (a picture, a
  * game) or shows in one place only (a theme, a screen) is said in words.
+ * A look wider than half the dialog (a table) sits under what to type,
+ * and never wider than the dialog.
  */
 export function FormatHelpBody({
   dialect,
@@ -139,7 +145,14 @@ export function FormatHelpBody({
                     {entry.hint}
                   </p>
                 )}
-                <div className="grid min-w-0 grid-cols-2 items-start gap-3">
+                <div
+                  // A wide look (a table) under what to type, with the
+                  // whole width; the rest beside it, as the heads say.
+                  className={cn(
+                    "grid min-w-0 items-start",
+                    entry.wide ? "grid-cols-1 gap-1.5" : "grid-cols-2 gap-3",
+                  )}
+                >
                   <code className="block min-w-0 rounded-6 bg-inset px-2 py-1.5 font-mono text-11 leading-normal whitespace-pre-wrap text-fg [overflow-wrap:anywhere]">
                     {entry.source}
                   </code>
@@ -148,7 +161,18 @@ export function FormatHelpBody({
                       {entry.look}
                     </p>
                   ) : (
-                    <div inert className="min-w-0 py-1.5">
+                    <div
+                      inert
+                      // The page's table keeps 320px and scrolls in its
+                      // wrap, but an inert look cannot scroll, and on a
+                      // 320px phone the width here is 280px: the sample's
+                      // two short columns take what there is. The mark
+                      // beats the renderer's unlayered rule.
+                      className={cn(
+                        "min-w-0 py-1.5",
+                        entry.wide && "[&_table]:min-w-0!",
+                      )}
+                    >
                       <Look text={entry.shown} dialect={dialect} lang={lang} />
                     </div>
                   )}

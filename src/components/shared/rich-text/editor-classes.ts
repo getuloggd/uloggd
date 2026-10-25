@@ -109,8 +109,9 @@ export const fullTabsRowClass =
   "flex min-h-10 flex-none items-stretch justify-between gap-2 border-b border-line bg-panel px-2";
 
 /**
- * The formatting bar: the row of its groups (`fullToolbarRowClass`) and, in
- * a showcase, the "+" after it, which stays put while the row scrolls.
+ * The formatting bar: the row of its groups (`fullToolbarRowClass`), then
+ * the guide's "(?)", the emoji and, in a showcase, the "+", which stay put
+ * at the bar's end while the row scrolls.
  */
 export const fullToolbarClass =
   "flex flex-none items-center border-b border-line bg-raised";
