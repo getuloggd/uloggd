@@ -226,12 +226,15 @@ test.describe("signed in", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
 
     await page.goto("/pt-BR/settings?tab=profile");
-    await page.waitForSelector(".md-editor-toolbar", { timeout: 20_000 });
+    await page.waitForSelector("[data-full-editor] [role=toolbar]", {
+      timeout: 20_000,
+    });
     await page
       .getByRole("button", { name: /tela cheia/i })
       .first()
       .click();
-    await expect(page.locator(".md-editor-fullscreen")).toBeVisible();
+    const frame = page.locator("[data-full-editor-fullscreen]");
+    await expect(frame).toBeVisible();
 
     const topmostOf = (selector: string) =>
       page.evaluate((sel) => {
@@ -245,17 +248,11 @@ test.describe("signed in", () => {
         return hit && el.contains(hit) ? "on top" : "covered";
       }, selector);
 
-    await page
-      .locator(".md-editor-fullscreen .md-editor-toolbar button")
-      .nth(1)
-      .hover();
+    await frame.locator("[role=toolbar] button").nth(1).hover();
     await expect(page.locator(".app-tooltip")).toBeVisible();
     expect(await topmostOf(".app-tooltip")).toBe("on top");
 
-    await page
-      .locator(".md-editor-fullscreen")
-      .getByRole("button", { name: /título/i })
-      .click();
+    await frame.getByRole("button", { name: /título/i }).click();
     await expect(page.getByRole("menu")).toBeVisible();
     expect(await topmostOf('[role="menu"]')).toBe("on top");
   });
@@ -268,6 +265,8 @@ test.describe("signed in", () => {
    * came first: in the review editor "Título" opened under the frame and
    * took the focus unseen, and no hint showed. The frame is drawn inside
    * the dialog's portal now, after its popup and before what opens from it.
+   * And Base UI closes a dialog on any Escape that reaches it, so the one
+   * that leaves full screen stops there.
    */
   test("what opens over the fullscreen editor in a dialog is on top", async ({
     page,
@@ -278,6 +277,40 @@ test.describe("signed in", () => {
     await giveLibrary(account, [{ game: 1, status: "PLAYING" }]);
     await signIn(context, account);
     await page.setViewportSize({ width: 1280, height: 900 });
+    // The editor's skeleton is 336px on every surface, taller than the
+    // review's 190px stage, so the dialog can shrink once when the editor
+    // arrives. Its heights are written down for the report, not held.
+    await page.addInitScript(() => {
+      type Sample = { dialog: number; field: number; editor: boolean };
+      const samples: Sample[] = [];
+      const sample = () => {
+        const dialog = document.querySelector<HTMLElement>(
+          '[role="dialog"]:has(.review-writing-field)',
+        );
+        const field = dialog?.querySelector<HTMLElement>(
+          ".review-writing-field",
+        );
+        if (!dialog || !field) return;
+        const next = {
+          dialog: dialog.offsetHeight,
+          field: field.offsetHeight,
+          editor: Boolean(field.querySelector("[data-full-editor]")),
+        };
+        const last = samples.at(-1);
+        if (
+          !last ||
+          last.dialog !== next.dialog ||
+          last.field !== next.field ||
+          last.editor !== next.editor
+        )
+          samples.push(next);
+      };
+      Object.assign(window, { reviewHeights: { samples, sample } });
+      new MutationObserver(sample).observe(document, {
+        childList: true,
+        subtree: true,
+      });
+    });
 
     await page.goto("/pt-BR/game/e2e-game-1");
     await page
@@ -286,13 +319,33 @@ test.describe("signed in", () => {
       .click({ timeout: 30_000 });
     const studio = page
       .getByRole("dialog")
-      .filter({ has: page.locator(".md-editor") });
+      .filter({ has: page.locator("[data-full-editor]") });
     await expect(studio).toBeVisible({ timeout: 20_000 });
+    const heights = await page.evaluate(() => {
+      type Sample = { dialog: number; field: number; editor: boolean };
+      const { samples, sample } = (
+        window as unknown as {
+          reviewHeights: { samples: Sample[]; sample: () => void };
+        }
+      ).reviewHeights;
+      sample();
+      return samples;
+    });
+    const loading = heights.filter(({ editor }) => !editor).at(-1);
+    const made = heights.filter(({ editor }) => editor).at(-1);
+    test.info().annotations.push({
+      type: "review dialog height",
+      description:
+        loading && made
+          ? `dialog ${loading.dialog}px with the skeleton, ${made.dialog}px with the editor; the writing field ${loading.field}px, then ${made.field}px`
+          : `not both seen: ${JSON.stringify(heights)}`,
+    });
+
     await studio
       .getByRole("button", { name: /tela cheia/i })
       .first()
       .click();
-    const frame = page.locator(".md-editor-fullscreen");
+    const frame = page.locator("[data-full-editor-fullscreen]");
     await expect(frame).toBeVisible();
     expect(
       await frame.evaluate(
@@ -314,15 +367,31 @@ test.describe("signed in", () => {
         return hit && el.contains(hit) ? "on top" : "covered";
       }, selector);
 
-    await frame.locator(".md-editor-toolbar button").nth(1).hover();
+    await frame.locator("[role=toolbar] button").nth(1).hover();
     await expect(page.locator(".app-tooltip")).toBeVisible();
     expect(await topmostOf(".app-tooltip")).toBe("on top");
 
     await frame.getByRole("button", { name: /título/i }).click();
     await expect(page.locator('[role="menu"]')).toBeVisible();
     expect(await topmostOf('[role="menu"]')).toBe("on top");
-    // And it answers: H2 goes into the text.
+    // And it answers: H2 goes into the text as its Markdown, in the text
+    // named by the heading above it.
     await page.getByRole("menuitem", { name: /H2/ }).click();
-    await expect(frame.locator(".cm-content")).toContainText("##");
+    await expect(page.locator('[role="menu"]')).toBeHidden();
+    const text = frame.getByRole("textbox", {
+      name: "Sua avaliação",
+      exact: true,
+    });
+    await expect.poll(() => text.textContent()).toContain("## ");
+
+    // Escape in the text leaves full screen and goes no further: the
+    // dialog stays open, and the text keeps the focus.
+    await text.click();
+    await page.keyboard.press("Escape");
+    await expect(frame).toHaveCount(0);
+    await expect(studio).toBeVisible();
+    await expect(
+      studio.getByRole("textbox", { name: "Sua avaliação", exact: true }),
+    ).toBeFocused();
   });
 });

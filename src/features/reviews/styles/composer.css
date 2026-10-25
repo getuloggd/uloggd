@@ -89,10 +89,6 @@ never the tracking violet. */
   color: var(--screen-muted);
   font-size: 0.625rem;
 }
-.review-writing-field .md-editor-stage,
-.review-writing-field .md-editor-write {
-  min-height: 190px;
-}
 .review-history-strip {
   display: grid;
   flex: none;
@@ -383,10 +379,7 @@ never the tracking violet. */
 }
 .review-editor-section > *,
 .review-writing-field,
-.review-title-field,
-.review-writing-field .md-editor,
-.review-writing-field .md-editor-tabs,
-.review-writing-field .md-editor-toolbar {
+.review-title-field {
   min-width: 0;
   max-width: 100%;
 }
@@ -604,10 +597,6 @@ never the tracking violet. */
     align-items: flex-start;
     flex-direction: column;
     gap: 3px;
-  }
-  .review-writing-field .md-editor-stage,
-  .review-writing-field .md-editor-write {
-    min-height: 164px;
   }
   .social-editor-dialog.review-studio-dialog
     .social-editor-form

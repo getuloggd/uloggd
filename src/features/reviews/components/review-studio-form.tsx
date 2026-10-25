@@ -34,7 +34,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { StarRating } from "@/features/library/components/star-rating";
-import { MarkdownEditor } from "@/components/shared/markdown/lazy-markdown-editor";
+import { FullEditor } from "@/components/shared/rich-text/lazy-full-editor";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
 import { EmojiInput } from "@/components/shared/rich-text/emoji-input";
 import { dialectLimit } from "@/shared/text/markdown/dialects";
@@ -196,6 +196,7 @@ export function ReviewStudioForm({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const titleId = useId();
+  const writingId = useId();
   const drafts = useComposerDraft<ReviewFormInitial>({
     kind: "review",
     game: draftGame ?? { id: 0, slug: "" },
@@ -477,7 +478,7 @@ export function ReviewStudioForm({
           </div>
           <div className="review-writing-field">
             <header>
-              <b>
+              <b id={writingId}>
                 {tri(lang, "Sua avaliação", "Your review", "Tu valoración")}
               </b>
               <small>
@@ -489,16 +490,20 @@ export function ReviewStudioForm({
                 )}
               </small>
             </header>
-            <MarkdownEditor
+            {/* The dialect's own limit (5000), and the text named by the
+                heading above it. The stage keeps the review's height: 190px,
+                164px in the phone sheet. */}
+            <FullEditor
               name="content"
-              maxLength={5000}
               value={content}
               onChange={(nextContent) => {
                 setContent(nextContent);
                 if (draftKey) localStorage.setItem(draftKey, nextContent);
               }}
-              variant="review"
+              dialect="review"
               lang={lang}
+              labelledBy={writingId}
+              minHeightClass="min-h-47.5 max-sm:min-h-41"
               placeholder={tri(
                 lang,
                 "O que funcionou? O que não funcionou? O que ficou com você?",

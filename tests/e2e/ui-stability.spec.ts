@@ -1,6 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { dialogHeaderBarClass } from "@/components/ui/dialog-skin";
-import { compactFrameClass } from "@/components/shared/rich-text/editor-classes";
+import {
+  compactFrameClass,
+  fullFootClass,
+  fullFrameClass,
+  fullSourceEditableClass,
+  fullTabsRowClass,
+  fullToolbarClass,
+  fullToolbarRowClass,
+  toolbarButtonClass,
+} from "@/components/shared/rich-text/editor-classes";
 import {
   reviewStudioDialogClass,
   reviewStudioHeaderClass,
@@ -420,9 +429,11 @@ test("contains intrinsic review-editor width inside the mobile sheet", async ({
   test.skip(!testInfo.project.name.startsWith("mobile"));
   await page.goto("/pt-BR");
   // The studio's own popup and header classes (the dialog skin's phone
-  // sheet), so the sheet measured is the one the editor opens in.
+  // sheet), so the sheet measured is the one the editor opens in, and the
+  // long editor's own frame, tabs, bar and text: its bar's buttons do not
+  // shrink, so the row must scroll inside the sheet rather than widen it.
   await page.evaluate(
-    ({ popup, header, frame }) => {
+    ({ popup, header, frame, editor }) => {
       const fixture = document.createElement("div");
       fixture.className = popup;
       fixture.setAttribute("data-testid", "review-sheet-fixture");
@@ -438,10 +449,11 @@ test("contains intrinsic review-editor width inside the mobile sheet", async ({
           <div class="review-title-field grid min-w-0 gap-1.75"><span class="flex items-center justify-between gap-2"><label for="fixture-title">Título</label><small>15/80</small></span><div data-compact-field class="relative min-w-0"><div class="${frame}"><input id="fixture-title" value="Primeira Zerada" /></div><button type="button" class="absolute inset-y-0 right-1 my-auto">e</button></div></div>
           <div class="review-writing-field">
             <header><b>Sua avaliação</b><small>Markdown básico · menções e spoilers</small></header>
-            <div class="md-editor" data-variant="review">
-              <div class="md-editor-tabs"><div><button>Escrever</button><button>Visualizar</button></div><button>↗</button></div>
-              <div class="md-editor-toolbar">${Array.from({ length: 5 }, () => `<div><button>B</button><button>I</button><button>@</button></div>`).join("")}</div>
-              <div class="md-editor-stage"><div class="md-editor-write">jogão</div></div>
+            <div class="${editor.frame}" data-full-editor data-dialect="review">
+              <div class="${editor.tabs}"><div><button>Escrever</button><button>Visualizar</button></div><button>↗</button></div>
+              <div class="${editor.toolbar}" role="toolbar"><div class="${editor.row}">${Array.from({ length: 5 }, () => `<div class="flex gap-0.5"><button class="${editor.button}">B</button><button class="${editor.button}">I</button><button class="${editor.button}">@</button></div>`).join("")}</div></div>
+              <div class="flex flex-1 overflow-hidden"><div class="grid min-w-0" style="width: 100%"><div class="${editor.text}" role="textbox"><div data-line>jogão</div></div></div></div>
+              <div class="${editor.foot}"><div class="min-w-0 flex-1"></div><span>5/5.000</span></div>
             </div>
           </div>
         </div>
@@ -454,6 +466,15 @@ test("contains intrinsic review-editor width inside the mobile sheet", async ({
       header: `${dialogHeaderBarClass} ${reviewStudioHeaderClass}`,
       // The title is an `EmojiInput`: the compact field's frame.
       frame: compactFrameClass,
+      editor: {
+        frame: fullFrameClass,
+        tabs: fullTabsRowClass,
+        toolbar: fullToolbarClass,
+        row: fullToolbarRowClass,
+        button: toolbarButtonClass,
+        text: fullSourceEditableClass,
+        foot: fullFootClass,
+      },
     },
   );
 
@@ -465,7 +486,7 @@ test("contains intrinsic review-editor width inside the mobile sheet", async ({
       "[data-testid='review-sheet-fixture'] .review-editor-section",
       "[data-testid='review-sheet-fixture'] .review-title-field",
       "[data-testid='review-sheet-fixture'] .review-writing-field",
-      "[data-testid='review-sheet-fixture'] .md-editor",
+      "[data-testid='review-sheet-fixture'] [data-full-editor]",
     ];
     return {
       viewportWidth,
