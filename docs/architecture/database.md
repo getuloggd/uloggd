@@ -13,9 +13,49 @@ uloggd uses PostgreSQL directly through `pg` and Drizzle, with Better Auth in th
 
 IGDB remains the game catalog source, mirrored in the separate catalog database (see [Catalog and community](catalog-and-community.md)). The main database stores only `igdb_id`, `game_slug`, and user-generated data such as library status, reviews, lists, follows, profile comments, blocks, and reports, plus `game_community_stats`, uloggd's own per-game numbers rebuilt from that data.
 
-Profile comments are self-referential through `parent_id`. Replies are bounded
-to six levels in the write RPC, edits update `updated_at`, and deletion is a
-soft delete so descendant replies remain readable in context.
+Comments, on a profile's wall (`profile_comments`) and under a post
+(`content_comments`), are self-referential through `parent_id`. Both kinds of
+thread go six levels deep: `create_profile_comment` and
+`create_content_comment` refuse a reply whose parent already has five levels
+above and including it (22023, `thread depth limit` and `reply depth limit`;
+posts stopped at three before 0140). The limit stays far below the 64 levels
+`forget_post_comments` walks up to keep a reported comment's ancestors (below),
+so a kept reply never loses its thread. Edits update `updated_at`, and deletion
+is a soft delete so descendant replies remain readable in context.
+
+A comment may carry one GIF from KLIPY (0140): `gif jsonb` on both tables,
+null or exactly `provider` (`klipy`), `slug`, `title`, `width`, `height`, `mp4`,
+`webp` and `poster`. `private.comment_gif_valid` holds the rules `isCommentGif`
+(`src/features/comments/comment-gif.ts`) applies in the routes, rule for rule,
+and a check on each table calls it for every writer: the three addresses on
+`https://static`, `static1` or `static2.klipy.com`, then 1 to 500 characters
+(UTF-16 units, as JavaScript counts) that are none of JavaScript's whitespace,
+a quote, an angle bracket or a backslash; a slug of 1 to 100 letters, digits,
+`_` and `-`; whole sides from 1 to 4096; a title of at most 200 characters. The
+addresses are KLIPY's as KLIPY returned them, loaded by the reader's browser
+from KLIPY, not owned storage keys, so the media cleanup and
+`media_is_referenced` do not concern them. The write functions take it last:
+`gif` on `create_content_comment` and `create_profile_comment`, `gif` and
+`keep_gif` (default true) on `update_content_comment` and
+`update_profile_comment`, where a GIF replaces the one there, null with
+`keep_gif` keeps it (what an older client that never names it gets) and null
+without it removes it. They refuse a GIF that breaks a rule with 22023
+`invalid gif` (other writers meet the check's 23514), and treat a JSON null as
+none. A comment may be a GIF alone: its `body` is then `''`, which the body
+check allows on a live comment only with a GIF, and an empty body without one
+is refused as before (22023 `invalid comment`), also when an edit would take
+the GIF off a comment with no words. A removed comment keeps no GIF: the
+`forget_removed_gif` trigger (BEFORE UPDATE) clears `gif` on any row whose
+`deleted_at` is set, so every delete and staff removal clears it without naming
+it, and `*_gif_removed_check` holds that no tombstone has one. An account's
+deletion deletes its comments outright, GIFs with them; a comment an open
+report keeps after its post is gone keeps its GIF for the console, as it keeps
+its words. Readers: `get_content_comments` returns `gif` last; the wall's
+`get_profile_comment_threads`, the table reads and the export carry it with
+the row; the moderation targets of a reported comment carry it, and a case its
+parent's. A notification about a GIF alone, a reply's
+(`comment_notification_title`) or a like's (`notify_content_like_activity`),
+has no title rather than `''`, so its sentence stands alone.
 
 Journal entries (`diary_entries`) are keyed by day, not unique per day: one game
 day can hold several entries, each with an optional wall-clock `started_at`.
@@ -335,7 +375,8 @@ thread covers; 0139 also cleared the title of the reply notifications
 already written about such a body. Marking a comment later, by its author
 or by staff, clears the title of the reply notifications already written
 about it (`forget_spoiler_title`). A like on a comment notifies its author,
-who wrote the words, so that notification keeps them.
+who wrote the words, so that notification keeps them (a GIF alone, with no
+words, gets no title since 0140).
 
 A removal or a mark that changes nothing (the comment or the screenshot was
 already removed, the flag already set) still answers the open report it names:

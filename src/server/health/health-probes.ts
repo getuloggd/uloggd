@@ -147,6 +147,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   },
   // A comment's author's spoiler mark, kept apart from staff's.
   { migration: "0134", function: "private.derive_comment_spoilers()" },
+  // A comment's GIF: the rule behind the `gif` column the threads read and
+  // the write functions' `gif` and `keep_gif`, all from the same file.
+  { migration: "0140", function: "private.comment_gif_valid(jsonb)" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

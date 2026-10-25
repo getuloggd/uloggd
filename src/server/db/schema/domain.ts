@@ -186,6 +186,9 @@ export const contentComments = pgTable("content_comments", {
   staffSpoilers: boolean("staff_spoilers")
     .default(sql`false`)
     .notNull(),
+  // 0140: one KLIPY GIF or none, checked and cleared on removal by the
+  // database (private.comment_gif_valid, forget_removed_gif).
+  gif: jsonb("gif"),
 });
 
 export const contentViews = pgTable("content_views", {
@@ -627,6 +630,8 @@ export const profileComments = pgTable("profile_comments", {
   staffSpoilers: boolean("staff_spoilers")
     .default(sql`false`)
     .notNull(),
+  // 0140: as on contentComments.
+  gif: jsonb("gif"),
 });
 
 export const profileImageChanges = pgTable("profile_image_changes", {
