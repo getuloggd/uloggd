@@ -1349,6 +1349,32 @@ test("the game tools write their shortcode through the catalogue search, and edi
   await expectSent(showcase, 1, "!game(e2e-game-2)\n!game:grid(e2e-game-1)");
 });
 
+test("the + menu's Mencionar writes an @ that lists people as a name follows", async ({
+  page,
+}) => {
+  // Tapped on a phone: there the menu takes the focus back for a moment
+  // after writing the @, which closed the list for it before it had
+  // anything to show (2026-10-25).
+  const touch = Boolean(test.info().project.use.hasTouch);
+  const press = (target: Locator) => (touch ? target.tap() : target.click());
+  await answerPeople(page);
+  await openHarness(page);
+  const showcase = region(page, "Vitrine");
+  await showcase.getByRole("button", { name: "Editar a vitrine" }).click();
+  const dialog = page.getByRole("dialog", { name: "Vitrine" });
+  const text = await fullEditor(dialog, "Vitrine");
+  await text.click();
+  await page.keyboard.type("Oi ");
+  await press(dialog.getByRole("button", { name: "Inserir", exact: true }));
+  await press(page.getByRole("menuitem", { name: "Mencionar" }));
+  await expect.poll(() => linesOf(text)).toEqual(["Oi @"]);
+  await expect(text).toBeFocused();
+  await page.keyboard.type("an");
+  await expect(
+    page.getByRole("listbox", { name: "Pessoas para mencionar" }),
+  ).toBeVisible();
+});
+
 test("a typed `- [x]` draws its item done in the showcase, its box as written", async ({
   page,
 }) => {

@@ -69,13 +69,13 @@ export function EmojiSuggestions({
   // dispatch; a frame later, once the caret the click put is read.
   useEffect(() => {
     // One still loading too: its emoji would otherwise open it under
-    // whatever has the focus now (a quick Escape in the Studio's text).
+    // whatever has the focus now (a quick Escape in the Studio's text). A
+    // bare `:`, which lists nothing yet, is left as it is: on a phone the
+    // "+" menu takes the focus back for a moment after writing one, and
+    // closing then kept the list from ever opening for it (2026-10-25).
     const leave = () => {
-      const active = (
-        pluginKey.getState(editor.state) as { active?: boolean } | undefined
-      )?.active;
-      if (active || store.getSnapshot().open)
-        exitSuggestion(editor.view, pluginKey);
+      const { open, loading } = store.getSnapshot();
+      if (open || loading) exitSuggestion(editor.view, pluginKey);
     };
     let frame = 0;
     const back = () => {
