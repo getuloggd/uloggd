@@ -64,10 +64,11 @@ export function HomePageSkeleton() {
               (homeIntroPrimaryClass). The band was drawn as two free bars and
               two 48px blocks, and on a phone everything under it rose 12px
               when the page arrived. The line under the name is drawn because
-              the band's game is nearly always one still to come (the most
-              anticipated shelf comes first), and such a game always has it:
-              when it arrives. Without it, everything under the band dropped
-              a line on a phone when the page came in. */}
+              every game has it, one line long (`Spotlight.fact`): when a
+              game still to come arrives, uloggd's rating, or else its year
+              and studio. When it was left out, or when a game came without
+              it, everything under the band moved a line on a phone as the
+              page came in. */}
           <div>
             <p className="home-spotlight">
               <span className="home-spotlight-name">

@@ -31,7 +31,10 @@ export function HomeSpotlight({
           {game.name}
           <ArrowRight size={15} aria-hidden />
         </Link>
-        {fact && <span className="home-spotlight-fact">{fact}</span>}
+        {/* One line whatever its words, as its placeholder draws it: a date
+            and a wishlist count ran onto a second line on a phone, so the
+            line is cut at the end instead. */}
+        <span className="home-spotlight-fact max-w-full truncate">{fact}</span>
       </p>
     </>
   );

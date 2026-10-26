@@ -44,6 +44,9 @@
     var(--console-panel);
 }
 .home-community-intro > div:first-child {
+  /* A flex item that may shrink below its one-line fact (cut with an
+     ellipsis), or the fact would push the band's buttons aside on tablets. */
+  min-width: 0;
   max-width: 660px;
 }
 /* The artwork of whatever the band is pointing at.

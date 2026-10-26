@@ -198,18 +198,23 @@ test("home's band waits in the spotlight's own lines and the links' height", asy
   );
   // No line over the name, on the page or in its placeholder: "Em alta
   // agora" said what the band already says, and an unreleased game's date
-  // moved to the line under the name (2026-10-26). That line is drawn: the
-  // band's game is nearly always one still to come, and such a game always
-  // says when it arrives there, so without it the page dropped a line on a
-  // phone when it came in.
+  // moved to the line under the name (2026-10-26). That line is drawn, and
+  // the page always has it, one line long: when a game still to come
+  // arrives, uloggd's rating, or else its year and studio
+  // (home-spotlight.test.mts). It was missing for a game out already that
+  // nobody had rated, and a date with a wishlist count wrapped on a phone,
+  // and either way everything under the band moved a line as the page came
+  // in.
   assert.doesNotMatch(band, /home-spotlight-kicker/);
+  const model = await read("src/features/home/home-spotlight.ts");
+  assert.match(model, /^\s*fact: string;\r?$/m);
   assert.match(
-    await read("src/features/home/home-spotlight.ts"),
-    /const fact = unreleased\s*\? \[\s*`\$\{tri\(lang, "Chega em"/,
+    model,
+    /const fact = unreleased\s*\? \[\s*`\$\{tri\(lang, "Chega em"[\s\S]*: aboutTheGame\(lang, game\);/,
   );
   assert.match(
     await read("src/features/home/components/home-spotlight.tsx"),
-    /<span className="home-spotlight-fact">\{fact\}<\/span>/,
+    /\n\s*<span className="home-spotlight-fact max-w-full truncate">\{fact\}<\/span>/,
   );
   assert.doesNotMatch(
     await read("src/features/home/components/home-spotlight.tsx"),

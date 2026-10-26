@@ -1,3 +1,4 @@
+import { primaryGameCompany } from "@/features/games/game-company";
 import { calendarDateFromSeconds } from "@/shared/utils/dates";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import type { Game } from "@/integrations/igdb/igdb";
@@ -20,15 +21,20 @@ import type { Game } from "@/integrations/igdb/igdb";
 export type Spotlight = {
   game: Game;
   /**
-   * One line under the name, or null when there is nothing to say: when a
-   * game still to come arrives, with how many people here are waiting on it,
-   * or uloggd's rating of one already out.
+   * The one line under the name: when a game still to come arrives, with how
+   * many people here are waiting on it, or uloggd's rating of one already
+   * out, or else its year and who made it.
    *
    * There is no line over the name. "Em alta agora" said what being in the
    * band already says, and the release date it shared that line with is a
    * fact about the game, so it leads the line under it (2026-10-26).
+   *
+   * Always there, so the band is the same height whatever the game and its
+   * placeholder can draw it (`HomePageSkeleton`). It was null for a game out
+   * already that nobody here had rated, and on a phone everything under the
+   * band rose a line when the page replaced its skeleton (2026-10-26).
    */
-  fact: string | null;
+  fact: string;
 };
 
 /**
@@ -68,14 +74,35 @@ export function chooseSpotlight(
     ? [
         `${tri(lang, "Chega em", "Out on", "Llega el")} ${calendarDateFromSeconds(game.releaseTimestamp!, lang, "long")}`,
         community?.wishlist
-          ? `${community.wishlist.toLocaleString(lang)} ${tri(lang, "pessoas na lista de desejos no uloggd", "people wishlisting it on uloggd", "personas en su lista de deseos en uloggd")}`
+          ? `${community.wishlist.toLocaleString(lang)} ${tri(lang, "na lista de desejos", "wishlisting", "en lista de deseos")}`
           : null,
       ]
         .filter(Boolean)
         .join(" · ")
     : community && community.count > 0
       ? `${community.rating}/100 ${tri(lang, "no uloggd", "on uloggd", "en uloggd")} · ${community.count.toLocaleString(lang)} ${tri(lang, "avaliações", "ratings", "valoraciones")}`
-      : null;
+      : aboutTheGame(lang, game);
 
   return { game, fact };
+}
+
+/**
+ * The line when uloggd has no number for the game yet: its year and who made
+ * it, what a game card prints under its name (`GameMetaLine`), the studio
+ * before the publisher (`primaryGameCompany`). A game the catalogue gave no
+ * date says so where the year goes, so the line is never empty.
+ */
+function aboutTheGame(lang: UiLang, game: Game) {
+  return [
+    game.releaseYear ||
+      tri(
+        lang,
+        "Sem data de lançamento",
+        "No release date",
+        "Sin fecha de lanzamiento",
+      ),
+    primaryGameCompany(game),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
