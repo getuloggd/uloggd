@@ -45,6 +45,20 @@ const SPOKEN = new Set([
 ]);
 
 /**
+ * A wall's own ceilings (`create_profile_comment`: five replies a minute and
+ * forty a day), in seconds. They are older than the shared limiter and raise
+ * their words at P0001 with no wait in the hint, yet they are the same
+ * refusal as a post comment's 53400 and get the same answer. With no hint the
+ * wait given is the ceiling's whole window: longer than needed, but never too
+ * short. Only these words: anything else at P0001 stays `internal`, and
+ * `comment-routes.test.mts` fails if the function's words change.
+ */
+const WALL_COMMENT_LIMITS = new Map([
+  ["comment rate limit", 60],
+  ["daily comment limit", 86_400],
+]);
+
+/**
  * The database is where the rules live, so its refusals are answers, not
  * failures. Only the codes raised deliberately carry their message outward;
  * anything else stays `internal`, because an unplanned error message is a
@@ -72,11 +86,12 @@ function fromDatabase(error: unknown, headers: Record<string, string>) {
       undefined,
       headers,
     );
-  if (code === "53400")
+  const wallWindow = code === "P0001" ? WALL_COMMENT_LIMITS.get(said) : null;
+  if (code === "53400" || wallWindow)
     return apiError(
       "rate_limited",
       "The account's own limit for this action is full.",
-      { retry_after: Number(hint) || 60 },
+      { retry_after: Number(hint) || wallWindow || 60 },
       headers,
     );
   if (code === "42501")

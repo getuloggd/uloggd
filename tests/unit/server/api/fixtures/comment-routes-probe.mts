@@ -424,6 +424,49 @@ answers.postControlAddress = await post({
   gif: { ...GIF, mp4: "https://static.klipy.com/ii/abc/\u0001.mp4" },
 });
 
+// The ceilings, raised by the create functions as the driver reports them:
+// a post comment's through the shared limiter (53400, the wait in the hint),
+// a wall's two by their own words at P0001 with no hint.
+const refusing =
+  (error: Record<string, string>): Responder =>
+  (sql) => {
+    if (sql.includes("create_"))
+      throw Object.assign(new Error(error.message), error);
+    return sql.startsWith("select id from public.profiles")
+      ? [{ id: OWNER }]
+      : [];
+  };
+const refused = (on: string, error: Record<string, string>) =>
+  run(collection.POST, "/api/v1/comments", {
+    method: "POST",
+    body: { on, id: on === "profile" ? "ana" : POST, body: "Again." },
+    responder: refusing(error),
+  });
+answers.postLimited = await refused("review", {
+  code: "53400",
+  message: "rate limit: comment in 42s",
+  hint: "42",
+});
+answers.wallLimited = await refused("profile", {
+  code: "P0001",
+  message: "comment rate limit",
+});
+answers.wallLimitedByKey = await run(collection.POST, "/api/v1/comments", {
+  method: "POST",
+  who: { key: "comments.write" },
+  body: { on: "profile", id: "ana", body: "Again." },
+  responder: refusing({ code: "P0001", message: "comment rate limit" }),
+});
+answers.wallDaily = await refused("profile", {
+  code: "P0001",
+  message: "daily comment limit",
+});
+// Any other words at P0001 were not planned for: no limit, and not repeated.
+answers.wallUnplanned = await refused("profile", {
+  code: "P0001",
+  message: "comment rate limit exceeded somewhere else",
+});
+
 // Rewriting: the GIF kept, removed, replaced.
 const updated: Responder = (sql) =>
   sql.startsWith("select 'content' as kind")

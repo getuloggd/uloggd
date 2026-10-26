@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
@@ -28,7 +29,12 @@ type Call = { sql: string; values: unknown[] };
 type Answer = {
   status: number;
   body: {
-    error?: { code: string; message: string; scope?: string };
+    error?: {
+      code: string;
+      message: string;
+      scope?: string;
+      retry_after?: number;
+    };
     [key: string]: unknown;
   } | null;
   calls: Call[];
@@ -339,6 +345,107 @@ test("anything but one KLIPY GIF in the stored shape is 400, and nothing is writ
   refused(nothing, 400, "invalid_request");
   assert.equal(nothing.body?.error?.message, "body is required.");
   assert.equal(call(nothing, "create_"), undefined);
+});
+
+/**
+ * The words `create_profile_comment` raises its ceilings with at P0001, and
+ * the window each counts over, as SQL and in seconds: with no wait in the
+ * hint, the window is the wait answered.
+ */
+const WALL_LIMITS: Record<string, { window: string; seconds: number }> = {
+  "comment rate limit": { window: "1 minute", seconds: 60 },
+  "daily comment limit": { window: "1 day", seconds: 86_400 },
+};
+
+test("a wall comment over either ceiling is 429 rate_limited with a wait, as a post comment is", async () => {
+  const post = await answer("postLimited");
+  refused(post, 429, "rate_limited");
+  assert.equal(post.body?.error?.retry_after, 42);
+  // `create_profile_comment` says its words at P0001 and no wait: the same
+  // answer, and the ceiling's window as the wait.
+  for (const [name, words] of [
+    ["wallLimited", "comment rate limit"],
+    ["wallLimitedByKey", "comment rate limit"],
+    ["wallDaily", "daily comment limit"],
+  ] as const) {
+    const wall = await answer(name);
+    refused(wall, 429, "rate_limited");
+    assert.deepEqual(
+      wall.body,
+      {
+        error: {
+          code: "rate_limited",
+          message: post.body?.error?.message,
+          retry_after: WALL_LIMITS[words].seconds,
+        },
+      },
+      name,
+    );
+    assert.ok(call(wall, "create_profile_comment("), name);
+  }
+  // Other words at the same code are not a limit, and are not repeated.
+  const unplanned = await answer("wallUnplanned");
+  refused(unplanned, 500, "internal");
+  assert.ok(!JSON.stringify(unplanned.body).includes("comment rate limit"));
+});
+
+test("every P0001 the wall's create function raises is a ceiling the route answers", async () => {
+  // The route knows the ceilings by their words alone, so the latest
+  // definition of `create_profile_comment` (the last migration to define it,
+  // or the baseline) must still raise those words and no others at P0001.
+  // A rewrite that rewords one would otherwise turn it back into a 500;
+  // one that moves both to 53400 with the wait in HINT passes here, and the
+  // words can then leave the route.
+  const definitions = (sql: string) => [
+    ...sql.matchAll(
+      /CREATE (?:OR REPLACE )?FUNCTION public\.create_profile_comment\([\s\S]*?\r?\n\$\$;/g,
+    ),
+  ];
+  const migrations = path.join(process.cwd(), "db/migrations");
+  let definition =
+    definitions(
+      await readFile(
+        path.join(process.cwd(), "db/baseline/0200_postgresql_baseline.sql"),
+        "utf8",
+      ),
+    ).at(-1)?.[0] ?? "";
+  for (const name of (await readdir(migrations)).sort())
+    definition =
+      definitions(await readFile(path.join(migrations, name), "utf8")).at(
+        -1,
+      )?.[0] ?? definition;
+  assert.ok(definition, "no definition of create_profile_comment found");
+  // Every raise read, so none at P0001 slips past in a form not parsed here.
+  const raises = [
+    ...definition.matchAll(
+      /raise exception '([^']+)'\s+using errcode = '(\w+)'/g,
+    ),
+  ];
+  assert.ok(raises.length > 0);
+  assert.equal(
+    raises.length,
+    definition.match(/raise exception/g)?.length,
+    "a raise in create_profile_comment that this test cannot read",
+  );
+  const raised = raises
+    .filter((match) => match[2] === "P0001")
+    .map((match) => match[1]);
+  for (const words of raised)
+    assert.ok(
+      words in WALL_LIMITS,
+      `create_profile_comment raises "${words}" at P0001, which the route does not answer as a limit`,
+    );
+  // While they are raised at P0001, each counts over the window whose
+  // length the route answers as the wait.
+  for (const [words, { window }] of Object.entries(WALL_LIMITS))
+    if (raised.includes(words))
+      assert.match(
+        definition,
+        new RegExp(
+          `interval '${window}'\\) >= \\d+\\s+then raise exception '${words}'`,
+        ),
+        words,
+      );
 });
 
 test("a rewrite keeps the GIF when it is left out, removes it on null, replaces it on a value", async () => {
