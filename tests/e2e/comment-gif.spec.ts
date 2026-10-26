@@ -13,10 +13,11 @@ import { fillRichText } from "./fixtures/rich-text";
 /**
  * GIFs in comments (docs/architecture/rich-text.md, "GIFs in comments"):
  * one KLIPY GIF per comment, picked from KLIPY's picker in a comment form
- * and nowhere else, sent with the comment or alone, drawn in the thread and
- * on the comment's own page, removed in an edit, and still for a reader who
- * asked for less motion. KLIPY itself is never reached: its API and its
- * media are answered from `fixtures/klipy` (`serveKlipy`).
+ * (whose open views have a way back to the tiles) and nowhere else, sent
+ * with the comment or alone, drawn in the thread and on the comment's own
+ * page, removed in an edit, and still for a reader who asked for less
+ * motion. KLIPY itself is never reached: its API and its media are answered
+ * from `fixtures/klipy` (`serveKlipy`).
  *
  * The build under test needs `NEXT_PUBLIC_KLIPY_APP_KEY` (without it no GIF
  * button is drawn, and the first test says so) and the policy's
@@ -394,6 +395,102 @@ test.describe("GIFs in comments", () => {
     await expectKlipyAttribution(page, picker);
   });
 
+  test("an open category is named beside the way back, which returns to the tiles without asking KLIPY again", async ({
+    context,
+    page,
+  }) => {
+    const klipy = await serveKlipy(page);
+    await signIn(context, reader);
+    await page.goto(reviewPath);
+    await dismissCookies(page);
+    const composer = page.locator("form.profile-comment-composer");
+    await composer
+      .getByRole("button", { name: "Adicionar GIF" })
+      .click({ timeout: 30_000 });
+    const picker = page.getByRole("dialog", { name: "Escolher um GIF" });
+    const search = picker.getByRole("searchbox", {
+      name: "Buscar GIFs no KLIPY",
+    });
+    const back = picker.getByRole("button", { name: "Voltar às categorias" });
+    const bar = picker.locator("[data-gif-view]");
+    const chefe = picker.getByRole("button", { name: "Chefe final" });
+    // The tiles have no way back.
+    await expect(chefe).toBeVisible();
+    await expect(back).toHaveCount(0);
+
+    // A category: its search in the box, its name (KLIPY's, in the
+    // reader's language) beside the way back, over its results.
+    await chefe.click();
+    await expect(search).toHaveValue("chefe final");
+    await expect(bar).toHaveCount(1);
+    await expect(
+      bar.getByRole("heading", { name: "Chefe final", exact: true }),
+    ).toBeVisible();
+    await expect(
+      bar.getByRole("button", { name: "Voltar às categorias" }),
+    ).toBeVisible();
+    await expect(
+      picker.getByRole("button", { name: "Boss down" }),
+    ).toBeVisible();
+    // Under the search row, outside what scrolls.
+    const row = await search.boundingBox();
+    const at = await back.boundingBox();
+    if (!row || !at) throw new Error("the box or the way back has no box");
+    expect(at.y).toBeGreaterThanOrEqual(row.y + row.height);
+
+    // Back: the tiles again, the box empty, from the categories already
+    // held: KLIPY was asked for them once.
+    await back.click();
+    await expect(bar).toHaveCount(0);
+    await expect(search).toHaveValue("");
+    await expect(chefe).toBeVisible();
+    await expect(picker.getByRole("button", { name: "Em alta" })).toBeVisible();
+    // Past the typing's rest (350ms), nothing is asked for: the box is
+    // empty, so the category's search is not asked for again.
+    await page.waitForTimeout(600);
+    expect(
+      klipy.calls.filter((call) => call.kind === "categories"),
+    ).toHaveLength(1);
+    expect(klipy.calls.filter((call) => call.kind === "search")).toHaveLength(
+      1,
+    );
+
+    // Trending, then Escape: first the tiles, then the picker closes.
+    await picker.getByRole("button", { name: "Em alta" }).click();
+    await expect(
+      bar.getByRole("heading", { name: "Em alta", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(bar).toHaveCount(0);
+    await expect(chefe).toBeVisible();
+    await expect(picker).toBeVisible();
+
+    // A click on what holds no focus, the view's name here: the picker's
+    // frame keeps the focus, so Escape still goes back first.
+    await picker.getByRole("button", { name: "Em alta" }).click();
+    await bar.getByRole("heading", { name: "Em alta", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(bar).toHaveCount(0);
+    await expect(picker).toBeVisible();
+
+    // Escape from a control that goes with the view, the way back or a
+    // result: the picker stays, on the tiles, and the box takes the focus.
+    await picker.getByRole("button", { name: "Em alta" }).click();
+    await back.focus();
+    await page.keyboard.press("Escape");
+    await expect(bar).toHaveCount(0);
+    await expect(picker).toBeVisible();
+    await expect(search).toBeFocused();
+    await chefe.click();
+    await picker.getByRole("button", { name: "Boss down" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(bar).toHaveCount(0);
+    await expect(picker).toBeVisible();
+    await expect(search).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+  });
+
   test("at 320px on the largest reading size, KLIPY's mark goes under the box and Search KLIPY stays whole", async ({
     context,
     page,
@@ -458,6 +555,20 @@ test.describe("GIFs in comments", () => {
     expect(at.y).toBeGreaterThanOrEqual(box.y + box.height);
     expect(at.x + at.width).toBeLessThanOrEqual(frame.x + frame.width);
     expect(at.x + at.width).toBeGreaterThan(box.x + box.width - 16);
+    // The way back and trending's name, under the search row and inside
+    // the popup.
+    const bar = picker.locator("[data-gif-view]");
+    await expect(
+      bar.getByRole("button", { name: "Voltar às categorias" }),
+    ).toBeVisible();
+    await expect(
+      bar.getByRole("heading", { name: "Em alta", exact: true }),
+    ).toBeVisible();
+    const row = await bar.boundingBox();
+    if (!row) throw new Error("the way back's row has no box");
+    expect(row.y).toBeGreaterThanOrEqual(at.y + at.height);
+    expect(row.x).toBeGreaterThanOrEqual(frame.x);
+    expect(row.x + row.width).toBeLessThanOrEqual(frame.x + frame.width);
   });
 
   test("the GIF button is a comment's alone: not in a review, the bio or the Vitrine", async ({

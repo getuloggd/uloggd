@@ -145,12 +145,12 @@ function GifPopover({
     <Popover.Root
       open={open}
       onOpenChange={(next, details) => {
-        // Escape in the search box first empties it, or goes from a
-        // category or trending back to the tiles; only then does it close
-        // the picker. The box takes the key when it has something to undo
-        // (it says so with `data-gif-escape` and prevents the key's
-        // default, which still holds when the page's own listener sees the
-        // key after the box has redrawn).
+        // Escape in the picker first empties the search box, or goes from
+        // a category, trending or a search back to the tiles; only then
+        // does it close the picker. The picker takes the key when it has
+        // something to undo (it says so with `data-gif-escape` and prevents
+        // the key's default, which still holds when the page's own listener
+        // sees the key after the picker has redrawn).
         const event = details.event;
         const target = event?.target;
         if (

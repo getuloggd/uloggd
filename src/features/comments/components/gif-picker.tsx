@@ -1,17 +1,20 @@
 "use client";
 
-import { LoaderCircle, Search, TrendingUp, X } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Search, TrendingUp, X } from "lucide-react";
 import Image from "next/image";
 import {
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
 } from "react";
+import { iconButtonClass } from "@/components/ui/button";
 import { fieldClass } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
+import { Tooltip } from "@/components/ui/tooltip";
 import {
   klipyCategories,
   klipySearch,
@@ -34,16 +37,84 @@ import type { PickedGif } from "./gif-button";
  * shape: the search box with KLIPY's mark beside it (the attribution
  * KLIPY's guideline asks for), then the tiles, trending first and KLIPY's
  * categories in the reader's language after it; a tile, or what is typed,
- * opens a grid of GIFs that goes on as it is scrolled. Results are drawn in
- * KLIPY's order, as KLIPY's terms ask, and none is sorted out by taste; the
- * only ones left out are those a comment could not carry (`toTile`): an ad,
- * which our key never gets, or an item without the medium MP4, WebP and JPG
- * KLIPY's answers carry.
+ * opens a grid of GIFs that goes on as it is scrolled, under a row naming it
+ * with the way back to the tiles. Results are drawn in KLIPY's order, as
+ * KLIPY's terms ask, and none is sorted out by taste; the only ones left out
+ * are those a comment could not carry (`toTile`): an ad, which our key never
+ * gets, or an item without the medium MP4, WebP and JPG KLIPY's answers
+ * carry.
  */
 
-/** What the picker shows: the tiles, trending, or a search's results. */
-type View =
-  { kind: "home" } | { kind: "trending" } | { kind: "search"; q: string };
+/**
+ * What the picker shows: the tiles, trending, or a search's results. A
+ * category is a search in disguise; its view keeps the name its tile shows,
+ * for the row over the results (`GifViewBar`).
+ */
+export type GifView =
+  | { kind: "home" }
+  | { kind: "trending" }
+  | { kind: "search"; q: string; name?: string };
+
+/** Where the reader is in the picker: what the box holds, and what shows. */
+export type GifPlace = { term: string; view: GifView };
+
+/**
+ * The tiles with the box empty: where the picker opens, and where the way
+ * back, the clear button and Escape lead. The box goes empty with it, the
+ * term a category's tile put there included, or the search would be asked
+ * for again once typing seemed to rest.
+ */
+export const GIF_HOME: GifPlace = { term: "", view: { kind: "home" } };
+
+/**
+ * A tile pressed: trending with the box empty, or a category with its search
+ * in the box, as typing it would have put it there.
+ */
+export function gifTile(view: Exclude<GifView, { kind: "home" }>): GifPlace {
+  return { term: view.kind === "search" ? view.q : "", view };
+}
+
+/** The box changed: emptied, it is the tiles again at once. */
+export function gifTyped(place: GifPlace, value: string): GifPlace {
+  return { term: value, view: value.trim() ? place.view : GIF_HOME.view };
+}
+
+/**
+ * What is typed, asked for (once typing rests, or at once with Enter): the
+ * same place when there is nothing new to ask.
+ */
+export function gifSearch(place: GifPlace): GifPlace {
+  const q = place.term.trim();
+  if (!q || (place.view.kind === "search" && place.view.q === q)) return place;
+  return { term: place.term, view: { kind: "search", q } };
+}
+
+/** Whether there is anything to undo before Escape closes the picker. */
+export function gifUndoable(place: GifPlace) {
+  return place.term !== "" || place.view.kind !== "home";
+}
+
+/**
+ * The open view's name, over its results: the words of the tile pressed
+ * (trending's, or the category's as KLIPY gives it in the reader's
+ * language), or what was typed. The tiles have none.
+ */
+export function gifViewName(view: GifView, lang: UiLang) {
+  if (view.kind === "home") return null;
+  if (view.kind === "trending")
+    return tri(lang, "Em alta", "Trending", "Tendencias");
+  return view.name ?? view.q;
+}
+
+/** The way back's name, which its tooltip says. */
+export function gifBackLabel(lang: UiLang) {
+  return tri(
+    lang,
+    "Voltar às categorias",
+    "Back to categories",
+    "Volver a las categorías",
+  );
+}
 
 /** How long typing rests before the search is asked for. */
 const SEARCH_DELAY_MS = 350;
@@ -61,7 +132,7 @@ function unavailable(lang: UiLang) {
   );
 }
 
-const viewKey = (view: View) =>
+const viewKey = (view: GifView) =>
   view.kind === "search" ? `search:${view.q}` : view.kind;
 
 /** One view's results so far, and whether more is on its way. */
@@ -131,6 +202,52 @@ function TilesSkeleton({ count = 8 }: { count?: number }) {
   );
 }
 
+/**
+ * The row over an open view's results, Discord's ("← Favoritos" in its
+ * picker): the way back to the tiles, and the view's name, cut short
+ * rather than wrapped. Outside what scrolls, so it stays in reach down the
+ * results; the tiles draw none. It is a step inside the picker, which the
+ * owner asked for (2026-10-26), not the "Voltar" a page leaves out: going
+ * back between pages stays the browser's.
+ */
+export function GifViewBar({
+  view,
+  lang,
+  onBack,
+}: {
+  view: GifView;
+  lang: UiLang;
+  onBack: () => void;
+}) {
+  const name = gifViewName(view, lang);
+  if (name === null) return null;
+  const back = gifBackLabel(lang);
+  return (
+    <div
+      className="flex flex-none items-center gap-1.5 px-2.5 pb-1.5"
+      data-gif-view=""
+    >
+      <Tooltip label={back}>
+        <button
+          type="button"
+          data-ui
+          aria-label={back}
+          onClick={onBack}
+          className={iconButtonClass({ size: "sm" })}
+        >
+          <ArrowLeft size={16} aria-hidden />
+        </button>
+      </Tooltip>
+      <h3 className="m-0 flex min-w-0 items-center gap-1.5 text-13 font-semibold text-fg">
+        {view.kind === "trending" && (
+          <TrendingUp size={14} aria-hidden className="flex-none" />
+        )}
+        <span className="min-w-0 truncate">{name}</span>
+      </h3>
+    </div>
+  );
+}
+
 export function GifPicker({
   lang,
   autoFocus,
@@ -145,8 +262,8 @@ export function GifPicker({
   onReady: () => void;
 }) {
   const still = useStill();
-  const [term, setTerm] = useState("");
-  const [view, setView] = useState<View>({ kind: "home" });
+  const [place, setPlace] = useState<GifPlace>(GIF_HOME);
+  const { term, view } = place;
   const [results, setResults] = useState<Results>(NOTHING);
   const [categories, setCategories] = useState<{
     list: KlipyCategory[] | null;
@@ -157,10 +274,12 @@ export function GifPicker({
   const input = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
+  // Where the tiles were scrolled to, kept as they scroll.
+  const homeScroll = useRef(0);
   const key = viewKey(view);
   const q = view.kind === "search" ? view.q : "";
   // What the reader typed or chose can be undone with Escape before it closes.
-  const undoable = term !== "" || view.kind !== "home";
+  const undoable = gifUndoable(place);
 
   const ready = useEffectEvent(() => onReady());
   useEffect(() => {
@@ -177,6 +296,9 @@ export function GifPicker({
     return () => window.cancelAnimationFrame(frame);
   }, [autoFocus]);
 
+  // The categories, asked for once (and kept by the client while the page
+  // is open): going back to the tiles draws the list already held, without
+  // a call to KLIPY, whose test key allows a hundred an hour.
   useEffect(() => {
     let active = true;
     klipyCategories({ lang })
@@ -194,14 +316,17 @@ export function GifPicker({
   // Typing searches once it rests; emptying the box is handled as it
   // happens (`change`).
   useEffect(() => {
-    const typed = term.trim();
-    if (!typed || (view.kind === "search" && view.q === typed)) return;
-    const timer = window.setTimeout(
-      () => setView({ kind: "search", q: typed }),
-      SEARCH_DELAY_MS,
-    );
+    const next = gifSearch(place);
+    if (next === place) return;
+    const timer = window.setTimeout(() => setPlace(next), SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [term, view]);
+  }, [place]);
+
+  // A view opens at its top; the tiles come back where they were left.
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (box) box.scrollTop = key === "home" ? homeScroll.current : 0;
+  }, [key]);
 
   // A view's first page; what it holds until then is another view's, which
   // reads as loading (`fresh` below).
@@ -283,33 +408,38 @@ export function GifPicker({
     return () => observer.disconnect();
   }, [key, fresh, idle]);
 
-  function show(next: View, typed: string) {
-    setTerm(typed);
-    setView(next);
-    const box = scroller.current;
-    if (box) box.scrollTop = 0;
-    // The tile pressed is gone: focus goes where the reader goes on, the
-    // search box with a keyboard, the results under a finger.
-    (autoFocus ? input.current : box)?.focus({ preventScroll: true });
+  function show(next: GifPlace) {
+    setPlace(next);
+    // The control pressed is gone (a tile, the way back): focus goes where
+    // the reader goes on, the search box with a keyboard, the results under
+    // a finger.
+    (autoFocus ? input.current : scroller.current)?.focus({
+      preventScroll: true,
+    });
   }
 
   function change(value: string) {
-    setTerm(value);
-    if (!value.trim()) setView({ kind: "home" });
+    setPlace((now) => gifTyped(now, value));
+  }
+
+  // Escape anywhere in the picker first goes back to the tiles with the box
+  // empty, as Discord's does, and only then closes it.
+  function escapeHome(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Escape" || !undoable) return;
+    // The popover keeps itself open for this one (`data-gif-escape`).
+    event.preventDefault();
+    setPlace(GIF_HOME);
+    // The way back or a result held the focus and goes with the view: a key
+    // was pressed, so the search box takes it.
+    if (event.target !== input.current)
+      input.current?.focus({ preventScroll: true });
   }
 
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Escape" && undoable) {
-      // The popover keeps itself open for this one (`data-gif-escape`).
-      event.preventDefault();
-      setTerm("");
-      setView({ kind: "home" });
-    } else if (event.key === "Enter") {
+    if (event.key === "Enter") {
       // At once, without waiting for the typing to rest.
       event.preventDefault();
-      const typed = term.trim();
-      if (typed && !(view.kind === "search" && view.q === typed))
-        setView({ kind: "search", q: typed });
+      setPlace(gifSearch);
     }
   }
 
@@ -327,7 +457,15 @@ export function GifPicker({
   );
 
   return (
-    <div className="col-start-1 row-start-1 flex min-h-0 flex-col">
+    <div
+      // A click on what holds no focus (the view's name, the gaps, KLIPY's
+      // mark) would give it to the popup, outside the picker, and Escape
+      // would close a view instead of going back: the frame takes it.
+      tabIndex={-1}
+      className="col-start-1 row-start-1 flex min-h-0 flex-col focus:outline-none"
+      data-gif-escape={undoable ? "" : undefined}
+      onKeyDown={escapeHome}
+    >
       {/* The search row: the box, and KLIPY's mark at its end, the shape
           of KLIPY's own picker in its attribution guideline. The box keeps
           10.5rem of the row (`basis-42`, 168px at the default size), what
@@ -353,7 +491,6 @@ export function GifPicker({
             enterKeyHint="search"
             autoComplete="off"
             spellCheck={false}
-            data-gif-escape={undoable ? "" : undefined}
             onChange={(event) => change(event.target.value)}
             onKeyDown={keyDown}
             // The clear button's room only while it is there.
@@ -375,7 +512,7 @@ export function GifPicker({
                 "Clear search",
                 "Borrar búsqueda",
               )}
-              onClick={() => show({ kind: "home" }, "")}
+              onClick={() => show(GIF_HOME)}
               className="absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-6 text-muted hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
             >
               <X size={14} aria-hidden />
@@ -385,11 +522,20 @@ export function GifPicker({
         <PoweredByKlipy />
       </div>
 
+      <GifViewBar view={view} lang={lang} onBack={() => show(GIF_HOME)} />
+
       <div
         ref={scroller}
         tabIndex={-1}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-2.5 focus:outline-none"
         aria-busy={view.kind !== "home" && !fresh ? true : undefined}
+        onScroll={
+          key === "home"
+            ? (event) => {
+                homeScroll.current = event.currentTarget.scrollTop;
+              }
+            : undefined
+        }
       >
         {view.kind === "home" ? (
           categories.failed ? (
@@ -404,7 +550,7 @@ export function GifPicker({
                 type="button"
                 data-ui
                 className={cn(tileClass, "bg-brand text-white")}
-                onClick={() => show({ kind: "trending" }, "")}
+                onClick={() => show(gifTile({ kind: "trending" }))}
               >
                 <span className="flex items-center gap-1.5 text-12 font-semibold">
                   <TrendingUp size={15} aria-hidden />
@@ -427,8 +573,11 @@ export function GifPicker({
                       className={cn(tileClass, "bg-inset text-fg")}
                       onClick={() =>
                         show(
-                          { kind: "search", q: category.query },
-                          category.query,
+                          gifTile({
+                            kind: "search",
+                            q: category.query,
+                            name: category.category,
+                          }),
                         )
                       }
                     >
@@ -480,17 +629,6 @@ export function GifPicker({
           </p>
         ) : (
           <>
-            {view.kind === "trending" && (
-              <h3 className="m-0 mb-2 flex items-center gap-1.5 text-11 font-semibold text-dim">
-                <TrendingUp size={13} aria-hidden />
-                {tri(
-                  lang,
-                  "Em alta no KLIPY",
-                  "Trending on KLIPY",
-                  "Tendencias en KLIPY",
-                )}
-              </h3>
-            )}
             {/* Rows of one height, each GIF as wide as its proportions
                 make it, growing together to fill the row; the last row
                 keeps its own size (the filler after it takes the rest). In

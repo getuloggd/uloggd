@@ -111,7 +111,11 @@ test("the picker shows KLIPY's mark at the end of the search row, not words in a
   // The box, then the mark, then the results (the scroller): the mark is
   // outside what scrolls, so it stays in sight.
   const box = html.indexOf('placeholder="Search KLIPY"');
-  const results = html.indexOf('tabindex="-1"');
+  // The scroller, not the picker's frame, which also holds the focus.
+  const results = html.search(
+    /<div tabindex="-1" class="[^"]*\boverflow-y-auto\b/,
+  );
+  assert.ok(results > 0, "the results scroll");
   const white = images(html, MARK.white);
   const black = images(html, MARK.black);
   assert.equal(white.length, 1);
