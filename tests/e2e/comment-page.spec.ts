@@ -401,13 +401,20 @@ test.describe("a comment's own page", () => {
   test("the replies' order: relevant first, recent and most liked reorder, and the choice is kept", async ({
     browser,
   }) => {
+    // The replies come from an account of their own. The database takes 15
+    // comments in five minutes from one account (`rate_limit_comment`), and
+    // the reader has spent 11 above when the file runs whole: with these
+    // four, the reply written on the page below was the 16th, refused with a
+    // 429, and never drawn.
+    const replier = await createAccount("cpagereplier");
+    accounts.push(replier);
     // The owner's comment, and four replies to it, oldest first: the
-    // reader's, which the owner likes; the reader's, answered once; the
-    // owner's own; the reader's newest.
+    // replier's, which the owner likes; the replier's, answered once; the
+    // owner's own; the replier's newest.
     await as(browser, owner, async (theirs) => {
       await say(theirs, "sortOpen", "Uma conversa para ordenar", null);
     });
-    await as(browser, reader, async (theirs) => {
+    await as(browser, replier, async (theirs) => {
       await say(theirs, "sortLiked", "Resposta curtida", said.sortOpen.id);
       await say(
         theirs,
@@ -423,7 +430,7 @@ test.describe("a comment's own page", () => {
       });
       expect(liked.ok(), await liked.text()).toBe(true);
     });
-    await as(browser, reader, async (theirs) => {
+    await as(browser, replier, async (theirs) => {
       await say(
         theirs,
         "sortUnder",
@@ -476,7 +483,7 @@ test.describe("a comment's own page", () => {
 
     // A reply the reader has just posted leads, whatever the order, until
     // the conversation is next loaded; then it takes its place.
-    await as(browser, reader, async (theirs) => {
+    await as(browser, replier, async (theirs) => {
       const page = await theirs.newPage();
       await page.goto(`/pt-BR/comment/${said.sortOpen.public_id}`);
       await dismissCookies(page);

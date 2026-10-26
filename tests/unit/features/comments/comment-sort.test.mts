@@ -256,6 +256,42 @@ test("ranked by the measures it was taken with, the order holds still when the c
   );
 });
 
+test("on the page, a reply just posted leads past the measures taken before it, then takes its place", () => {
+  // The page's own path: its measures are taken when it loads or the
+  // reader picks an order, before the reply exists; read again after the
+  // post, the reply is missing from them and pinned.
+  const before = conversation();
+  const counts = replyCounts(before, OPENED);
+  const after = [...before, row("mine", OPENED)];
+  const drawn = (by: (typeof REPLY_SORTS)[number]) =>
+    shape(
+      buildThread(after, {
+        rootParent: OPENED,
+        sort: { by, author: AUTHOR, counts },
+        pinned: new Set(["mine"]),
+      }),
+    );
+  assert.equal(drawn("relevant"), "mine c b(b1) a d");
+  assert.equal(drawn("recent"), "mine d c b(b1) a");
+  assert.equal(drawn("liked"), "mine a d c b(b1)");
+  // The next load: fresh measures and nothing pinned. Under Mais curtidas
+  // the liked reply leads and the new one, the newest without a like,
+  // comes second.
+  assert.equal(
+    shape(
+      buildThread(after, {
+        rootParent: OPENED,
+        sort: {
+          by: "liked",
+          author: AUTHOR,
+          counts: replyCounts(after, OPENED),
+        },
+      }),
+    ),
+    "a mine d c b(b1)",
+  );
+});
+
 test("a like count sent as text is read as a number", () => {
   const rows = [
     row("text", OPENED, { like_count: "12" as unknown as number }),
