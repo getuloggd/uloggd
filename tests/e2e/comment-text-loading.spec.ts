@@ -3,6 +3,7 @@ import {
   canSignIn,
   createAccount,
   destroyAccount,
+  makeStaff,
   signIn,
   type TestAccount,
 } from "./fixtures/account";
@@ -19,9 +20,9 @@ import { fillRichText } from "./fixtures/rich-text";
  * HTML it sets, nor remove them, and writes that HTML again only when the
  * prop is another object (the boundary passes one object for every render),
  * so the renders after hydration (the boundary's own, when it learns the
- * chunk is not there yet; the staff context's answer; a key typed in the
- * composer) leave it alone. Nothing but a browser holds React to that, so
- * this delays the chunk and looks.
+ * chunk is not there yet; a moderator's answer from the staff context, which
+ * reaches every page; a key typed in the composer) leave it alone. Nothing
+ * but a browser holds React to that, so this delays the chunk and looks.
  *
  * A wall drawn on the client (a profile opened from a link) has no server
  * drawing to keep: it waits for the chunk with its loading state, and no
@@ -142,12 +143,14 @@ test.describe("a comment's words while the renderer comes", () => {
     const owner = await createAccount("lazytext");
     accounts.push(owner);
     await writeAs(browser, owner, [{ wall: owner.username, body: SAID }]);
+    // `StaffProvider` asks who is reading once the page is hydrated, and only
+    // a moderator's answer is a new context value: a member's leaves every
+    // page as it was, so the owner moderates, to keep that render here.
+    await makeStaff(owner);
     await signIn(context, owner);
 
     const renderer = await holdRenderer(page);
     try {
-      // `StaffProvider` asks who is reading once the page is hydrated, and
-      // its answer gives every page a new context value.
       const staffAnswer = page.waitForResponse(
         (response) => new URL(response.url()).pathname === "/api/v1/me",
       );
@@ -157,7 +160,10 @@ test.describe("a comment's words while the renderer comes", () => {
       await expect(body.locator("strong")).toHaveText("comentário");
       await expect.poll(() => renderer.held()).toBeGreaterThan(0);
       await watchBodies(page);
-      await staffAnswer;
+      const reader = await (await staffAnswer).json();
+      expect(reader?.owner?.role, "the answer is a moderator's").toBe(
+        "MODERATOR",
+      );
 
       // A render of the wall itself: each key typed in the composer sets its
       // state, which the send button follows.

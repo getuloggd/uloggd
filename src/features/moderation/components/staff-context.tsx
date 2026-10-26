@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 /**
  * Whether whoever is reading this page moderates the platform.
@@ -110,14 +110,28 @@ export function StaffProvider({
   useEffect(() => {
     let cancelled = false;
     void resolveStaff(reader).then((is) => {
-      if (!cancelled) setAnswer({ id: reader, staff: is });
+      if (!cancelled)
+        setAnswer((current) =>
+          current.id === reader && current.staff === is
+            ? current
+            : { id: reader, staff: is },
+        );
     });
     return () => {
       cancelled = true;
     };
   }, [reader]);
 
-  return <StaffContext value={{ staff, viewerId }}>{children}</StaffContext>;
+  // The same object while the answer is the same, and no new answer when it
+  // did not change. This provider wraps every page and its answer lands
+  // while the page hydrates: a new object there is a context change, and
+  // React then renders on the client every Suspense boundary still waiting
+  // for the server (a route's content streamed behind its loading.tsx and
+  // queued for reveal), so the page is drawn twice, its server copy kept
+  // hidden until React's streaming script throws it away. Only a real change
+  // (a moderator's answer) is worth that.
+  const value = useMemo(() => ({ staff, viewerId }), [staff, viewerId]);
+  return <StaffContext value={value}>{children}</StaffContext>;
 }
 
 export function useStaff() {
