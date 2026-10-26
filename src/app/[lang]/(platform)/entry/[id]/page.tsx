@@ -15,6 +15,7 @@ import { ReportAction } from "@/features/moderation/components/report-action";
 import type { SocialEntry } from "@/features/activity/types";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { RelativeTime } from "@/components/shared/relative-time";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { LikeButton } from "@/components/shared/like-button";
 import { MarkdownContent } from "@/components/shared/markdown/markdown-content";
 import { ShareButton } from "@/components/shared/share-button";
@@ -154,8 +155,8 @@ export default async function DiaryEntryPage({ params }: Props) {
             )}
           </Link>
           <div className="review-page-identity">
-            <span className="review-page-eyebrow">
-              {tri(lang, "SESSÃO", "SESSION", "SESIÓN")}
+            <span className={eyebrowClass}>
+              {tri(lang, "Sessão", "Session", "Sesión")}
             </span>
             <h1>
               {playedDate.format(new Date(`${entry.played_on}T00:00:00Z`))}

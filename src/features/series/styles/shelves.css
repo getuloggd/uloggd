@@ -83,28 +83,8 @@
   align-items: center;
   gap: 5px;
 }
-.profile-journey-facts > b {
-  padding: 2px 8px;
-  border: 1px solid var(--state-playing-border);
-  border-radius: 999px;
-  background: var(--state-playing-bg);
-  color: var(--state-playing-text);
-  font-size: 0.625rem;
-  font-weight: 640;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-.profile-journey-facts > b[data-status="COMPLETED"] {
-  border-color: var(--state-completed-border);
-  background: var(--state-completed-bg);
-  color: var(--state-completed-text);
-}
-.profile-journey-facts > b[data-status="ON_HOLD"],
-.profile-journey-facts > b[data-status="DROPPED"] {
-  border-color: var(--shell-line-strong);
-  background: var(--console-inset);
-  color: var(--screen-muted);
-}
+/* A run's state is the site's status pill (journeyStatusPillClass), drawn
+   in the markup. */
 .profile-journeys-empty {
   margin: 22px 0 0;
   color: var(--screen-muted);
@@ -543,14 +523,15 @@
   justify-content: space-between;
   gap: 8px;
 }
+/* The site's small label (eyebrowClass): 11px, semibold, in normal case.
+   The row is the 28px of its button, so the label sets no height. */
 .game-copies > header span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
+  font-size: 0.6875rem;
+  font-weight: 600;
 }
 .game-copies > header button {
   display: inline-flex;

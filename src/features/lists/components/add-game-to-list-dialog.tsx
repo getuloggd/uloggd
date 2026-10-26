@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog-skin";
 import { EditorDialogHeader } from "@/components/shared/editor-dialog";
 import { editorDialogClass } from "@/components/shared/editor-dialog-class";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import {
   ArrowUpRight,
   Check,
@@ -567,7 +568,9 @@ export function AddGameToListDialog({
                           {/* Only labelled once there are two kinds of list
                               to tell apart. */}
                           {filteredLists.some((list) => list.shared) && (
-                            <span className="game-list-picker-heading">
+                            <span
+                              className={cn(eyebrowClass, "px-2.5 pt-1.5 pb-1")}
+                            >
                               {heading}
                             </span>
                           )}

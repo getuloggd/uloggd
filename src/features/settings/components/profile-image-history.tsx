@@ -4,6 +4,7 @@ import { getMediaUrl } from "@/features/media/media-url";
 import { api, settle } from "@/shared/api/api-client";
 import type { ApiState } from "@/shared/hooks/use-api";
 import { buttonClass } from "@/components/ui/button";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { LoadError } from "@/components/ui/load-error";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cancelsRow } from "@/features/settings/components/settings-parts";
@@ -286,7 +287,7 @@ export function ProfileImageHistory({
   const label = (
     <span
       id={labelId}
-      className="inline-flex items-center gap-1.25 text-10 font-semibold tracking-[0.04em] text-muted uppercase"
+      className={cn(eyebrowClass, "inline-flex items-center gap-1.25")}
     >
       <History size={13} aria-hidden />
       {tri(lang, "Usadas antes", "Used before", "Usadas antes")}

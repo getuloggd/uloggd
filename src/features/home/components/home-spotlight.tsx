@@ -12,7 +12,7 @@ export function HomeSpotlight({
   spotlight: Spotlight;
   lang: UiLang;
 }) {
-  const { game, kicker, fact } = spotlight;
+  const { game, fact } = spotlight;
   const art = cssUrl(game.heroUrl);
   return (
     <>
@@ -24,7 +24,6 @@ export function HomeSpotlight({
         />
       )}
       <p className="home-spotlight">
-        <span className="home-spotlight-kicker">{kicker}</span>
         <Link
           className="home-spotlight-name"
           href={`/${lang}/game/${game.slug}`}

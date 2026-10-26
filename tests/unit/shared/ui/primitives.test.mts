@@ -50,7 +50,13 @@ import {
 import {
   consoleButtonClass,
   consoleEmptyClass,
+  consoleEyebrowClass,
 } from "@/features/moderation/components/console-classes.ts";
+import { menuLabelClass } from "@/components/ui/dropdown-menu.tsx";
+import {
+  fieldLabelClass as studioFieldLabelClass,
+  panelHeadingClass,
+} from "@/features/profile/studio/studio-ui.ts";
 import {
   portalDanger,
   portalPrimary,
@@ -343,7 +349,26 @@ test("the eyebrow is Settings' fact-card label", () => {
     html.includes(`<h2 id="fact" class="${eyebrowClass} m-0">`),
     "the fact card no longer draws its label with eyebrowClass",
   );
-  has(eyebrowClass, "text-10", "uppercase", "text-muted");
+  has(eyebrowClass, "text-11", "font-semibold", "text-muted");
+});
+
+test("small labels are written in normal case, one class for all of them", () => {
+  // Small spaced capitals over every group read as decoration (2026-10-26):
+  // the eyebrow, a menu's title, the console's section labels and Studio's
+  // panel groups are the one normal-case label.
+  lacks(eyebrowClass, "uppercase", "text-10");
+  assert.doesNotMatch(eyebrowClass, /\btracking-/);
+  has(menuLabelClass(), ...classes(eyebrowClass));
+  lacks(menuLabelClass(), "uppercase");
+  assert.doesNotMatch(menuLabelClass(), /\btracking-/);
+  assert.equal(consoleEyebrowClass, eyebrowClass);
+  // Studio's group headings sit over field labels of the same size and
+  // weight in the dim grey (`fieldLabelClass`); without capitals, the text's
+  // own colour is what still marks the heading as the parent.
+  has(panelHeadingClass, "text-11", "font-semibold", "text-fg");
+  lacks(panelHeadingClass, "text-muted", "text-dim", "uppercase");
+  assert.doesNotMatch(panelHeadingClass, /\btracking-/);
+  has(studioFieldLabelClass, "text-11", "font-semibold", "text-dim");
 });
 
 test("an in-app page opens with one title: 28px, 30px from 621px, at 660", () => {

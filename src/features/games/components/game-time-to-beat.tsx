@@ -61,7 +61,6 @@ export function GameTimeToBeat({
       <GameRailHeader
         id="game-time-title"
         icon={Clock3}
-        eyebrow={tri(lang, "Duração", "Playtime", "Duración")}
         title={tri(
           lang,
           "Tempo para zerar",

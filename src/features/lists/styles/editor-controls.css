@@ -265,13 +265,6 @@
   padding-top: 6px;
   border-top: 1px solid var(--shell-line);
 }
-.game-list-picker-heading {
-  padding: 6px 10px 4px;
-  color: var(--screen-muted);
-  font: 650 0.5625rem var(--interface-font-family);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
 .game-list-option-preview {
   position: relative;
   display: flex;
@@ -1031,17 +1024,6 @@
 .list-add-game-status .spin {
   color: var(--brand-blurple-bright);
 }
-.list-add-game-section {
-  margin: 10px 2px 2px;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.list-add-game-section:first-child {
-  margin-top: 0;
-}
 .list-add-game-row {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) auto;
@@ -1693,24 +1675,6 @@ html
 .list-collab-name small {
   color: var(--screen-muted);
   font-size: 0.625rem;
-}
-.list-collab-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-top: 4px;
-}
-.list-collab-heading span {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.list-collab-heading small {
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-variant-numeric: tabular-nums;
 }
 .list-collab-people li {
   display: flex;

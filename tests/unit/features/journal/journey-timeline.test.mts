@@ -17,6 +17,10 @@ import {
   type JourneyDay,
 } from "@/features/journal/journey-timeline.ts";
 import { JourneyBody } from "@/features/journal/components/journey-page.tsx";
+import {
+  journeyRailTitleClass,
+  journeyStatusPillClass,
+} from "@/features/journal/journey-page-classes.ts";
 
 /**
  * A journey's page, worked out before it is drawn.
@@ -399,6 +403,34 @@ test("a session's moments say how many it has in all, past the ones carried", ()
   // Six drawn of thirty: "+24", not the "+6" of the twelve carried.
   assert.match(html, /aria-label="Mais 24 na sessão"[^>]*>\+24</);
   assert.equal(html.match(/Mais \d+ na sessão/g)?.length, 1);
+});
+
+test("the rail's cards have titles, and a run's state is one pill everywhere", async () => {
+  const [page, index, runs] = await Promise.all([
+    read("src/features/journal/components/journey-page.tsx"),
+    read("src/features/journal/components/journey-index.tsx"),
+    read("src/features/journal/components/profile-journeys.tsx"),
+  ]);
+  // The cards' names were the small label in spaced capitals, which read
+  // as tags (2026-10-26); they are small titles in normal case.
+  for (const source of [page, index]) {
+    assert.match(source, /<h2[^>]*className=\{journeyRailTitleClass\}/);
+    assert.doesNotMatch(source, /<h2[^>]*eyebrowClass/);
+  }
+  assert.doesNotMatch(journeyRailTitleClass, /uppercase|tracking-/);
+  // The profile's list of runs had the one status pill in capitals; it
+  // draws the state as the run's own page does.
+  assert.match(page, /journeyStatusPillClass\(status\)/);
+  assert.match(runs, /journeyStatusPillClass\(status\)/);
+  assert.doesNotMatch(runs, /<b data-status/);
+  for (const status of [
+    "PLANNED",
+    "PLAYING",
+    "ON_HOLD",
+    "COMPLETED",
+    "DROPPED",
+  ] as const)
+    assert.doesNotMatch(journeyStatusPillClass(status), /uppercase|tracking-/);
 });
 
 test("the page and its placeholder are drawn from the same classes", async () => {

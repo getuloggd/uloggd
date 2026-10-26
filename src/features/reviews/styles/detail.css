@@ -23,12 +23,6 @@
 .review-page-cover img {
   object-fit: cover;
 }
-.review-page-eyebrow {
-  color: var(--brand-blurple-bright);
-  font-size: 0.5625rem;
-  font-weight: 650;
-  letter-spacing: 0.1em;
-}
 .review-page-identity {
   min-width: 0;
 }

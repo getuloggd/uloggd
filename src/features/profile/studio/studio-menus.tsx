@@ -115,7 +115,8 @@ export function MoveToMenu({
       {labelled ? trigger : <Tooltip label={label}>{trigger}</Tooltip>}
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={6} className="w-72">
-          <DropdownMenu.Label>{label}</DropdownMenu.Label>
+          {/* The labelled button already says it, right above the menu. */}
+          {!labelled && <DropdownMenu.Label>{label}</DropdownMenu.Label>}
           <MoveToItems blockId={blockId} lang={lang} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

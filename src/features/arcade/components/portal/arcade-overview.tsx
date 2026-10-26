@@ -1097,10 +1097,7 @@ function NextStepCard({ lang, app }: { lang: UiLang; app: ArcadeOwnerView }) {
       data-next-step={step.key}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h2
-          id="arcade-next-step"
-          className="text-12 font-semibold tracking-[0.04em] text-muted uppercase"
-        >
+        <h2 id="arcade-next-step" className="text-12 font-semibold text-muted">
           {tri(lang, "Próximo passo", "Next step", "Siguiente paso")}
         </h2>
         <p className="text-15 leading-relaxed font-semibold text-pretty text-fg">

@@ -20,6 +20,7 @@ import { cn } from "@/shared/utils/utils";
 import { BLOCK_ICONS } from "./block-icons";
 import { IconButton } from "./studio-controls";
 import { useStudioActions } from "./studio-context";
+import { panelHeadingClass } from "./studio-ui";
 import { SpansGlyph } from "./studio-menus";
 import { hiddenEverywhere } from "./studio-blocks";
 import { blockCommand } from "./studio-keys";
@@ -182,16 +183,19 @@ function FlowLayers({
       {section.columns.map((column, columnIndex) => (
         <li key={column.id} className="flex flex-col gap-0.5">
           {section.columns.length > 1 && (
-            <span className="flex items-center gap-2 px-2 pt-1 text-10 font-semibold tracking-[0.04em] text-muted uppercase">
+            <span
+              className={cn(
+                panelHeadingClass,
+                "flex items-center gap-2 px-2 pt-1",
+              )}
+            >
               {tri(
                 lang,
                 `Coluna ${columnIndex + 1}`,
                 `Column ${columnIndex + 1}`,
                 `Columna ${columnIndex + 1}`,
               )}
-              <span className="tracking-normal normal-case tabular-nums">
-                {column.span}/12
-              </span>
+              <span className="font-normal tabular-nums">{column.span}/12</span>
             </span>
           )}
           {column.blocks.length === 0 && (

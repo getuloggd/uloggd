@@ -58,18 +58,23 @@ export function HomePageSkeleton() {
       <div className="feed home-community-main">
         <header className="home-community-intro">
           {/* The spotlight's own paragraph and spans (HomeSpotlight), so the
-              kicker and the game's name sit on the page's line heights at
-              every width, with a bar where the words go; then the two links
-              at their 44px, a hero's actions (homeIntroPrimaryClass). The
-              band was drawn as two free bars and two 48px blocks, and on a
-              phone everything under it rose 12px when the page arrived. */}
+              game's name and the line under it sit on the page's line
+              heights at every width, with a bar where the words go; then the
+              two links at their 44px, a hero's actions
+              (homeIntroPrimaryClass). The band was drawn as two free bars and
+              two 48px blocks, and on a phone everything under it rose 12px
+              when the page arrived. The line under the name is drawn because
+              the band's game is nearly always one still to come (the most
+              anticipated shelf comes first), and such a game always has it:
+              when it arrives. Without it, everything under the band dropped
+              a line on a phone when the page came in. */}
           <div>
             <p className="home-spotlight">
-              <span className="home-spotlight-kicker">
-                <span className="skeleton-block inline-block h-[0.9em] w-28 rounded-4 align-[-0.1em]" />
-              </span>
               <span className="home-spotlight-name">
                 <span className="skeleton-block h-[1.1em] w-[min(20rem,70vw)] rounded-6" />
+              </span>
+              <span className="home-spotlight-fact">
+                <span className="skeleton-block inline-block h-[0.9em] w-[min(16rem,60vw)] rounded-4 align-[-0.1em]" />
               </span>
             </p>
           </div>

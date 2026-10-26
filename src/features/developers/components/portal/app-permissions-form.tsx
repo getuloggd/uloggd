@@ -86,7 +86,7 @@ export function AppPermissionsForm({
       </div>
 
       <div className="overflow-hidden rounded-12 border border-line">
-        <div className="grid grid-cols-[minmax(0,1fr)_88px_88px] border-b border-line bg-inset px-4 py-2.5 text-11 font-semibold tracking-[0.04em] text-muted uppercase">
+        <div className="grid grid-cols-[minmax(0,1fr)_88px_88px] border-b border-line bg-inset px-4 py-2.5 text-11 font-semibold text-muted">
           <span>{t("Recurso", "Resource", "Recurso")}</span>
           <span className="text-center">{t("Ler", "Read", "Leer")}</span>
           <span className="text-center">

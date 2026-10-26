@@ -77,7 +77,7 @@ function Params({
                 >
                   <code>{row.name}</code>
                   {row.required && (
-                    <b className="ml-1.5 text-9 font-[650] tracking-[0.04em] text-brand-bright uppercase">
+                    <b className="ml-1.5 text-11 font-semibold text-brand-bright">
                       {tri(lang, "obrigatório", "required", "obligatorio")}
                     </b>
                   )}

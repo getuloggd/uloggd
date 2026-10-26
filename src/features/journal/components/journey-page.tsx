@@ -34,7 +34,6 @@ import {
 } from "@/components/shared/workspace-hero";
 import { buttonClass } from "@/components/ui/button";
 import { eyebrowClass } from "@/components/ui/eyebrow";
-import { statusPillClass } from "@/components/ui/status-pill";
 import { journeyStatusLabel } from "@/features/games/game-status";
 import type { Copy } from "@/features/library/library-copies";
 import { getMediaUrl } from "@/features/media/media-url";
@@ -55,8 +54,10 @@ import {
   journeyPeriodStatClass,
   journeyRailCardClass,
   journeyRailClass,
+  journeyRailTitleClass,
   journeyStatClass,
   journeyStatsClass,
+  journeyStatusPillClass,
 } from "@/features/journal/journey-page-classes";
 import {
   distinctPlayedDays,
@@ -71,24 +72,6 @@ import { JourneyDetails } from "./journey-details";
 import { JourneyIndex } from "./journey-index";
 import { JourneyPath } from "./journey-path";
 import { JourneyShare } from "./journey-share";
-
-type Status = NonNullable<JourneyOverview["status"]>;
-
-/**
- * The run's state beside the word "Jornada", in the colours the profile's
- * runs list gives it: playing (and planned) in the playing colour, finished
- * in the finished one, paused or dropped quiet.
- */
-function statusClass(status: Status) {
-  return statusPillClass({
-    className:
-      status === "COMPLETED"
-        ? "border-completed-border bg-completed-soft text-completed"
-        : status === "PLAYING" || status === "PLANNED"
-          ? "border-playing-border bg-playing-soft text-playing"
-          : "border-line-strong bg-inset text-muted",
-  });
-}
 
 export type JourneyPageProfile = {
   username: string;
@@ -190,7 +173,10 @@ export function JourneyHero({
                 {tri(lang, "Jornada", "Journey", "Recorrido")}
               </span>
               {status && (
-                <span className={statusClass(status)} data-journey-status>
+                <span
+                  className={journeyStatusPillClass(status)}
+                  data-journey-status
+                >
                   {journeyStatusLabel(status, lang)}
                 </span>
               )}
@@ -360,7 +346,7 @@ function JourneyMoments({
       data-journey-shots
     >
       <header className="mb-3 flex min-w-0 items-baseline justify-between gap-3">
-        <h2 id="journey-moments-title" className={cn(eyebrowClass, "m-0")}>
+        <h2 id="journey-moments-title" className={journeyRailTitleClass}>
           {tri(
             lang,
             "Momentos desta jornada",
@@ -426,7 +412,7 @@ function JourneyReviews({
   const date = calendarFormatter(lang);
   return (
     <section className={journeyRailCardClass} data-journey-reviews>
-      <h2 className={cn(eyebrowClass, "m-0")}>
+      <h2 className={journeyRailTitleClass}>
         {tri(
           lang,
           "Avaliações vinculadas",

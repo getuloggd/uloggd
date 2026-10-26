@@ -191,6 +191,30 @@ test("the page and its placeholder read one class module, and no legacy sheet", 
   assert.equal(counters(reader), 3);
 });
 
+test("the hero opens on the name, its state leading the facts", async () => {
+  const page = await read(PAGE);
+  // "Publicadora" or "Desenvolvedora" over the name was read off the two
+  // counters beside it, and named a company that does both by one role
+  // (2026-10-26). The state (Ativa, Extinta) is the facts' first item, as an
+  // awards edition's is.
+  assert.doesNotMatch(page, /eyebrowClass|tri\(lang, "Publicadora"/);
+  assert.match(
+    page,
+    /<div className="min-w-0">\s*<h1 className=\{heroTitleClass\}>\{company\.name\}<\/h1>\s*<\/div>/,
+  );
+  assert.match(
+    page,
+    /\(status \|\| country \|\| founded \|\| company\.parent\) && \(\s*<p className=\{companyMetaClass\}>\s*\{status && \(/,
+  );
+  // The placeholder waits with the title's line first, no label's line
+  // over it.
+  const placeholder = renderToStaticMarkup(createElement(CompanyPageSkeleton));
+  assert.match(
+    placeholder,
+    /<div class="min-w-0"><div class="flex h-8 items-center sm:h-9">/,
+  );
+});
+
 test("the catalogue's column is the room it is given, never its shelf's width", async () => {
   // A grid without a template has one `auto` column, at least as wide as its
   // widest item's content: the shelf's strip of ten covers laid the column

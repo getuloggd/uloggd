@@ -4,6 +4,7 @@ import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { cn } from "@/shared/utils/utils";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import {
   popupPositionerClass,
   popupScrollClass,
@@ -62,11 +63,9 @@ export const menuItemClass = ({
 export const menuSeparatorClass = (className?: string) =>
   cn("-mx-1.25 my-1 h-px bg-line", className);
 
+/** A menu's title: the site's small label, in the panel's padding. */
 export const menuLabelClass = (className?: string) =>
-  cn(
-    "px-2.25 pt-1.5 pb-1.5 text-10 font-[650] tracking-[0.06em] text-muted uppercase",
-    className,
-  );
+  cn("px-2.25 pt-1.5 pb-1.5", eyebrowClass, className);
 
 // Base UI takes a className or a function of the state; ours take strings.
 type ClassName = string | ((state: never) => string) | undefined;

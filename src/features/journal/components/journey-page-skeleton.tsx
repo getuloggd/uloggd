@@ -200,8 +200,9 @@ export function JourneyPageSkeleton({
           </div>
           <div className={cn(journeyRailClass, "max-lg:hidden")}>
             <div className={journeyRailCardClass}>
-              <div className="flex h-[1.5em] items-center justify-between text-11">
-                <span className="skeleton-block h-2.5 w-32 rounded-4" />
+              {/* The title's line (13px on 1.5) with the count at its end. */}
+              <div className="flex h-[1.5em] items-center justify-between text-13">
+                <span className="skeleton-block h-3.5 w-36 rounded-4" />
                 <span className="skeleton-block h-2.5 w-14 rounded-4" />
               </div>
               <div className="mt-3 grid gap-3.5">

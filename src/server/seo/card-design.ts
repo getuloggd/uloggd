@@ -14,7 +14,7 @@
  * Bump it with any change in how a card looks (share-images.md, "Changing
  * the design"). Nothing else names the version.
  */
-export const CARD_DESIGN = "v4";
+export const CARD_DESIGN = "v5";
 
 /** The id every card route gives its one picture, in the picture's address. */
 export const CARD_IMAGE_ID = `card-${CARD_DESIGN}`;

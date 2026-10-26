@@ -1,5 +1,6 @@
 "use client";
 import { tabCountClass } from "@/components/ui/tabs";
+import { statusPillClass } from "@/components/ui/status-pill";
 import { getMediaUrl } from "@/features/media/media-url";
 
 import {
@@ -197,6 +198,15 @@ export function searchResultMeta(game: GameSearchResult) {
     ? `${game.platformLabel}${game.platformMore ? ` +${game.platformMore}` : ""}`
     : null;
   return [game.releaseYear, platform].filter(Boolean).join(" · ");
+}
+
+/**
+ * Whether a result says its kind ("DLC", "Expansão") in a badge beside it.
+ * A plain game needs no word; and with no year and no platform the line
+ * under the name is already the kind, so a badge would say it twice.
+ */
+export function searchResultKindBadge(game: GameSearchResult) {
+  return game.kind !== "game" && searchResultMeta(game) !== "";
 }
 
 const fold = (text: string) =>
@@ -480,8 +490,8 @@ function ResultList({
                   <span>{t.playable}</span>
                 </span>
               )}
-              {game.kind !== "game" && (
-                <span className="search-result-kind">
+              {searchResultKindBadge(game) && (
+                <span className={statusPillClass()}>
                   {d.search.kind[game.kind]}
                 </span>
               )}

@@ -6,6 +6,7 @@ import { localDate } from "@/shared/utils/dates";
 
 import * as Dialog from "@/components/ui/dialog";
 import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { cn } from "@/shared/utils/utils";
 import Image from "next/image";
 import Link from "next/link";
@@ -261,7 +262,7 @@ function VerifiedDetails({
               )}
             </span>
             <p>
-              <strong>
+              <strong className={eyebrowClass}>
                 {tri(lang, "Verificado por", "Verified by", "Verificado por")}
               </strong>
               {verifiedBy ? (

@@ -476,7 +476,7 @@ function SectionTab({
         aria-pressed={selected}
         data-section-tab={sectionId}
         onClick={() => actions.selectSection(sectionId)}
-        className="inline-flex min-h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-10 font-semibold tracking-[0.04em] text-dim uppercase transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:bg-brand-wash aria-pressed:text-brand-bright pointer-coarse:min-h-10"
+        className="inline-flex min-h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-11 font-semibold text-dim transition-colors duration-(--motion-quick) hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright aria-pressed:bg-brand-wash aria-pressed:text-brand-bright pointer-coarse:min-h-10"
       >
         {glyph}
         <span className="truncate">{label}</span>

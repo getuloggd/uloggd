@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { statusPillClass } from "@/components/ui/status-pill";
 import type { Listing } from "@/features/arcade/contracts";
 import { arcadeRatingText } from "@/features/arcade/components/common/rating-badge";
@@ -267,7 +268,12 @@ export function ListingDiff({
 }) {
   return (
     <div className="grid min-w-0 gap-2">
-      <div className="hidden min-w-0 gap-3 text-11 font-semibold tracking-[0.04em] text-muted uppercase sm:grid sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]">
+      <div
+        className={cn(
+          eyebrowClass,
+          "hidden min-w-0 gap-3 sm:grid sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]",
+        )}
+      >
         <span />
         <span>{tri(lang, "Aprovada", "Approved", "Aprobada")}</span>
         <span>{tri(lang, "Nova", "New", "Nueva")}</span>
@@ -296,13 +302,13 @@ export function ListingDiff({
                 )}
               </dt>
               <dd className="m-0 grid min-w-0 gap-0.5">
-                <span className="text-10 font-semibold text-muted uppercase sm:hidden">
+                <span className={cn(eyebrowClass, "sm:hidden")}>
                   {tri(lang, "Aprovada", "Approved", "Aprobada")}
                 </span>
                 <Cell listing={previous} field={field} lang={lang} />
               </dd>
               <dd className="m-0 grid min-w-0 gap-0.5">
-                <span className="text-10 font-semibold text-muted uppercase sm:hidden">
+                <span className={cn(eyebrowClass, "sm:hidden")}>
                   {tri(lang, "Nova", "New", "Nueva")}
                 </span>
                 <Cell listing={listing} field={field} lang={lang} />

@@ -80,7 +80,6 @@ const strings = {
   notInUse: ["Não utilizados", "Not in use", "Sin usar"],
   block: ["Bloquear", "Block", "Bloquear"],
   unblock: ["Desbloquear", "Unblock", "Desbloquear"],
-  safety: ["SEGURANÇA", "SAFETY", "SEGURIDAD"],
   containsSpoilers: [
     "Contém spoilers",
     "Contains spoilers",

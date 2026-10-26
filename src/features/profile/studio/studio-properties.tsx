@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import type { LayoutMediaMap } from "@/features/profile/layout/block-data";
 import {
   BLOCKS,
@@ -124,13 +125,20 @@ export function PropertiesPanel({
   return <PageProperties layout={layout} lang={lang} run={run} />;
 }
 
+/**
+ * What is selected: its name, and over it the kind of block only when the
+ * name is not already that ("Jogos" over "Jogos" said it twice, as did
+ * "Seção" over "Seção 2" and "Página" over the whole profile). The kind is a
+ * label over a title, so it keeps the small label's muted grey; the groups
+ * below are headings over fields and take the text's colour.
+ */
 function PanelHeader({
   eyebrow,
   title,
   description,
   icon,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description?: string;
   icon?: ReactNode;
@@ -146,7 +154,7 @@ function PanelHeader({
         </span>
       )}
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className={panelHeadingClass}>{eyebrow}</span>
+        {eyebrow && <span className={eyebrowClass}>{eyebrow}</span>}
         <h2 className="truncate text-15 font-semibold text-fg">{title}</h2>
         {description && (
           <p className="text-11 leading-normal text-muted">{description}</p>
@@ -186,12 +194,14 @@ function BlockProperties({
     });
   const style = (patch: Parameters<typeof updateBlockStyle>[2]) =>
     run((current) => updateBlockStyle(current, blockId, patch));
+  const type = definition.name[langIndex(lang)];
+  const label = blockLabel(lang, block);
 
   return (
     <div className="flex flex-col">
       <PanelHeader
-        eyebrow={definition.name[langIndex(lang)]}
-        title={blockLabel(lang, block)}
+        eyebrow={label === type ? undefined : type}
+        title={label}
         description={definition.description[langIndex(lang)]}
         icon={<Icon size={17} />}
       />
@@ -322,7 +332,6 @@ function SectionProperties({
   return (
     <div className="flex flex-col">
       <PanelHeader
-        eyebrow={tri(lang, "Seção", "Section", "Sección")}
         title={title}
         description={spansLabel(lang, spans)}
         icon={<SpansGlyph spans={spans} className="w-6" />}
@@ -598,7 +607,6 @@ function PageProperties({
   return (
     <div className="flex flex-col">
       <PanelHeader
-        eyebrow={tri(lang, "Página", "Page", "Página")}
         title={tri(
           lang,
           "O perfil inteiro",

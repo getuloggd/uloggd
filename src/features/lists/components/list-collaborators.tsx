@@ -1,6 +1,7 @@
 "use client";
 
 import { Avatar } from "@/components/shared/avatar";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { tabCountClass } from "@/components/ui/tabs";
 import * as Dialog from "@/components/ui/dialog";
 import { dialogBackdropClass } from "@/components/ui/dialog-skin";
@@ -239,11 +240,11 @@ export function ListCollaboratorsControl({
                 </p>
               )}
 
-              <div className="list-collab-heading">
-                <span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className={eyebrowClass}>
                   {tri(lang, "Com acesso", "With access", "Con acceso")}
                 </span>
-                <small>
+                <small className="text-10 text-muted tabular-nums">
                   {people.length} {tri(lang, "de", "of", "de")} {LIMIT}
                 </small>
               </div>

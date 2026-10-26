@@ -283,13 +283,6 @@ and route recovery. */
   .genre-section {
     padding: 34px 18px 40px;
   }
-  .genre-section-heading {
-    margin-bottom: 28px;
-  }
-  .genre-section-heading h2 {
-    font-size: 1.3125rem;
-    line-height: 1.15;
-  }
   .genre-collections {
     gap: 34px;
   }

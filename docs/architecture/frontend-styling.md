@@ -393,11 +393,22 @@ A radio item has no look of its own: its group draws the options, on the item
 itself or on a box inside it, and a caller's utilities reach the item.
 
 **Small labels.** `eyebrowClass` (`components/ui/eyebrow.ts`) is the small
-heading in capitals over a value, Settings' fact-card label; a short state
-beside a name is `statusPillClass`. A count beside a tab's or an option's
-label is `tabCountClass`, the accent's fill; given `count` and it is 0, the
-badge is quiet (the muted text on the hover grey) and stays, since an empty
-tab is worth knowing about but not as loud as a full one.
+label over a value or a group, Settings' fact-card label: 11px, semibold,
+muted, in normal case and without tracking. A menu's title
+(`menuLabelClass`) and the console's section labels (`consoleEyebrowClass`)
+are the same class. Studio's panel groups (`panelHeadingClass`) take it in
+the text's colour (`text-fg`): they head field labels of the same size and
+weight in the dim grey, and without capitals only the colour marks the
+parent. Labels
+were small spaced capitals until 2026-10-26; the owner found them
+decorative, so they are written as the words are, and a label that only
+repeats what sits beside it (a title, an icon, the trigger that opened the
+menu) is not drawn at all. Capitals stay where they are the convention:
+codes and keys, HTTP methods, ISO codes, calendar initials, a live badge.
+A short state beside a name is `statusPillClass`. A count beside a tab's or
+an option's label is `tabCountClass`, the accent's fill; given `count` and
+it is 0, the badge is quiet (the muted text on the hover grey) and stays,
+since an empty tab is worth knowing about but not as loud as a full one.
 
 **Empty states** (`components/shared/empty-state.tsx`). `EmptyState` with
 `variant="page"` when the empty thing is the page's whole content: a dashed
@@ -820,12 +831,12 @@ workspaces' (`workspacePageClass`, `heroFrameClass`, `heroContentClass`,
 developed (never one it only published) under the same scrims, the logo on
 a square tile at the cards' 12px (72px on a phone, 88px from 621px; the
 light plate only behind a logo, the raised step without one, where a white
-tile had been the brightest thing in the dark hero), the eyebrow
-("Publicadora" or "Desenvolvedora") with the status in `statusPillClass`,
-the name, one line of facts (country, founding year, the parent company as a
-`text-link`) and the description's first paragraph, and the frosted
-counters, beside the words from 1024px. It opens 20px under the header; the
-300 to 400px banner it replaces put the name 554px down at 1440px. The
+tile had been the brightest thing in the dark hero), the name, one line of
+facts opening on the status in `statusPillClass` (then country, founding
+year, the parent company as a `text-link`) and the description's first
+paragraph, and the frosted counters, beside the words from 1024px. It opens
+20px under the header; the 300 to 400px banner it replaces put the name
+554px down at 1440px. The
 rail's "Ficha" went: its facts repeated the hero's line and its catalogue
 counts the counters (the third time). The rail holds "No uloggd", the
 genres and platforms as the list statistics' breakdown bars
@@ -2293,12 +2304,14 @@ The game page's rail (2026-10-23; the owner: "nas classificações
 indicativas ter mais detalhes, ser clicável e abrir um modal com infos",
 and of the time to beat, "talvez usando gráficos"). Its panels open on one
 header, `GameRailHeader` (`features/games/components/game-rail-header.tsx`,
-its classes in `game-ui.ts`): the icon centred on the small capitals and
-the title together. Duração's clock had been pinned to the top of its pair
-while Classificação's shield sat in the middle of it. Each age rating is a
-button (the badge, what it means at a glance, then the board, the rating
-and the region) opening a dialog on the skin (`GameAgeRatings`) with every
-rating of the game, one tab each, walked with the arrows: the badge large,
+its classes in `game-ui.ts`): the icon centred on the title. Duração's
+clock had been pinned to the top of its pair while Classificação's shield
+sat in the middle of it; the small label over each title ("Classificação",
+"Duração") only said the title again in other words and went on
+2026-10-26. Each age rating is a button (the badge, what it means at a
+glance, then the board, the rating and the region) opening a dialog on the
+skin (`GameAgeRatings`) with every rating of the game, one tab each, walked
+with the arrows: the badge large,
 the board's full name and region, what the rating means in a sentence or
 two, IGDB's content descriptors and synopsis in the board's own words when
 the catalogue has them (field policy 5, `catalog-and-community.md`), and

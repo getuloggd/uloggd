@@ -31,6 +31,7 @@ import {
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -650,7 +651,7 @@ export function BackloggdImportSettings({
                 name={preview.sourceDisplayName}
               />
               <div className="min-w-0">
-                <small className="block text-10 font-[680] tracking-[0.09em] text-muted uppercase">
+                <small className={cn(eyebrowClass, "block")}>
                   {tri(
                     lang,
                     "Prévia validada",
@@ -998,15 +999,9 @@ export function BackloggdImportSettings({
         >
           <CheckCircle2 size={24} aria-hidden />
           <div className="min-w-0">
-            <small className="block text-10 font-[680] tracking-[0.09em] text-muted uppercase">
-              {tri(
-                lang,
-                "Importação concluída",
-                "Import complete",
-                "Importación lista",
-              )}
-            </small>
-            <h3 className="m-0 mt-1 text-16 font-[640] tracking-[-0.025em] text-fg">
+            {/* The tick and "12 jogos adicionados" say it is done; an
+                "Importação concluída" over them said it a second time. */}
+            <h3 className="m-0 text-16 font-[640] tracking-[-0.025em] text-fg">
               {tri(
                 lang,
                 `${gameCount(lang, result.importedCount)} ${result.importedCount === 1 ? "adicionado" : "adicionados"}`,

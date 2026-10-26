@@ -1,8 +1,10 @@
 "use client";
 
 import { SpoilerFlagField } from "@/components/shared/spoiler-flag-field";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { Tooltip } from "@/components/ui/tooltip";
 import { splitPlaytime } from "@/features/play/playtime";
+import { cn } from "@/shared/utils/utils";
 import { calendarDate } from "@/shared/utils/dates";
 import { ConfirmDialog } from "@/features/library/components/confirm-dialog";
 import {
@@ -212,7 +214,7 @@ export function JourneyDaySheet({
           onClick={onBack}
         />
         <div>
-          <span>{journeyTitle.toUpperCase()}</span>
+          <span className={cn(eyebrowClass, "truncate")}>{journeyTitle}</span>
           <strong>{dayLabel}</strong>
         </div>
         {dayMinutes > 0 && (
@@ -596,7 +598,7 @@ export function JourneyEntryEditor({
           onClick={onBack}
         />
         <div>
-          <span>{journeyTitle.toUpperCase()}</span>
+          <span className={cn(eyebrowClass, "truncate")}>{journeyTitle}</span>
           <strong>{rangeLabel}</strong>
         </div>
       </div>

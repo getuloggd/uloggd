@@ -13,7 +13,7 @@ export function SeriesProgressSkeleton({
     <section className="series-progress series-progress-loading" aria-hidden>
       <header>
         <div>
-          <span>{tri(lang, "SÉRIE", "SERIES", "SERIE")}</span>
+          <span>{tri(lang, "Série", "Series", "Serie")}</span>
           <h2>{name}</h2>
         </div>
         {signedIn && (

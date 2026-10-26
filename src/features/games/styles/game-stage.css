@@ -259,10 +259,10 @@ catalog modules second. */
   padding: 15px;
 }
 
+/* The site's small label (eyebrowClass): 11px, semibold, in normal case. */
 .game-stage-rail .game-score-line > span {
   color: var(--screen-muted);
-  font: 600 0.625rem var(--interface-font-family);
-  letter-spacing: 0.09em;
+  font: 600 0.6875rem var(--interface-font-family);
 }
 
 .game-stage-rail .game-score-line > div {
@@ -285,7 +285,7 @@ catalog modules second. */
 }
 .game-stage-rail .game-score-line > .game-external-score {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 7px;
   margin-top: 7px;
@@ -293,15 +293,6 @@ catalog modules second. */
   border-top: 1px solid var(--shell-line);
   color: var(--screen-muted);
   font-size: 0.59375rem;
-}
-.game-stage-rail .game-external-score > span {
-  padding: 3px 5px;
-  border-radius: 4px;
-  background: var(--console-inset);
-  color: var(--screen-dim);
-  font-size: 0.53125rem;
-  font-weight: 680;
-  letter-spacing: 0.08em;
 }
 .game-stage-rail .game-external-score > strong {
   color: var(--screen-dim);
@@ -346,8 +337,7 @@ catalog modules second. */
   margin: 0;
 }
 
-.game-page .game-title-meta,
-.game-page .game-similar-rail > header span {
+.game-page .game-title-meta {
   color: var(--screen-muted);
   font-family: var(--interface-font-family);
   letter-spacing: 0.045em;
@@ -395,14 +385,14 @@ catalog modules second. */
   border-top: 1px solid var(--shell-line);
 }
 
+/* The site's small label (eyebrowClass), in normal case: "Subtítulos" at
+   11px is narrower than "SUBTÍTULOS" was at 10px. */
 .game-language-table thead th {
   height: 34px;
   color: var(--screen-muted);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.045em;
   text-align: center;
-  text-transform: uppercase;
 }
 
 .game-language-table th:first-child {
@@ -523,7 +513,6 @@ catalog modules second. */
 
   .game-language-table thead th {
     font-size: 0.5625rem;
-    letter-spacing: 0;
   }
 }
 

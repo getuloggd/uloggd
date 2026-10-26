@@ -12,7 +12,7 @@ import { cn } from "@/shared/utils/utils";
 
 /**
  * An editor's header bar (on `editorDialogClass`'s popup): what is being
- * done in small capitals over the title ("Editar avaliação · 1998"), or a
+ * done as a small label over the title ("Editar avaliação · 1998"), or a
  * line under it, and the close button.
  */
 export function EditorDialogHeader({

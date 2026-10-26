@@ -113,7 +113,7 @@ export default async function DeveloperDocsLayout({
                 {/* Off on a phone, as the portal's header has it: in
                     Portuguese and Spanish the word pushed the search and
                     menu buttons past a 320px screen. */}
-                <span className="text-11 font-[650] tracking-[0.08em] text-fd-muted-foreground uppercase max-sm:hidden">
+                <span className="text-13 font-medium text-fd-muted-foreground max-sm:hidden">
                   {tri(ui, "Desenvolvedores", "Developers", "Desarrolladores")}
                 </span>
               </span>

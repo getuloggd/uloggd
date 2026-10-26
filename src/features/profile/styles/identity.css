@@ -244,13 +244,6 @@
 .verified-dialog-source-mark {
   overflow: hidden;
 }
-.verified-dialog-source strong {
-  color: var(--screen-muted);
-  font-size: 0.59375rem;
-  font-weight: 640;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
 .verified-dialog-source span {
   color: var(--screen-white);
   font-size: 0.8125rem;
@@ -390,8 +383,8 @@
   gap: 6px;
 }
 .verified-dialog-source-loading p > span:first-child {
-  width: 64px;
-  height: 9px;
+  width: 80px;
+  height: 11px;
 }
 .verified-dialog-source-loading p > span:last-child {
   width: min(160px, 70%);

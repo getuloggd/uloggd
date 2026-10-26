@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { eyebrowClass } from "@/components/ui/eyebrow";
 import { tabCountClass } from "@/components/ui/tabs";
-import { journeyRailCardClass } from "@/features/journal/journey-page-classes";
+import {
+  journeyRailCardClass,
+  journeyRailTitleClass,
+} from "@/features/journal/journey-page-classes";
 import {
   journeyMonthShort,
   sessionCountLabel,
@@ -120,7 +122,7 @@ export function JourneyIndex({
       data-journey-index="rail"
     >
       <header className="flex min-w-0 items-baseline justify-between gap-3">
-        <h2 className={cn(eyebrowClass, "m-0")}>
+        <h2 className={journeyRailTitleClass}>
           {tri(
             lang,
             "Navegue pela jornada",

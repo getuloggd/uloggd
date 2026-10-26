@@ -11,11 +11,11 @@ import { onboardingLibraryClass } from "@/features/auth/components/auth-ui";
 export default function Loading() {
   return (
     <main className={onboardingLibraryClass} aria-busy="true">
-      {/* The eyebrow (10px), the title's line (32px, then 36px) and the
-          lead's (24px), as `pageHeadingClass` and `pageLeadClass` draw
-          them. */}
+      {/* The eyebrow (11px), the title's line (32px, then 36px) and the
+          lead's (24px), as `eyebrowClass`, `pageHeadingClass` and
+          `pageLeadClass` draw them. */}
       <header className="flex min-w-0 flex-col gap-2" aria-hidden>
-        <span className="flex h-[1.5em] items-center text-10">
+        <span className="flex h-[1.5em] items-center text-11">
           <span className="skeleton-block h-2.5 w-20" />
         </span>
         <span className="flex h-8 items-center sm:h-9">

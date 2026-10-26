@@ -89,7 +89,6 @@ import {
   workspacePageClass,
 } from "@/components/shared/workspace-hero";
 import { buttonClass } from "@/components/ui/button";
-import { eyebrowClass } from "@/components/ui/eyebrow";
 import { statusPillClass } from "@/components/ui/status-pill";
 import { cn } from "@/shared/utils/utils";
 
@@ -770,18 +769,18 @@ export default async function CompanyPage({ params }: Props) {
                 <Building2 size={28} aria-hidden />
               )}
             </span>
+            {/* The page opens on the name. "Publicadora" or
+                "Desenvolvedora" over it was read off the two counters
+                beside it, and named a company that does both by one role;
+                its state went to the start of the facts, as an awards
+                edition's does. */}
             <div className="min-w-0">
-              <p className="m-0 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className={eyebrowClass}>
-                  {company.publishedCount >= company.developedCount
-                    ? tri(lang, "Publicadora", "Publisher", "Distribuidora")
-                    : tri(
-                        lang,
-                        "Desenvolvedora",
-                        "Developer",
-                        "Desarrolladora",
-                      )}
-                </span>
+              <h1 className={heroTitleClass}>{company.name}</h1>
+            </div>
+            {/* Said once: the rail's "Ficha" repeated the country, the year
+                and the parent, and the counters a third time. */}
+            {(status || country || founded || company.parent) && (
+              <p className={companyMetaClass}>
                 {status && (
                   <span
                     className={statusPillClass({
@@ -797,13 +796,6 @@ export default async function CompanyPage({ params }: Props) {
                     {status}
                   </span>
                 )}
-              </p>
-              <h1 className={cn(heroTitleClass, "mt-1.5")}>{company.name}</h1>
-            </div>
-            {/* Said once: the rail's "Ficha" repeated the country, the year
-                and the parent, and the counters a third time. */}
-            {(country || founded || company.parent) && (
-              <p className={companyMetaClass}>
                 {country && (
                   <span className={companyMetaItemClass}>
                     <span aria-hidden className="text-14 leading-none">

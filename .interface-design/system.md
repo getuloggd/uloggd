@@ -94,7 +94,9 @@ Preferences may replace the interface family on one device. Reading size has Sta
 Approximate scale (raised in July 2026 after desktop legibility feedback
 nothing in the product renders below 9px):
 
-- Micro metadata and eyebrows: 9–10px, 500–650, muted, optionally tracked.
+- Micro metadata and eyebrows: 10–11px, 500–600, muted, in normal case with
+  no tracking (`eyebrowClass`); capitals only where they are the convention
+  (codes, keys, HTTP methods, a live badge).
 - Supporting metadata: 10–11px, 400–600.
 - Interactive control labels (buttons, tabs, sort, menu items, form labels):
   11–12px; primary navigation and typed inputs prefer 12px.

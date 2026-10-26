@@ -12,6 +12,7 @@ import { Gamepad2 } from "lucide-react";
 import { ContentComments } from "@/features/comments/components/content-comments";
 import { LikeButton } from "@/components/shared/like-button";
 import { ShareButton } from "@/components/shared/share-button";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { ScreenshotActions } from "./screenshot-actions";
 import { ShotUnavailable, ShotViewer } from "./screenshot-lightbox";
@@ -410,7 +411,7 @@ export function ScreenshotPost({
                 )}
               </Link>
               <span className="grid min-w-0 gap-0.5">
-                <small className="text-10 font-semibold tracking-[0.04em] text-brand-bright uppercase">
+                <small className={eyebrowClass}>
                   {clip
                     ? tri(lang, "Clip de", "Clip from", "Clip de")
                     : tri(lang, "Shot de", "Shot from", "Shot de")}

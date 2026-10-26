@@ -12,7 +12,6 @@ import {
   dialogPopupClass,
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
-import { eyebrowClass } from "@/components/ui/eyebrow";
 import { LoadError } from "@/components/ui/load-error";
 import { MessageCircle, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -234,15 +233,7 @@ export function ProfileComments({
               </Dialog.Close>
             </header>
             <div className="min-w-0">
-              <span className={eyebrowClass}>
-                {tri(
-                  lang,
-                  "Conversa atualizada",
-                  "Thread updated",
-                  "Conversación actualizada",
-                )}
-              </span>
-              <Dialog.Title className={cn(dialogTitleClass, "mt-1")}>
+              <Dialog.Title className={dialogTitleClass}>
                 {tri(
                   lang,
                   "Não é mais possível responder",

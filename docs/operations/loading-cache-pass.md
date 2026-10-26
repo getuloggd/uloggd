@@ -125,7 +125,7 @@ rules it settled, then the table of what each area draws now.
 
 | Area                 | Wait state                                                                                                                                                                                                              |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home                 | The band (the spotlight's kicker and name lines, the two 40px links), the highlights grid (three list cards in the tallest card's row, beside the 2x2 screenshots with name, byline and counts), then four reviews.     |
+| Home                 | The band (the spotlight's name and fact lines, the two 40px links), the highlights grid (three list cards in the tallest card's row, beside the 2x2 screenshots with name, byline and counts), then four reviews.       |
 | Library              | The hero in its own frame (owner: the visibility row above the counters, and the three views), the ten shelf tabs at 38px, the toolbar and the grid, each cover with the card's two caption lines.                      |
 | Series and copies    | The route reads the requested shelf and view, instead of promising games before opening Series.                                                                                                                         |
 | Search               | Seven scope tabs in the shared row, the heading on two lines on a phone, then the scope's own results (covers, cards, rows or reviews).                                                                                 |

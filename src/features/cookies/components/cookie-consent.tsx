@@ -2,6 +2,7 @@
 
 import * as Dialog from "@/components/ui/dialog";
 import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { cn } from "@/shared/utils/utils";
 import { Check, Cookie, LockKeyhole, X } from "lucide-react";
 import Link from "next/link";
@@ -238,7 +239,14 @@ export function CookieConsent({ lang }: { lang: UiLang }) {
                   <div className="cookie-category-heading">
                     <div>
                       <h3>{category.name}</h3>
-                      <span>{category.status}</span>
+                      <span
+                        className={cn(
+                          eyebrowClass,
+                          "mt-0.75 block leading-tight",
+                        )}
+                      >
+                        {category.status}
+                      </span>
                     </div>
                     <span
                       className="cookie-category-state"

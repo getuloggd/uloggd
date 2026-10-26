@@ -50,6 +50,7 @@ import type {
   TierlistTier,
 } from "@/features/tierlists/tierlists";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { Tooltip } from "@/components/ui/tooltip";
 import { iconButtonClass } from "@/components/ui/button";
 import { TierCount } from "./tierlist-board";
@@ -949,7 +950,7 @@ export function TierlistEditor({
         )}
         {(catalogMatches.length > 0 || (searchingCatalog && !shortQuery)) && (
           <div className="tierlist-pool-catalog">
-            <p className="tierlist-pool-section">
+            <p className={cn(eyebrowClass, "mx-0.5")}>
               {searchingCatalog
                 ? t.searching
                 : tri(lang, "Do catálogo", "From the catalog", "Del catálogo")}

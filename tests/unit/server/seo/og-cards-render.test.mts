@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { OG_COLOR } from "@/server/seo/og-card.tsx";
 
 /**
  * Every kind of share card draws: a JPEG of 1200x630, opaque, under the size
@@ -36,7 +35,9 @@ test("every kind of card draws offline, as a JPEG of the card's size", () => {
         width: number;
         height: number;
         alpha: boolean;
-        capitals: string[];
+        transformed: string[];
+        tracked: string[];
+        muted: string[];
       }
     >;
     asked: string[];
@@ -57,12 +58,19 @@ test("every kind of card draws offline, as a JPEG of the card's size", () => {
     assert.equal(card.alpha, false, kind);
     assert.ok(card.bytes > 5_000, `${kind}: ${card.bytes} bytes`);
     assert.ok(card.bytes <= 200 * 1024, `${kind}: ${card.bytes} bytes`);
-    // No line names the card's kind in small accent capitals over its title
-    // (the owner, 2026-10-26): the only capitals left on any card are the
-    // figures' captions and the quiet facts beside them, in the muted grey.
-    for (const colour of card.capitals)
-      assert.equal(colour, OG_COLOR.muted, `${kind}: capitals in ${colour}`);
+    // No card sets text in small tracked capitals (the owner, 2026-10-26):
+    // first the line naming the card's kind went, then the figures' captions
+    // and the quiet facts were written as the site writes them. Nothing is
+    // transformed and nothing is spaced out.
+    assert.deepEqual(card.transformed, [], `${kind}: text transformed`);
+    assert.deepEqual(card.tracked, [], `${kind}: text tracked`);
   }
-  // The walk reaches the components' text: the profile's figures are there.
-  assert.ok(seen.cards.profile.capitals.length > 0);
+  // The walk reaches the components' text: the captions and the quiet facts
+  // are there, in the muted grey and in the words' own case.
+  const muted = (kind: string) => seen.cards[kind].muted;
+  for (const caption of ["Jogos", "Seguidores"])
+    assert.ok(muted("profile").includes(caption), caption);
+  assert.ok(muted("profile-private").includes("Perfil privado"));
+  assert.ok(muted("game").includes("Nota da comunidade · 1 avaliação"));
+  assert.ok(muted("wallet").includes("Cobre"));
 });

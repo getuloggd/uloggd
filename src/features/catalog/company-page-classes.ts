@@ -13,10 +13,10 @@ import { cn } from "@/shared/utils/utils";
 
 /**
  * The logo beside the words, then the facts and the description. On a phone
- * the logo sits beside the eyebrow and the name, and the facts and the
- * description take the whole row under them, where the column beside a
- * 72px logo is too narrow for a sentence; from 621px they follow the name in
- * its column, the 88px logo spanning the name's rows and the facts'.
+ * the logo sits beside the name, and the facts and the description take the
+ * whole row under them, where the column beside a 72px logo is too narrow
+ * for a sentence; from 621px they follow the name in its column, the 88px
+ * logo spanning the name's row and the facts'.
  */
 export const companyIdentityClass =
   "grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3.5 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:items-start sm:gap-x-5";
@@ -35,7 +35,10 @@ export function companyLogoClass(withLogo: boolean) {
   );
 }
 
-/** Country, founding year and parent company: the facts, once, here. */
+/**
+ * The company's state (in the status pill), country, founding year and
+ * parent company: the facts, once, here.
+ */
 export const companyMetaClass =
   "col-span-full m-0 mt-3 flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1 text-12 leading-5 text-dim sm:col-span-1 sm:col-start-2 sm:mt-2";
 

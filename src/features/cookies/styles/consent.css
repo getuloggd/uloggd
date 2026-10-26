@@ -154,13 +154,6 @@
   font-size: 0.75rem;
   font-weight: 630;
 }
-.cookie-category-heading > div > span {
-  display: block;
-  margin-top: 3px;
-  color: var(--screen-muted);
-  font: 550 0.625rem var(--interface-font-family);
-  text-transform: uppercase;
-}
 .cookie-category-state {
   display: grid;
   place-items: center;

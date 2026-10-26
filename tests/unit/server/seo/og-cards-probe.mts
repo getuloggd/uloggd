@@ -15,7 +15,11 @@ import {
 import { renderCardJpeg } from "../../../../src/server/seo/og-render.ts";
 import { ogFonts } from "../../../../src/server/seo/og-fonts.ts";
 import { drawableCard } from "../../../../src/server/seo/og-text.ts";
-import { ogCard, plainCard } from "../../../../src/server/seo/og-card.tsx";
+import {
+  OG_COLOR,
+  ogCard,
+  plainCard,
+} from "../../../../src/server/seo/og-card.tsx";
 import { sitePageWords } from "../../../../src/server/seo/site-pages.ts";
 import {
   connectionsCard,
@@ -285,19 +289,42 @@ const cards: Record<string, () => Promise<{ element: ReactElement }>> = {
   "arcade-directory": () => arcadeDirectoryCard({ lang, tiles: [] }),
 };
 
+/** What a card sets its quiet text in, read by `quiet`. */
+type Quiet = {
+  /** Every text transform, with the colour it is drawn in. */
+  transformed: string[];
+  /** Every positive letter spacing, with the colour it is drawn in. */
+  tracked: string[];
+  /** The words drawn in the muted grey: the captions and the quiet facts. */
+  muted: string[];
+};
+
 /**
- * The colour of every piece of text a card sets in capitals, read from the
- * tree the renderer draws (its components called, as `drawableCard` does).
+ * How a card sets its text, read from the tree the renderer draws (its
+ * components called, as `drawableCard` does).
  */
-function capitals(node: ReactNode, colour?: string): string[] {
-  if (Array.isArray(node))
-    return node.flatMap((child) => capitals(child, colour));
-  if (!isValidElement<{ style?: CSSProperties; children?: ReactNode }>(node))
-    return [];
-  const style = node.props.style ?? {};
-  const own = typeof style.color === "string" ? style.color : colour;
-  const here = style.textTransform === "uppercase" ? [own ?? "inherit"] : [];
-  return [...here, ...capitals(node.props.children, own)];
+function quiet(
+  node: ReactNode,
+  colour: string | undefined,
+  seen: Quiet,
+): Quiet {
+  if (typeof node === "string" || typeof node === "number") {
+    if (colour === OG_COLOR.muted) seen.muted.push(String(node));
+  } else if (Array.isArray(node)) {
+    for (const child of node) quiet(child, colour, seen);
+  } else if (
+    isValidElement<{ style?: CSSProperties; children?: ReactNode }>(node)
+  ) {
+    const style = node.props.style ?? {};
+    const own = typeof style.color === "string" ? style.color : colour;
+    const where = own ?? "inherit";
+    if (style.textTransform && style.textTransform !== "none")
+      seen.transformed.push(`${style.textTransform} in ${where}`);
+    if (Number.parseFloat(String(style.letterSpacing ?? 0)) > 0)
+      seen.tracked.push(`${style.letterSpacing} in ${where}`);
+    quiet(node.props.children, own, seen);
+  }
+  return seen;
 }
 
 const out = process.env.OG_CARDS_OUT;
@@ -311,8 +338,7 @@ const seen: Record<
     width?: number;
     height?: number;
     alpha?: boolean;
-    capitals: string[];
-  }
+  } & Quiet
 > = {};
 for (const [name, draw] of Object.entries(cards)) {
   const { element } = await draw();
@@ -325,7 +351,11 @@ for (const [name, draw] of Object.entries(cards)) {
     width: meta.width,
     height: meta.height,
     alpha: meta.hasAlpha,
-    capitals: capitals(drawableCard(element, drawable)),
+    ...quiet(drawableCard(element, drawable), undefined, {
+      transformed: [],
+      tracked: [],
+      muted: [],
+    }),
   };
 }
 

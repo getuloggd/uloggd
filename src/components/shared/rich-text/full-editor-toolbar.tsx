@@ -48,6 +48,7 @@ import {
 } from "react";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { menuPanelClass } from "@/components/ui/dropdown-menu";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import * as Popover from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useScrollFade } from "@/shared/hooks/use-scroll-fade";
@@ -490,7 +491,12 @@ export function FullEditorToolbar({
                       key={group.titleEn}
                       className="[&+&]:mt-1 [&+&]:border-t [&+&]:border-line [&+&]:pt-1.5"
                     >
-                      <span className="block px-2 pt-0.5 pb-1.25 text-[0.59375rem] font-[680] tracking-[0.08em] text-muted uppercase">
+                      <span
+                        className={cn(
+                          eyebrowClass,
+                          "block px-2 pt-0.5 pb-1.25",
+                        )}
+                      >
                         {tri(lang, group.titlePt, group.titleEn, group.titleEs)}
                       </span>
                       {group.tools.map((tool) => {

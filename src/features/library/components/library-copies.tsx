@@ -21,6 +21,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Select from "@/components/ui/select";
 import { selectTriggerClass } from "@/components/ui/field";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { api, isReadAccessFailure } from "@/shared/api/api-client";
 import { LoadError } from "@/components/ui/load-error";
 import {
@@ -531,12 +532,13 @@ export function LibraryCopies({
             const menu = options.length > CHIPS_AT_MOST;
             return (
               <div className="library-copies-facet" key={facet}>
-                {/* Level with the first row of chips (30px), or with the
-                    menu (40px) that stands in for them; above them on a
-                    phone. */}
+                {/* The site's small label, level with the first row of chips
+                    (30px: its 16.5px line 7px down), or with the menu (40px)
+                    that stands in for them; above them on a phone. */}
                 <span
                   className={cn(
-                    "pt-1.75 text-10 font-[650] tracking-[0.06em] text-muted uppercase max-sm:pt-0",
+                    eyebrowClass,
+                    "pt-1.75 max-sm:pt-0",
                     menu && "sm:pt-3",
                   )}
                 >

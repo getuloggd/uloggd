@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { chooseSpotlight } from "@/features/home/home-spotlight.ts";
 import type { Game } from "@/integrations/igdb/igdb.ts";
+import { calendarDateFromSeconds } from "@/shared/utils/dates.ts";
 
 /**
  * What the band at the top of the home page says.
@@ -36,7 +37,7 @@ const game = (id: number, over: Partial<Game> = {}): Game =>
 const soon = Math.floor(Date.now() / 1000) + 30 * DAY;
 const noRatings = new Map<number, { rating: number; count: number }>();
 
-test("the spotlight uses the most anticipated shelf, and says when", () => {
+test("the spotlight uses the most anticipated shelf, and says when under the name", () => {
   const spotlight = chooseSpotlight(
     "pt-BR",
     {
@@ -47,9 +48,29 @@ test("the spotlight uses the most anticipated shelf, and says when", () => {
     new Map([[2, { rating: 0, count: 0, wishlist: 1234 }]]),
   );
   assert.equal(spotlight?.game.id, 2);
-  assert.match(spotlight!.kicker, /^Chega em /);
-  // uloggd's own wishlist count, never IGDB's hype.
-  assert.equal(spotlight!.fact, "1.234 pessoas na lista de desejos no uloggd");
+  // The date leads the one line under the name; there is no line over it.
+  // uloggd's own wishlist count follows, never IGDB's hype.
+  assert.equal(
+    spotlight!.fact,
+    `Chega em ${calendarDateFromSeconds(soon, "pt-BR", "long")} · 1.234 pessoas na lista de desejos no uloggd`,
+  );
+  assert.equal("kicker" in spotlight!, false);
+});
+
+test("a game still to come says when even with nobody waiting on it yet", () => {
+  const spotlight = chooseSpotlight(
+    "en",
+    {
+      upcoming: [],
+      anticipated: [game(5, { releaseTimestamp: soon })],
+      popular: [],
+    },
+    noRatings,
+  );
+  assert.equal(
+    spotlight!.fact,
+    `Out on ${calendarDateFromSeconds(soon, "en", "long")}`,
+  );
 });
 
 test("different openings can choose different illustrated awaited games", () => {
@@ -81,14 +102,15 @@ test("an awaited game with artwork is preferred to one without", () => {
   assert.equal(spotlight?.game.id, 3);
 });
 
-test("with nothing upcoming it falls back, and says why it is there", () => {
+test("with nothing upcoming it falls back, with uloggd's rating under the name", () => {
   const spotlight = chooseSpotlight(
     "en",
     { upcoming: [], anticipated: [], popular: [game(9, { heroUrl: "art" })] },
     new Map([[9, { rating: 84, count: 212 }]]),
   );
   assert.equal(spotlight?.game.id, 9);
-  assert.equal(spotlight!.kicker, "Big right now");
+  // Nothing says it is "big right now": being in the band says it.
+  assert.equal("kicker" in spotlight!, false);
   assert.equal(spotlight!.fact, "84/100 on uloggd · 212 ratings");
 });
 

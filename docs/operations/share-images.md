@@ -5,8 +5,10 @@ Twitter cards): one per kind of page, drawn on the server, sent as JPEG and
 kept in Redis. Rebuilt on 2026-10-25 from a per-worker PNG pipeline, and
 redrawn the same day on the "editorial" design (below), which gave a card to
 every public page that had none. On 2026-10-26 every card lost the line in
-small accent capitals over its title (below), and every card's address
-gained the design's version ("Changing the design").
+small accent capitals over its title (below), every card's address
+gained the design's version ("Changing the design"), and the figures'
+captions and quiet facts left their tracked capitals for the words' own
+case (`v5`, below).
 
 ## The path of a request
 
@@ -26,11 +28,11 @@ in the page's language naming the subject when the address does (a
 username, a game's or a company's slug). It reads nothing, since Next calls
 it again on every request for the card, before the Redis lookup; a card
 addressed by an id (a review, a list) names its kind. The picture's id is
-the design's (`card-v4`, from `CARD_DESIGN` in `card-design.ts`), and Next
-puts it in the address: `/pt-BR/opengraph-image/card-v4` for the site's
-card, `.../opengraph-image-<hash>/card-v4` beside a page under a route group
+the design's (`card-v5`, from `CARD_DESIGN` in `card-design.ts`), and Next
+puts it in the address: `/pt-BR/opengraph-image/card-v5` for the site's
+card, `.../opengraph-image-<hash>/card-v5` beside a page under a route group
 (the hash is Next's, from the group's path), and
-`/pt-BR/developers/docs/card/<page>/opengraph-image/card-v4` for a
+`/pt-BR/developers/docs/card/<page>/opengraph-image/card-v5` for a
 documentation page. An address with another id is a 404 from Next.
 
 `shareImage` (`src/server/seo/share-image.ts`, the logic in
@@ -114,20 +116,21 @@ card is a static render and nothing on the path calls `notFound`,
 
 | Key                             | Holds                                                                |
 | ------------------------------- | -------------------------------------------------------------------- |
-| `{uloggd:og:v4}:card:<member>`  | One flags byte (fallback or not), then the JPEG; its own `PX` expiry |
-| `{uloggd:og:v4}:index`          | Sorted set of the members by expiry                                  |
-| `{uloggd:og:v4}:sizes`          | Hash of each member's charge, and `__bytes`, the namespace's total   |
-| `{uloggd:og:v4}:lease:<member>` | The lease: a random token, 10 s                                      |
+| `{uloggd:og:v5}:card:<member>`  | One flags byte (fallback or not), then the JPEG; its own `PX` expiry |
+| `{uloggd:og:v5}:index`          | Sorted set of the members by expiry                                  |
+| `{uloggd:og:v5}:sizes`          | Hash of each member's charge, and `__bytes`, the namespace's total   |
+| `{uloggd:og:v5}:lease:<member>` | The lease: a random token, 10 s                                      |
 
-`v4` is the design version, `CARD_DESIGN` (below): a change in how the
+`v5` is the design version, `CARD_DESIGN` (below): a change in how the
 cards look bumps it, so a card drawn by the old design is never served after
-the deploy. The editorial redesign bumped it from `v2` to `v3`, and taking
-the kind's line off every card from `v3` to `v4`; the old keys expire on
-their own within a day and are counted by nobody.
+the deploy. The editorial redesign bumped it from `v2` to `v3`, taking the
+kind's line off every card from `v3` to `v4`, and setting the captions in
+their own case instead of tracked capitals from `v4` to `v5`; the old keys
+expire on their own within a day and are counted by nobody.
 
 ### Changing the design
 
-Bump `CARD_DESIGN` in `src/server/seo/card-design.ts` (`v4` to `v5`) in the
+Bump `CARD_DESIGN` in `src/server/seo/card-design.ts` (`v5` to `v6`) in the
 same change as anything that alters how a card looks: a colour, a size, a
 line added or taken away, a new kind's layout. Nothing else names the
 version; the one constant changes two things at once.
@@ -273,10 +276,17 @@ nothing else (no route draws a frame of its own; a unit test holds it):
   ("2025 · Nintendo EPD · Nintendo Switch"), a session's day joins its time
   played, an edition's year leads its facts (unless its name says it), a list's and a tier list's
   count is a facts line under its words, and a documentation page's tab
-  leads its description. The only capitals left are the figures' captions
-  and the game's community line, in the muted grey;
-  `og-cards-render.test.mts` reads every drawn card's text for capitals in
-  any other colour. The awards board's categories are plain dim text.
+  leads its description. The awards board's categories are plain dim text.
+- **No capitals.** The figures' captions, the game's community line, a
+  private profile's "Perfil privado" and the wallet's mineral names
+  (`Label`) were the last small tracked capitals after the kind's line went;
+  since `v5` they are written as the site writes them ("Jogos", "Nota da
+  comunidade · 1 avaliação"), in the muted grey, Inter 600 at 22 points
+  with no tracking: a lower-case letter there is about as tall as the old
+  16 point capital, so a caption reads as well at chat size in about the
+  same width. `og-cards-render.test.mts` reads every drawn card's styles for a
+  text transform or a positive letter spacing, and the captions for their
+  words.
 - **Text is held by its box.** Every title and body is clamped to its lines
   with an ellipsis (`lineClamp`), so a 60 character name, a 120 character
   title or a 300 character bio cannot push the figures off the card. Each
@@ -341,7 +351,7 @@ documentation's address); a page that names a third party's picture (a raw
 cover, hero, logo or upload) fails `seo-contract.test.mts`. The
 documentation is one optional catch-all route, under which Next refuses a
 metadata image ("Catch-all must be the last part of the URL"), so its cards
-answer at `/developers/docs/card/<page>/opengraph-image/card-v4`
+answer at `/developers/docs/card/<page>/opengraph-image/card-v5`
 (`docsCardPath`). The proxy answers unknown paths under `/developers` with a
 404, so it lets these through, and the landing's own card beside it, under
 any design's id.
@@ -475,12 +485,13 @@ the four cold workers.
   shared, and the shared client's 30 s cooldown keeps each attempt fast.
   Nothing falls back to memory.
 - **Rolling deploy:** the replica still on the previous build reads and
-  writes `{uloggd:og:v3}`, draws the cards with the kind's line and names
-  them at `.../card` (the site's at `/<lang>/opengraph-image`); the new one
-  reads `{uloggd:og:v4}` only and names them at `.../card-v4`. An address
-  from one build reaching the other is a 404, and the next unfurl reads the
-  page again; for the window a link can unfurl as either design. (The
-  editorial deploy changed the addresses the same way, to
+  writes `{uloggd:og:v4}`, draws the captions in tracked capitals and names
+  the cards at `.../card-v4`; the new one reads `{uloggd:og:v5}` only and
+  names them at `.../card-v5`. An address from one build reaching the
+  other is a 404, and the next unfurl reads the page again; for the window
+  a link can unfurl as either design. (The `v4` deploy and the editorial
+  one changed the addresses the same way: from `.../card`, and the site's
+  bare `/<lang>/opengraph-image`, to `.../card-v4`; and to
   `.../opengraph-image-<hash>/card` with no `twitter-image`.)
 - `force-dynamic` changes nothing for the previous build, whose card routes
   had no `generateImageMetadata` and were dynamic already.
@@ -495,7 +506,7 @@ the four cold workers.
 - Deleting a card when its subject changes: an edit, and above all a
   change of visibility, a spoiler mark, a deletion or a moderation action.
   Only the hour today. A purge would delete
-  `{uloggd:og:v4}:card:<kind>:{pt-BR,en,es}:<subject>` from wherever those
+  `{uloggd:og:v5}:card:<kind>:{pt-BR,en,es}:<subject>` from wherever those
   changes are made (the database cascades included), which is why the
   kinds a person owns stay at an hour until it exists. A Cloudflare cache
   rule that honours `s-maxage` would keep a card at the edge for a day and

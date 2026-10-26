@@ -73,6 +73,9 @@
   animation: search-surface-in var(--motion-quick) var(--ease-out);
   transform: translateX(-50%);
 }
+/* A group's name over its results, and the "Limpar" beside the recent ones:
+   the site's small label (eyebrowClass), 11px semibold in normal case, as
+   every other label and button is. */
 .search-results-label {
   position: sticky;
   z-index: 1;
@@ -84,8 +87,6 @@
   background: var(--overlay-panel-sticky);
   color: var(--screen-muted);
   font: 600 0.6875rem var(--interface-font-family);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .search-results-label span:last-child {
   font-variant-numeric: tabular-nums;
@@ -102,8 +103,6 @@
   background: transparent;
   color: var(--screen-muted);
   font: inherit;
-  letter-spacing: inherit;
-  text-transform: uppercase;
   cursor: pointer;
 }
 .search-results-label button:hover {
@@ -221,15 +220,6 @@
   margin-top: 4px;
   color: var(--screen-muted);
   font-size: 0.6875rem;
-}
-.search-result-kind {
-  padding: 3px 5px;
-  border: 1px solid var(--surface-border);
-  border-radius: 4px;
-  color: var(--screen-muted);
-  font: 600 0.625rem var(--interface-font-family);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .search-result-badges {
   display: flex;
@@ -395,21 +385,6 @@
   z-index: 1;
   width: min(100%, 600px);
 }
-.featured-kicker {
-  color: var(--brand-blurple-bright);
-  font: 650 0.6875rem var(--interface-font-family);
-  letter-spacing: 0.1em;
-}
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #bcaeff;
-  font-size: 0.6875rem;
-  font-weight: 680;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
 .featured-copy h2 {
   margin: 12px 0 9px;
   font-size: clamp(2.25rem, 5.6vw, 3.625rem);
@@ -505,30 +480,6 @@
   padding: 40px 32px 44px;
   overflow: hidden;
   border-bottom: 1px solid var(--shell-line);
-}
-.genre-section-heading {
-  min-width: 0;
-  max-width: 560px;
-  margin-bottom: 32px;
-}
-.genre-section-heading > span {
-  color: var(--brand-blurple-bright);
-  font: 650 0.6875rem var(--interface-font-family);
-  letter-spacing: 0.09em;
-}
-.genre-section-heading h2 {
-  margin: 9px 0 0;
-  font-size: 1.5rem;
-  font-weight: 640;
-  letter-spacing: -0.04em;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
-.genre-section-heading p {
-  margin: 7px 0 0;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  line-height: 1.55;
 }
 .genre-collections {
   display: grid;
@@ -1288,11 +1239,6 @@ a.year-genre-name:focus-visible {
 .game-similar-rail {
   margin-top: 22px;
 }
-.game-similar-rail > header span {
-  color: var(--brand-blurple-bright);
-  font: 600 0.6875rem var(--interface-font-family);
-  letter-spacing: 0.07em;
-}
 .game-similar-rail > header h2 {
   margin: 4px 0 10px;
   font-size: 0.9375rem;
@@ -1392,7 +1338,6 @@ a.year-genre-name:focus-visible {
   margin-bottom: 5px;
   color: var(--screen-muted);
   font: 600 0.6875rem var(--interface-font-family);
-  letter-spacing: 0.07em;
 }
 .star-rating {
   display: flex;
@@ -1700,10 +1645,11 @@ a.year-genre-name:focus-visible {
 .game-event-image img {
   object-fit: cover;
 }
+/* The event's date over its name, in the accent, at the site's label size
+   and in normal case ("12 de out. de 2026"). */
 .game-event-list span {
   color: var(--brand-blurple-bright);
-  font: 550 0.625rem var(--interface-font-family);
-  text-transform: uppercase;
+  font: 600 0.6875rem var(--interface-font-family);
 }
 .game-event-list h3 {
   margin: 4px 0 0;

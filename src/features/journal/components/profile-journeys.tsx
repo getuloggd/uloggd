@@ -22,6 +22,7 @@ import {
   isJourneyStatus,
   journeyStatusLabel,
 } from "@/features/games/game-status";
+import { journeyStatusPillClass } from "@/features/journal/journey-page-classes";
 import { slugTitle } from "@/shared/utils/slug-title";
 
 type JourneyRow = {
@@ -188,10 +189,12 @@ export function ProfileJourneys({
                     <strong>{run.title}</strong>
                     <small>{game?.name ?? slugTitle(run.game_slug)}</small>
                     <span className="profile-journey-facts">
+                      {/* The site's status pill, as the run's own page
+                          draws it; it was the one pill in capitals. */}
                       {status && (
-                        <b data-status={status}>
+                        <span className={journeyStatusPillClass(status)}>
                           {journeyStatusLabel(status, lang)}
-                        </b>
+                        </span>
                       )}
                       {sessions > 0 && (
                         <span>

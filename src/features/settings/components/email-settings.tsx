@@ -10,6 +10,7 @@ import {
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { shallowNavigate } from "@/components/shared/shallow-link";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { authClient } from "@/integrations/better-auth/client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -203,7 +204,7 @@ export function EmailSettings({
       )}
 
       <p className="m-0 grid gap-0.5 rounded-9 border border-edge bg-inset px-3.5 py-3">
-        <small className="text-10 font-semibold tracking-[0.06em] text-muted uppercase">
+        <small className={eyebrowClass}>
           {tri(lang, "E-mail atual", "Current email", "Correo actual")}
         </small>
         <strong className="text-13 font-[560] wrap-anywhere text-fg">

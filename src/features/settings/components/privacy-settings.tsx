@@ -25,6 +25,7 @@ import { useApi } from "@/shared/hooks/use-api";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LoadError } from "@/components/ui/load-error";
 import * as Dialog from "@/components/ui/dialog";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import {
   dialogActionClass,
   dialogBackdropClass,
@@ -749,7 +750,7 @@ export function PrivacySettings({
 
         {isPrivate && (
           <div className="grid min-w-0 gap-2.5 border-t border-line pt-4">
-            <h3 className="m-0 flex items-center gap-2 text-10 font-[680] tracking-[0.08em] text-muted uppercase">
+            <h3 className={cn(eyebrowClass, "m-0 flex items-center gap-2")}>
               {tri(
                 lang,
                 "Solicitações para seguir",

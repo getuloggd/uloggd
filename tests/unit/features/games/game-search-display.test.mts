@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   highlightMatch,
+  searchResultKindBadge,
   searchResultMeta,
 } from "@/features/games/components/game-search";
 import type { GameSearchResult } from "@/integrations/igdb/igdb";
@@ -44,6 +46,48 @@ test("the result line is the year and the first platform with a count", () => {
     "",
     "nothing to say leaves the kind label to the caller",
   );
+});
+
+test("a result says its kind once, in normal case", async () => {
+  // A DLC with a year and a platform: the line is those, the kind a badge.
+  assert.equal(searchResultKindBadge(result({ kind: "dlc" })), true);
+  // With neither, the line under the name falls back to the kind, so no
+  // badge repeats it beside the name.
+  assert.equal(
+    searchResultKindBadge(
+      result({ kind: "dlc", releaseYear: null, platformLabel: null }),
+    ),
+    false,
+  );
+  // A plain game needs no word.
+  assert.equal(searchResultKindBadge(result()), false);
+  // The badge is the site's status pill, written as the words are; the
+  // popover's group labels and their "Limpar" lost their capitals with it.
+  const source = await readFile(
+    "src/features/games/components/game-search.tsx",
+    "utf8",
+  );
+  assert.match(
+    source,
+    /\{searchResultKindBadge\(game\) && \(\s*<span className=\{statusPillClass\(\)\}>/,
+  );
+  assert.doesNotMatch(source, /search-result-kind/);
+  const css = await readFile(
+    "src/features/search/styles/global-search.css",
+    "utf8",
+  );
+  assert.doesNotMatch(css, /\.search-result-kind/);
+  const label = (selector: string) =>
+    css.slice(css.indexOf(`${selector} {`)).split("}")[0];
+  for (const selector of [
+    ".search-results-label",
+    ".search-results-label button",
+  ])
+    assert.doesNotMatch(
+      label(selector),
+      /text-transform|letter-spacing/,
+      selector,
+    );
 });
 
 const html = (node: unknown) =>

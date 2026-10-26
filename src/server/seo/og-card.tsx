@@ -229,7 +229,14 @@ export function Body({
   );
 }
 
-/** Small tracked capitals for a figure's label or a quiet fact. */
+/**
+ * A figure's caption or a quiet fact, in the muted grey and written as the
+ * site writes it ("Jogos", "Nota da comunidade · 1 avaliação"). These were
+ * the last small tracked capitals on the cards after the kind's line went,
+ * and the site's own counters are not set in capitals (2026-10-26). At 22
+ * points a lower-case letter is about as tall as the old 16 point capital,
+ * so a caption reads as well at chat size, in about the same width.
+ */
 export function Label({
   text,
   style,
@@ -241,10 +248,9 @@ export function Label({
     <div
       style={{
         display: "block",
-        fontSize: 16,
+        fontSize: 22,
         fontWeight: 600,
-        letterSpacing: 1.9,
-        textTransform: "uppercase",
+        letterSpacing: -0.2,
         color: OG_COLOR.muted,
         lineHeight: 1.2,
         whiteSpace: "nowrap",

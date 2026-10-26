@@ -194,7 +194,30 @@ test("home's band waits in the spotlight's own lines and the links' height", asy
   const band = html.slice(0, html.indexOf("home-community-highlights"));
   assert.match(
     band,
-    /<p class="home-spotlight"><span class="home-spotlight-kicker"><span class="skeleton-block[^"]*"><\/span><\/span><span class="home-spotlight-name"><span class="skeleton-block h-\[1\.1em\]/,
+    /<p class="home-spotlight"><span class="home-spotlight-name"><span class="skeleton-block h-\[1\.1em\][^"]*"><\/span><\/span><span class="home-spotlight-fact"><span class="skeleton-block inline-block h-\[0\.9em\][^"]*"><\/span><\/span><\/p>/,
+  );
+  // No line over the name, on the page or in its placeholder: "Em alta
+  // agora" said what the band already says, and an unreleased game's date
+  // moved to the line under the name (2026-10-26). That line is drawn: the
+  // band's game is nearly always one still to come, and such a game always
+  // says when it arrives there, so without it the page dropped a line on a
+  // phone when it came in.
+  assert.doesNotMatch(band, /home-spotlight-kicker/);
+  assert.match(
+    await read("src/features/home/home-spotlight.ts"),
+    /const fact = unreleased\s*\? \[\s*`\$\{tri\(lang, "Chega em"/,
+  );
+  assert.match(
+    await read("src/features/home/components/home-spotlight.tsx"),
+    /<span className="home-spotlight-fact">\{fact\}<\/span>/,
+  );
+  assert.doesNotMatch(
+    await read("src/features/home/components/home-spotlight.tsx"),
+    /kicker/,
+  );
+  assert.doesNotMatch(
+    await read("src/features/home/styles/community.css"),
+    /\.home-spotlight-kicker/,
   );
   // The name's bar is its line: the spotlight sets line-height 1.1.
   const css = await readProjectCss(path.join(ROOT, "src/styles/globals.css"));

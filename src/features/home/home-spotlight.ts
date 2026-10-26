@@ -19,9 +19,15 @@ import type { Game } from "@/integrations/igdb/igdb";
  */
 export type Spotlight = {
   game: Game;
-  /** Why this game is here: a date, or that people are waiting on it. */
-  kicker: string;
-  /** One fact under the name, or null when the catalogue offered none. */
+  /**
+   * One line under the name, or null when there is nothing to say: when a
+   * game still to come arrives, with how many people here are waiting on it,
+   * or uloggd's rating of one already out.
+   *
+   * There is no line over the name. "Em alta agora" said what being in the
+   * band already says, and the release date it shared that line with is a
+   * fact about the game, so it leads the line under it (2026-10-26).
+   */
   fact: string | null;
 };
 
@@ -57,20 +63,19 @@ export function chooseSpotlight(
 
   const now = Date.now() / 1000;
   const unreleased = game.releaseTimestamp && game.releaseTimestamp > now;
-  const kicker = unreleased
-    ? tri(lang, "Chega em", "Out on", "Llega el") +
-      " " +
-      calendarDateFromSeconds(game.releaseTimestamp!, lang, "long")
-    : tri(lang, "Em alta agora", "Big right now", "En alza ahora");
-
   const community = communityRatings.get(game.id);
   const fact = unreleased
-    ? community?.wishlist
-      ? `${community.wishlist.toLocaleString(lang)} ${tri(lang, "pessoas na lista de desejos no uloggd", "people wishlisting it on uloggd", "personas en su lista de deseos en uloggd")}`
-      : null
+    ? [
+        `${tri(lang, "Chega em", "Out on", "Llega el")} ${calendarDateFromSeconds(game.releaseTimestamp!, lang, "long")}`,
+        community?.wishlist
+          ? `${community.wishlist.toLocaleString(lang)} ${tri(lang, "pessoas na lista de desejos no uloggd", "people wishlisting it on uloggd", "personas en su lista de deseos en uloggd")}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
     : community && community.count > 0
       ? `${community.rating}/100 ${tri(lang, "no uloggd", "on uloggd", "en uloggd")} · ${community.count.toLocaleString(lang)} ${tri(lang, "avaliações", "ratings", "valoraciones")}`
       : null;
 
-  return { game, kicker, fact };
+  return { game, fact };
 }

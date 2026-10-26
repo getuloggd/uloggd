@@ -160,14 +160,6 @@
   padding-top: 12px;
   border-top: 1px solid var(--shell-line);
 }
-.tierlist-pool-section {
-  margin: 0 2px;
-  color: var(--screen-muted);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
 .tierlist-cover-add {
   position: relative;
   padding: 0;

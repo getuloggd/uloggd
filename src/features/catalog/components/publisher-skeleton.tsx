@@ -217,11 +217,11 @@ export function PublisherCardSkeleton({ rows = 5 }: { rows?: number }) {
 
 /**
  * The whole page waiting, in the order the page draws it: the hero (the
- * logo beside the eyebrow and the name, the facts, two lines of the
- * description, the counters), the two shelves and the sections that stream
- * in after them, and the rail. `signedIn` is the route's guess at the
- * reader (`useSignedInSkeleton`): signed in, the hero counts what is in
- * their library as well.
+ * logo beside the name, the facts, two lines of the description, the
+ * counters), the two shelves and the sections that stream in after them,
+ * and the rail. `signedIn` is the route's guess at the reader
+ * (`useSignedInSkeleton`): signed in, the hero counts what is in their
+ * library as well.
  */
 export function CompanyPageSkeleton({
   signedIn = false,
@@ -235,12 +235,8 @@ export function CompanyPageSkeleton({
           <div className={companyIdentityClass}>
             <span className="skeleton-block block aspect-square w-full rounded-12 sm:row-span-2" />
             <div className="min-w-0">
-              <div className="flex min-h-5 items-center gap-2">
-                <span className="skeleton-block h-2.5 w-20 rounded-4" />
-                <span className="skeleton-block h-5 w-12 rounded-full" />
-              </div>
               {/* The title's line, 32px and then 36px. */}
-              <div className="mt-1.5 flex h-8 items-center sm:h-9">
+              <div className="flex h-8 items-center sm:h-9">
                 <span className="skeleton-block h-6.5 w-[min(18rem,85%)] rounded-8 sm:h-7.5" />
               </div>
             </div>

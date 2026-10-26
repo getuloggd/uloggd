@@ -68,11 +68,12 @@ export function TwitchLiveCard({
       <span className="twitch-live-body">
         <strong className="twitch-live-heading">
           <Radio size={14} aria-hidden />
+          {/* "Ao vivo" is said once, by the badge on the picture. */}
           {tri(
             lang,
-            `${name} está ao vivo na Twitch`,
-            `${name} is live on Twitch`,
-            `${name} está en vivo en Twitch`,
+            `${name} na Twitch`,
+            `${name} on Twitch`,
+            `${name} en Twitch`,
           )}
         </strong>
         <span className="twitch-live-title">

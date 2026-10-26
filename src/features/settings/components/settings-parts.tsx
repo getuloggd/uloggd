@@ -40,7 +40,7 @@ const factToneTile = {
 } as const;
 
 /**
- * One fact about the account: what it is (a small heading in capitals), the
+ * One fact about the account: what it is (the site's small label), the
  * value, a line about it, and at most one action. The General tab is four of
  * these, so they share one shape and one height, and "Como você entra" reads
  * like the others instead of as a different kind of card.

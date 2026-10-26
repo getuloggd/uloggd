@@ -58,7 +58,7 @@ export function SeriesProgressView({
     <section className="series-progress">
       <header>
         <div>
-          <span>{tri(lang, "SÉRIE", "SERIES", "SERIE")}</span>
+          <span>{tri(lang, "Série", "Series", "Serie")}</span>
           <h2>{seriesName}</h2>
         </div>
         {signedIn && (

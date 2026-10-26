@@ -16,6 +16,7 @@ import {
   secondaryActionClass,
   sectionTitleClass,
 } from "@/components/shared/page-sections";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import {
   arcadePlayHref,
   arcadeStoreHref,
@@ -65,9 +66,7 @@ const linkClass =
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid min-w-0 gap-0.5">
-      <dt className="text-10 font-[650] tracking-[0.07em] text-muted uppercase">
-        {label}
-      </dt>
+      <dt className={eyebrowClass}>{label}</dt>
       <dd className="m-0 text-13 text-fg">{children}</dd>
     </div>
   );
@@ -576,11 +575,11 @@ export function ArcadeStoreSkeleton() {
             />
           </span>
           {/* Platforms, screen and age rating: stacked on a phone, side by
-              side from 621px. */}
+              side from 621px, each label's line in the label's own class. */}
           <span className="grid gap-3 border-t border-line pt-3 sm:grid-cols-3">
             {["w-36", "w-28", "w-8"].map((width) => (
               <span key={width} className="grid gap-0.5">
-                <LineSkeleton text="text-10" bar="h-2.5 w-20" />
+                <LineSkeleton text={eyebrowClass} bar="h-2.5 w-20" />
                 <LineSkeleton text="text-13" bar={cn("h-3.5", width)} />
               </span>
             ))}

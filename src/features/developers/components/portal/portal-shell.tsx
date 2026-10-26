@@ -91,7 +91,7 @@ export function PortalShell({
             <span className="text-16 font-[760] tracking-[-0.04em]">
               uloggd
             </span>
-            <span className="truncate text-11 font-[650] tracking-[0.08em] text-muted uppercase max-sm:hidden">
+            <span className="truncate text-13 font-medium text-muted max-sm:hidden">
               {tri(
                 lang,
                 "Portal do desenvolvedor",

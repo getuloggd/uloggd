@@ -139,7 +139,7 @@ function InsertPanelSkeleton() {
             className="flex flex-none flex-col gap-1 px-3 pt-4 pb-1"
           >
             <span className="px-1 pb-1">
-              <Line text="text-10" bar="h-2 w-18" />
+              <Line text="text-11" bar="h-2 w-18" />
             </span>
             {BLOCK_TYPES.filter(
               (type) => BLOCKS[type].category === category,
@@ -161,7 +161,7 @@ function InsertPanelSkeleton() {
 /**
  * The properties while they load, as the workspace draws them with nothing
  * selected: the "Propriedades" row with its fold button, the page's header
- * (eyebrow, title, a two-line description) and its group of settings, the
+ * (title and a two-line description) and its group of settings, the
  * width with its hint and the space between sections.
  */
 function PropertiesPanelSkeleton() {
@@ -176,7 +176,6 @@ function PropertiesPanelSkeleton() {
       <span className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <span className="flex border-b border-line px-4 py-4">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <Line text="text-10" bar="h-2 w-12" />
             <Line text="text-15" bar="h-4 w-36" />
             <span className="flex flex-col text-11 leading-normal">
               <Line text="" bar="h-2.5 w-full" />

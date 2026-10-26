@@ -1059,14 +1059,6 @@ export function AspectEditor({
     >
       <header>
         <div>
-          <small>
-            {tri(
-              lang,
-              "LEITURA EM CAMADAS",
-              "LAYERED VERDICT",
-              "LECTURA POR CAPAS",
-            )}
-          </small>
           <h3>
             {tri(
               lang,

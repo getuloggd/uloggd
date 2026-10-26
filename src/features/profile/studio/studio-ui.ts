@@ -3,6 +3,9 @@
  * (the route's skeleton) can read them as well as the client workspace.
  */
 
+import { eyebrowClass } from "@/components/ui/eyebrow";
+import { cn } from "@/shared/utils/utils";
+
 /** A square icon control; 44px on touch screens, where it is a finger's target. */
 export const iconButtonClass =
   "inline-grid size-9 flex-none cursor-pointer place-items-center rounded-8 border border-transparent bg-transparent p-0 text-dim transition-[background-color,color,border-color] duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent aria-pressed:bg-brand-wash aria-pressed:text-brand-bright pointer-coarse:size-11";
@@ -23,8 +26,12 @@ export const fieldLabelClass = "text-11 font-semibold text-dim";
 export const panelGroupClass =
   "flex flex-col gap-3 border-b border-line px-4 py-4 last:border-b-0";
 
-export const panelHeadingClass =
-  "text-10 font-[650] tracking-[0.06em] text-muted uppercase";
+/**
+ * A group's heading in a panel: the site's small label, in the text's own
+ * colour. The field labels under it are the same size and weight in the dim
+ * grey; without capitals, only the colour still says which is the parent.
+ */
+export const panelHeadingClass = cn(eyebrowClass, "text-fg");
 
 /**
  * The stage: the room the canvas scrolls in and the frame the device is

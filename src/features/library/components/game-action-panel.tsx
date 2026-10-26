@@ -185,7 +185,7 @@ export function GameActionPanel({
   return (
     <div className="game-action-panel">
       <div className="game-user-rating">
-        <span>{tri(lang, "SUA NOTA", "YOUR RATING", "TU NOTA")}</span>
+        <span>{tri(lang, "Sua nota", "Your rating", "Tu nota")}</span>
         <StarRating
           value={state?.quick_rating ?? null}
           onChange={rate}

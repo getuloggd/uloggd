@@ -19,6 +19,7 @@ import {
   dialogClass,
   iconButtonClass,
   overlayClass,
+  panelHeadingClass,
   publishButtonClass,
 } from "./studio-ui";
 
@@ -477,9 +478,7 @@ export function ShortcutsDialog({
           <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1">
             {shortcutGroups(lang, mod).map((group) => (
               <section key={group.title} className="flex flex-col gap-1">
-                <h3 className="text-10 font-[650] tracking-[0.06em] text-muted uppercase">
-                  {group.title}
-                </h3>
+                <h3 className={panelHeadingClass}>{group.title}</h3>
                 <dl className="flex flex-col">
                   {group.rows.map((row) => (
                     <div

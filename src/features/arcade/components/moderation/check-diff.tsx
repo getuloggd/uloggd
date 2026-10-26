@@ -559,9 +559,7 @@ function ScriptSide({ side, lang }: { side: ArcadeCheckSide; lang: UiLang }) {
 /** Which side a value is, on a phone, where the columns stack. */
 function SideLabel({ children }: { children: string }) {
   return (
-    <span className="text-10 font-semibold text-muted uppercase sm:hidden">
-      {children}
-    </span>
+    <span className={cn(consoleEyebrowClass, "sm:hidden")}>{children}</span>
   );
 }
 
@@ -673,12 +671,17 @@ function Columns({
       <ModerationTime
         value={one.checked_at}
         lang={lang}
-        className="font-medium tracking-normal normal-case"
+        className="font-medium"
       />
     </span>
   );
   return (
-    <div className="hidden min-w-0 gap-3 text-11 font-semibold tracking-[0.04em] text-muted uppercase sm:grid sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]">
+    <div
+      className={cn(
+        consoleEyebrowClass,
+        "hidden min-w-0 gap-3 sm:grid sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]",
+      )}
+    >
       <span />
       {side(base)}
       {side(head)}

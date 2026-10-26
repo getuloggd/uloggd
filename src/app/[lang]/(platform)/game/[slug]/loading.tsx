@@ -59,10 +59,14 @@ export default function Loading() {
  * copies card with nothing in it 82px (from 960px down, beside the panel,
  * as tall as the panel leaves over the share button), the share button
  * 116px wide and 38px tall (40px on a phone), at the rail's right edge at
- * every width, and the community card 145px (100px from 960px down, where
+ * every width, and the community card 141px (101px from 960px down, where
  * it is a row across the rail) with the row of uloggd's own player count,
  * which the page draws for every game ("-" in place of the count when it
- * has none), so the card is one height. The rail's breakpoint is the
+ * has none), so the card is one height. It was 145px and 100px while its
+ * caption was 10px capitals and a "uloggd" tag opened the player row: the
+ * 11px caption is a pixel taller, and without the tag the row is its text's
+ * line on a desktop; from 960px down the count is drawn at the score's size
+ * (motion.css), so that row kept its height. The rail's breakpoint is the
  * sheet's `max-width: 960px`, so its variant is `max-[961px]` (under 961).
  * "Ver registros" joins the actions only for somebody with a run of the game,
  * which the route cannot know, so the five every reader gets are drawn. The
@@ -110,7 +114,7 @@ export function GameRouteSkeleton({ signedIn }: { signedIn: boolean }) {
               </span>
             )}
             <span className="skeleton-block h-9.5 w-29 justify-self-end rounded-8 max-[961px]:col-start-2 max-sm:col-start-1 max-sm:h-10" />
-            <span className="skeleton-block h-36.25 rounded-12 max-[961px]:col-span-full max-[961px]:h-25" />
+            <span className="skeleton-block h-35.25 rounded-12 max-[961px]:col-span-full max-[961px]:h-25.25" />
           </aside>
         </div>
       </section>

@@ -356,7 +356,7 @@ export function GameCopies({
       <header>
         <span>
           <Disc3 size={13} aria-hidden />
-          {tri(lang, "SUAS CÓPIAS", "YOUR COPIES", "TUS COPIAS")}
+          {tri(lang, "Suas cópias", "Your copies", "Tus copias")}
         </span>
         <button
           type="button"

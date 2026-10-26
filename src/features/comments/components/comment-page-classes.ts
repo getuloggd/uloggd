@@ -189,7 +189,7 @@ export const commentSortTriggerClass = buttonClass({
 /**
  * The menu's title, as Twitter's "Ordenar respostas" heads its menu: the
  * menu's label (`DropdownMenu.Label`) at a title's size and colour rather
- * than in small capitals.
+ * than the small label's.
  */
 export const commentSortTitleClass =
-  "pt-2 pb-2 text-13 font-[650] tracking-[-0.01em] text-fg normal-case";
+  "pt-2 pb-2 text-13 font-[650] tracking-[-0.01em] text-fg";

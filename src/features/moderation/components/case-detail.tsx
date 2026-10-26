@@ -363,7 +363,7 @@ export function CaseDetail({
                 )}
               >
                 {tri(lang, "Denúncias", "Reports", "Denuncias")}
-                <span className="font-normal tracking-normal normal-case tabular-nums">
+                <span className="font-normal tabular-nums">
                   {item.report_count.toLocaleString(lang)}
                 </span>
               </h3>

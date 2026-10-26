@@ -182,7 +182,7 @@ test("the chart follows the site's chart rules", async () => {
   assert.doesNotMatch(source, /animate-|transition-|@keyframes/);
 });
 
-test("every rail panel header centres its icon on its two lines", async () => {
+test("every rail panel header centres its icon on its title, with no label over it", async () => {
   assert.match(gameRailHeaderClass, /\bitems-center\b/);
   assert.doesNotMatch(gameRailHeaderClass, /\bitems-start\b/);
   assert.match(gameRailHeaderClass, /\[&>svg\]:flex-none/);
@@ -190,13 +190,21 @@ test("every rail panel header centres its icon on its two lines", async () => {
     createElement(GameRailHeader, {
       id: "x",
       icon: ShieldCheck,
-      eyebrow: "Classificação",
       title: "Faixa etária",
     }),
   );
+  // The icon, then the title alone: "Classificação" over "Faixa etária" and
+  // "Duração" over "Tempo para zerar" said each title twice (2026-10-26).
   assert.match(
     header,
-    /^<header class="[^"]*items-center[^"]*"><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg><div class="min-w-0"><span class="[^"]*uppercase[^"]*">Classificação<\/span><h2 id="x"[^>]*>Faixa etária<\/h2><\/div><\/header>$/,
+    /^<header class="[^"]*items-center[^"]*"><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg><h2 id="x" class="[^"]*\bmin-w-0\b[^"]*">Faixa etária<\/h2><\/header>$/,
+  );
+  assert.doesNotMatch(
+    await readFile(
+      "src/features/games/components/game-rail-header.tsx",
+      "utf8",
+    ),
+    /eyebrow/i,
   );
   // Each row's icon is centred on its name too.
   assert.match(timeToBeatNameClass, /\bflex\b.*\bitems-center\b/);

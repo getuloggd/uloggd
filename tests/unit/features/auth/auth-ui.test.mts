@@ -208,5 +208,7 @@ test("the suspension screen's labels and actions are the shared ones", async () 
     page,
     /buttonClass\(\{ tone: "quiet", className: actionLayout \}\)/,
   );
-  assert.match(eyebrowClass, /\buppercase\b/);
+  // The site's small label, in normal case since 2026-10-26.
+  assert.match(eyebrowClass, /\btext-11\b/);
+  assert.doesNotMatch(eyebrowClass, /\buppercase\b|\btracking-/);
 });

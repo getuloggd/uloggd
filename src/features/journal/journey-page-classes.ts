@@ -1,3 +1,5 @@
+import { statusPillClass } from "@/components/ui/status-pill";
+import type { JourneyStatus } from "@/features/games/game-status";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -80,6 +82,29 @@ export const journeyRailClass = "flex min-w-0 flex-col gap-4 lg:self-stretch";
 /** A card in the rail, at the cards' 12px. */
 export const journeyRailCardClass =
   "min-w-0 rounded-12 border border-edge bg-panel p-3.5 sm:p-4";
+
+/**
+ * A rail card's title ("Navegue pela jornada", "Momentos desta jornada"),
+ * a step under the path's heading beside it. It was the small label in
+ * spaced capitals, which read as a tag rather than as the card's name.
+ */
+export const journeyRailTitleClass = "m-0 text-13 font-semibold text-fg";
+
+/**
+ * A run's state, in the site's status pill, on the journey's page and on
+ * the profile's list of runs: under way in the playing colours, finished in
+ * the completed ones, paused or dropped quiet.
+ */
+export function journeyStatusPillClass(status: JourneyStatus) {
+  return statusPillClass({
+    className:
+      status === "COMPLETED"
+        ? "border-completed-border bg-completed-soft text-completed"
+        : status === "PLAYING" || status === "PLANNED"
+          ? "border-playing-border bg-playing-soft text-playing"
+          : "border-line-strong bg-inset text-muted",
+  });
+}
 
 /** A day: its date in a column of its own, its sessions beside it. */
 export const journeyDayClass =

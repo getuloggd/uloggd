@@ -29,6 +29,7 @@ import {
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ShareButton } from "@/components/shared/share-button";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
   getCatalogSearchOptions,
@@ -479,19 +480,19 @@ export default async function YearWrappedPage({ params }: Props) {
       ) : (
         <>
           <section className="year-hero-card">
-            <small>
+            <small className={eyebrowClass}>
               {totalMinutes > 0
                 ? tri(
                     lang,
-                    "TEMPO REGISTRADO",
-                    "TIME LOGGED",
-                    "TIEMPO REGISTRADO",
+                    "Tempo registrado",
+                    "Time logged",
+                    "Tiempo registrado",
                   )
                 : tri(
                     lang,
-                    "JOGOS DO ANO",
-                    "GAMES THIS YEAR",
-                    "JUEGOS DEL AÑO",
+                    "Jogos do ano",
+                    "Games this year",
+                    "Juegos del año",
                   )}
             </small>
             <strong>

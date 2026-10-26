@@ -503,9 +503,9 @@ export default async function GamePage({ params, searchParams }: Props) {
               <span>
                 {tri(
                   lang,
-                  "NOTA DA COMUNIDADE",
-                  "COMMUNITY SCORE",
-                  "NOTA DE LA COMUNIDAD",
+                  "Nota da comunidade",
+                  "Community score",
+                  "Nota de la comunidad",
                 )}
               </span>
               <div>
@@ -546,9 +546,10 @@ export default async function GamePage({ params, searchParams }: Props) {
                   count it shows "-", as the score above does: the counts are
                   rebuilt every few minutes and their read can fail, so a game
                   without one is not a game nobody here has (it said so to
-                  the first person to shelve it, beside their own status). */}
+                  the first person to shelve it, beside their own status).
+                  No "uloggd" tag opens the row: the line above already says
+                  the ratings are uloggd's, and every figure on the page is. */}
               <div className="game-external-score">
-                <span>uloggd</span>
                 <strong>
                   {activity && activity.libraryCount > 0
                     ? activity.libraryCount.toLocaleString(lang)
@@ -786,12 +787,6 @@ export default async function GamePage({ params, searchParams }: Props) {
                   <GameRailHeader
                     id="game-age-title"
                     icon={ShieldCheck}
-                    eyebrow={tri(
-                      lang,
-                      "Classificação",
-                      "Age rating",
-                      "Clasificación",
-                    )}
                     title={tri(
                       lang,
                       "Faixa etária",

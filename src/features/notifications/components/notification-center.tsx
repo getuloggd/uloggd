@@ -9,6 +9,7 @@ import { avatarInitial } from "@/features/profile/avatar";
 
 import * as Dialog from "@/components/ui/dialog";
 import { rootVeilClass } from "@/components/ui/dialog-skin";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { menuPanelClass } from "@/components/ui/dropdown-menu";
 import * as Popover from "@/components/ui/popover";
 import { popupScrollClass } from "@/components/ui/popup-bounds";
@@ -901,7 +902,9 @@ export function NotificationCenter({
               {moderationCopy(detail?.kind ?? "", lang).body}
             </Dialog.Description>
             <div>
-              <small>{tri(lang, "JUSTIFICATIVA", "REASON", "MOTIVO")}</small>
+              <span className={cn(eyebrowClass, "block")}>
+                {tri(lang, "Justificativa", "Reason", "Motivo")}
+              </span>
               <p>
                 {moderationReasonText(detail?.target_title ?? null, lang) ||
                   tri(

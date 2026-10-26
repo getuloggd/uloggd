@@ -4,6 +4,7 @@ import {
   type ButtonTone,
 } from "@/components/ui/button";
 import { emptyStateClass } from "@/components/shared/empty-state";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import {
   statusPillClass,
   type StatusPillTone,
@@ -107,9 +108,11 @@ export const consoleLabelClass =
 export const consoleLinkClass =
   "inline-flex min-w-0 items-center gap-1 rounded-6 text-dim no-underline transition-colors duration-(--motion-quick) hover:text-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright pointer-coarse:min-h-10";
 
-/** A label over a small value or a section of a case: "Denúncias", "Autor". */
-export const consoleEyebrowClass =
-  "text-11 font-semibold tracking-[0.04em] text-muted uppercase";
+/**
+ * A label over a small value or a section of a case: "Denúncias", "Autor".
+ * The site's small label, since both are written in normal case.
+ */
+export const consoleEyebrowClass = eyebrowClass;
 
 /**
  * The empty and waiting states inside a section: the site's inline empty

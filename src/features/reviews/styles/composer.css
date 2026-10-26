@@ -251,13 +251,6 @@ never the tracking violet. */
   justify-content: space-between;
   gap: 16px;
 }
-.review-score-stage > header small,
-.review-aspects-section > header small {
-  color: var(--achievement-gold);
-  font-size: 0.625rem;
-  font-weight: 680;
-  letter-spacing: 0.09em;
-}
 .review-score-stage > header h3,
 .review-aspects-section > header h3 {
   margin-top: 4px;

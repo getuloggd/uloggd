@@ -1257,15 +1257,9 @@ export function GameLogActions({
                     <div className="journey-editor-summary">
                       <section className="journey-overview">
                         <header>
+                          {/* No "Diário de jogo" over the title: the dialog's
+                              kicker already says "Suas jornadas". */}
                           <div>
-                            <span>
-                              {tri(
-                                lang,
-                                "DIÁRIO DE JOGO",
-                                "PLAY JOURNAL",
-                                "DIARIO DE JUEGO",
-                              )}
-                            </span>
                             <strong>
                               {activeJourney?.title ??
                                 tri(

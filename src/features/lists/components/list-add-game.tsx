@@ -4,6 +4,7 @@ import * as Dialog from "@/components/ui/dialog";
 import { dialogBackdropClass } from "@/components/ui/dialog-skin";
 import { EditorDialogHeader } from "@/components/shared/editor-dialog";
 import { editorDialogClass } from "@/components/shared/editor-dialog-class";
+import { eyebrowClass } from "@/components/ui/eyebrow";
 import { SafeImage } from "@/features/media/components/safe-image";
 import { LoadError } from "@/components/ui/load-error";
 import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
@@ -14,6 +15,7 @@ import { useApi } from "@/shared/hooks/use-api";
 import { useMemo, useState } from "react";
 import type { LibraryGame } from "@/features/library/server/library-pool";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { cn } from "@/shared/utils/utils";
 
 /**
  * Adds games to a collection or ranking.
@@ -178,9 +180,9 @@ export function ListAddGame({
                 />
               ))}
               {catalogMatches.length > 0 && (
-                <p className="list-add-game-section">
+                <div className={cn(eyebrowClass, "mx-0.5 my-1 first:mt-0")}>
                   {tri(lang, "Do catálogo", "From the catalog", "Del catálogo")}
-                </p>
+                </div>
               )}
               {catalogMatches.map((game) => (
                 <GameRow

@@ -88,13 +88,6 @@
   gap: 5px;
   margin: 0;
 }
-.home-spotlight-kicker {
-  color: var(--brand-blurple-bright);
-  font-size: 0.6875rem;
-  font-weight: 680;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
 .home-spotlight-name {
   display: inline-flex;
   align-items: center;
@@ -120,15 +113,6 @@
 .home-spotlight-fact {
   color: var(--screen-muted);
   font-size: 0.75rem;
-}
-.home-community-intro > div:first-child > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--brand-blurple-bright);
-  font-size: 0.625rem;
-  font-weight: 680;
-  letter-spacing: 0.1em;
 }
 .home-community-intro p {
   max-width: 580px;

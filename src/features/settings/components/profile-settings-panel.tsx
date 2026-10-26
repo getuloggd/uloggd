@@ -1027,13 +1027,10 @@ export function ProfileSettingsPanel({
               )}
             </div>
             {/* The identity as it will read, from what the form holds right
-                now: people used to save just to see how it looked. */}
+                now: people used to save just to see how it looked. No
+                "Prévia" over it while the form is dirty: the form's foot
+                says "Alterações não salvas" at that moment. */}
             <div className="min-w-0">
-              {detailsDirty && (
-                <span className="mb-1 block text-10 font-semibold tracking-[0.06em] text-brand-bright uppercase">
-                  {tri(lang, "Prévia", "Preview", "Vista previa")}
-                </span>
-              )}
               <strong className="block truncate text-13 font-semibold">
                 {previewName}
               </strong>

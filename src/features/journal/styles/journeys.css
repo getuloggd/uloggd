@@ -411,12 +411,6 @@
   gap: 4px;
   min-width: 0;
 }
-.journey-overview > header span {
-  color: var(--state-playing-text);
-  font-size: 0.5625rem;
-  font-weight: 650;
-  letter-spacing: 0.1em;
-}
 .journey-overview > header strong {
   overflow: hidden;
   color: var(--screen-white);
@@ -843,12 +837,6 @@
   display: grid;
   gap: 3px;
   min-width: 0;
-}
-.journey-day-heading span {
-  color: var(--brand-blurple-bright);
-  font-size: 0.5625rem;
-  font-weight: 650;
-  letter-spacing: 0.1em;
 }
 .journey-day-heading strong {
   overflow: hidden;

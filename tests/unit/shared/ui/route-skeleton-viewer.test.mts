@@ -143,18 +143,32 @@ test("the game stage waits in the signed-in shape or the visitor's", async () =>
   assert.match(rail(visitor), /mb-6 flex h-4/);
   // The share button at its 116px, at the rail's right edge at every width
   // (the page's is never full width), and the community card with its
-  // player row at 145px, in both. From 960px down (the sheet's
-  // `max-width: 960px`, so `max-[961px]`) the card is a 100px row across the
+  // player row at 141px, in both. From 960px down (the sheet's
+  // `max-width: 960px`, so `max-[961px]`) the card is a 101px row across the
   // rail, under the panel and the column beside it, as on a phone: in that
-  // column it ran past the panel and left a blank under it.
+  // column it ran past the panel and left a blank under it. (145px and 100px
+  // while the caption was 10px capitals and a "uloggd" tag opened the player
+  // row, 2026-10-26.)
   for (const html of [signedIn, visitor]) {
     assert.match(rail(html), /skeleton-block h-9\.5 w-29 justify-self-end /);
     assert.doesNotMatch(rail(html), /max-sm:w-full/);
     assert.match(
       rail(html),
-      /skeleton-block h-36\.25 [^"]*max-\[961px\]:col-span-full max-\[961px\]:h-25/,
+      /skeleton-block h-35\.25 [^"]*max-\[961px\]:col-span-full max-\[961px\]:h-25\.25"/,
     );
   }
+  // What those heights are made of: the caption at 11px on its font's own
+  // line, and the player row with no tag in it.
+  const stage = await read("src/features/games/styles/game-stage.css");
+  assert.match(
+    stage,
+    /\.game-stage-rail \.game-score-line > span \{[^}]*font: 600 0\.6875rem var\(--interface-font-family\);/,
+  );
+  assert.match(
+    stage,
+    /\.game-stage-rail \.game-score-line > \.game-external-score \{[^}]*grid-template-columns: auto minmax\(0, 1fr\);/,
+  );
+  assert.doesNotMatch(stage, /\.game-external-score > span/);
   assert.doesNotMatch(
     rail(signedIn),
     /max-\[960px\]:/,
@@ -172,6 +186,14 @@ test("the game stage waits in the signed-in shape or the visitor's", async () =>
   // every few minutes and their read can fail: the first person to shelve a
   // game read "nobody" beside their own status.
   const row = card.split('<div className="game-external-score">')[1];
+  // The row opens on its count: the "uloggd" tag before it said again what
+  // the line above says, that the figures are uloggd's (2026-10-26).
+  assert.match(row, /^\s*<strong>/);
+  // The card's caption is written as the words are, not in capitals.
+  assert.match(
+    card,
+    /^\s*<span>\s*\{tri\(\s*lang,\s*"Nota da comunidade",\s*"Community score",\s*"Nota de la comunidad",?\s*\)\}\s*<\/span>/,
+  );
   assert.match(
     row,
     /<strong>\s*\{activity && activity\.libraryCount > 0\s*\? activity\.libraryCount\.toLocaleString\(lang\)\s*: "-"\}\s*<\/strong>/,
