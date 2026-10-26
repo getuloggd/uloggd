@@ -1,7 +1,6 @@
 import { plainCard } from "@/server/seo/og-card";
 import { cardImageMetadata } from "@/server/seo/og-route";
 import { workspaceCard } from "@/server/seo/og-workspace-card";
-import { workspaceEyebrow } from "@/server/seo/og-person-cards";
 import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 import { tri } from "@/shared/i18n/ui-text";
@@ -32,6 +31,6 @@ export default async function Image(props: { params: Promise<Params> }) {
   return shareImage(
     { kind: "library", lang, subject: username.toLowerCase() },
     () => workspaceCard("library", username, lang),
-    plainCard(lang, workspaceEyebrow("library", lang)),
+    plainCard(lang),
   );
 }

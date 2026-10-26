@@ -10,7 +10,6 @@ import {
   Body,
   Byline,
   Cover,
-  Eyebrow,
   OG_COLOR,
   OG_MEASURE,
   PlayMark,
@@ -78,6 +77,23 @@ const GAMES: [[string, string, string], [string, string, string]] = [
   ["jogo", "game", "juego"],
   ["jogos", "games", "juegos"],
 ];
+
+/**
+ * A head's facts on one line in the title's colour, a zero or a missing one
+ * left out: a session's day and time, a list's count, an edition's year and
+ * what it decided.
+ */
+function Facts({ items }: { items: (string | null)[] }) {
+  const shown = items.filter(Boolean);
+  if (!shown.length) return null;
+  return (
+    <Body
+      text={shown.join(" · ")}
+      lines={1}
+      style={{ color: OG_COLOR.fg, fontWeight: 600 }}
+    />
+  );
+}
 
 /**
  * A verdict as the review gives it: stars and the score in the review's own
@@ -169,7 +185,6 @@ export async function reviewCard({
         art={art}
         head={
           <Stack gap={18}>
-            <Eyebrow text={tri(lang, "Avaliação", "Review", "Reseña")} />
             <Title text={gameName} size={54} lines={2} />
             <Verdict
               rating={rating}
@@ -209,7 +224,7 @@ export async function reviewCard({
   };
 }
 
-/** A session: the game, the day, how long, and the note. */
+/** A session: the game, the day and how long on one line, and the note. */
 export async function entryCard({
   lang,
   gameName,
@@ -235,33 +250,26 @@ export async function entryCard({
     author(person),
   ]);
   const text = covered ? coveredLine(covered, lang) : note;
-  const eyebrow = tri(lang, "Sessão", "Session", "Sesión");
   return {
     element: (
       <Spread
         art={art}
         head={
           <Stack gap={18}>
-            <Eyebrow
-              text={
-                playedOn
-                  ? `${eyebrow} · ${calendarDate(playedOn, lang)}`
-                  : eyebrow
-              }
-            />
             <Title text={gameName} size={64} lines={2} />
-            {minutes ? (
-              <Body
-                text={tri(
-                  lang,
-                  `${playtime(minutes)} de jogo`,
-                  `${playtime(minutes)} played`,
-                  `${playtime(minutes)} de juego`,
-                )}
-                lines={1}
-                style={{ color: OG_COLOR.fg, fontWeight: 600 }}
-              />
-            ) : null}
+            <Facts
+              items={[
+                playedOn ? calendarDate(playedOn, lang) : null,
+                minutes
+                  ? tri(
+                      lang,
+                      `${playtime(minutes)} de jogo`,
+                      `${playtime(minutes)} played`,
+                      `${playtime(minutes)} de juego`,
+                    )
+                  : null,
+              ]}
+            />
             {text ? (
               <Body
                 text={text}
@@ -326,7 +334,6 @@ export async function journeyCard({
         art={art}
         head={
           <Stack gap={18}>
-            <Eyebrow text={tri(lang, "Jornada", "Journey", "Recorrido")} />
             <Title text={named ? title : gameName} size={64} lines={2} />
             {named ? (
               <Body
@@ -346,7 +353,7 @@ export async function journeyCard({
 
 /**
  * A list: its name and words, how many games, and its first covers as a
- * wall, numbered when the list is ranked.
+ * wall, numbered when the list is ranked (which is how its page says so).
  */
 export async function listCard({
   lang,
@@ -371,20 +378,15 @@ export async function listCard({
     wallArt(covers, { numbered: ranked, columns: 3 }),
     author(person),
   ]);
-  const kind = ranked
-    ? tri(lang, "Lista numerada", "Ranked list", "Lista numerada")
-    : uiText(lang).list;
   return {
     element: (
       <Spread
         art={art}
         head={
           <Stack gap={18}>
-            <Eyebrow
-              text={count ? `${kind} · ${plural(count, lang, ...GAMES)}` : kind}
-            />
             <Title text={name} size={art ? 62 : 76} lines={art ? 3 : 2} />
             {body ? <Body text={body} lines={3} /> : null}
+            <Facts items={[count ? plural(count, lang, ...GAMES) : null]} />
           </Stack>
         }
         foot={<Byline person={person} avatar={avatar} />}
@@ -517,18 +519,15 @@ export async function tierlistCard({
       </Plate>
     ),
   };
-  const kind = tri(lang, "Tierlist", "Tier list", "Tierlist");
   return {
     element: (
       <Spread
         art={art}
         head={
           <Stack gap={18}>
-            <Eyebrow
-              text={count ? `${kind} · ${plural(count, lang, ...GAMES)}` : kind}
-            />
             <Title text={name} size={58} lines={3} />
             {body ? <Body text={body} lines={3} /> : null}
+            <Facts items={[count ? plural(count, lang, ...GAMES) : null]} />
           </Stack>
         }
         foot={<Byline person={person} avatar={avatar} />}
@@ -545,8 +544,9 @@ export type AwardRow = {
 };
 
 /**
- * An awards edition: its name and year, its rules, how many categories it
- * decided, and the first winners as a board (cover, category, game).
+ * An awards edition: its name, its rules, its year with how many categories
+ * it has and how many it decided, and the first winners as a board (cover,
+ * category, game).
  */
 export async function awardCard({
   lang,
@@ -629,13 +629,8 @@ export async function awardCard({
                   <Body
                     text={row.category}
                     lines={1}
-                    size={18}
-                    style={{
-                      color: OG_COLOR.gold,
-                      fontWeight: 600,
-                      letterSpacing: 1.4,
-                      textTransform: "uppercase",
-                    }}
+                    size={19}
+                    style={{ color: OG_COLOR.dim, fontWeight: 600 }}
                   />
                   <Title
                     text={row.winner}
@@ -650,42 +645,37 @@ export async function awardCard({
         ),
       }
     : null;
-  const facts = [
-    categories
-      ? plural(
-          categories,
-          lang,
-          ["categoria", "category", "categoría"],
-          ["categorias", "categories", "categorías"],
-        )
-      : null,
-    winners
-      ? plural(
-          winners,
-          lang,
-          ["vencedor", "winner", "ganador"],
-          ["vencedores", "winners", "ganadores"],
-        )
-      : null,
-  ].filter(Boolean);
   return {
     element: (
       <Spread
         art={art}
         head={
           <Stack gap={18}>
-            <Eyebrow
-              text={`${tri(lang, "Premiação", "Awards", "Premios")} · ${year}`}
-            />
             <Title text={name} size={62} lines={2} />
             {body ? <Body text={body} lines={2} /> : null}
-            {facts.length ? (
-              <Body
-                text={facts.join(" · ")}
-                lines={1}
-                style={{ color: OG_COLOR.fg, fontWeight: 600 }}
-              />
-            ) : null}
+            {/* The year leads the facts, as on the edition's page, unless
+                the name already says it ("Meus vencedores de 2026"). */}
+            <Facts
+              items={[
+                name.includes(String(year)) ? null : String(year),
+                categories
+                  ? plural(
+                      categories,
+                      lang,
+                      ["categoria", "category", "categoría"],
+                      ["categorias", "categories", "categorías"],
+                    )
+                  : null,
+                winners
+                  ? plural(
+                      winners,
+                      lang,
+                      ["vencedor", "winner", "ganador"],
+                      ["vencedores", "winners", "ganadores"],
+                    )
+                  : null,
+              ]}
+            />
           </Stack>
         }
         foot={<Byline person={person} avatar={avatar} />}
@@ -743,7 +733,6 @@ export async function shotCard({
     bleed ??
     (cover ? await coverArt({ cover, name: gameName, width: 480 }) : null);
   const text = covered ? coveredLine(covered, lang) : description;
-  const t = uiText(lang);
   return {
     element: (
       <Spread
@@ -759,7 +748,6 @@ export async function shotCard({
                 radius={6}
               />
             ) : null}
-            <Eyebrow text={clip ? t.clip : t.shot} />
             <Title text={gameName} size={bleed ? 50 : 60} lines={3} />
             {text ? (
               <Body

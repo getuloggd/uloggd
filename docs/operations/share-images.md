@@ -4,11 +4,13 @@ The pictures a link previewer shows for a uloggd address (Open Graph and
 Twitter cards): one per kind of page, drawn on the server, sent as JPEG and
 kept in Redis. Rebuilt on 2026-10-25 from a per-worker PNG pipeline, and
 redrawn the same day on the "editorial" design (below), which gave a card to
-every public page that had none.
+every public page that had none. On 2026-10-26 every card lost the line in
+small accent capitals over its title (below), and every card's address
+gained the design's version ("Changing the design").
 
 ## The path of a request
 
-Every `opengraph-image.tsx` under `src/app/[lang]` (31 routes, listed under
+Every `opengraph-image.tsx` under `src/app/[lang]` (30 routes, listed under
 "Every card" below) answers with one call:
 
 ```ts
@@ -18,13 +20,18 @@ return shareImage({ kind, lang, subject }, () => draw(), plainCard(lang));
 There are no `twitter-image` routes: Next fills `twitter:image` from
 `og:image` when a page names none (`postProcessMetadata` in Next's
 `resolve-metadata.js`), so a page's card is one address and one Redis entry.
-Each route except the site's own declares its picture through
-`generateImageMetadata` (`og-route.ts`): its size, `image/jpeg`, and an `alt`
+Every route declares its picture through `generateImageMetadata`
+(`cardImageMetadata` in `og-route.ts`): its size, `image/jpeg`, and an `alt`
 in the page's language naming the subject when the address does (a
 username, a game's or a company's slug). It reads nothing, since Next calls
 it again on every request for the card, before the Redis lookup; a card
-addressed by an id (a review, a list) names its kind. Next puts the id in
-the address: `.../opengraph-image-<hash>/card`.
+addressed by an id (a review, a list) names its kind. The picture's id is
+the design's (`card-v4`, from `CARD_DESIGN` in `card-design.ts`), and Next
+puts it in the address: `/pt-BR/opengraph-image/card-v4` for the site's
+card, `.../opengraph-image-<hash>/card-v4` beside a page under a route group
+(the hash is Next's, from the group's path), and
+`/pt-BR/developers/docs/card/<page>/opengraph-image/card-v4` for a
+documentation page. An address with another id is a 404 from Next.
 
 `shareImage` (`src/server/seo/share-image.ts`, the logic in
 `share-image-core.ts` and `src/server/cache/share-image-cache.ts`):
@@ -74,9 +81,10 @@ own exports into it), becomes `revalidate: 0` when the build collects the
 route (`isPageStatic`), which leaves the route out of
 `prerender-manifest.json`, so no request for a card is a static render. No
 `revalidate` and no `fetchCache`: the card is kept in Redis, never by Next.
-The two routes without `generateImageMetadata` (the site's card and the
-documentation's) were already dynamic and carry it too, so the rule is one.
-The unit test sees only the export line. A build shows the effect: its
+The site's card and the documentation's had no `generateImageMetadata`
+until 2026-10-26 (they have it now, for the design's id) and carried
+`force-dynamic` already, so the rule is one. The unit test sees only the
+export line. A build shows the effect: its
 `.next/prerender-manifest.json` names no `opengraph-image` route, in
 `routes` or in `dynamicRoutes`. Served, `share-cards.spec.ts` asks the
 about card (which has `generateImageMetadata` and reads nothing) for an
@@ -106,15 +114,46 @@ card is a static render and nothing on the path calls `notFound`,
 
 | Key                             | Holds                                                                |
 | ------------------------------- | -------------------------------------------------------------------- |
-| `{uloggd:og:v3}:card:<member>`  | One flags byte (fallback or not), then the JPEG; its own `PX` expiry |
-| `{uloggd:og:v3}:index`          | Sorted set of the members by expiry                                  |
-| `{uloggd:og:v3}:sizes`          | Hash of each member's charge, and `__bytes`, the namespace's total   |
-| `{uloggd:og:v3}:lease:<member>` | The lease: a random token, 10 s                                      |
+| `{uloggd:og:v4}:card:<member>`  | One flags byte (fallback or not), then the JPEG; its own `PX` expiry |
+| `{uloggd:og:v4}:index`          | Sorted set of the members by expiry                                  |
+| `{uloggd:og:v4}:sizes`          | Hash of each member's charge, and `__bytes`, the namespace's total   |
+| `{uloggd:og:v4}:lease:<member>` | The lease: a random token, 10 s                                      |
 
-`v3` is the design version: a change in how the cards look bumps it, so a
-card drawn by the old design is never served after the deploy. The editorial
-redesign bumped it from `v2`; the `v2` keys expire on their own within a day
-and are counted by nobody.
+`v4` is the design version, `CARD_DESIGN` (below): a change in how the
+cards look bumps it, so a card drawn by the old design is never served after
+the deploy. The editorial redesign bumped it from `v2` to `v3`, and taking
+the kind's line off every card from `v3` to `v4`; the old keys expire on
+their own within a day and are counted by nobody.
+
+### Changing the design
+
+Bump `CARD_DESIGN` in `src/server/seo/card-design.ts` (`v4` to `v5`) in the
+same change as anything that alters how a card looks: a colour, a size, a
+line added or taken away, a new kind's layout. Nothing else names the
+version; the one constant changes two things at once.
+
+- **The Redis namespace** (`{uloggd:og:<design>}`, the store's default), so
+  no card of the old design is served after the deploy.
+- **Every card's address** (the id `card-<design>` from `cardImageMetadata`,
+  `siteCardPath` in `seo.ts`, `docsCardPath` in `site-pages.ts`), so every
+  page names a picture no chat has seen. A chat app keeps a preview by the
+  picture's address, apparently for good, and asking it to look again is
+  per app and per link. Before 2026-10-26 the site's card had no id: its
+  address stayed `/pt-BR/opengraph-image` through the editorial redesign,
+  and uloggd.com went on unfurling the old card in every chat where it had
+  been shared, while `/en`, never shared, showed the new one. The other
+  cards had moved to `.../card` with that redesign, by chance, and would
+  have kept that address through the next one.
+
+The proxy lets any `card-<id>` through under `/developers` (its card
+pattern), so a bump needs nothing there. It requires the id: without it,
+the documentation's bare address would fall to the docs catch-all, whose
+`notFound()` comes after the layout has streamed a 200. `og-cards.test.mts`
+holds every route to `cardImageMetadata`, the four places to the constant
+and the proxy to both; `share-cards.spec.ts` checks the address each page
+names ends in the design's id, and that the site's and the
+documentation's bare addresses answer 404. An old address answers 404, and
+the next unfurl reads the page again.
 
 The subject is the address's slug or public id as written, a username
 lower-cased (lookups ignore case, so `/u/Ana` and `/u/ana` are one card),
@@ -218,14 +257,26 @@ nothing else (no route draws a frame of its own; a unit test holds it):
   the chat it lands in. Only the dark theme's tokens, named in `OG_COLOR`
   (`tokens.css`): the canvas `#0f0e11`, the panel `#17151b` the art stands
   on, raised `#1c1a20`, screen white, dim and muted for text, blurple for a
-  person without a picture, blurple-bright for the eyebrow, gold for an
-  earned star, the white logo plate. No glow, no gradient.
+  person without a picture, gold for an earned star, the white logo plate.
+  No glow, no gradient.
 - **Frame** (`Spread`). The wordmark at the top left; at the foot of the text
-  column the eyebrow (the kind and a detail, "Jogo · 2018", tracked
-  capitals), the title in Inter 800 at -0.04em, the kind's facts; then a
-  hairline and the foot (figures, or the author). The art stands on the right,
-  edge to edge. Without any picture the art column is left out and the text
-  widens.
+  column the title in Inter 800 at -0.04em, then its secondary lines and the
+  kind's facts; then a hairline and the foot (figures, or the author). The
+  art stands on the right, edge to edge. Without any picture the art column
+  is left out and the text widens.
+- **No card names its kind.** Each title used to stand under the kind and a
+  detail in small tracked accent capitals ("Jogo · 2025", "Premiação ·
+  2026", "Empresa", and "Diário e comunidade de jogos" under the home's
+  lockup), which a friend of the owner read as filler (2026-10-26). The art,
+  the title and the facts say what a card is. A fact such a line carried
+  moved to the line its card already has: a game's year leads its credits
+  ("2025 · Nintendo EPD · Nintendo Switch"), a session's day joins its time
+  played, an edition's year leads its facts (unless its name says it), a list's and a tier list's
+  count is a facts line under its words, and a documentation page's tab
+  leads its description. The only capitals left are the figures' captions
+  and the game's community line, in the muted grey;
+  `og-cards-render.test.mts` reads every drawn card's text for capitals in
+  any other colour. The awards board's categories are plain dim text.
 - **Text is held by its box.** Every title and body is clamped to its lines
   with an ellipsis (`lineClamp`), so a 60 character name, a 120 character
   title or a 300 character bio cannot push the figures off the card. Each
@@ -254,18 +305,19 @@ nothing else (no route draws a frame of its own; a unit test holds it):
   level, a check or a cross for a recommendation), a game the community's
   score out of 100 with how many gave it.
 - **Copy** in pt-BR, English and Spanish, from the site's own words; the
-  plain card is `plainCard(lang, eyebrow)`, one localized line
-  (`siteLine`). The site pages' titles and descriptions are said once, in
-  `site-pages.ts`, for both the page's metadata and its card.
+  plain card is `plainCard(lang)`, the wordmark and one localized line
+  (`siteLine`), the same for every kind. The site pages' titles and
+  descriptions are said once, in `site-pages.ts`, for both the page's
+  metadata and its card.
 
 ### Every card
 
 | Address                                                                                            | Kind                            | Shows                                                                                                                                                                  |
 | -------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/` and the fallback                                                                               | `site`                          | The lockup large, what the site is for, a wall of twelve of the home's most logged games (one picture)                                                                 |
-| `/about`, `/branding`, `/contact`, `/safety`, `/verification`, `/qirvox`, `/developers`, `/search` | `page`                          | The page's title and description under its footer group                                                                                                                |
+| `/about`, `/branding`, `/contact`, `/safety`, `/verification`, `/qirvox`, `/developers`, `/search` | `page`                          | The page's title and description                                                                                                                                       |
 | `/legal/[document]`                                                                                | `page`                          | The policy's title and opening words                                                                                                                                   |
-| `/developers/docs/[[...slug]]`                                                                     | `page`                          | The page's title and description, "Documentação · <tab>"                                                                                                               |
+| `/developers/docs/[[...slug]]`                                                                     | `page`                          | The page's title, and its description led by its tab ("Arcade · ...")                                                                                                  |
 | `/u/[username]`                                                                                    | `profile`                       | Name and mark, handle and pronouns, bio, games, reviews and followers; the avatar on the banner                                                                        |
 | `/u/[username]/connections`                                                                        | `connections`                   | The person; followers and following                                                                                                                                    |
 | `/u/[username]/stats`                                                                              | `stats`                         | The person; hours, sessions, games; the covers of the most played                                                                                                      |
@@ -273,13 +325,13 @@ nothing else (no route draws a frame of its own; a unit test holds it):
 | `/library/[username]`, `/reviews/[username]`, `/gallery/[username]`                                | `library`, `reviews`, `gallery` | The person and the count; the library's or the reviewed games' covers, or the latest safe shots                                                                        |
 | `/wallet/[username]`                                                                               | `wallet`                        | The person, the minerals held with their art (`public/minerals`) and amounts, the total                                                                                |
 | `/lists/[username]`, `/awards/[username]`                                                          | `lists-shelf`, `awards-shelf`   | The person and the count; the lists' first covers, the editions' winners                                                                                               |
-| `/game/[slug]`                                                                                     | `game`                          | Cover on the hero, year, developer and platform, the community score                                                                                                   |
-| `/company/[slug]` (and `/publisher`, by redirect)                                                  | `company`                       | Logo on the plate, publisher or developer, published and developed, its games' covers                                                                                  |
+| `/game/[slug]`                                                                                     | `game`                          | Cover on the hero, the year, developer and platform on its credits line, the community score                                                                           |
+| `/company/[slug]` (and `/publisher`, by redirect)                                                  | `company`                       | Logo on the plate, name, published and developed, its games' covers                                                                                                    |
 | `/review/[id]`                                                                                     | `review`                        | The game, the verdict, the review's title and words (a spoiler's words held back), the author and date                                                                 |
-| `/entry/[id]`                                                                                      | `entry`                         | The game, the day, the time played, the note (held back on a spoiler or a sensitive session), the author                                                               |
+| `/entry/[id]`                                                                                      | `entry`                         | The game, the day and the time played on one line, the note (held back on a spoiler or a sensitive session), the author                                                |
 | `/journal/[id]`                                                                                    | `journey`                       | The run's title, the game, sessions and hours, the author; the cover on the hero                                                                                       |
 | `/lists/[id]`                                                                                      | `list`                          | Name, words, count, the first six covers (numbered by each game's place when ranked; a game without a cover leaves its number out); a tier list its board of four rows |
-| `/awards/[id]`                                                                                     | `award`                         | Name and year, rules, categories and winners, a board of the first four winners                                                                                        |
+| `/awards/[id]`                                                                                     | `award`                         | Name, rules, the year with categories and winners, a board of the first four winners                                                                                   |
 | `/shot/[id]`, `/clip/[id]`                                                                         | `shot`, `clip`                  | The picture edge to edge (a clip's poster with the play mark), the game's cover, the author; a spoiler shows the cover instead, a sensitive item neither               |
 | `/arcade`                                                                                          | `arcade`                        | What the Arcade is, and the first listed games' tiles                                                                                                                  |
 | `/arcade/[slug]`                                                                                   | `arcade`                        | Cover edge to edge, icon, name, tagline, who made it                                                                                                                   |
@@ -289,9 +341,10 @@ documentation's address); a page that names a third party's picture (a raw
 cover, hero, logo or upload) fails `seo-contract.test.mts`. The
 documentation is one optional catch-all route, under which Next refuses a
 metadata image ("Catch-all must be the last part of the URL"), so its cards
-answer at `/developers/docs/card/<page>/opengraph-image` (`docsCardPath`).
-The proxy answers unknown paths under `/developers` with a 404, so it lets
-these through, and the landing's own card beside it.
+answer at `/developers/docs/card/<page>/opengraph-image/card-v4`
+(`docsCardPath`). The proxy answers unknown paths under `/developers` with a
+404, so it lets these through, and the landing's own card beside it, under
+any design's id.
 
 ## Fonts
 
@@ -422,11 +475,13 @@ the four cold workers.
   shared, and the shared client's 30 s cooldown keeps each attempt fast.
   Nothing falls back to memory.
 - **Rolling deploy:** the replica still on the previous build reads and
-  writes `{uloggd:og:v2}` and draws the old design; the new one reads
-  `{uloggd:og:v3}` only. For the window a link can unfurl as either. The
-  card addresses changed too (`.../opengraph-image-<hash>/card`, no
-  `twitter-image`): an address from the old build reaching the new one is a
-  404, and the next unfurl reads the page again.
+  writes `{uloggd:og:v3}`, draws the cards with the kind's line and names
+  them at `.../card` (the site's at `/<lang>/opengraph-image`); the new one
+  reads `{uloggd:og:v4}` only and names them at `.../card-v4`. An address
+  from one build reaching the other is a 404, and the next unfurl reads the
+  page again; for the window a link can unfurl as either design. (The
+  editorial deploy changed the addresses the same way, to
+  `.../opengraph-image-<hash>/card` with no `twitter-image`.)
 - `force-dynamic` changes nothing for the previous build, whose card routes
   had no `generateImageMetadata` and were dynamic already.
 - No migration, no environment variable.
@@ -440,7 +495,7 @@ the four cold workers.
 - Deleting a card when its subject changes: an edit, and above all a
   change of visibility, a spoiler mark, a deletion or a moderation action.
   Only the hour today. A purge would delete
-  `{uloggd:og:v3}:card:<kind>:{pt-BR,en,es}:<subject>` from wherever those
+  `{uloggd:og:v4}:card:<kind>:{pt-BR,en,es}:<subject>` from wherever those
   changes are made (the database cascades included), which is why the
   kinds a person owns stay at an hour until it exists. A Cloudflare cache
   rule that honours `s-maxage` would keep a card at the edge for a day and

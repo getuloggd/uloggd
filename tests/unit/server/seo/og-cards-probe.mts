@@ -1,11 +1,22 @@
 // Spawned by og-cards-render.test.mts with --conditions=react-server, since
 // the card modules are server-only. Draws every kind of card from pictures
 // given as data: addresses, with `fetch` refusing anything else, and prints
-// one JSON line of what came out.
+// one JSON line of what came out. With OG_CARDS_OUT set to a folder, each
+// card is also written there as <kind>.jpg, to be looked at.
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import sharp from "sharp";
-import type { ReactElement } from "react";
+import {
+  isValidElement,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { renderCardJpeg } from "../../../../src/server/seo/og-render.ts";
+import { ogFonts } from "../../../../src/server/seo/og-fonts.ts";
+import { drawableCard } from "../../../../src/server/seo/og-text.ts";
 import { ogCard, plainCard } from "../../../../src/server/seo/og-card.tsx";
+import { sitePageWords } from "../../../../src/server/seo/site-pages.ts";
 import {
   connectionsCard,
   profileCard,
@@ -78,8 +89,14 @@ const person = {
 const lang = "pt-BR" as const;
 
 const cards: Record<string, () => Promise<{ element: ReactElement }>> = {
-  plain: async () => ({ element: ogCard(plainCard(lang, "Perfil")) }),
+  plain: async () => ({ element: ogCard(plainCard(lang)) }),
   home: () => homeCard({ lang, covers }),
+  about: async () => {
+    const words = sitePageWords("about", lang);
+    return {
+      element: ogCard({ title: words.title, body: words.description }),
+    };
+  },
   profile: () =>
     profileCard({
       lang,
@@ -268,6 +285,24 @@ const cards: Record<string, () => Promise<{ element: ReactElement }>> = {
   "arcade-directory": () => arcadeDirectoryCard({ lang, tiles: [] }),
 };
 
+/**
+ * The colour of every piece of text a card sets in capitals, read from the
+ * tree the renderer draws (its components called, as `drawableCard` does).
+ */
+function capitals(node: ReactNode, colour?: string): string[] {
+  if (Array.isArray(node))
+    return node.flatMap((child) => capitals(child, colour));
+  if (!isValidElement<{ style?: CSSProperties; children?: ReactNode }>(node))
+    return [];
+  const style = node.props.style ?? {};
+  const own = typeof style.color === "string" ? style.color : colour;
+  const here = style.textTransform === "uppercase" ? [own ?? "inherit"] : [];
+  return [...here, ...capitals(node.props.children, own)];
+}
+
+const out = process.env.OG_CARDS_OUT;
+if (out) mkdirSync(out, { recursive: true });
+const { covers: drawable } = ogFonts();
 const seen: Record<
   string,
   {
@@ -276,18 +311,21 @@ const seen: Record<
     width?: number;
     height?: number;
     alpha?: boolean;
+    capitals: string[];
   }
 > = {};
 for (const [name, draw] of Object.entries(cards)) {
   const { element } = await draw();
   const bytes = await renderCardJpeg(element);
   const meta = await sharp(bytes).metadata();
+  if (out) writeFileSync(path.join(out, `${name}.jpg`), bytes);
   seen[name] = {
     jpeg: bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
     bytes: bytes.length,
     width: meta.width,
     height: meta.height,
     alpha: meta.hasAlpha,
+    capitals: capitals(drawableCard(element, drawable)),
   };
 }
 

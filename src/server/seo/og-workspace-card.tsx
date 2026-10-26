@@ -9,7 +9,6 @@ import { clamp, plainCard, plainOgImage, type ShareDrawing } from "./og-card";
 import { readCardData, readCardProfile, type OgApi } from "./og-data";
 import {
   workspaceCard as drawWorkspace,
-  workspaceEyebrow,
   type WorkspaceKind,
 } from "./og-person-cards";
 
@@ -85,7 +84,7 @@ export async function workspaceCard(
     ]);
     return { profile, count, art };
   });
-  if (!data) return plainOgImage(plainCard(lang, workspaceEyebrow(kind, lang)));
+  if (!data) return plainOgImage(plainCard(lang));
   const { profile, count, art } = data;
   return drawWorkspace({
     lang,

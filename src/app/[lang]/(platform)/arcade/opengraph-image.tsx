@@ -46,6 +46,6 @@ export default async function Image(props: { params: Promise<Params> }) {
         tiles: data.flatMap((app) => app.tile_url ?? []),
       });
     },
-    plainCard(lang, "Arcade"),
+    plainCard(lang),
   );
 }

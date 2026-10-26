@@ -47,7 +47,7 @@ a second replica safe to add; adding it is a manual step (the last section).
 | Public Suffix List                          | The build (`public-suffix-data.ts`)                        | B     | Committed with the code, identical on every replica; never downloaded at run time                             |
 | Catalogue cache L2                          | Redis, with claims                                         | A     |                                                                                                               |
 | Catalogue cache L1                          | Process memory (24 MB LRU)                                 | B     | Public answers only, time-bounded; never authorisation                                                        |
-| Share images (finished JPEG cards)          | Redis `{uloggd:og:v3}`, 32 MiB budget, 1 to 24 h by kind   | A     | Cache only; drawn once across replicas under a lease; fallbacks 60 s; see "Share images" below                |
+| Share images (finished JPEG cards)          | Redis `{uloggd:og:v4}`, 32 MiB budget, 1 to 24 h by kind   | A     | Cache only; drawn once across replicas under a lease; fallbacks 60 s; see "Share images" below                |
 | Share image fonts                           | Process memory, read on a process's first card             | B     | Inter, about 1.7 MB, committed with the code (`share-images.md`); code the renderer needs, not a cache        |
 | Next data cache, `unstable_cache`           | Process memory                                             | B     | Time-based only; nothing calls `revalidateTag`/`revalidatePath`, so there is no cross-replica purge to miss   |
 | Qirvox index and snapshot                   | Process memory, `QIRVOX_DIR` on disk                       | B     | Derived from PostgreSQL; each process builds or opens its own and syncs every minute                          |
@@ -164,11 +164,11 @@ alerts as new on every engine instead of silently replacing the older
 ### Share images: one render across the fleet
 
 A share card (`docs/operations/share-images.md`) is looked up in Redis
-(`{uloggd:og:v3}:card:<kind>:<locale>:<subject>`) before anything is read,
+(`{uloggd:og:v4}:card:<kind>:<locale>:<subject>`) before anything is read,
 so a card drawn by one worker serves every worker of every replica. Drawing
 one is not once-only work (twice is harmless), but a link pasted in a busy
 chat brings every member's client at once, so a miss takes a lease,
-`{uloggd:og:v3}:lease:<card>` (`SET NX PX`, 10 s, released by its token):
+`{uloggd:og:v4}:lease:<card>` (`SET NX PX`, 10 s, released by its token):
 its holder draws, the others look for the card every 100 ms for up to 4 s,
 take the lease over if it lapses without a card, and draw it themselves if
 the wait runs out. Inside a process, requests for a card being drawn share

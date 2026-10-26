@@ -12,7 +12,7 @@ import { source } from "@/features/docs/source";
 import type { UiLang } from "@/shared/i18n/ui-text";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { socialMetadata } from "@/server/seo/seo";
-import { docsCardPath, docsEyebrow } from "@/server/seo/site-pages";
+import { docsCardPath, docsName } from "@/server/seo/site-pages";
 
 export async function generateStaticParams() {
   return source.generateParams();
@@ -42,7 +42,7 @@ export async function generateMetadata({
       description,
       type: "article",
       image: docsCardPath(lang, slug),
-      imageAlt: `${title} · ${docsEyebrow(lang)} · uloggd`,
+      imageAlt: `${title} · ${docsName(lang)} · uloggd`,
     }),
   };
 }

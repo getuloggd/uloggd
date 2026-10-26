@@ -1,3 +1,4 @@
+import { CARD_IMAGE_ID } from "./card-design";
 import { OG_CONTENT_TYPE, OG_SIZE } from "./og-card";
 
 /**
@@ -13,10 +14,16 @@ import { OG_CONTENT_TYPE, OG_SIZE } from "./og-card";
  * something addressed by an id (a review, a list) names its kind and not its
  * title.
  *
- * One picture per route, under the id `card`, which Next puts in the address
- * (`.../opengraph-image-<hash>/card`). Next fills `twitter:image` from it,
- * so a page's card is one address and one entry in Redis.
+ * One picture per route, under the id `card-<design>` (card-design.ts),
+ * which Next puts in the address
+ * (`.../opengraph-image-<hash>/card-<design>`, the hash only under a route
+ * group). Next fills `twitter:image` from it, so a page's card is one address
+ * and one entry in Redis, and a new design is a new address, which a chat app
+ * has never seen. Every card route answers through this, the site's and the
+ * documentation's included.
  */
 export function cardImageMetadata(alt: string) {
-  return [{ id: "card", alt, size: OG_SIZE, contentType: OG_CONTENT_TYPE }];
+  return [
+    { id: CARD_IMAGE_ID, alt, size: OG_SIZE, contentType: OG_CONTENT_TYPE },
+  ];
 }

@@ -39,12 +39,11 @@ export function generateImageMetadata({ params }: { params: Params }) {
 export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, slug } = await props.params;
   const lang = resolveLocale(rawLang);
-  const eyebrow = tri(lang, "Jogo", "Game", "Juego");
   return shareImage(
     { kind: "game", lang, subject: slug },
     async () => {
       const game = await getGameBySlug(slug);
-      if (!game) return plainOgImage(plainCard(lang, eyebrow));
+      if (!game) return plainOgImage(plainCard(lang));
       const community = await readCardData(async (api) => {
         const ratings = await api.get<{
           data: { rating: number; rating_count: number }[];
@@ -69,6 +68,6 @@ export default async function Image(props: { params: Promise<Params> }) {
         community,
       });
     },
-    plainCard(lang, eyebrow),
+    plainCard(lang),
   );
 }

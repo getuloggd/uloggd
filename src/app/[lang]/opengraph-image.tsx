@@ -1,22 +1,26 @@
 import { getPopularGames } from "@/integrations/igdb/igdb";
-import { plainCard, OG_CONTENT_TYPE, OG_SIZE } from "@/server/seo/og-card";
+import { plainCard } from "@/server/seo/og-card";
+import { cardImageMetadata } from "@/server/seo/og-route";
 import { markCardDegraded } from "@/server/seo/og-scope";
 import { homeCard } from "@/server/seo/og-site-cards";
+import { siteCardAlt } from "@/server/seo/seo";
 import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-
-// One string for every locale: this card is also inherited as a file by the
-// pages that set no Open Graph of their own. The pages that name it
-// (`socialMetadata`) give its alt in their own language.
-export const alt = "uloggd";
-export const size = OG_SIZE;
-export const contentType = OG_CONTENT_TYPE;
 
 // Drawn on each request and kept in Redis, never prerendered by Next
 // (docs/operations/share-images.md, "Never prerendered").
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ lang: string }> };
+type Params = { lang: string };
+
+// Under the design's id, as every card (og-route.ts): the address is
+// `/<lang>/opengraph-image/card-<design>`, new with each design. It had
+// none, and `/pt-BR/opengraph-image` outlived the redesign in every chat
+// that had unfurled uloggd.com before. The alt is the locale's: the pages
+// that inherit this card as a file are all under the same `[lang]`.
+export function generateImageMetadata({ params }: { params: Params }) {
+  return cardImageMetadata(siteCardAlt(resolveLocale(params.lang)));
+}
 
 /**
  * The site's card: the home's, and the one every page without a card of its
@@ -33,7 +37,7 @@ type Props = { params: Promise<{ lang: string }> };
  * card is the same for a day (share-image-core.ts), drawn once a day per
  * locale for the whole fleet.
  */
-export default async function Image(props: Props) {
+export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang } = await props.params;
   const lang = resolveLocale(rawLang);
   return shareImage(

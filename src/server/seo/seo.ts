@@ -6,6 +6,7 @@ import {
 } from "@/shared/i18n/dictionaries";
 import { getSiteConfig } from "@/shared/constants/site-config";
 import { tri } from "@/shared/i18n/ui-text";
+import { CARD_IMAGE_ID } from "./card-design";
 
 export const SITE_URL = getSiteConfig().siteUrl;
 
@@ -49,8 +50,8 @@ type SocialMetadataOptions = {
    * The card's address, a path on this site: always a card uloggd draws,
    * never a third party's picture (a raw cover, a logo, an upload), which
    * previewers crop and which says nothing of the page. Left out, the page
-   * gets the site's card (`/{lang}/opengraph-image`). `null` names no image
-   * at all, so a colocated opengraph-image owns the field.
+   * gets the site's card (`siteCardPath`). `null` names no image at all, so
+   * a colocated opengraph-image owns the field.
    */
   image?: `/${string}` | null;
   /** The named card's `alt`, in the page's language; the site's by default. */
@@ -62,8 +63,18 @@ type SocialMetadataOptions = {
   largeImage?: boolean;
 };
 
+/**
+ * The site's card (`app/[lang]/opengraph-image.tsx`) at its address, which
+ * carries the design's version (card-design.ts): `/pt-BR/opengraph-image`
+ * stayed the same through a redesign, and chat apps went on showing the old
+ * card for the home.
+ */
+export function siteCardPath(lang: Locale): `/${string}` {
+  return `/${lang}/opengraph-image/${CARD_IMAGE_ID}`;
+}
+
 /** What the site's card shows, as its `alt`. */
-function siteCardAlt(lang: Locale) {
+export function siteCardAlt(lang: Locale) {
   return tri(
     lang,
     "uloggd: diário e comunidade de jogos",
@@ -109,7 +120,7 @@ export function socialMetadata({
   const suffix = path === "/" ? "" : path;
   const url = `/${lang}${suffix}`;
   const socialTitle = title === "uloggd" ? title : `${title} · uloggd`;
-  const card = image === undefined ? `/${lang}/opengraph-image` : image;
+  const card = image === undefined ? siteCardPath(lang) : image;
   const alt = imageAlt ?? siteCardAlt(lang);
   const common = {
     title: socialTitle,

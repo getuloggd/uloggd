@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRedisShareImageStore } from "@/integrations/redis/redis-share-image-store.ts";
+import { CARD_DESIGN } from "@/server/seo/card-design.ts";
 
 /**
  * The share images' Redis store: what it asks Redis for. The script's
@@ -50,13 +51,18 @@ test("every key shares the namespace's hash slot", async () => {
   const keys = calls.flatMap(
     (call) => call.keys ?? (call.key ? [call.key] : []),
   );
-  for (const key of keys) assert.match(key, /^\{uloggd:og:v3\}:/, key);
+  // The namespace is the design's version (card-design.ts), a bare `v<n>`
+  // inside the braces that make it one hash slot: a brace or a colon in it
+  // would split the slot or the key's parts.
+  assert.match(CARD_DESIGN, /^v\d+$/);
+  const namespace = `{uloggd:og:${CARD_DESIGN}}`;
+  for (const key of keys) assert.ok(key.startsWith(`${namespace}:`), key);
   assert.deepEqual(keys, [
-    "{uloggd:og:v3}:card:game:pt-BR:celeste",
-    "{uloggd:og:v3}:index",
-    "{uloggd:og:v3}:sizes",
-    "{uloggd:og:v3}:lease:game:pt-BR:celeste",
-    "{uloggd:og:v3}:lease:game:pt-BR:celeste",
+    `${namespace}:card:game:pt-BR:celeste`,
+    `${namespace}:index`,
+    `${namespace}:sizes`,
+    `${namespace}:lease:game:pt-BR:celeste`,
+    `${namespace}:lease:game:pt-BR:celeste`,
   ]);
 });
 
@@ -67,7 +73,7 @@ test("every write carries the budget: 32 MiB, 4096 cards, Redis's 432 MiB line",
   assert.equal(await store.write("site:en:home", image, 86_400_000.4), true);
   const [, , value, now, ttl, maxBytes, maxEntries, maxServer, retention] =
     calls[0].args!;
-  assert.deepEqual(calls[0].args![0], "{uloggd:og:v3}:card:");
+  assert.deepEqual(calls[0].args![0], `{uloggd:og:${CARD_DESIGN}}:card:`);
   assert.deepEqual(calls[0].args![1], "site:en:home");
   assert.deepEqual(value, image, "the bytes, not a string of them");
   assert.equal(now, "5000");

@@ -15,7 +15,7 @@ export function generateImageMetadata({ params }: { params: Params }) {
   return cardImageMetadata(`${words.title} · uloggd`);
 }
 
-// The page's own words under its footer group (site-pages.ts), the same the
+// The page's own title and words (site-pages.ts), the same the
 // page's metadata says. Reads nothing, so it is kept a day.
 export default async function Image(props: { params: Promise<Params> }) {
   const lang = resolveLocale((await props.params).lang);
@@ -24,7 +24,6 @@ export default async function Image(props: { params: Promise<Params> }) {
     { kind: "page", lang, subject: "search" },
     async () =>
       ogImage({
-        eyebrow: words.eyebrow,
         title: words.title,
         body: words.description,
       }),

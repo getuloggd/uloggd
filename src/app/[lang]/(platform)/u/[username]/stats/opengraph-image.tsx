@@ -41,7 +41,6 @@ export function generateImageMetadata({ params }: { params: Params }) {
 export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, username } = await props.params;
   const lang = resolveLocale(rawLang);
-  const eyebrow = tri(lang, "Estatísticas", "Stats", "Estadísticas");
   return shareImage(
     { kind: "stats", lang, subject: username.toLowerCase() },
     async () => {
@@ -65,9 +64,9 @@ export default async function Image(props: { params: Promise<Params> }) {
           covers: top.flatMap((id) => covers.get(id) ?? []),
         };
       });
-      if (!data) return plainOgImage(plainCard(lang, eyebrow));
+      if (!data) return plainOgImage(plainCard(lang));
       return statsCard({ lang, ...data });
     },
-    plainCard(lang, eyebrow),
+    plainCard(lang),
   );
 }

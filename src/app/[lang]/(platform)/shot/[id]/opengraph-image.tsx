@@ -3,7 +3,7 @@ import { cardImageMetadata } from "@/server/seo/og-route";
 import { screenshotCard } from "@/server/seo/og-screenshot-card";
 import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-import { tri, uiText } from "@/shared/i18n/ui-text";
+import { tri } from "@/shared/i18n/ui-text";
 
 // Drawn on each request and kept in Redis, never prerendered by Next
 // (docs/operations/share-images.md, "Never prerendered").
@@ -30,7 +30,7 @@ export default async function Image(props: { params: Promise<Params> }) {
   const lang = resolveLocale(rawLang);
   return shareImage(
     { kind: "shot", lang, subject: id },
-    () => screenshotCard(id, lang, "shot"),
-    plainCard(lang, uiText(lang).shot),
+    () => screenshotCard(id, lang),
+    plainCard(lang),
   );
 }

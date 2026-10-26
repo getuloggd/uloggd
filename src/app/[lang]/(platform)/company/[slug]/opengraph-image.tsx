@@ -35,12 +35,11 @@ export function generateImageMetadata({ params }: { params: Params }) {
 export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, slug } = await props.params;
   const lang = resolveLocale(rawLang);
-  const eyebrow = tri(lang, "Empresa", "Company", "Empresa");
   return shareImage(
     { kind: "company", lang, subject: slug },
     async () => {
       const company = await getCompanyBySlug(slug);
-      if (!company) return plainOgImage(plainCard(lang, eyebrow));
+      if (!company) return plainOgImage(plainCard(lang));
       const seen = new Set<number>();
       const covers = [...company.published, ...company.developed]
         .filter((game) => {
@@ -58,6 +57,6 @@ export default async function Image(props: { params: Promise<Params> }) {
         covers,
       });
     },
-    plainCard(lang, eyebrow),
+    plainCard(lang),
   );
 }

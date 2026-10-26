@@ -462,11 +462,15 @@ export async function proxy(request: NextRequest) {
         rest === "applications" ||
         rest.startsWith("applications/");
       // A page's share card, at the address its page names: the landing's
-      // beside it (`opengraph-image-<hash>/card`), a documentation page's at
-      // `docs/card/<page>/opengraph-image` (src/server/seo/site-pages.ts).
-      // Not a section, so without this it was answered 404.
+      // beside it (`opengraph-image-<hash>/card-<design>`), a documentation
+      // page's at `docs/card/<page>/opengraph-image/card-<design>`
+      // (src/server/seo/site-pages.ts). Any design's id (card-design.ts),
+      // so a new design needs nothing here. Not a section, so without this
+      // it was answered 404. The id is required: an address without one is
+      // no card any more, and the bare documentation card would fall
+      // through to the docs catch-all, whose notFound() streams a 200.
       const card =
-        /^(?:docs\/card\/[a-z0-9~-]+\/)?opengraph-image(?:-[a-z0-9]+)?(?:\/card)?$/.test(
+        /^(?:docs\/card\/[a-z0-9~-]+\/)?opengraph-image(?:-[a-z0-9]+)?\/card-[a-z0-9]+$/.test(
           rest,
         );
       if (

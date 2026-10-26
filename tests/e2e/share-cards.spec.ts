@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { CARD_IMAGE_ID } from "@/server/seo/card-design";
 
 /**
  * The pictures that appear when somebody pastes a link.
@@ -22,7 +23,7 @@ import { expect, test } from "@playwright/test";
 const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
 
 const PAGES = [
-  // The site's card, named by socialMetadata.
+  // The site's card, named by socialMetadata (siteCardPath).
   ["home", "/pt-BR"],
   ["a profile", "/pt-BR/u/UesleiDev"],
   ["a game", "/pt-BR/game/e2e-game-1"],
@@ -61,6 +62,13 @@ for (const [label, path] of PAGES) {
     // The tag carries an absolute production URL; only the path is ours to
     // request against the server under test.
     const target = new URL(declared!).pathname + new URL(declared!).search;
+    // Every card is named by the design it is drawn in (card-design.ts): a
+    // chat app keeps a preview by its address, and the home's had stayed
+    // `/pt-BR/opengraph-image` through a redesign, so it kept the old card.
+    expect(
+      new URL(declared!).pathname.split("/").at(-1),
+      `${label} names ${target}, not a card of this design`,
+    ).toBe(CARD_IMAGE_ID);
     const response = await request.get(target);
 
     expect(
@@ -136,10 +144,10 @@ test("a card with metadata of its own is drawn on request, not kept by Next", as
   request,
 }) => {
   // `generateImageMetadata` once made Next prerender each card on its first
-  // request and keep the answer (share-images.md, "Never prerendered"). The
-  // site's card above has no such metadata and was never prerendered, and
-  // the checks per page cannot tell a card Next kept from one it drew, so
-  // this one asks for a card that has it. Two signs show it from outside:
+  // request and keep the answer (share-images.md, "Never prerendered"), and
+  // every card has it now, the site's included (for the design's id in its
+  // address). The checks per page cannot tell a card Next kept from one it
+  // drew, so this one asks for one directly. Two signs show it from outside:
   // Next marks with `x-nextjs-cache` whatever it answers from its own cache,
   // and a kept card never answers 304, since the static render could not
   // read `If-None-Match`. The about card reads nothing, so it never falls
@@ -190,10 +198,29 @@ test("cards are reachable without an account", async ({ request }) => {
   // list with a redirect to the login page, and a card that redirects is a
   // link that unfurls as nothing. (The pages' own cards are asked for without
   // an account above, at the address each page names.)
-  const response = await request.get("/pt-BR/opengraph-image", {
-    maxRedirects: 0,
-  });
+  const response = await request.get(
+    `/pt-BR/opengraph-image/${CARD_IMAGE_ID}`,
+    {
+      maxRedirects: 0,
+    },
+  );
   expect(response.status(), "the site's card did not answer directly").toBe(
     200,
   );
+});
+
+test("a card's old address answers 404", async ({ request }) => {
+  // The site's and the documentation's cards had no id until the design's
+  // (card-design.ts). Their bare addresses are still in chats that unfurled
+  // them, and in the previous build's pages while a deploy rolls: they must
+  // answer a real 404, not an HTML page with a 200 where a picture was asked
+  // for. The documentation's is answered by the proxy: past it, the docs
+  // catch-all's notFound() comes after the layout has streamed a 200.
+  for (const path of [
+    "/pt-BR/opengraph-image",
+    "/pt-BR/developers/docs/card/index/opengraph-image",
+  ]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), `${path} still answers`).toBe(404);
+  }
 });

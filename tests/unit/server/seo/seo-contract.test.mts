@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { CARD_IMAGE_ID } from "@/server/seo/card-design.ts";
 
 const ROOT = process.cwd();
 const run = promisify(execFile);
@@ -32,7 +33,7 @@ test("a page without a card of its own gets the site's, and null leaves room for
       colocated: socialMetadata({ ...page, image: null }),
       own: socialMetadata({
         ...page,
-        image: "/es/developers/docs/card/index/opengraph-image",
+        image: "/es/developers/docs/card/index/opengraph-image/${CARD_IMAGE_ID}",
         imageAlt: "Documentación",
       }),
     }));
@@ -60,9 +61,13 @@ test("a page without a card of its own gets the site's, and null leaves room for
 
   // Left out, the image is the site's card, named with its size, its type
   // and an alt in the page's language, and wide on Twitter as it is drawn.
+  // Its address carries the design's id (card-design.ts): the bare
+  // `/es/opengraph-image` outlived a redesign in every chat that had
+  // unfurled the home before.
+  const siteCard = `/es/opengraph-image/${CARD_IMAGE_ID}`;
   assert.deepEqual(fallback.openGraph.images, [
     {
-      url: "/es/opengraph-image",
+      url: siteCard,
       width: 1200,
       height: 630,
       alt: "uloggd: diario y comunidad de juegos",
@@ -70,7 +75,7 @@ test("a page without a card of its own gets the site's, and null leaves room for
     },
   ]);
   assert.deepEqual(fallback.twitter.images, [
-    { url: "/es/opengraph-image", alt: "uloggd: diario y comunidad de juegos" },
+    { url: siteCard, alt: "uloggd: diario y comunidad de juegos" },
   ]);
   assert.equal(fallback.twitter.card, "summary_large_image");
 
@@ -85,7 +90,7 @@ test("a page without a card of its own gets the site's, and null leaves room for
   // named as given, with its alt.
   assert.deepEqual(own.openGraph.images, [
     {
-      url: "/es/developers/docs/card/index/opengraph-image",
+      url: `/es/developers/docs/card/index/opengraph-image/${CARD_IMAGE_ID}`,
       width: 1200,
       height: 630,
       alt: "Documentación",
@@ -257,7 +262,9 @@ test("no page names a third party's picture as its card", async () => {
   // (a portrait picture previewers crop to a strip), a company as its raw
   // logo (drawn for a white page, gone on a dark chat), an Arcade game as
   // its raw upload; their own cards were never seen. A page's card is a card
-  // uloggd draws: null (its colocated card), or a path on this site.
+  // uloggd draws: null (its colocated card), or a path on this site, written
+  // out or from the two helpers that name the site's and the documentation's
+  // cards at the design's address.
   const { readdir } = await import("node:fs/promises");
   const files: string[] = [];
   async function walk(dir: string) {
@@ -286,7 +293,7 @@ test("no page names a third party's picture as its card", async () => {
         const named =
           /^null\b/.test(value) ||
           /^[`"]\//.test(value) ||
-          /^docsCardPath\(/.test(value);
+          /^(docsCardPath|siteCardPath)\(/.test(value);
         if (!named || RAW.test(value))
           offenders.push(`${relative}: ${field[0].trim()}`);
       }

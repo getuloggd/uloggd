@@ -38,7 +38,7 @@ import {
   getPopularGames,
   type Game,
 } from "@/integrations/igdb/igdb";
-import { socialMetadata } from "@/server/seo/seo";
+import { siteCardPath, socialMetadata } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { getDictionary, hasLocale } from "@/shared/i18n/dictionaries";
@@ -62,7 +62,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]">) {
       path: "/",
       title,
       description: dictionary.home.subtitle,
-      image: `/${lang}/opengraph-image`,
+      // The site's card, at the address of the design it is drawn in.
+      image: siteCardPath(lang),
       largeImage: true,
     }),
   };

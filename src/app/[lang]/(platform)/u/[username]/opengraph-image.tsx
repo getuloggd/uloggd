@@ -5,7 +5,7 @@ import { profileCard } from "@/server/seo/og-person-cards";
 import { cardImageMetadata } from "@/server/seo/og-route";
 import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-import { tri, uiText } from "@/shared/i18n/ui-text";
+import { tri } from "@/shared/i18n/ui-text";
 import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 
 // Drawn on each request and kept in Redis, never prerendered by Next
@@ -39,7 +39,6 @@ export function generateImageMetadata({ params }: { params: Params }) {
 export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, username } = await props.params;
   const lang = resolveLocale(rawLang);
-  const eyebrow = uiText(lang).profile;
   return shareImage(
     { kind: "profile", lang, subject: username.toLowerCase() },
     async () => {
@@ -59,7 +58,7 @@ export default async function Image(props: { params: Promise<Params> }) {
               }));
         return { profile, counts };
       });
-      if (!data) return plainOgImage(plainCard(lang, eyebrow));
+      if (!data) return plainOgImage(plainCard(lang));
       const { profile, counts } = data;
       return profileCard({
         lang,
@@ -70,6 +69,6 @@ export default async function Image(props: { params: Promise<Params> }) {
         counts,
       });
     },
-    plainCard(lang, eyebrow),
+    plainCard(lang),
   );
 }

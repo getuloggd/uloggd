@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { CARD_DESIGN, CARD_IMAGE_ID } from "@/server/seo/card-design.ts";
 
 /**
  * What the share cards are allowed to say.
@@ -68,6 +69,52 @@ test("every share card is drawn from the one frame", async () => {
   }
 });
 
+test("no card names its kind over its title, and no fact went with it", async () => {
+  // Every card opened on its kind in small tracked accent capitals
+  // ("Perfil", "Jogo · 2025", "Premiação · 2026", "Empresa"), which a friend
+  // of the owner read as filler (2026-10-26). What a card is, its art, title
+  // and facts say; a year or a day such a line carried is on the line the
+  // card already has. The drawn cards are held to it in
+  // og-cards-render.test.mts; here, what the routes and the site's pages
+  // hand to the frame.
+  const seo = path.join(process.cwd(), "src/server/seo");
+  const sources = [
+    ...(await ogRoutes(ROOT)),
+    ...(await readdir(seo))
+      .filter((name) => /\.tsx?$/.test(name))
+      .map((name) => path.join(seo, name)),
+  ];
+  for (const file of sources) {
+    const source = await readFile(file, "utf8");
+    const relative = path.relative(process.cwd(), file);
+    assert.doesNotMatch(source, /Eyebrow|\beyebrow\??:/, relative);
+    assert.doesNotMatch(source, /plainCard\(lang,/, relative);
+  }
+  const read = (file: string) => readFile(path.join(seo, file), "utf8");
+  // A game's year leads its credits; a session's day joins its time; an
+  // edition's year leads its facts; a list's count is a fact of its own.
+  assert.match(
+    await read("og-catalogue-cards.tsx"),
+    /\[year \? String\(year\) : null, \.\.\.credit\]/,
+  );
+  const content = await read("og-content-cards.tsx");
+  assert.match(
+    content,
+    /<Facts\s+items=\{\[\s*playedOn \? calendarDate\(playedOn, lang\) : null,/,
+  );
+  assert.match(
+    content,
+    /<Facts\s+items=\{\[\s*name\.includes\(String\(year\)\) \? null : String\(year\),/,
+  );
+  assert.equal(
+    content.match(
+      /<Facts items=\{\[count \? plural\(count, lang, \.\.\.GAMES\)/g,
+    )?.length,
+    2,
+    "a list or a tier list lost its count",
+  );
+});
+
 test("a card is one address: Next fills twitter:image from the card", async () => {
   // Each route had a `twitter-image.tsx` re-exporting its card, which gave
   // every page two image addresses for one picture (two edge cache keys).
@@ -94,6 +141,90 @@ test("a card is one address: Next fills twitter:image from the card", async () =
     seo,
     /\.\.\.\(card \? \{ images: \[\{ url: card, alt \}\] \} : \{\}\)/,
   );
+});
+
+test("every card's address carries the design's version", async () => {
+  // A chat app keeps a preview by its picture's address. The site's card had
+  // no id (`/pt-BR/opengraph-image`), kept that address through the
+  // editorial redesign, and uloggd.com went on unfurling the old card where
+  // it had been shared before; `/en`, never shared, showed the new one
+  // (2026-10-26). So every route names its one picture with the design's id
+  // (`card-<design>`), from the constant that is also the Redis namespace: a
+  // new design is a new address and a new namespace at once.
+  const read = (file: string) =>
+    readFile(path.join(process.cwd(), file), "utf8");
+  assert.match(CARD_DESIGN, /^v\d+$/);
+  assert.equal(CARD_IMAGE_ID, `card-${CARD_DESIGN}`);
+  const routes = await ogRoutes(ROOT);
+  for (const route of routes) {
+    const source = await readFile(route, "utf8");
+    const relative = path.relative(process.cwd(), route);
+    assert.match(
+      source,
+      /export function generateImageMetadata\([\s\S]*?return cardImageMetadata\(/,
+      `${relative} names its picture without the design's id`,
+    );
+    // A static `alt`, `size` or `contentType` is what a route without
+    // `generateImageMetadata` says; with it, they would be ignored.
+    assert.doesNotMatch(
+      source,
+      /^export const (alt|size|contentType)\b/m,
+      relative,
+    );
+  }
+  // The two kinds that had no id: the site's card, inherited by the pages
+  // without one, and the documentation's, which each page names.
+  for (const route of [
+    "src/app/[lang]/opengraph-image.tsx",
+    "src/app/[lang]/developers/docs/card/[page]/opengraph-image.tsx",
+  ])
+    assert.ok(
+      routes.includes(path.join(process.cwd(), route)),
+      `${route} is not a card route any more`,
+    );
+  assert.match(await read("src/server/seo/og-route.ts"), /id: CARD_IMAGE_ID/);
+  assert.match(
+    await read("src/server/seo/seo.ts"),
+    /return `\/\$\{lang\}\/opengraph-image\/\$\{CARD_IMAGE_ID\}`;/,
+  );
+  assert.match(
+    await read("src/server/seo/site-pages.ts"),
+    /\/opengraph-image\/\$\{CARD_IMAGE_ID\}`;/,
+  );
+  assert.match(
+    await read("src/integrations/redis/redis-share-image-store.ts"),
+    /namespace = `\{uloggd:og:\$\{CARD_DESIGN\}\}`/,
+  );
+  // The home names the site's card at the design's address, not the bare
+  // one, which no longer answers.
+  const home = await read("src/app/[lang]/(platform)/(home)/page.tsx");
+  assert.match(home, /image: siteCardPath\(lang\)/);
+  assert.doesNotMatch(home, /opengraph-image`/);
+
+  // The proxy answers 404 under /developers for anything that is not a
+  // section or a card, so it has to let any design's id through.
+  const proxy = await read("src/proxy.ts");
+  const literal = /const card =\s*\/(\^.+?\$)\/\.test\(/.exec(proxy)?.[1];
+  assert.ok(literal, "the proxy's card address is not where it was");
+  const card = new RegExp(literal);
+  for (const rest of [
+    `opengraph-image-1a2b3c/${CARD_IMAGE_ID}`,
+    `docs/card/index/opengraph-image/${CARD_IMAGE_ID}`,
+    "docs/card/arcade~sdk/opengraph-image/card-v9",
+  ])
+    assert.ok(card.test(rest), `the proxy answers 404 for ${rest}`);
+  assert.ok(!card.test("docs/card/index/opengraph-image/../../home"));
+  // An address without the id is no card. Let through, the bare
+  // documentation card fell to the docs catch-all, whose notFound() comes
+  // after the layout has streamed, so old unfurls got a 200 page. `card` was
+  // the landing's id before the design's.
+  for (const rest of [
+    "docs/card/index/opengraph-image",
+    "opengraph-image",
+    "opengraph-image-1a2b3c",
+    "opengraph-image-1a2b3c/card",
+  ])
+    assert.ok(!card.test(rest), `the proxy lets ${rest} through`);
 });
 
 test("wallet metadata describes and localizes the public collection", async () => {
@@ -173,7 +304,7 @@ test("a sensitive shot or clip never reaches an unfurl", async () => {
     );
     assert.match(source, /shareImage\(/, route);
     assert.ok(
-      source.includes(`screenshotCard(id, lang, "${route}")`),
+      source.includes("screenshotCard(id, lang)"),
       `${route} draws another kind's card`,
     );
   }

@@ -1,4 +1,5 @@
 import type { ShareImageStore } from "@/server/cache/share-image-cache";
+import { CARD_DESIGN } from "@/server/seo/card-design";
 import type { RedisBytes } from "./redis-client";
 
 /**
@@ -101,7 +102,9 @@ const MEMBER = /^[A-Za-z0-9:._~-]{1,160}$/;
 export function createRedisShareImageStore(
   redis: RedisBytes,
   {
-    namespace = "{uloggd:og:v3}",
+    // The design's version (card-design.ts): a new design is a namespace no
+    // card of the old one was written to.
+    namespace = `{uloggd:og:${CARD_DESIGN}}`,
     maxBytes = 32 * 1024 * 1024,
     maxEntries = 4096,
     maxServerBytes = 432 * 1024 * 1024,

@@ -47,7 +47,6 @@ export function generateImageMetadata({ params }: { params: Params }) {
 export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, id } = await props.params;
   const lang = resolveLocale(rawLang);
-  const eyebrow = tri(lang, "Avaliação", "Review", "Reseña");
   return shareImage(
     { kind: "review", lang, subject: id },
     async () => {
@@ -65,12 +64,12 @@ export default async function Image(props: { params: Promise<Params> }) {
             return { review, game };
           })
         : null;
-      if (!data) return plainOgImage(plainCard(lang, eyebrow));
+      if (!data) return plainOgImage(plainCard(lang));
       const { review, game } = data;
       const owner = Array.isArray(review.profiles)
         ? review.profiles[0]
         : review.profiles;
-      if (!owner?.username) return plainOgImage(plainCard(lang, eyebrow));
+      if (!owner?.username) return plainOgImage(plainCard(lang));
       return reviewCard({
         lang,
         gameName: game?.name ?? slugTitle(review.game_slug),
@@ -87,6 +86,6 @@ export default async function Image(props: { params: Promise<Params> }) {
         covered: review.contains_spoilers ? "spoiler" : null,
       });
     },
-    plainCard(lang, eyebrow),
+    plainCard(lang),
   );
 }

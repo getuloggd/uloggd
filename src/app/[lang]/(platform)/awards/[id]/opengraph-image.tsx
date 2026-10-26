@@ -1,5 +1,4 @@
 import type { AwardAnswer, AwardPreview } from "@/features/awards/awards";
-import { awardsLabel } from "@/features/awards/awards";
 import { clamp, plainCard, plainOgImage } from "@/server/seo/og-card";
 import { awardCard } from "@/server/seo/og-content-cards";
 import { readCardData, readCardProfile } from "@/server/seo/og-data";
@@ -50,7 +49,6 @@ export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, id } = await props.params;
   const lang = resolveLocale(rawLang);
   const key = contentKey(id);
-  const eyebrow = awardsLabel(lang);
   return shareImage(
     key
       ? { kind: "award", lang, subject: id }
@@ -68,7 +66,7 @@ export default async function Image(props: { params: Promise<Params> }) {
           );
           return { profile, count: matching ?? 0, editions: data ?? [] };
         });
-        if (!shelf) return plainOgImage(plainCard(lang, eyebrow));
+        if (!shelf) return plainOgImage(plainCard(lang));
         return shelfCard({
           lang,
           kind: "awards",
@@ -92,7 +90,7 @@ export default async function Image(props: { params: Promise<Params> }) {
         answer.data.status !== "PUBLISHED" ||
         answer.data.visibility !== "PUBLIC"
       )
-        return plainOgImage(plainCard(lang, eyebrow));
+        return plainOgImage(plainCard(lang));
       const award = answer.data;
       const games = new Map(answer.games.map((game) => [game.id, game]));
       const decided = award.categories.filter(
@@ -118,6 +116,6 @@ export default async function Image(props: { params: Promise<Params> }) {
         person: answer.author,
       });
     },
-    plainCard(lang, eyebrow),
+    plainCard(lang),
   );
 }

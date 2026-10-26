@@ -7,15 +7,21 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
  * a uloggd address is drawn from.
  *
  * Every kind of card is the same spread: the wordmark at the top left, then,
- * at the foot of the text column, the kind of thing in small tracked capitals
- * ("Perfil", "Jogo · 2018"), its title in Inter 800, and the kind's facts
- * under a hairline; the subject's art stands on the right, edge to edge. A
- * card with no picture at all is the same frame without the art, its text
- * widened. The cards used to be one template with a picture squared at 224
- * points and two more frames copied from it by hand; a game, a list and a
- * wallet read alike at chat size and the tier list and the year drifted from
- * both. Every card is built from the pieces here, and nothing else draws a
- * header.
+ * at the foot of the text column, the subject's title in Inter 800, its
+ * secondary lines, and the kind's facts under a hairline; the subject's art
+ * stands on the right, edge to edge. A card with no picture at all is the
+ * same frame without the art, its text widened. The cards used to be one
+ * template with a picture squared at 224 points and two more frames copied
+ * from it by hand; a game, a list and a wallet read alike at chat size and
+ * the tier list and the year drifted from both. Every card is built from the
+ * pieces here, and nothing else draws a header.
+ *
+ * No card names its own kind. Each title stood under the kind in small
+ * tracked accent capitals ("Perfil", "Jogo · 2018", "Premiação · 2026"),
+ * which a friend of the owner read as filler (2026-10-26): the art, the
+ * title and the facts already say what a card is. What such a line carried
+ * beyond the kind, a year or a day, is said on the line its card already has
+ * (a game's credits, a session's time, an edition's facts).
  *
  * Dark only: a preview is one picture, shown in whatever theme the chat it
  * lands in has, so it cannot follow the reader's. The colours are the dark
@@ -59,8 +65,6 @@ export const OG_COLOR = {
   muted: "#8f8a94",
   /** --brand-blurple: a person without a picture. */
   blurple: "#5865f2",
-  /** --brand-blurple-bright: the eyebrow. */
-  blurpleBright: "#7983f5",
   /** --tonal-brand-text */
   tonal: "#cfd2ff",
   /** --achievement-gold: an earned star. */
@@ -151,28 +155,6 @@ export function Brand({ size = 30 }: { size?: number }) {
     >
       uloggd
     </span>,
-  );
-}
-
-/** The kind of link: small tracked capitals in the accent, on one line. */
-export function Eyebrow({ text }: { text: string }) {
-  return (
-    <div
-      style={{
-        display: "block",
-        fontSize: 20,
-        fontWeight: 600,
-        letterSpacing: 2.6,
-        textTransform: "uppercase",
-        color: OG_COLOR.blurpleBright,
-        lineHeight: 1.2,
-        whiteSpace: "nowrap",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-      }}
-    >
-      {text}
-    </div>
   );
 }
 
@@ -938,20 +920,17 @@ export function Stack({
 // The plain frame: a page, or a subject that could not be read.
 
 export type OgCardProps = {
-  /** The kind of page, in small capitals above the title. */
-  eyebrow: string;
   title: string;
   /** A sentence or two under the title. */
   body?: string | null;
 };
 
 /** The frame with words only: a site page, the docs, a plain card. */
-export function ogCard({ eyebrow, title, body }: OgCardProps) {
+export function ogCard({ title, body }: OgCardProps) {
   return (
     <Spread
       head={
         <Stack gap={22}>
-          <Eyebrow text={eyebrow} />
           <Title text={title} size={84} lines={2} />
           {body ? (
             <Body text={body} lines={3} size={30} style={{ marginTop: 4 }} />
@@ -986,16 +965,12 @@ export function siteLine(lang: UiLang) {
 }
 
 /**
- * The card drawn when a route's own card could not be: the kind of page, if
- * the route knows it, over what the site is.
+ * The card drawn when a route's own card could not be: the wordmark and what
+ * the site is, the same for every kind, since it is drawn exactly when the
+ * subject could not be read.
  */
-export function plainCard(lang: UiLang, eyebrow?: string): OgCardProps {
-  return {
-    eyebrow:
-      eyebrow ??
-      tri(lang, "Diário de jogos", "Game journal", "Diario de juegos"),
-    title: siteLine(lang),
-  };
+export function plainCard(lang: UiLang): OgCardProps {
+  return { title: siteLine(lang) };
 }
 
 /**

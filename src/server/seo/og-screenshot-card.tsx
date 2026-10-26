@@ -5,12 +5,11 @@ import type {
   ScreenshotRecord,
 } from "@/features/activity/content-types";
 import { isClip } from "@/features/screenshots/screenshot-kind";
-import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import { getGameBySlug } from "@/integrations/igdb/igdb";
 import { clamp, plainCard, plainOgImage, type ShareDrawing } from "./og-card";
 import { shotCard } from "./og-content-cards";
 import { readCardData } from "./og-data";
-import { uiText, type UiLang } from "@/shared/i18n/ui-text";
+import type { UiLang } from "@/shared/i18n/ui-text";
 import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 
@@ -37,11 +36,7 @@ import { slugTitle } from "@/shared/utils/slug-title";
  * words, read here before they are cut, so a marker never shows and a cut
  * never leaves one open.
  */
-async function card(
-  id: string,
-  lang: UiLang,
-  page: ScreenshotKind,
-): Promise<ShareDrawing> {
+async function card(id: string, lang: UiLang): Promise<ShareDrawing> {
   const data = contentKey(id)
     ? await readCardData(async (api) => {
         const shot = (
@@ -57,14 +52,11 @@ async function card(
       })
     : null;
 
-  // The row's own kind once it is read; the address's until then.
-  const clip = data ? isClip(data.shot) : page === "clip";
-  const eyebrow = clip ? uiText(lang).clip : uiText(lang).shot;
-  if (!data) return plainOgImage(plainCard(lang, eyebrow));
+  if (!data) return plainOgImage(plainCard(lang));
 
   const { shot, game } = data;
   const owner = Array.isArray(shot.profiles) ? shot.profiles[0] : shot.profiles;
-  if (!owner?.username) return plainOgImage(plainCard(lang, eyebrow));
+  if (!owner?.username) return plainOgImage(plainCard(lang));
   const covered = shot.sensitive
     ? "sensitive"
     : shot.contains_spoilers
@@ -73,7 +65,7 @@ async function card(
 
   return shotCard({
     lang,
-    clip,
+    clip: isClip(shot),
     gameName: game?.name ?? slugTitle(shot.game_slug),
     // A covered item draws nothing of its own: not the picture, and not a
     // clip's poster, which is the same column. Not even fetched.

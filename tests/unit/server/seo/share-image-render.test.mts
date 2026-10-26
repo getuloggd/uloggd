@@ -52,7 +52,6 @@ async function assertCard(bytes: Buffer) {
 test("a card with emoji and Japanese renders without the network", async () => {
   const bytes = await renderCardJpeg(
     ogCard({
-      eyebrow: "PERFIL",
       title: "ゼルダ 🎮 Player",
       body: "Café ☕ e RPG ❤️ 🐦‍🔥 sempre. Привет. 日本語のテキスト.",
     }),
@@ -140,7 +139,7 @@ test("text the fonts lack is dropped or boxed, never fetched", () => {
 test("every piece of text in a card's tree passes through the text rule", () => {
   const { covers } = ogFonts();
   const tree = drawableCard(
-    ogCard({ eyebrow: "☕", title: "日本 🎮", body: "ok ✨" }),
+    ogCard({ title: "日本 🎮 ☕", body: "ok ✨" }),
     covers,
   );
   const text = JSON.stringify(tree);

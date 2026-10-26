@@ -38,7 +38,6 @@ export default async function Image(props: { params: Promise<Params> }) {
   // The route segment is just a string; anything unknown draws the card in
   // the default locale rather than failing the image request.
   const lang = resolveLocale(rawLang);
-  const eyebrow = tri(lang, "Retrospectiva", "Year in games", "Retrospectiva");
   return shareImage(
     { kind: "year", lang, subject: `${username.toLowerCase()}:${rawYear}` },
     async () => {
@@ -89,9 +88,9 @@ export default async function Image(props: { params: Promise<Params> }) {
             };
           })
         : null;
-      if (!data || !year) return plainOgImage(plainCard(lang, eyebrow));
+      if (!data || !year) return plainOgImage(plainCard(lang));
       return yearCard({ lang, year, ...data });
     },
-    plainCard(lang, eyebrow),
+    plainCard(lang),
   );
 }

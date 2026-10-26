@@ -48,7 +48,7 @@ export default async function Image(props: { params: Promise<Params> }) {
             )
           )?.data
         : null;
-      if (!app) return plainOgImage(plainCard(lang, "Arcade"));
+      if (!app) return plainOgImage(plainCard(lang));
       return arcadeGameCard({
         lang,
         name: app.name,
@@ -58,6 +58,6 @@ export default async function Image(props: { params: Promise<Params> }) {
         icon: app.icon_url,
       });
     },
-    plainCard(lang, "Arcade"),
+    plainCard(lang),
   );
 }

@@ -117,8 +117,10 @@ test("the card routes are reachable without an account", async () => {
 });
 
 test("every card route is drawn on request, with no other cache option", async () => {
-  // `generateImageMetadata` (the editorial redesign) makes Next emit each
-  // card's route with a `generateStaticParams` of its own
+  // `generateImageMetadata` (the editorial redesign; every card route since
+  // 2026-10-26, the site's and the documentation's included, for the
+  // design's id in its address) makes Next emit each card's route with a
+  // `generateStaticParams` of its own
   // (next-metadata-route-loader.js), so the route is prerendered on its
   // first request and kept by Next. Prerendered, the request the draw reads
   // (the API's address, `If-None-Match`) threw Next's DynamicServerError, the
@@ -242,6 +244,9 @@ test("nothing the cards call reaches for cookies either", async () => {
     "src/server/seo/og-catalogue-cards.tsx",
     "src/server/seo/og-site-cards.tsx",
     "src/server/seo/og-route.ts",
+    "src/server/seo/card-design.ts",
+    // The site's card reads its alt from here (`siteCardAlt`).
+    "src/server/seo/seo.ts",
     "src/server/seo/site-pages.ts",
     "src/server/seo/og-image-source.ts",
     "src/server/seo/og-workspace-card.tsx",

@@ -47,7 +47,6 @@ export function generateImageMetadata({ params }: { params: Params }) {
 export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, id } = await props.params;
   const lang = resolveLocale(rawLang);
-  const eyebrow = tri(lang, "Sessão", "Session", "Sesión");
   return shareImage(
     { kind: "entry", lang, subject: id },
     async () => {
@@ -62,12 +61,12 @@ export default async function Image(props: { params: Promise<Params> }) {
             return { entry, game: (await getGamesForRows([entry]))[0] };
           })
         : null;
-      if (!data) return plainOgImage(plainCard(lang, eyebrow));
+      if (!data) return plainOgImage(plainCard(lang));
       const { entry, game } = data;
       const owner = Array.isArray(entry.profiles)
         ? entry.profiles[0]
         : entry.profiles;
-      if (!owner?.username) return plainOgImage(plainCard(lang, eyebrow));
+      if (!owner?.username) return plainOgImage(plainCard(lang));
       const covered = entry.sensitive
         ? "sensitive"
         : entry.contains_spoilers
@@ -86,6 +85,6 @@ export default async function Image(props: { params: Promise<Params> }) {
         covered,
       });
     },
-    plainCard(lang, eyebrow),
+    plainCard(lang),
   );
 }

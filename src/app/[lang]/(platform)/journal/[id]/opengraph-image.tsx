@@ -40,7 +40,6 @@ export function generateImageMetadata({ params }: { params: Params }) {
 export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, id } = await props.params;
   const lang = resolveLocale(rawLang);
-  const eyebrow = tri(lang, "Jornada", "Journey", "Recorrido");
   return shareImage(
     { kind: "journey", lang, subject: id },
     async () => {
@@ -66,12 +65,12 @@ export default async function Image(props: { params: Promise<Params> }) {
             };
           })
         : null;
-      if (!data) return plainOgImage(plainCard(lang, eyebrow));
+      if (!data) return plainOgImage(plainCard(lang));
       const { journey, game } = data;
       const owner = Array.isArray(journey.profiles)
         ? journey.profiles[0]
         : journey.profiles;
-      if (!owner?.username) return plainOgImage(plainCard(lang, eyebrow));
+      if (!owner?.username) return plainOgImage(plainCard(lang));
       return journeyCard({
         lang,
         title: journey.title,
@@ -83,6 +82,6 @@ export default async function Image(props: { params: Promise<Params> }) {
         minutes: data.minutes,
       });
     },
-    plainCard(lang, eyebrow),
+    plainCard(lang),
   );
 }

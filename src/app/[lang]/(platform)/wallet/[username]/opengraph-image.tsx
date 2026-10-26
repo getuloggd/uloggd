@@ -5,7 +5,7 @@ import { walletCard } from "@/server/seo/og-person-cards";
 import { cardImageMetadata } from "@/server/seo/og-route";
 import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-import { tri, uiText } from "@/shared/i18n/ui-text";
+import { tri } from "@/shared/i18n/ui-text";
 
 // Drawn on each request and kept in Redis, never prerendered by Next
 // (docs/operations/share-images.md, "Never prerendered").
@@ -34,7 +34,6 @@ export function generateImageMetadata({ params }: { params: Params }) {
 export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, username } = await props.params;
   const lang = resolveLocale(rawLang);
-  const eyebrow = uiText(lang).wallet;
   return shareImage(
     { kind: "wallet", lang, subject: username.toLowerCase() },
     async () => {
@@ -46,9 +45,9 @@ export default async function Image(props: { params: Promise<Params> }) {
         );
         return { profile, holdings };
       });
-      if (!data) return plainOgImage(plainCard(lang, eyebrow));
+      if (!data) return plainOgImage(plainCard(lang));
       return walletCard({ lang, ...data });
     },
-    plainCard(lang, eyebrow),
+    plainCard(lang),
   );
 }

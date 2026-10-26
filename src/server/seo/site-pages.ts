@@ -1,11 +1,12 @@
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import { CARD_IMAGE_ID } from "./card-design";
 
 /**
  * The words of the site's own pages, said once for both places that say
  * them: the page's metadata (its title and description) and its share card
- * (the same title and description, under the eyebrow of the footer group the
- * page sits in). They were written in each page's `generateMetadata`, and a
- * card drawn from a copy is a card that drifts from its page.
+ * (the same title and description). They were written in each page's
+ * `generateMetadata`, and a card drawn from a copy is a card that drifts
+ * from its page.
  */
 export const SITE_PAGES = [
   "about",
@@ -21,20 +22,14 @@ export const SITE_PAGES = [
 export type SitePage = (typeof SITE_PAGES)[number];
 
 export type SitePageWords = {
-  /** The footer group the page is under, or what it is. */
-  eyebrow: string;
   title: string;
   description: string;
 };
 
 export function sitePageWords(page: SitePage, lang: UiLang): SitePageWords {
-  const company = tri(lang, "Empresa", "Company", "Empresa");
-  const product = tri(lang, "Produto", "Product", "Producto");
-  const resources = tri(lang, "Recursos", "Resources", "Recursos");
   switch (page) {
     case "about":
       return {
-        eyebrow: company,
         title: tri(lang, "Sobre nós", "About us", "Sobre nosotros"),
         description: tri(
           lang,
@@ -45,7 +40,6 @@ export function sitePageWords(page: SitePage, lang: UiLang): SitePageWords {
       };
     case "branding":
       return {
-        eyebrow: company,
         title: tri(lang, "Marca", "Branding", "Marca"),
         description: tri(
           lang,
@@ -56,7 +50,6 @@ export function sitePageWords(page: SitePage, lang: UiLang): SitePageWords {
       };
     case "contact":
       return {
-        eyebrow: company,
         title: tri(lang, "Contato", "Contact", "Contacto"),
         description: tri(
           lang,
@@ -67,7 +60,6 @@ export function sitePageWords(page: SitePage, lang: UiLang): SitePageWords {
       };
     case "safety":
       return {
-        eyebrow: resources,
         title: tri(lang, "Segurança", "Safety", "Seguridad"),
         description: tri(
           lang,
@@ -78,7 +70,6 @@ export function sitePageWords(page: SitePage, lang: UiLang): SitePageWords {
       };
     case "verification":
       return {
-        eyebrow: product,
         title: tri(
           lang,
           "Sobre o selo de verificado",
@@ -94,7 +85,6 @@ export function sitePageWords(page: SitePage, lang: UiLang): SitePageWords {
       };
     case "qirvox":
       return {
-        eyebrow: product,
         title: "Qirvox",
         description: tri(
           lang,
@@ -105,7 +95,6 @@ export function sitePageWords(page: SitePage, lang: UiLang): SitePageWords {
       };
     case "developers":
       return {
-        eyebrow: resources,
         title: tri(lang, "Desenvolvedores", "Developers", "Desarrolladores"),
         description: tri(
           lang,
@@ -116,7 +105,6 @@ export function sitePageWords(page: SitePage, lang: UiLang): SitePageWords {
       };
     case "search":
       return {
-        eyebrow: tri(lang, "Busca", "Search", "Búsqueda"),
         title: tri(lang, "Buscar jogos", "Search games", "Buscar juegos"),
         description: tri(
           lang,
@@ -128,13 +116,8 @@ export function sitePageWords(page: SitePage, lang: UiLang): SitePageWords {
   }
 }
 
-/** The legal documents' eyebrow: the footer group they are listed under. */
-export function legalEyebrow(lang: UiLang) {
-  return tri(lang, "Políticas", "Policies", "Políticas");
-}
-
-/** The developer documentation's eyebrow, before its section. */
-export function docsEyebrow(lang: UiLang) {
+/** The developer documentation's name, as its pages' card alt text says it. */
+export function docsName(lang: UiLang) {
   return tri(lang, "Documentação", "Documentation", "Documentación");
 }
 
@@ -143,13 +126,14 @@ export function docsEyebrow(lang: UiLang) {
  * optional catch-all route, and Next refuses a metadata image under a
  * catch-all ("Catch-all must be the last part of the URL"), so its cards
  * answer at `developers/docs/card/<page>`, the page's slug joined by `~`
- * (`index` for the documentation's home), and each page names its own.
+ * (`index` for the documentation's home), and each page names its own,
+ * under the design's id (card-design.ts) as every card.
  */
 export function docsCardPath(
   lang: UiLang,
   slug: string[] | undefined,
 ): `/${string}` {
-  return `/${lang}/developers/docs/card/${docsCardKey(slug)}/opengraph-image`;
+  return `/${lang}/developers/docs/card/${docsCardKey(slug)}/opengraph-image/${CARD_IMAGE_ID}`;
 }
 
 export function docsCardKey(slug: string[] | undefined) {

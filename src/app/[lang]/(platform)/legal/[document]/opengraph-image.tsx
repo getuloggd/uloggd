@@ -5,7 +5,6 @@ import {
 import { ogImage, plainCard, plainOgImage } from "@/server/seo/og-card";
 import { cardImageMetadata } from "@/server/seo/og-route";
 import { shareImage } from "@/server/seo/share-image";
-import { legalEyebrow } from "@/server/seo/site-pages";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 
 // Drawn on each request and kept in Redis, never prerendered by Next
@@ -24,23 +23,21 @@ export function generateImageMetadata({ params }: { params: Params }) {
   );
 }
 
-// A policy's own title and opening words, under the footer group the
-// policies are listed in. Reads nothing but the text in the build.
+// A policy's own title and opening words. Reads nothing but the text in
+// the build.
 export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, document } = await props.params;
   const lang = resolveLocale(rawLang);
   return shareImage(
     { kind: "page", lang, subject: `legal:${document}` },
     async () => {
-      if (!isLegalDocument(document))
-        return plainOgImage(plainCard(lang, legalEyebrow(lang)));
+      if (!isLegalDocument(document)) return plainOgImage(plainCard(lang));
       const content = getLegalContent(lang, document);
       return ogImage({
-        eyebrow: legalEyebrow(lang),
         title: content.title,
         body: content.intro,
       });
     },
-    plainCard(lang, legalEyebrow(lang)),
+    plainCard(lang),
   );
 }

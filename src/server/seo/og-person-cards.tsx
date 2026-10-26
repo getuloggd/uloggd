@@ -5,7 +5,6 @@ import { playtimeHours } from "@/features/play/playtime";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
   Body,
-  Eyebrow,
   Figures,
   Label,
   OG_COLOR,
@@ -123,7 +122,6 @@ export async function profileCard({
         art={art}
         head={
           <Stack gap={16}>
-            <Eyebrow text={t.profile} />
             <div
               style={{
                 display: "flex",
@@ -179,42 +177,26 @@ export async function profileCard({
 
 export type WorkspaceKind = "library" | "reviews" | "gallery";
 
-const WORKSPACE_WORDS: Record<
-  WorkspaceKind,
-  { eyebrow: [string, string, string]; label: [string, string, string] }
-> = {
-  library: {
-    eyebrow: ["Biblioteca", "Library", "Biblioteca"],
-    label: ["Jogos", "Games", "Juegos"],
-  },
-  reviews: {
-    eyebrow: ["Avaliações", "Reviews", "Reseñas"],
-    label: ["Avaliações", "Reviews", "Reseñas"],
-  },
-  gallery: {
-    eyebrow: ["Galeria", "Gallery", "Galería"],
-    label: ["Shots e clips", "Shots and clips", "Shots y clips"],
-  },
+/** What a workspace's figure counts, under its number. */
+const WORKSPACE_LABEL: Record<WorkspaceKind, [string, string, string]> = {
+  library: ["Jogos", "Games", "Juegos"],
+  reviews: ["Avaliações", "Reviews", "Reseñas"],
+  gallery: ["Shots e clips", "Shots and clips", "Shots y clips"],
 };
-
-export function workspaceEyebrow(kind: WorkspaceKind, lang: UiLang) {
-  return tri(lang, ...WORKSPACE_WORDS[kind].eyebrow);
-}
 
 /**
  * The card a person's frame draws when the figures and the art are theirs
- * to give: the eyebrow, the person as title, the figures, the art.
+ * to give: the person as title, the figures, the art. Which page it is (a
+ * library, the numbers, a shelf) is said by the figure's label and the art.
  */
 async function personFrame({
   lang,
-  eyebrow,
   profile,
   body,
   rows,
   art,
 }: {
   lang: UiLang;
-  eyebrow: string;
   profile: OgProfile;
   /** A line or two under the person (a workspace says the bio). */
   body?: string | null;
@@ -229,7 +211,6 @@ async function personFrame({
         art={art}
         head={
           <Stack gap={26}>
-            <Eyebrow text={eyebrow} />
             <PersonTitle person={profile} avatar={avatar} size={56} />
             {body ? <Body text={body} lines={2} size={25} /> : null}
           </Stack>
@@ -277,7 +258,6 @@ export async function workspaceCard({
         : await wallArt(pictures);
   return personFrame({
     lang,
-    eyebrow: workspaceEyebrow(kind, lang),
     profile,
     body,
     rows:
@@ -287,7 +267,7 @@ export async function workspaceCard({
             {
               count,
               value: numberText(count, lang),
-              label: tri(lang, ...WORKSPACE_WORDS[kind].label),
+              label: tri(lang, ...WORKSPACE_LABEL[kind]),
             },
           ]),
     art,
@@ -383,7 +363,6 @@ export async function walletCard({
         art={art}
         head={
           <Stack gap={26}>
-            <Eyebrow text={uiText(lang).wallet} />
             <PersonTitle person={profile} avatar={avatar} size={56} />
             {held.length ? null : (
               <Body
@@ -456,7 +435,6 @@ export async function connectionsCard({
         art={art}
         head={
           <Stack gap={16}>
-            <Eyebrow text={t.connections} />
             <div
               style={{
                 display: "flex",
@@ -521,7 +499,6 @@ export async function statsCard({
   const t = uiText(lang);
   return personFrame({
     lang,
-    eyebrow: tri(lang, "Estatísticas", "Stats", "Estadísticas"),
     profile,
     rows: totals
       ? figures([
@@ -597,14 +574,6 @@ export async function yearCard({
         art={art}
         head={
           <Stack gap={22}>
-            <Eyebrow
-              text={tri(
-                lang,
-                "Retrospectiva",
-                "Year in games",
-                "Retrospectiva",
-              )}
-            />
             <Title
               text={tri(
                 lang,
@@ -660,7 +629,6 @@ export async function shelfCard({
       : tri(lang, "Premiações", "Awards", "Premios");
   return personFrame({
     lang,
-    eyebrow: label,
     profile,
     rows: figures([{ count, value: numberText(count, lang), label }]),
     art: await wallArt(covers),

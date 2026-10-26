@@ -3,7 +3,6 @@ import { ratingOutOfFive } from "@/features/reviews/review-rating";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
   Body,
-  Eyebrow,
   Figures,
   Label,
   LogoPlate,
@@ -24,9 +23,10 @@ import { numberText } from "./og-person-cards";
  */
 
 /**
- * A game: the cover standing on its hero, the year, who made it, and the
- * community's score with how many gave it. A game nobody here has rated
- * leaves the score out: an empty average reads as a bad one.
+ * A game: the cover standing on its hero, the year and who made it on the
+ * credits line, and the community's score with how many gave it. A game
+ * nobody here has rated leaves the score out: an empty average reads as a
+ * bad one.
  */
 export async function gameCard({
   lang,
@@ -47,18 +47,22 @@ export async function gameCard({
   community: { rating: number; count: number } | null;
 }): Promise<ShareDrawing> {
   const art = await coverArt({ cover, name, hero });
-  const kind = tri(lang, "Jogo", "Game", "Juego");
   const rated = community && community.count > 0 ? community : null;
+  const credits = [year ? String(year) : null, ...credit].filter(Boolean);
   return {
     element: (
       <Spread
         art={art}
         head={
           <Stack gap={18}>
-            <Eyebrow text={year ? `${kind} · ${year}` : kind} />
-            <Title text={name} size={84} lines={2} />
-            {credit.length ? (
-              <Body text={credit.join(" · ")} lines={1} size={28} />
+            {/* Where the kind's line stood (2026-10-26): a long name keeps
+                a third line ("The Legend of Zelda: Tears of the Kingdom"),
+                at the size that leaves room for the credits, now led by the
+                year, to take two ("PC (Microsoft Windows)" is a common
+                first platform), above the score. */}
+            <Title text={name} size={72} lines={3} />
+            {credits.length ? (
+              <Body text={credits.join(" · ")} lines={2} size={28} />
             ) : null}
           </Stack>
         }
@@ -95,9 +99,9 @@ export async function gameCard({
 }
 
 /**
- * A company: its logo on the white plate, as its page draws it; publisher
- * or developer by what it mostly did; how many it published and developed;
- * and the covers of its games.
+ * A company: its logo on the white plate, as its page draws it; how many it
+ * published and developed, which says what kind of company it is; and the
+ * covers of its games.
  */
 export async function companyCard({
   lang,
@@ -137,13 +141,6 @@ export async function companyCard({
         head={
           <Stack gap={20}>
             {plate ? <LogoPlate src={plate} size={132} /> : null}
-            <Eyebrow
-              text={
-                published >= developed
-                  ? tri(lang, "Publicadora", "Publisher", "Distribuidora")
-                  : tri(lang, "Desenvolvedora", "Developer", "Desarrolladora")
-              }
-            />
             <Title text={name} size={72} lines={2} />
           </Stack>
         }
@@ -200,7 +197,6 @@ export async function arcadeGameCard({
                 }}
               />
             ) : null}
-            <Eyebrow text="Arcade" />
             <Title text={name} size={art ? 54 : 76} lines={2} />
             {tagline ? <Body text={tagline} lines={2} /> : null}
           </Stack>
@@ -243,14 +239,6 @@ export async function arcadeDirectoryCard({
         art={art}
         head={
           <Stack gap={22}>
-            <Eyebrow
-              text={tri(
-                lang,
-                "Jogos de navegador",
-                "Browser games",
-                "Juegos de navegador",
-              )}
-            />
             <Title text="Arcade" size={96} lines={1} />
             <Body
               text={tri(

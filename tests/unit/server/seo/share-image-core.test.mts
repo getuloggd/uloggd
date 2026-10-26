@@ -25,7 +25,7 @@ import {
  * previewer and an edge cache read.
  */
 
-const FALLBACK = { eyebrow: "uloggd", title: "uloggd" };
+const FALLBACK = { title: "uloggd" };
 
 /** A JPEG signature and something that differs between cards. */
 async function fakeRender(element: ReactElement) {
@@ -127,14 +127,14 @@ test("a previewer that has the card is answered 304 with no body", async () => {
 test("the If-None-Match of the request decides the 304 through the whole path", async () => {
   const first = await serveWith().serve(
     { kind: "site", lang: "en", subject: "home" },
-    async () => ogImage({ eyebrow: "x", title: "uloggd" }),
+    async () => ogImage({ title: "uloggd" }),
     FALLBACK,
   );
   const etag = first.headers.get("etag");
   const { serve } = serveWith({ ifNoneMatch: etag });
   const again = await serve(
     { kind: "site", lang: "en", subject: "home" },
-    async () => ogImage({ eyebrow: "x", title: "uloggd" }),
+    async () => ogImage({ title: "uloggd" }),
     FALLBACK,
   );
   assert.equal(again.status, 304);
@@ -144,7 +144,7 @@ test("a subject that could not be read is a plain card, kept a minute", async ()
   const { serve } = serveWith();
   const response = await serve(
     { kind: "profile", lang: "en", subject: "nobody" },
-    async () => plainOgImage({ eyebrow: "PROFILE", title: "uloggd" }),
+    async () => plainOgImage({ title: "uloggd" }),
     FALLBACK,
   );
   assert.equal(response.status, 200);
@@ -158,7 +158,7 @@ test("a card that lost a picture to a passing failure is kept a minute", async (
     async () => {
       await new Promise((resolve) => setTimeout(resolve, 1));
       markCardDegraded();
-      return ogImage({ eyebrow: "GAME", title: "Celeste" });
+      return ogImage({ title: "Celeste" });
     },
     FALLBACK,
   );
@@ -166,7 +166,7 @@ test("a card that lost a picture to a passing failure is kept a minute", async (
   // A render in another card's scope is not marked by this one.
   const clean = await serve(
     { kind: "game", lang: "en", subject: "hades" },
-    async () => ogImage({ eyebrow: "GAME", title: "Hades" }),
+    async () => ogImage({ title: "Hades" }),
     FALLBACK,
   );
   assert.equal(clean.headers.get("cache-control"), OG_CACHE_CONTROL);
@@ -234,7 +234,7 @@ test("Next's own errors reach Next, never the plain card", async () => {
         } catch (reason) {
           rethrowNextError(reason);
           markCardDegraded();
-          return ogImage({ eyebrow: "SHOT", title: "No picture" });
+          return ogImage({ title: "No picture" });
         }
       },
       FALLBACK,
@@ -261,7 +261,7 @@ test("Next's own errors reach Next, never the plain card", async () => {
   await assert.rejects(
     reading.serve(
       { kind: "site", lang: "en", subject: "home" },
-      async () => ogImage({ eyebrow: "x", title: "uloggd" }),
+      async () => ogImage({ title: "uloggd" }),
       FALLBACK,
     ),
     isIt,
@@ -306,7 +306,7 @@ test("a card past its deadline answers plain, and the real one replaces it when 
     { kind: "list", lang: "en", subject: "Tt23456789" },
     async () => {
       await new Promise((resolve) => setTimeout(resolve, 80));
-      return ogImage({ eyebrow: "LIST", title: "Slow" });
+      return ogImage({ title: "Slow" });
     },
     FALLBACK,
   );
@@ -328,7 +328,7 @@ test("when even the plain card cannot be drawn, the logo answers instead of a 50
   });
   const response = await serve(
     { kind: "site", lang: "en", subject: "home" },
-    async () => ogImage({ eyebrow: "x", title: "uloggd" }),
+    async () => ogImage({ title: "uloggd" }),
     FALLBACK,
   );
   assert.equal(response.status, 307);

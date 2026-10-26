@@ -13,7 +13,7 @@ import { cardImageMetadata } from "@/server/seo/og-route";
 import { shareImage } from "@/server/seo/share-image";
 import { contentKey } from "@/shared/utils/public-id";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
-import { tri, uiText } from "@/shared/i18n/ui-text";
+import { tri } from "@/shared/i18n/ui-text";
 import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 
 // Drawn on each request and kept in Redis, never prerendered by Next
@@ -54,7 +54,6 @@ export function generateImageMetadata({ params }: { params: Params }) {
 export default async function Image(props: { params: Promise<Params> }) {
   const { lang: rawLang, id } = await props.params;
   const lang = resolveLocale(rawLang);
-  const eyebrow = uiText(lang).list;
   const key = contentKey(id);
   return shareImage(
     key
@@ -75,7 +74,7 @@ export default async function Image(props: { params: Promise<Params> }) {
           ]);
           return { profile, count: summary.lists ?? 0, lists: previews.data };
         });
-        if (!shelf) return plainOgImage(plainCard(lang, uiText(lang).lists));
+        if (!shelf) return plainOgImage(plainCard(lang));
         // A cover from each list first, then the rest: the shelf reads as
         // several lists rather than as the first one.
         const firsts = shelf.lists.map((list) => list.covers[0]?.url);
@@ -117,12 +116,12 @@ export default async function Image(props: { params: Promise<Params> }) {
           covers: first.map((item) => byId.get(Number(item.igdb_id)) ?? null),
         };
       });
-      if (!data) return plainOgImage(plainCard(lang, eyebrow));
+      if (!data) return plainOgImage(plainCard(lang));
       const { list, tier, covers } = data;
       const owner = Array.isArray(list.profiles)
         ? list.profiles[0]
         : list.profiles;
-      if (!owner?.username) return plainOgImage(plainCard(lang, eyebrow));
+      if (!owner?.username) return plainOgImage(plainCard(lang));
       // The description's words, read before the cut so the cut never leaves
       // a marker open.
       const description = markdownPlainText(list.description, "caption");
@@ -152,6 +151,6 @@ export default async function Image(props: { params: Promise<Params> }) {
         person: owner,
       });
     },
-    plainCard(lang, key ? eyebrow : uiText(lang).lists),
+    plainCard(lang),
   );
 }
