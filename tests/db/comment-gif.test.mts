@@ -15,7 +15,8 @@ import { hasDatabase, makeProfile, withRollback, type Tx } from "./harness.mts";
  * it was removed; a GIF may stand alone, but a comment with neither words
  * nor a GIF may not; an edit keeps, replaces or removes it as asked, and
  * the build before 0140, which knows nothing of GIFs, still writes and
- * edits comments without losing one.
+ * edits comments without losing one. The console's account view carries it
+ * since db/migrations/0141_moderation_account_gif.sql.
  */
 const skip = hasDatabase ? false : "DIRECT_URL is not set";
 
@@ -865,6 +866,143 @@ test(
         [`CONTENT_COMMENT:${live}`],
       );
       assert.equal(detail, null);
+    });
+  },
+);
+
+type Written = {
+  kind: string;
+  id: string;
+  body: string;
+  removed: boolean;
+  gif?: unknown;
+};
+
+test(
+  "the console's account view shows a comment's GIF, and only staff read it",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { author, owner, stranger, moderator } = await people(tx);
+      const post = await review(tx, owner);
+      const ownReview = await review(tx, author);
+      await tx.become("authenticated", author);
+      const ids = {
+        gifAlone: (await postComment(tx, post, "", GIF)).id,
+        gifAndWords: (await postComment(tx, post, "words and a GIF", OTHER)).id,
+        words: (await postComment(tx, post, "only words", null)).id,
+        wallGifAlone: (await wallComment(tx, owner, "", OTHER)).id,
+        wallGifAndWords: (await wallComment(tx, owner, "on the wall", GIF)).id,
+        removedByAuthor: (await postComment(tx, post, "soon gone", GIF)).id,
+        removedByStaff: (await wallComment(tx, owner, "", OTHER)).id,
+      };
+      await tx.query(`select public.delete_content_comment($1)`, [
+        ids.removedByAuthor,
+      ]);
+      await tx.become("authenticated", moderator);
+      await tx.query(`select public.moderate_profile_comment($1, 'Spam')`, [
+        ids.removedByStaff,
+      ]);
+
+      // As the console reads it (moderation-actions.ts): each row whole,
+      // through to_jsonb.
+      const read = async () =>
+        new Map(
+          (
+            await tx.query<{ value: Written }>(
+              `select to_jsonb(row) as value
+                 from public.moderation_account_content(target_profile => $1) row`,
+              [author],
+            )
+          ).map(({ value }) => [value.id, value]),
+        );
+      const rows = await read();
+      assert.equal(rows.size, 8);
+      const expected: [string, string, string, boolean, unknown][] = [
+        [ids.gifAlone, "CONTENT_COMMENT", "", false, GIF],
+        [ids.gifAndWords, "CONTENT_COMMENT", "words and a GIF", false, OTHER],
+        [ids.words, "CONTENT_COMMENT", "only words", false, null],
+        [ids.wallGifAlone, "PROFILE_COMMENT", "", false, OTHER],
+        [ids.wallGifAndWords, "PROFILE_COMMENT", "on the wall", false, GIF],
+        [ids.removedByAuthor, "CONTENT_COMMENT", "", true, null],
+        [ids.removedByStaff, "PROFILE_COMMENT", "", true, null],
+        [ownReview, "REVIEW", "a review", false, null],
+      ];
+      for (const [id, kind, body, removed, gif] of expected) {
+        const row = rows.get(id);
+        assert.ok(row, `${kind} ${body || "(no words)"} is missing`);
+        assert.deepEqual(
+          { kind: row.kind, body: row.body, removed: row.removed },
+          { kind, body, removed },
+        );
+        // Every row names the key, null where there is no GIF.
+        assert.ok("gif" in row, `${kind} has no gif key`);
+        assert.deepEqual(row.gif, gif);
+      }
+      // The keys the build before 0141 reads are all still there; the GIF
+      // is the one it never asks for.
+      assert.deepEqual(Object.keys(rows.get(ids.gifAlone)!).sort(), [
+        "body",
+        "context",
+        "created_at",
+        "gif",
+        "id",
+        "kind",
+        "removed",
+      ]);
+      // And the older tests' reads, by position and by column name.
+      assert.equal(
+        (
+          await tx.query(
+            `select kind, id, body, context, removed
+               from public.moderation_account_content($1, 50)`,
+            [author],
+          )
+        ).length,
+        8,
+      );
+
+      // Anybody else, the author included, gets an empty answer; an
+      // anonymous caller is refused outright, as before: the function was
+      // created again and still grants nothing to PUBLIC.
+      for (const who of [author, stranger]) {
+        await tx.become("authenticated", who);
+        assert.equal((await read()).size, 0);
+      }
+      await tx.become("anon");
+      assert.equal(
+        await tx.attempt(
+          `select 1 from public.moderation_account_content($1)`,
+          [author],
+        ),
+        "42501",
+      );
+
+      // The same privileges and definer settings as 0128's definition.
+      await asSuperuser(tx);
+      const [settings] = await tx.query<Record<string, unknown>>(
+        `select p.prosecdef as definer, p.provolatile as volatility,
+                p.proconfig as config,
+                has_function_privilege('uloggd_anon', p.oid, 'execute') as anon,
+                has_function_privilege('uloggd_authenticated', p.oid, 'execute')
+                  as authenticated,
+                has_function_privilege('uloggd_backend', p.oid, 'execute')
+                  as backend,
+                exists (select 1
+                          from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+                         where acl.grantee = 0) as public
+           from pg_proc p
+          where p.oid = 'public.moderation_account_content(uuid, integer)'::regprocedure`,
+      );
+      assert.deepEqual(settings, {
+        definer: true,
+        volatility: "s",
+        config: ['search_path=""'],
+        anon: false,
+        authenticated: true,
+        backend: true,
+        public: false,
+      });
     });
   },
 );

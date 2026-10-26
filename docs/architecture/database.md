@@ -53,7 +53,10 @@ report keeps after its post is gone keeps its GIF for the console, as it keeps
 its words. Readers: `get_content_comments` returns `gif` last; the wall's
 `get_profile_comment_threads`, the table reads and the export carry it with
 the row; the moderation targets of a reported comment carry it, and a case its
-parent's. A notification about a GIF alone, a reply's
+parent's; `moderation_account_content` (the console's view of an account's
+content) returns `gif` last since 0141, the comment's on both comment kinds and
+null on every other kind and on a removed comment, so a GIF alone is evidence
+there rather than "Sem texto". A notification about a GIF alone, a reply's
 (`comment_notification_title`) or a like's (`notify_content_like_activity`),
 has no title rather than `''`, so its sentence stands alone.
 
