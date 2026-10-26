@@ -55,7 +55,11 @@ const GifPicker = dynamic(
 const pickerSizeClass =
   "w-[min(22.5rem,calc(100vw-26px))] h-[min(27rem,calc(var(--available-height,27rem)-2px))]";
 
-/** The picker's frame while it loads: the search box, tiles and the mark. */
+/**
+ * The picker's frame while it loads: the search box with KLIPY's mark at
+ * the row's end (under the box when the row is too narrow, as the picker
+ * draws it), then the tiles.
+ */
 function GifPickerSkeleton({ lang }: { lang: UiLang }) {
   return (
     <div
@@ -70,8 +74,12 @@ function GifPickerSkeleton({ lang }: { lang: UiLang }) {
           "Cargando los GIF…",
         )}
       </span>
-      <div className="flex-none p-2.5" aria-hidden="true">
-        <span className="skeleton-block block h-10 rounded-8" />
+      <div
+        className="flex flex-none flex-wrap items-center gap-2.5 p-2.5"
+        aria-hidden="true"
+      >
+        <span className="skeleton-block block h-10 min-w-0 grow basis-42 rounded-8" />
+        <span className="skeleton-block ml-auto block h-4 w-23.5 flex-none rounded-full" />
       </div>
       <div
         className="grid min-h-0 flex-1 auto-rows-[5.5rem] grid-cols-2 content-start gap-1.5 overflow-hidden px-2.5"
@@ -80,12 +88,6 @@ function GifPickerSkeleton({ lang }: { lang: UiLang }) {
         {Array.from({ length: 8 }, (_, index) => (
           <span key={index} className="skeleton-block rounded-8" />
         ))}
-      </div>
-      <div
-        className="flex flex-none justify-end border-t border-line px-3 py-2"
-        aria-hidden="true"
-      >
-        <span className="skeleton-block h-3 w-24 rounded-full" />
       </div>
     </div>
   );

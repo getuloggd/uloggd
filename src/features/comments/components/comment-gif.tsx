@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ClipPlayMark } from "@/components/shared/clip-marks";
 import type { CommentGif } from "@/features/comments/comment-types";
@@ -50,6 +51,8 @@ export function commentGifLabel(gif: CommentGif) {
  * starts it and stops it. The box is sized from the GIF's width and
  * height, so nothing moves as it loads, and it says what the GIF is from
  * KLIPY's title. A GIF that KLIPY no longer has is a quiet box saying so.
+ * KLIPY's watermark sits in the GIF's bottom-left corner, as KLIPY's
+ * attribution guideline recommends for a sent GIF.
  *
  * Inside a comment it goes in `CommentArticle`'s `media`, so it waits
  * behind the spoiler cover with the words; a removed comment has none.
@@ -172,6 +175,21 @@ export function CommentGifView({
               "pointer-events-none absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-(--motion-quick)",
               playing && "opacity-100",
             )}
+          />
+          {/* KLIPY's word, white and see-through as KLIPY drew it, over the
+              still and the clip alike; inside the box, so it waits behind a
+              spoiler cover with the GIF. Decoration: the GIF's name is what
+              a screen reader hears. A GIF narrower than the word (about
+              46px with its offset) draws it smaller rather than cut. */}
+          <Image
+            src="/klipy/klipy-watermark.svg"
+            alt=""
+            aria-hidden
+            width={375}
+            height={103}
+            draggable={false}
+            data-klipy-watermark=""
+            className="pointer-events-none absolute bottom-1.5 left-1.5 h-2.75 w-auto max-w-[calc(100%-0.75rem)] object-contain object-left select-none"
           />
           {still && (
             <button

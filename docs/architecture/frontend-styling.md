@@ -1114,7 +1114,12 @@ attached to nobody. The look is utilities from
   plays and pauses it. A GIF KLIPY no longer has is a quiet box, "GIF
   indisponível". Behind the spoiler cover it has no box, so it waits there;
   a removed comment never draws one. `data-comment-gif` is the specs'
-  hook, and `data-playing` says it is moving.
+  hook, and `data-playing` says it is moving. KLIPY's watermark
+  (`public/klipy/klipy-watermark.svg`, as KLIPY drew it, its own 0.65
+  opacity) sits 6px from the box's bottom-left corner, 11px tall (smaller,
+  never cut, on a GIF narrower than the word), over the still and the clip
+  and under the play mark, `aria-hidden`; it is inside the box, so it waits
+  behind the spoiler cover too, and the "GIF indisponível" box draws none.
 - **Hooks.** `profile-comments`, `content-comments`,
   `profile-comment-composer`, `profile-comment-actions`,
   `profile-comment-more`, `profile-comment-reply-action`,

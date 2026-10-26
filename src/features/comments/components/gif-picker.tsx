@@ -1,6 +1,7 @@
 "use client";
 
 import { LoaderCircle, Search, TrendingUp, X } from "lucide-react";
+import Image from "next/image";
 import {
   useEffect,
   useEffectEvent,
@@ -30,7 +31,8 @@ import type { PickedGif } from "./gif-button";
 /*
  * The GIF picker (docs/architecture/rich-text.md, "GIFs in comments"), in a
  * chunk of its own that the GIF button loads when it is wanted. Discord's
- * shape: the search box, then the tiles, trending first and KLIPY's
+ * shape: the search box with KLIPY's mark beside it (the attribution
+ * KLIPY's guideline asks for), then the tiles, trending first and KLIPY's
  * categories in the reader's language after it; a tile, or what is typed,
  * opens a grid of GIFs that goes on as it is scrolled. Results are drawn in
  * KLIPY's order, as KLIPY's terms ask, and none is sorted out by taste; the
@@ -84,6 +86,40 @@ const NOTHING: Results = {
 /** The tiles' look, trending's and each category's. */
 const tileClass =
   "relative grid h-22 min-w-0 cursor-pointer place-items-center overflow-hidden rounded-8 px-2 text-center focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
+
+/**
+ * KLIPY's "Powered by KLIPY" mark, as KLIPY drew it (public/klipy, from
+ * its attribution guideline), at the end of the search row so it stays in
+ * sight while the results scroll: white on the dark themes, black on the
+ * light one. The one not shown is not drawn, so it is read once. 16px tall,
+ * where its "POWERED BY" is about 5px; on a row of its own it keeps to the
+ * end (`ml-auto`).
+ */
+function PoweredByKlipy() {
+  const mark = "ml-auto h-4 w-auto flex-none";
+  return (
+    <>
+      <Image
+        src="/klipy/powered-by-klipy-white.svg"
+        alt="Powered by KLIPY"
+        width={2336}
+        height={397}
+        draggable={false}
+        data-klipy-mark="white"
+        className={cn(mark, "[[data-theme=light]_&]:hidden")}
+      />
+      <Image
+        src="/klipy/powered-by-klipy-black.svg"
+        alt="Powered by KLIPY"
+        width={2336}
+        height={397}
+        draggable={false}
+        data-klipy-mark="black"
+        className={cn(mark, "hidden [[data-theme=light]_&]:block")}
+      />
+    </>
+  );
+}
 
 function TilesSkeleton({ count = 8 }: { count?: number }) {
   return (
@@ -292,48 +328,61 @@ export function GifPicker({
 
   return (
     <div className="col-start-1 row-start-1 flex min-h-0 flex-col">
-      <div className="relative flex-none p-2.5">
-        <Search
-          size={15}
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-5.5 -translate-y-1/2 text-muted"
-        />
-        <input
-          ref={input}
-          type="search"
-          value={term}
-          // KLIPY's attribution asks for these words in the search box, in
-          // every language (its "Search KLIPY"); the box's name is ours.
-          placeholder="Search KLIPY"
-          aria-label={searchLabel}
-          enterKeyHint="search"
-          autoComplete="off"
-          spellCheck={false}
-          data-gif-escape={undoable ? "" : undefined}
-          onChange={(event) => change(event.target.value)}
-          onKeyDown={keyDown}
-          className={fieldClass({
-            size: "md",
-            className:
-              "pr-10 pl-9 [&::-webkit-search-cancel-button]:appearance-none",
-          })}
-        />
-        {undoable && (
-          <button
-            type="button"
-            data-ui
-            aria-label={tri(
-              lang,
-              "Limpar busca",
-              "Clear search",
-              "Borrar búsqueda",
-            )}
-            onClick={() => show({ kind: "home" }, "")}
-            className="absolute top-1/2 right-4 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-6 text-muted hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
-          >
-            <X size={14} aria-hidden />
-          </button>
-        )}
+      {/* The search row: the box, and KLIPY's mark at its end, the shape
+          of KLIPY's own picker in its attribution guideline. The box keeps
+          10.5rem of the row (`basis-42`, 168px at the default size), what
+          "Search KLIPY" needs beside the icon and the clear button, and
+          the mark goes under it when the row has less: a narrow phone, or
+          the larger reading sizes, whose rem grow while the popup stays
+          the window's width. */}
+      <div className="flex flex-none flex-wrap items-center gap-2.5 p-2.5">
+        <div className="relative min-w-0 grow basis-42">
+          <Search
+            size={15}
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+          />
+          <input
+            ref={input}
+            type="search"
+            value={term}
+            // KLIPY's attribution asks for these words in the search box, in
+            // every language (its "Search KLIPY"); the box's name is ours.
+            placeholder="Search KLIPY"
+            aria-label={searchLabel}
+            enterKeyHint="search"
+            autoComplete="off"
+            spellCheck={false}
+            data-gif-escape={undoable ? "" : undefined}
+            onChange={(event) => change(event.target.value)}
+            onKeyDown={keyDown}
+            // The clear button's room only while it is there.
+            className={fieldClass({
+              size: "md",
+              className: cn(
+                "pl-9 [&::-webkit-search-cancel-button]:appearance-none",
+                undoable && "pr-10",
+              ),
+            })}
+          />
+          {undoable && (
+            <button
+              type="button"
+              data-ui
+              aria-label={tri(
+                lang,
+                "Limpar busca",
+                "Clear search",
+                "Borrar búsqueda",
+              )}
+              onClick={() => show({ kind: "home" }, "")}
+              className="absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-6 text-muted hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
+            >
+              <X size={14} aria-hidden />
+            </button>
+          )}
+        </div>
+        <PoweredByKlipy />
       </div>
 
       <div
@@ -512,12 +561,6 @@ export function GifPicker({
         )}
         <div ref={sentinel} aria-hidden className="h-px" />
       </div>
-
-      {/* KLIPY's mark, in its own words in every language, as the search
-          box's are. */}
-      <p className="m-0 flex-none border-t border-line px-3 py-2 text-right text-10 font-semibold text-muted">
-        Powered by KLIPY
-      </p>
     </div>
   );
 }
