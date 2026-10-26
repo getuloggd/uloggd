@@ -50,7 +50,57 @@ the address: `.../opengraph-image-<hash>/card`.
    `public, max-age=0, s-maxage=60` for a fallback.
 
 Nothing reaches a crawler as an error: a render that throws is the plain
-card; if even the plain card cannot be drawn, a 307 to `/logo.jpg`.
+card; if even the plain card cannot be drawn, a 307 to `/logo.jpg`. Next's
+own errors are the exception, and go to Next (below).
+
+## Never prerendered
+
+Every card route exports `dynamic = "force-dynamic"` and no other cache
+option of Next's (`revalidate`, `fetchCache`), which `og-caching.test.mts`
+holds. Without it, `generateImageMetadata` makes Next generate each card's
+route (`.../opengraph-image-<hash>/[__metadata_id__]`) with a
+`generateStaticParams` of its own (`getDynamicImageRouteCode` in Next's
+`next-metadata-route-loader.js`; the Turbopack build emits the same), so the
+build lists the route as prerendered on demand and a card's first request
+is a static render. A static render may not read the request, and a card
+reads it twice: the API's address in its reads (`serverApiOrigins`) and
+`If-None-Match` for the 304. Next answered with a `DynamicServerError`,
+which the card's catch took for a failed draw: the first build of the
+editorial design (below) answered the plain card for every kind, kept by
+Next as the route's answer. It never reached production.
+
+`force-dynamic` reaches the generated route (the loader re-exports a route's
+own exports into it), becomes `revalidate: 0` when the build collects the
+route (`isPageStatic`), which leaves the route out of
+`prerender-manifest.json`, so no request for a card is a static render. No
+`revalidate` and no `fetchCache`: the card is kept in Redis, never by Next.
+The two routes without `generateImageMetadata` (the site's card and the
+documentation's) were already dynamic and carry it too, so the rule is one.
+The unit test sees only the export line. A build shows the effect: its
+`.next/prerender-manifest.json` names no `opengraph-image` route, in
+`routes` or in `dynamicRoutes`. Served, `share-cards.spec.ts` asks the
+about card (which has `generateImageMetadata` and reads nothing) for an
+answer without Next's `x-nextjs-cache` header and for a 304 to its own
+ETag, neither of which a card kept by Next gives.
+
+Next's errors are never a failed draw. Every catch on the card's path
+(`share-image-core.ts`, the picture loader in `og-image-source.ts`, any a
+route adds) hands what it caught to Next's `unstable_rethrow` first, which
+throws again a `DynamicServerError`, a `notFound`, a redirect or a
+postponement, or one of them given as an error's `cause`. The picture
+loader reaches it through the card's scope (`rethrowNextError` in
+`og-scope.ts`), since `next/navigation` does not load in its tests. Not on
+that rule: a draw finished past its deadline, which has nobody left to
+tell; `og-data.ts`, which keeps a 404 and throws the rest; and
+`share-image-cache.ts`, which catches only the store's failures.
+`og-caching.test.mts` scans for a catch that answers first, and
+`share-image-core.test.mts` throws Next's real `DynamicServerError` through
+the path. The scan reads the routes and `src/server/seo` only, and only
+`catch`: not the providers they call (the catches in
+`src/integrations/igdb/igdb.ts`), a rejection handler given to `.then` or
+`Promise.allSettled`. None of those can meet Next's errors today, since no
+card is a static render and nothing on the path calls `notFound`,
+`redirect`, `forbidden` or `unauthorized`.
 
 ## In Redis
 
@@ -377,6 +427,8 @@ the four cold workers.
   card addresses changed too (`.../opengraph-image-<hash>/card`, no
   `twitter-image`): an address from the old build reaching the new one is a
   404, and the next unfurl reads the page again.
+- `force-dynamic` changes nothing for the previous build, whose card routes
+  had no `generateImageMetadata` and were dynamic already.
 - No migration, no environment variable.
 
 ## Not done

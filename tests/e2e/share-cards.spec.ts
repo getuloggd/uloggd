@@ -106,6 +106,60 @@ test("a card is cached by whatever sits in front of it", async ({
   expect((await again.body()).byteLength).toBe(0);
 });
 
+test("a card with metadata of its own is drawn on request, not kept by Next", async ({
+  page,
+  request,
+}) => {
+  // `generateImageMetadata` once made Next prerender each card on its first
+  // request and keep the answer (share-images.md, "Never prerendered"). The
+  // site's card above has no such metadata and was never prerendered, and
+  // the checks per page cannot tell a card Next kept from one it drew, so
+  // this one asks for a card that has it. Two signs show it from outside:
+  // Next marks with `x-nextjs-cache` whatever it answers from its own cache,
+  // and a kept card never answers 304, since the static render could not
+  // read `If-None-Match`. The about card reads nothing, so it never falls
+  // back for want of data.
+  await page.goto("/pt-BR/about");
+  const declared = await page
+    .locator('meta[property="og:image"]')
+    .first()
+    .getAttribute("content");
+  expect(declared, "the about page declares no og:image").toBeTruthy();
+  const target = new URL(declared!).pathname + new URL(declared!).search;
+
+  const first = await request.get(target);
+  expect(first.status()).toBe(200);
+  expect(
+    first.headers()["x-nextjs-cache"],
+    `${target} was answered from Next's cache: the route was prerendered`,
+  ).toBeUndefined();
+
+  // A draw past its deadline answers the plain card for a minute, and the
+  // real card then replaces it in Redis, ETag and all. Wait for the real one
+  // so the 304 below compares the same bytes.
+  let etag: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const response = await request.get(target);
+        etag = response.headers()["etag"];
+        return response.headers()["cache-control"];
+      },
+      { message: `${target} stayed the plain card`, timeout: 15_000 },
+    )
+    .toMatch(/stale-while-revalidate=\d+/);
+  expect(etag, "the card carries no ETag").toBeTruthy();
+
+  const again = await request.get(target, {
+    headers: { "If-None-Match": etag! },
+  });
+  expect(
+    again.status(),
+    `${target} ignored If-None-Match: the route was prerendered`,
+  ).toBe(304);
+  expect(again.headers()["x-nextjs-cache"]).toBeUndefined();
+});
+
 test("cards are reachable without an account", async ({ request }) => {
   // A previewer has no cookies. The proxy answers anything outside its public
   // list with a redirect to the login page, and a card that redirects is a

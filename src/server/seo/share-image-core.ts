@@ -150,12 +150,22 @@ export function createShareImages({
   cache,
   render,
   ifNoneMatch,
+  rethrow,
   deadlineMs = CARD_DEADLINE_MS,
   warn = (message: string) => console.warn(message),
 }: {
   cache: Cache;
   render: (element: ReactElement) => Promise<Buffer>;
   ifNoneMatch: () => Promise<string | null>;
+  /**
+   * Next's `unstable_rethrow` (share-image.ts): throws again what is Next's
+   * own (a static render that read the request, `notFound`, a redirect).
+   * Every catch on the card's path calls it first, here and, through
+   * og-scope.ts, in the picture loader. Swallowed, a static render's
+   * `DynamicServerError` became the plain card and Next kept that as the
+   * route's answer: on the build of 2026-10-25 every card was the plain one.
+   */
+  rethrow: (reason: unknown) => void;
   deadlineMs?: number;
   warn?: (message: string) => void;
 }) {
@@ -172,7 +182,7 @@ export function createShareImages({
       const drawing = await draw();
       const bytes = await render(drawing.element);
       return { bytes, brief: drawing.plain === true || state.degraded };
-    });
+    }, rethrow);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<"late">((resolve) => {
       timer = setTimeout(() => resolve("late"), deadlineMs);
@@ -181,6 +191,7 @@ export function createShareImages({
       const outcome = await Promise.race([work, late]);
       if (outcome !== "late") return outcome;
     } catch (reason) {
+      rethrow(reason);
       // A card is decoration: the right answer to "IGDB said 429" is the
       // plain card, not a five hundred handed to whichever crawler asked.
       // Logged once per failed render, with the kind that hit it.
@@ -196,6 +207,8 @@ export function createShareImages({
     );
     return {
       ...(await drawPlain(fallback)),
+      // A late draw that throws, with Next's own errors too, has nobody left
+      // to tell: the plain card has answered, and stays its minute.
       later: work.then(
         (image) => image,
         () => null,
@@ -211,7 +224,9 @@ export function createShareImages({
    * share-image-cache.ts), within `deadlineMs`, and kept for its kind's
    * hours, or for a minute when it is a fallback or lacks a picture. Nothing
    * reaches a crawler as an error: a failed card is the plain card, and if
-   * even that cannot be drawn, a redirect to the site's logo.
+   * even that cannot be drawn, a redirect to the site's logo. Next's own
+   * errors are not failures and go to Next (`rethrow`), except from a draw
+   * past its deadline, whose plain card has already answered.
    */
   return async function shareImage(
     card: ShareImageCard,
@@ -226,10 +241,12 @@ export function createShareImages({
         () => produce(card, draw, fallback),
       );
     } catch (reason) {
+      rethrow(reason);
       warn(`[og] ${card.kind} could not be drawn: ${reasonOf(reason)}`);
       try {
         image = await drawPlain(fallback);
-      } catch {
+      } catch (failure) {
+        rethrow(failure);
         return new Response(null, {
           status: 307,
           headers: {
@@ -239,6 +256,10 @@ export function createShareImages({
         });
       }
     }
-    return shareImageResponse(image, await ifNoneMatch().catch(() => null));
+    const etags = await ifNoneMatch().catch((reason: unknown) => {
+      rethrow(reason);
+      return null;
+    });
+    return shareImageResponse(image, etags);
   };
 }

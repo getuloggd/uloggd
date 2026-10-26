@@ -12,6 +12,10 @@ export const alt = "uloggd";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
+// Drawn on each request and kept in Redis, never prerendered by Next
+// (docs/operations/share-images.md, "Never prerendered").
+export const dynamic = "force-dynamic";
+
 type Props = { params: Promise<{ lang: string }> };
 
 /**

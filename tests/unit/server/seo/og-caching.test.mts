@@ -23,7 +23,9 @@ import path from "node:path";
  *
  * Since 2026-10-25 the finished card is kept in Redis (share-image.ts): every
  * route answers through `shareImage`, the one place that sets the headers,
- * and the one renderer (og-render.ts) is the only `ImageResponse` left.
+ * and the one renderer (og-render.ts) is the only `ImageResponse` left. The
+ * routes are `force-dynamic`, so Next never prerenders a card, and nothing
+ * on their path swallows Next's own errors.
  */
 
 const ROOT = process.cwd();
@@ -114,23 +116,101 @@ test("the card routes are reachable without an account", async () => {
   );
 });
 
-test("no card route sets a cache option Next will reject", async () => {
-  // The first attempt at this added `export const revalidate` to every card
-  // and failed the build on all thirteen: metadata image routes do not take
-  // route segment config. Caching them is the absence of a cookie, not the
-  // presence of a setting.
+test("every card route is drawn on request, with no other cache option", async () => {
+  // `generateImageMetadata` (the editorial redesign) makes Next emit each
+  // card's route with a `generateStaticParams` of its own
+  // (next-metadata-route-loader.js), so the route is prerendered on its
+  // first request and kept by Next. Prerendered, the request the draw reads
+  // (the API's address, `If-None-Match`) threw Next's DynamicServerError, the
+  // draw fell back, and every card was the plain one, kept as the route's
+  // answer. `force-dynamic` reaches the generated route (the loader
+  // re-exports the route's config), takes it out of the prerender manifest,
+  // and is the one option: the card is kept in Redis, not in Next's caches,
+  // so no `revalidate` (whose first attempt, on Next 16.2, failed the build)
+  // and no `fetchCache`.
   const routes = await imageRoutes();
   assert.ok(routes.length >= 20, `only found ${routes.length} card routes`);
   const offenders: string[] = [];
   for (const route of routes) {
     const source = await readFile(path.join(ROOT, route), "utf8");
-    if (/export const (revalidate|dynamic|fetchCache)\b/.test(source))
-      offenders.push(route);
+    const options = [
+      ...source.matchAll(
+        /^export const (revalidate|dynamic|fetchCache)\b.*$/gm,
+      ),
+    ].map((match) => match[0]);
+    if (
+      options.length !== 1 ||
+      options[0] !== `export const dynamic = "force-dynamic";`
+    )
+      offenders.push(`${route}: ${options.join(" ") || "none"}`);
   }
   assert.deepEqual(
     offenders,
     [],
-    `these export a route config the build refuses:\n${offenders.join("\n")}`,
+    `these card routes are not exactly force-dynamic:\n${offenders.join("\n")}`,
+  );
+});
+
+test("nothing on the card's path swallows Next's own errors", async () => {
+  // A catch that takes Next's DynamicServerError (or a `notFound`, a
+  // redirect) for a failed draw answers the plain card, and Next keeps it.
+  // So every catch on the path binds what it caught and hands it to the
+  // rethrow (`rethrow` in share-image-core.ts, `rethrowNextError` from
+  // og-scope.ts elsewhere) before it answers anything. Not scanned:
+  // og-data.ts, whose one catch keeps a 404 and throws the rest (held
+  // below), share-image-cache.ts, whose catches see only the store's
+  // failures, and a draw finished past its deadline, which has nobody left
+  // to tell (share-image-core.ts). Not seen at all: the providers the routes
+  // call (the catches in src/integrations/igdb/igdb.ts), and a rejection
+  // handler given to `.then` or `Promise.allSettled`. None can meet Next's
+  // errors while no card is a static render and nothing on the path calls
+  // `notFound` or a redirect (share-images.md, "Never prerendered").
+  const files = [...(await imageRoutes())];
+  for (const entry of await readdir(path.join(ROOT, "src/server/seo"))) {
+    if (/\.tsx?$/.test(entry) && entry !== "og-data.ts")
+      files.push(path.join("src/server/seo", entry));
+  }
+  const offenders: string[] = [];
+  for (const file of files) {
+    const lines = (await readFile(path.join(ROOT, file), "utf8")).split(
+      /\r?\n/,
+    );
+    lines.forEach((line, index) => {
+      if (/^\s*(\/\/|\*)/.test(line) || !/\bcatch\b\s*[({]/.test(line)) return;
+      const where = `${file.split(path.sep).join("/")}:${index + 1}`;
+      const bound =
+        /\bcatch \((\w+)\) \{$/.exec(line) ??
+        /\.catch\(\((\w+)(?:: unknown)?\) => \{$/.exec(line);
+      if (!bound) return offenders.push(`${where} does not bind the error`);
+      const indent = /^\s*/.exec(line)![0];
+      const body: string[] = [];
+      for (const next of lines.slice(index + 1)) {
+        if (next.startsWith(`${indent}}`)) break;
+        if (!/^\s*\/\//.test(next)) body.push(next.trim());
+      }
+      const handed = body.findIndex((statement) =>
+        new RegExp(`^(rethrow|rethrowNextError)\\(${bound[1]}\\);$`).test(
+          statement,
+        ),
+      );
+      const answered = body.findIndex((statement) =>
+        /^(return|throw)\b/.test(statement),
+      );
+      if (handed < 0 || (answered >= 0 && answered < handed))
+        offenders.push(`${where} answers before handing Next its error`);
+    });
+  }
+  assert.deepEqual(offenders, [], offenders.join("\n"));
+
+  const data = await readFile(
+    path.join(ROOT, "src/server/seo/og-data.ts"),
+    "utf8",
+  );
+  assert.equal(data.match(/\bcatch\b\s*[({]/g)?.length, 1);
+  assert.match(
+    data,
+    /catch \(error\) \{\s*if \(error instanceof ApiError && error\.status === 404\) return null;\s*throw error;\s*\}/,
+    "og-data.ts now keeps more than a 404, and may keep Next's errors",
   );
 });
 

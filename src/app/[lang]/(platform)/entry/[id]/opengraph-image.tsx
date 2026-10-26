@@ -14,6 +14,10 @@ import { markdownPlainText } from "@/shared/text/markdown/plain-text";
 import { contentKey } from "@/shared/utils/public-id";
 import { slugTitle } from "@/shared/utils/slug-title";
 
+// Drawn on each request and kept in Redis, never prerendered by Next
+// (docs/operations/share-images.md, "Never prerendered").
+export const dynamic = "force-dynamic";
+
 type Params = { lang: string; id: string };
 
 export function generateImageMetadata({ params }: { params: Params }) {

@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DynamicServerError } from "next/dist/client/components/hooks-server-context.js";
+import { unstable_rethrow } from "next/navigation";
 import type { ReactElement } from "react";
 import { createShareImageCache } from "@/server/cache/share-image-cache.ts";
 import { ogImage, plainOgImage } from "@/server/seo/og-card.tsx";
-import { markCardDegraded } from "@/server/seo/og-scope.ts";
+import {
+  inCardScope,
+  markCardDegraded,
+  rethrowNextError,
+} from "@/server/seo/og-scope.ts";
 import {
   BRIEF_CACHE_CONTROL,
   createShareImages,
@@ -32,6 +38,7 @@ async function fakeRender(element: ReactElement) {
 function serveWith({
   render = fakeRender,
   ifNoneMatch = null as string | null,
+  readIfNoneMatch = async () => ifNoneMatch,
   deadlineMs = 3000,
   cache = createShareImageCache({ store: null }),
 } = {}) {
@@ -39,7 +46,10 @@ function serveWith({
   const serve = createShareImages({
     cache,
     render,
-    ifNoneMatch: async () => ifNoneMatch,
+    ifNoneMatch: readIfNoneMatch,
+    // Next's own, as share-image.ts passes it: the tests below hold the
+    // pipeline to what it actually recognises.
+    rethrow: unstable_rethrow,
     deadlineMs,
     warn: (line) => warnings.push(line),
   });
@@ -176,6 +186,105 @@ test("a card that throws is the plain card, never an error", async () => {
   assert.equal(response.headers.get("cache-control"), BRIEF_CACHE_CONTROL);
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /^\[og\] review fell back to the plain card: IGDB/);
+});
+
+test("Next's own errors reach Next, never the plain card", async () => {
+  // The editorial redesign gave the card routes `generateImageMetadata`,
+  // and Next prerendered them: the request read inside a draw threw its
+  // DynamicServerError, this caught it as a failed draw, and every card
+  // was the plain one, kept by Next as the route's answer. The routes are
+  // force-dynamic now (og-caching.test.mts); this is the other half.
+  const written: string[] = [];
+  const cache = createShareImageCache({
+    store: {
+      read: async () => null,
+      write: async (member) => {
+        written.push(member);
+        return true;
+      },
+      claim: async () => true,
+      release: async () => undefined,
+    },
+  });
+  const { serve, warnings } = serveWith({ cache });
+  const usedHeaders = new DynamicServerError(
+    "Route /[lang]/review/[id]/opengraph-image couldn't be rendered statically because it used `headers`.",
+  );
+  const isIt = (reason: unknown) => reason === usedHeaders;
+
+  // Thrown by the draw: the route's reads ask for the API's address.
+  await assert.rejects(
+    serve(
+      { kind: "review", lang: "en", subject: "Ab23456789" },
+      async () => {
+        throw usedHeaders;
+      },
+      FALLBACK,
+    ),
+    isIt,
+  );
+  // Caught inside the draw, as the picture loader catches a failed fetch:
+  // og-scope.ts hands it the same rethrow.
+  await assert.rejects(
+    serve(
+      { kind: "shot", lang: "en", subject: "Sh23456789" },
+      async () => {
+        try {
+          throw usedHeaders;
+        } catch (reason) {
+          rethrowNextError(reason);
+          markCardDegraded();
+          return ogImage({ eyebrow: "SHOT", title: "No picture" });
+        }
+      },
+      FALLBACK,
+    ),
+    isIt,
+  );
+  // Wrapped by whatever caught it first, as its cause.
+  await assert.rejects(
+    serve(
+      { kind: "game", lang: "en", subject: "celeste" },
+      async () => {
+        throw new Error("IGDB request failed", { cause: usedHeaders });
+      },
+      FALLBACK,
+    ),
+    isIt,
+  );
+  // Reading If-None-Match for the 304, after the card was drawn.
+  const reading = serveWith({
+    readIfNoneMatch: async () => {
+      throw usedHeaders;
+    },
+  });
+  await assert.rejects(
+    reading.serve(
+      { kind: "site", lang: "en", subject: "home" },
+      async () => ogImage({ eyebrow: "x", title: "uloggd" }),
+      FALLBACK,
+    ),
+    isIt,
+  );
+  assert.deepEqual(warnings, [], "Next's error was logged as a failed draw");
+  assert.deepEqual(reading.warnings, []);
+  assert.deepEqual(written, [], "a card drawn around Next's error was kept");
+
+  // Anything else is still a failed draw: the plain card, kept a minute.
+  const plain = await serve(
+    { kind: "list", lang: "en", subject: "Tt23456789" },
+    async () => {
+      throw new Error("API answered 503");
+    },
+    FALLBACK,
+  );
+  assert.equal(plain.headers.get("cache-control"), BRIEF_CACHE_CONTROL);
+  // Outside a card's render, and in a scope given no rethrow (the picture
+  // loader's own tests), handing an error on does nothing.
+  assert.doesNotThrow(() => rethrowNextError(usedHeaders));
+  await inCardScope(async () => {
+    assert.doesNotThrow(() => rethrowNextError(usedHeaders));
+  });
 });
 
 test("a card past its deadline answers plain, and the real one replaces it when drawn", async () => {

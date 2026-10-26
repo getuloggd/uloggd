@@ -6,6 +6,10 @@ import { shareImage } from "@/server/seo/share-image";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 import { tri } from "@/shared/i18n/ui-text";
 
+// Drawn on each request and kept in Redis, never prerendered by Next
+// (docs/operations/share-images.md, "Never prerendered").
+export const dynamic = "force-dynamic";
+
 type Params = { lang: string; username: string };
 
 export function generateImageMetadata({ params }: { params: Params }) {

@@ -5,6 +5,10 @@ import { docsCardSlug, docsEyebrow } from "@/server/seo/site-pages";
 import { resolveLocale } from "@/shared/i18n/dictionaries";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
+// Drawn on each request and kept in Redis, never prerendered by Next
+// (docs/operations/share-images.md, "Never prerendered").
+export const dynamic = "force-dynamic";
+
 type Params = { lang: string; page: string };
 
 /** The tab a page is under ("Começar", "Recursos", "Arcade"), by its tree. */

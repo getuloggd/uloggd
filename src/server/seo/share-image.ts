@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import { sharedRedis } from "@/integrations/redis/redis-client";
 import { createRedisShareImageStore } from "@/integrations/redis/redis-share-image-store";
 import { createShareImageCache } from "@/server/cache/share-image-cache";
@@ -36,6 +37,7 @@ export function shareImage(
     }),
     render: renderCardJpeg,
     ifNoneMatch: async () => (await headers()).get("if-none-match"),
+    rethrow: unstable_rethrow,
   });
   return serve(card, draw, fallback);
 }

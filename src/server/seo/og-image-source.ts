@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getMediaUrl } from "@/features/media/media-url";
 import { acquireImageSlot, loadSharp } from "@/server/media/image-processing";
-import { markCardDegraded } from "./og-scope";
+import { markCardDegraded, rethrowNextError } from "./og-scope";
 
 /**
  * Turns an image URL into something the card renderer can actually draw.
@@ -26,7 +26,10 @@ import { markCardDegraded } from "./og-scope";
  * image slot, a 5xx) also marks the card being drawn (og-scope.ts), which is
  * then kept for a minute instead of its kind's hours; a picture that is gone
  * (a 404) or whose bytes cannot be decoded is simply not there, and the card
- * without it is the real card.
+ * without it is the real card. Next's own errors are not failures: every
+ * catch here hands them back to Next first (`rethrowNextError`): a static
+ * render's `fetch` with `no-store` throws one, and swallowed here it would be
+ * a card without its pictures that Next keeps as the route's answer.
  *
  * Fetched every time it is drawn, never through the Next data cache, which is
  * process memory: the card is what is kept, in Redis, with the picture in it.
@@ -147,7 +150,8 @@ async function download(url: string): Promise<Buffer | null> {
     const source = Buffer.from(await response.arrayBuffer());
     if (!source.length || source.length > MAX_SOURCE_BYTES) return null;
     return source;
-  } catch {
+  } catch (reason) {
+    rethrowNextError(reason);
     markCardDegraded();
     return null;
   }
@@ -167,8 +171,9 @@ async function imageTools() {
       maxQueued: CARD_IMAGE_QUEUE,
     });
     return { sharp: await loadSharp(), release };
-  } catch {
+  } catch (reason) {
     release?.();
+    rethrowNextError(reason);
     markCardDegraded();
     return null;
   }
@@ -231,7 +236,8 @@ export async function renderableImage(
     }
     const jpeg = await resized.jpeg({ quality: 82, mozjpeg: true }).toBuffer();
     return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
-  } catch {
+  } catch (reason) {
+    rethrowNextError(reason);
     // Bytes sharp cannot read (an error page served as 200, a truncated
     // file) will be just as unreadable in a minute: like a 404, the card
     // without the picture is the real card and keeps its hours.
@@ -296,7 +302,8 @@ export async function coverStrip(
             .png()
             .toBuffer();
           return { input: cover };
-        } catch {
+        } catch (reason) {
+          rethrowNextError(reason);
           // A cover sharp cannot read is an empty tile for good, like one
           // IGDB no longer has; it neither marks the card nor costs the row
           // the covers that did arrive.
@@ -324,7 +331,8 @@ export async function coverStrip(
       image: `data:image/png;base64,${strip.toString("base64")}`,
       width: urls.length * tile.width + (urls.length - 1) * tile.gap,
     };
-  } catch {
+  } catch (reason) {
+    rethrowNextError(reason);
     // Only our own tiles and shapes are composed here, so a failure is this
     // worker's (memory, most likely), and the card is drawn again in a minute.
     markCardDegraded();
@@ -425,7 +433,8 @@ export async function pictureGrid(
             .toBuffer(),
           source,
         });
-      } catch {
+      } catch (reason) {
+        rethrowNextError(reason);
         // A picture sharp cannot read is left out, like one that is gone.
       }
     }
@@ -456,7 +465,8 @@ export async function pictureGrid(
       height,
       tiles,
     };
-  } catch {
+  } catch (reason) {
+    rethrowNextError(reason);
     markCardDegraded();
     return null;
   } finally {
@@ -474,7 +484,8 @@ export async function publicImage(file: string): Promise<string | null> {
   try {
     const bytes = await readFile(path.join(process.cwd(), "public", file));
     return `data:image/png;base64,${bytes.toString("base64")}`;
-  } catch {
+  } catch (reason) {
+    rethrowNextError(reason);
     return null;
   }
 }
