@@ -83,24 +83,49 @@ for (const [label, path] of PAGES) {
 }
 
 test("a card is cached by whatever sits in front of it", async ({
+  page,
   request,
 }) => {
   // The reason unfurls were slow: every card answered `max-age=0,
   // must-revalidate`, so each paste of a link paid a full render again. The
   // shared cache directive is the fix, and it is invisible to every other test.
-  const response = await request.get("/pt-BR/opengraph-image");
+  // The about card, not the site's: the site's card draws the catalogue's
+  // most logged covers, the test catalogue has none, and a card without its
+  // art is kept a minute (`s-maxage=60`, no stale-while-revalidate) by
+  // design. The about card reads nothing, so it is always the full card.
+  await page.goto("/pt-BR/about");
+  const declared = await page
+    .locator('meta[property="og:image"]')
+    .first()
+    .getAttribute("content");
+  expect(declared, "the about page declares no og:image").toBeTruthy();
+  const target = new URL(declared!).pathname + new URL(declared!).search;
+  const response = await request.get(target);
   expect(response.status()).toBe(200);
-  const cacheControl = response.headers()["cache-control"] ?? "";
-  expect(cacheControl, "the card tells caches to keep nothing").toMatch(
-    /s-maxage=\d+/,
-  );
-  expect(cacheControl).toMatch(/stale-while-revalidate=\d+/);
+  expect(
+    response.headers()["cache-control"] ?? "",
+    "the card tells caches to keep nothing",
+  ).toMatch(/s-maxage=\d+/);
+
+  // A draw past its 3 s deadline answers the plain card for a minute (on a
+  // busy test machine too); the full card follows, and it is that one that
+  // carries stale-while-revalidate.
+  let etag: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const answer = await request.get(target);
+        etag = answer.headers()["etag"];
+        return answer.headers()["cache-control"];
+      },
+      { message: `${target} stayed the plain card`, timeout: 15_000 },
+    )
+    .toMatch(/s-maxage=\d+.*stale-while-revalidate=\d+/);
 
   // A previewer that already has it is told so, and sent no bytes.
-  const etag = response.headers()["etag"];
   expect(etag, "the card carries no ETag").toBeTruthy();
-  const again = await request.get("/pt-BR/opengraph-image", {
-    headers: { "If-None-Match": etag },
+  const again = await request.get(target, {
+    headers: { "If-None-Match": etag! },
   });
   expect(again.status()).toBe(304);
   expect((await again.body()).byteLength).toBe(0);
