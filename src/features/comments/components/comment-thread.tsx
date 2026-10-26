@@ -3,7 +3,7 @@
 import { AnimatePresence } from "motion/react";
 import { useMemo, useState, type ReactNode } from "react";
 import { ReportDialog } from "@/components/shared/report-dialog";
-import { buildThread } from "@/features/comments/comment-tree";
+import { buildThread, type ThreadSort } from "@/features/comments/comment-tree";
 import type { CommentRow } from "@/features/comments/comment-types";
 import { useCommentLanding } from "./comment-anchor";
 import {
@@ -34,6 +34,7 @@ export function CommentThread({
   baseDepth = 0,
   canReply,
   order = "newest-first",
+  sort,
   complete = true,
   menuExtras,
   empty,
@@ -51,6 +52,12 @@ export function CommentThread({
   canReply: boolean;
   /** The first level's order; replies are always oldest first. */
   order?: "newest-first" | "oldest-first";
+  /**
+   * The reader's order for the first level, in place of `order` (the
+   * comment page's "Ordenar respostas", with the measures it was taken
+   * with); an item's thread has none.
+   */
+  sort?: ThreadSort;
   /**
    * Whether the rows hold the whole conversation. A wall loads its thirty
    * newest, so a link to an older comment goes to that comment's page.
@@ -70,10 +77,25 @@ export function CommentThread({
     [opened, linked],
   );
   const pinned = useMemo(() => new Set(controller.posted), [controller.posted]);
+  const sortBy = sort?.by;
+  const sortAuthor = sort?.author ?? null;
+  const sortCounts = sort?.counts;
   const tree = useMemo(
-    () => buildThread(rows, { rootParent, order, open, pinned }),
-    [rows, rootParent, order, open, pinned],
+    () =>
+      buildThread(rows, {
+        rootParent,
+        order,
+        sort: sortBy
+          ? { by: sortBy, author: sortAuthor, counts: sortCounts }
+          : undefined,
+        open,
+        pinned,
+      }),
+    [rows, rootParent, order, sortBy, sortAuthor, sortCounts, open, pinned],
   );
+  // Under a reader's order a reply just sent leads the first level, so the
+  // one being posted is drawn there too.
+  const postsOnTop = order === "newest-first" || Boolean(sortBy);
   const ctx: BranchContext = {
     controller,
     canReply,
@@ -88,7 +110,7 @@ export function CommentThread({
   const reporting = controller.reporting;
   return (
     <>
-      {order === "newest-first" && posting}
+      {postsOnTop && posting}
       {/* Exit animations need the conversations wrapped, since React
           removes a deleted comment before any transition on it could run. */}
       <AnimatePresence initial={false}>
@@ -96,7 +118,7 @@ export function CommentThread({
           <CommentBranch key={node.id} node={node} ctx={ctx} />
         ))}
       </AnimatePresence>
-      {order === "oldest-first" && posting}
+      {!postsOnTop && posting}
       {!tree.length && !posting && empty}
       <ReportDialog
         open={Boolean(reporting)}

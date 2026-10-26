@@ -161,3 +161,92 @@ test("every edit form and reply box holds the comment's GIF", async () => {
   for (const code of [page, branch])
     assert.match(code, /media=\{\s*comment\.gif \? \(\s*<CommentGifView/);
 });
+
+/** The page drawn for `viewer` from `initial`, as the server sends it. */
+function draw(initial: CommentConversation, viewer?: { username: string }) {
+  return renderToStaticMarkup(
+    createElement(
+      AppRouterContext.Provider,
+      { value: router },
+      createElement(CommentPage, {
+        lang: "pt-BR",
+        viewerId: "reader",
+        viewer: viewer
+          ? { username: viewer.username, display_name: null, avatar_url: null }
+          : null,
+        initial,
+      }),
+    ),
+  ).replace(/<!-- -->/g, "");
+}
+
+/** The opened comment and its direct replies, each a minute apart. */
+function opened(replies: Partial<CommentRow>[]): CommentConversation {
+  const focal = row("f-open", "FocalCom01", null, { author_id: "writer" });
+  return {
+    ...conversation,
+    data: { ...focal, on: "review" },
+    ancestors: [],
+    replies: replies.map((extra, index) =>
+      row(`f-r${index}`, `FocalRep0${index}`, focal.id, {
+        created_at: `2026-10-01T12:0${index + 1}:00.000Z`,
+        updated_at: `2026-10-01T12:0${index + 1}:00.000Z`,
+        ...extra,
+      }),
+    ),
+  };
+}
+
+test("the opened comment is Twitter's: its menu in the header, its counts and its actions between hairlines", () => {
+  const page = draw(opened([{ like_count: 2 }, {}, { author_id: "writer" }]), {
+    username: "leitora",
+  });
+  const focal = /<article[^>]*id="comment-FocalCom01"[\s\S]*?<\/article>/.exec(
+    page,
+  )?.[0];
+  assert.ok(focal, "the opened comment is drawn");
+  // The more menu ends the header row, before the words.
+  assert.match(
+    focal,
+    /aria-label="Mais ações do comentário"[\s\S]*Palavras de FocalCom01/,
+  );
+  // "3 respostas", the number apart in the text colour, then the bar:
+  // Responder, the like, Copiar link.
+  assert.match(focal, /<strong[^>]*>3<\/strong> respostas/);
+  assert.match(
+    focal,
+    /data-context-action="reply"[\s\S]*data-context-action="like"[\s\S]*Copiar link/,
+  );
+  assert.match(focal, /justify-around/);
+  // The reply box carries the reader's picture beside the field.
+  assert.match(
+    page,
+    /data-avatar="[^"]*"[^>]*>[^<]*<\/span><form[^>]*profile-comment-composer/,
+  );
+  assert.match(
+    page,
+    /Responder a <span class="text-brand-bright">@ana<\/span>/,
+  );
+});
+
+test("the replies are headed by their count and ordered by relevance at first", () => {
+  // Older first: a like, nothing; nothing; the opened comment's author.
+  const page = draw(opened([{ like_count: 2 }, {}, { author_id: "writer" }]));
+  const replies = page.slice(page.indexOf("data-comment-replies"));
+  assert.match(replies, /id="comment-replies-title"[\s\S]*Respostas/);
+  // Twitter's order: the author's own reply first, then the liked one,
+  // then the newer of the rest.
+  const at = (id: string) => replies.indexOf(`id="comment-${id}"`);
+  assert.ok(at("FocalRep02") >= 0 && at("FocalRep02") < at("FocalRep00"));
+  assert.ok(at("FocalRep00") < at("FocalRep01"));
+  // The order's menu, named with the order it shows.
+  assert.match(page, /aria-label="Ordenar respostas: Relevantes"/);
+});
+
+test("with one reply or none there is no order to choose, and none says so as the site's empty states do", () => {
+  const one = draw(opened([{}]));
+  assert.doesNotMatch(one, /Ordenar respostas/);
+  const none = draw(opened([]));
+  assert.doesNotMatch(none, /Ordenar respostas/);
+  assert.match(none, /border-dashed[\s\S]*Ainda não há respostas\./);
+});

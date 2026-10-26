@@ -178,7 +178,15 @@ export function CommentAvatar({
       <Avatar
         person={{ username, avatar_url: avatarUrl }}
         size={size === "reply" ? "sm" : size}
-        className={size === "reply" ? "sm:size-8 sm:text-12" : undefined}
+        // A reply's grows to 32px from 621px; the opened comment's is 48px,
+        // between the avatar's own steps.
+        className={
+          size === "reply"
+            ? "sm:size-8 sm:text-12"
+            : size === "lg"
+              ? "size-12 text-16"
+              : undefined
+        }
       />
     </Link>
   );
@@ -216,7 +224,7 @@ export function CommentHeader({
         data-ui
         className={cn(
           "min-w-0 truncate rounded-2 font-[640] text-fg no-underline hover:text-brand-bright",
-          focus ? "text-14" : "text-11",
+          focus ? "text-15" : "text-11",
           ringClass,
         )}
       >
@@ -235,7 +243,7 @@ export function CommentHeader({
             href={`/${lang}/u/${username}`}
             data-ui
             className={cn(
-              "min-w-0 truncate rounded-2 text-12 text-muted no-underline hover:text-fg",
+              "min-w-0 truncate rounded-2 text-13 text-muted no-underline hover:text-fg",
               ringClass,
             )}
           >
@@ -304,6 +312,7 @@ export function CommentArticle({
   editor,
   actions,
   media,
+  headerEnd,
   trunk = false,
   removedByStaff = false,
   spoiler = false,
@@ -329,6 +338,11 @@ export function CommentArticle({
    * cover with them; nothing on a removed comment.
    */
   media?: ReactNode;
+  /**
+   * At the end of the opened comment's header row (`focus`): its more
+   * menu, where Twitter has it. Nothing on a removed comment.
+   */
+  headerEnd?: ReactNode;
   /** Draws the thread line that hangs off this comment's avatar to its replies. */
   trunk?: boolean;
   /**
@@ -345,9 +359,9 @@ export function CommentArticle({
    */
   spoiler?: boolean;
   /**
-   * `focus` is the comment opened on its own page: a 40px avatar, the name
-   * over the handle, the words at 15px in the text colour, the whole date
-   * under them.
+   * `focus` is the comment opened on its own page: a 48px avatar, the name
+   * over the handle with the more menu at the row's end, the words at 17px
+   * in the text colour, the whole date under them.
    */
   size?: CommentArticleSize;
   /** In a thread: a first comment's 32px avatar, or a reply's (24px on a phone). */
@@ -396,7 +410,7 @@ export function CommentArticle({
       lang={lang}
       className={
         focus
-          ? "text-15 leading-[1.55] text-fg"
+          ? "text-17 leading-[1.5] text-fg"
           : "mt-1.75 text-13 leading-[1.6] text-dim"
       }
     />
@@ -475,10 +489,11 @@ export function CommentArticle({
               size="focus"
             />
           )}
-          <div className="col-span-2 min-w-0 empty:hidden">
+          {!deleted && headerEnd}
+          <div className="col-span-full min-w-0 empty:hidden">
             {!deleted && content}
             {!deleted && !editor && (
-              <p className="mt-3 mb-0 flex flex-wrap items-center gap-x-1.5 text-12 text-muted">
+              <p className="mt-3.5 mb-0 flex flex-wrap items-center gap-x-1.5 text-13 text-muted">
                 <time dateTime={createdAt} suppressHydrationWarning>
                   {commentFullDate(createdAt, lang)}
                 </time>
@@ -778,8 +793,8 @@ export function commentActionClass(
 }
 
 /**
- * Interactive for anyone who may like, a plain count otherwise, including for
- * the author, who cannot like their own comment but should still see the total.
+ * Interactive for every signed-in reader, the comment's author included; a
+ * plain count for a signed-out reader, who still sees the total.
  */
 export function CommentLike({
   lang,
@@ -797,17 +812,21 @@ export function CommentLike({
   onToggle: () => void;
 }) {
   if (!canLike) {
-    // The like affordance always shows, even on your own content with no likes
-    // yet, a like you can see is the whole point of the counter.
+    // Signed out, the like still shows, even with no likes yet: a like you
+    // can see is the whole point of the counter.
     return (
       <span
         className="inline-flex min-h-8 flex-none items-center gap-1.5 rounded-8 border border-edge px-2.5 text-11 font-semibold whitespace-nowrap text-dim tabular-nums opacity-72"
-        aria-label={tri(
-          lang,
-          `${count} curtidas`,
-          `${count} likes`,
-          `${count} me gusta`,
-        )}
+        aria-label={
+          count === 1
+            ? tri(lang, "1 curtida", "1 like", "1 me gusta")
+            : tri(
+                lang,
+                `${count} curtidas`,
+                `${count} likes`,
+                `${count} me gusta`,
+              )
+        }
       >
         <Heart size={13} />
         {count > 0 && <span>{count.toLocaleString(lang)}</span>}

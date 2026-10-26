@@ -379,7 +379,14 @@ already written about such a body. Marking a comment later, by its author
 or by staff, clears the title of the reply notifications already written
 about it (`forget_spoiler_title`). A like on a comment notifies its author,
 who wrote the words, so that notification keeps them (a GIF alone, with no
-words, gets no title since 0140).
+words, gets no title since 0140). Anyone may like their own content, comments
+included (the owner, 2026-10-26): `toggle_content_like` checks only that the
+caller can see the item, such a like notifies nobody
+(`notify_content_like_activity` returns before writing when the actor owns
+the item), no like mints anything (`content_likes` has no `settle_minerals`
+trigger and `profile_level` does not count likes), and a self-like is still
+one per account per item and spends the shared like allowance like any other
+(`tests/db/self-likes.test.mts`).
 
 A removal or a mark that changes nothing (the comment or the screenshot was
 already removed, the flag already set) still answers the open report it names:

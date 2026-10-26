@@ -647,7 +647,8 @@ above it is a skeleton or the reader takes over; a back or forward step is
 left to the browser (`comments-anchor.spec.ts`). A post's says "Comentar"
 until somebody has replied and the count
 after, a card's shows the count. Signed out, the like is a link to sign in
-that comes back to the page. Who is reading comes from `canLike` where the
+that comes back to the page. Signed in, it is a button for every reader,
+the owner included. Who is reading comes from `canLike` where the
 page knows it, and otherwise from the site's frame (`useStaff`), so a card
 is never handed a viewer to draw a like. `.content-like` stays on the like
 as the specs' hook; `data-reaction="like"` and `data-reaction="comment"`
@@ -1020,10 +1021,20 @@ and the writes are one hook (`useCommentThread`), which settles a write
 once the thread read again shows it (the item's fetch or the wall's route
 refresh), and the tree is plain logic (`comment-tree.ts`, unit-tested).
 The two lists had drifted apart: the wall hid every comment's actions while
-one was edited, drew an empty footer under a removed comment and let an
-author press their own like; under an item the line began below a comment,
-attached to nobody. The look is utilities from
-`comment-thread-classes.ts`, which the placeholders read too.
+one was edited, drew an empty footer under a removed comment and drew a
+like on the author's own comment that did nothing when pressed; under an
+item the line began below a comment, attached to nobody. The look is
+utilities from `comment-thread-classes.ts`, which the placeholders read
+too.
+
+**Liking your own** (decided 2026-10-26; the owner: "curtir tudo que for
+seu é permitido sem restrição"). The like under a comment is a button for
+every signed-in reader, its author included, as on every post, in every
+thread, on the wall and on the comment page (`CommentLike`, `canLike` in
+`useCommentThread`); only a signed-out reader sees a plain count. The
+merged thread had drawn the author a plain count instead. The database
+notifies nobody of a like on one's own comment and grants nothing for it
+(`docs/architecture/database.md`).
 
 - **Lines.** 2px in `line-strong`. A line hangs from the centre of a
   comment's avatar (it starts under the picture, which sits above it)
@@ -1066,10 +1077,20 @@ attached to nobody. The look is utilities from
   a wall not among the thirty conversations it loaded, sends the reader to
   its page with `router.replace` (`useCommentLanding`): the wall used to
   wait fifteen seconds for it and give up.
-- **The opened comment.** `CommentArticle` with `size="focus"` is a 40px
-  avatar, the name over the handle, the words at 15px in the text colour
-  and the whole date under them; its replies are a `CommentThread` whose
-  levels count from it (`rootParent`, `baseDepth`).
+- **The opened comment.** `CommentArticle` with `size="focus"` is drawn
+  as Twitter draws an opened post (2026-10-26): a 48px avatar, the name
+  with its verified mark over the handle and its more menu at the end of
+  that row (`headerEnd`, `CommentMoreMenu`, the quiet icon button a shot's
+  header has; without "Abrir comentário" and "Copiar link", and not drawn
+  when nothing is left in it), the words at 17px in the text colour, the
+  whole date, then between hairlines its counts ("3 respostas · 12
+  curtidas", the numbers in the text colour) and its actions as one bar
+  spread evenly (`CommentActionsRow` with `size="focus"`,
+  `commentFocusActionsClass`): Responder (to the box under it), the like
+  with its count, "Copiar link", then the author's and staff's controls,
+  which stay buttons so the right-click menu still finds them. Its replies
+  are a `CommentThread` whose levels count from it (`rootParent`,
+  `baseDepth`).
 - **The comment page** (`/{lang}/comment/<public id>`, `comment-page.tsx`
   under the route `app/[lang]/(platform)/comment/[id]`). The inbox
   (`comment_path`), push, the moderation console's "Abrir", the context
@@ -1084,17 +1105,56 @@ attached to nobody. The look is utilities from
   says a hidden comment exists. The metadata is `noindex, follow` (the
   conversation is indexed on its item's page), comes only from a
   successful read, and uses generic words for a removed comment, a spoiler
-  or a GIF alone. One 640px column: the item's card first
+  or a GIF alone. It is an item's page in the site's frame (2026-10-26;
+  the owner found the bare 640px column "muito feio e mau feito", half of
+  a 1280px window empty): the gutters and top of every page, the
+  conversation in a panel (12px, `border-edge`, `bg-panel`, a review's
+  and a session's card surface), the replies under it in a section of
+  their own, and from 1024px a rail beside them at the journey's, the
+  wallet's and a company's widths (19rem, 21rem from 1280px, at the
+  content's right edge, the conversation taking the rest: a 48rem cap left
+  a 1920px window's middle empty again). The item's card
   (`CommentContextCard`, a single link and no back control, to the item's
-  page at `#comment-<the first comment of the chain the reader sees>`); the
-  earlier comments in one chain, not stepped in, folded past three to the
-  first, "Mostrar N comentários anteriores" and the parent, under a
+  page at `#comment-<the first comment of the chain the reader sees>`) is
+  first in the markup: first and compact on a phone (the picture, what the
+  item is in the accent, its name and "por @ana"), the rail's card from
+  1024px (a 64px cover, a shot's or a clip's frame across its top, the
+  name on two lines, whose it is with their picture and the verified mark
+  as a picture, and the facts that hold: spoilers, sensitive, who may
+  comment when that is not everybody, "Você segue @ana"). In the panel:
+  the earlier comments in one chain, not stepped in, folded past three to
+  the first, "Mostrar N comentários anteriores" and the parent, under a
   placeholder when the chain stops at a comment the reader cannot see; the
-  opened comment with its counts; the reply box; the replies. The box
-  follows `replyState` (`comment-permission.ts`), so a wall set to "nobody"
-  stays closed to its owner here too, as the wall offers them no box. The
-  loading state (`comment-page-skeleton.tsx`) draws the same shapes and
-  never animates in.
+  opened comment; the reply box, from 621px the reader's picture beside
+  "Responder a @ana" (the handle in the accent) and the field (on a phone
+  the field has the row, since a touch screen keeps 130px of it for its
+  buttons), or why there is none as
+  the site's inset notice with its icon. The box follows `replyState`
+  (`comment-permission.ts`), so a wall set to "nobody" stays closed to its
+  owner here too, as the wall offers them no box. The replies' header is
+  the item threads' heading and count badge, "Respostas", with
+  "Ordenar respostas" at its end once two conversations start under the
+  comment: Twitter's menu (`CommentSortMenu`, `DropdownMenu` with its
+  title and radio rows, the chosen one ticked in the accent), Relevantes
+  (the default: the opened comment's author's own replies first, then
+  likes plus twice the live replies in the branch, a tie to the newer),
+  Recentes (newest first) and Mais curtidas (likes, a tie to the newer).
+  Only the first level moves; each branch stays oldest first, and a reply
+  the reader has just posted leads until the conversation is next loaded.
+  The order ranks by the likes and branches as they stood when the page
+  loaded or the order was chosen (`replyCounts`, the sort's `counts`), so
+  the re-read after a write does not move a branch the reader just
+  answered or a reply they liked. A change of order draws the thread anew
+  (`key`) rather than sliding it, since a reader who keeps another order
+  gets it only once the page is live (the server draws Relevantes).
+  The rules are plain logic (`compareReplies` and `buildThread`'s `sort`
+  in `comment-tree.ts`, `comment-sort.test.mts`), so an item's thread can
+  take the control later; the choice is kept on the browser per reader
+  (`localStorage`, read through `useSyncExternalStore`; a choice the
+  browser refuses to keep lasts the page and is read before storage, the
+  default otherwise). No replies is the inline `EmptyState`. The loading
+  state (`comment-page-skeleton.tsx`) draws the same shapes, the rail's
+  card from 1024px included, and never animates in.
 - **What a comment carries.** `CommentArticle` takes `media` under the
   words, inside the spoiler cover with them, and the composer and the reply
   box take `tools` beside the spoiler mark and `attachment` under the field.
@@ -1958,12 +2018,16 @@ end-to-end fixtures, with no artwork, show. The gradient never stands bare
 ambient decoration over it (`AmbientBackdrop`, see "Motion"), and a picture
 takes the panel and the welcome back to itself. The fields are 16px under a
 finger (`pointer-coarse:text-16`), where iPhone Safari zooms into anything
-smaller. The one exception to the site's rule of no back buttons is here, by
-the owner's request: these pages have no other way out, so the login page
-and the new password page carry "Voltar ao site" (`AccessExitLink`, top
-right of the panel), a plain link to `/${lang}`, never a step back through
-history; the code step and the username keep their "Sair" instead, since
-the proxy sends an account owing either back to them. A first visit's
+smaller. The site has no back buttons, and the owner has made two
+exceptions. The first is here: these pages have no other way out, so the
+login page and the new password page carry "Voltar ao site"
+(`AccessExitLink`, top right of the panel), a plain link to `/${lang}`,
+never a step back through history; the code step and the username keep
+their "Sair" instead, since the proxy sends an account owing either back to
+them. The second (2026-10-26) is the GIF picker's "Voltar às categorias", a
+step inside the picker from a category, "Em alta" or a search back to its
+tiles (`GifViewBar`, `docs/architecture/rich-text.md`), not a page's way
+back. A first visit's
 welcome (`WelcomeDialog`, `features/auth/welcome.ts`) is the shell's: on the
 dialog skin with the same picture, for somebody signed out, once per browser
 (`uloggd:welcome-seen` in localStorage, sessionStorage or the page load

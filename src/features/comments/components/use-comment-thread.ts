@@ -510,13 +510,16 @@ export function useCommentThread({
     };
   }
 
-  /** Whether the reader may like it: signed in, and not its author. */
-  function canLike(comment: CommentRow) {
-    return Boolean(viewerId) && viewerId !== comment.author_id;
-  }
+  /**
+   * Whether the reader may like a comment: signed in is enough, its author
+   * included, as on every post (owner, 2026-10-26: "curtir tudo que for seu
+   * é permitido sem restrição"). The database notifies nobody of a like on
+   * one's own comment and grants nothing for it.
+   */
+  const canLike = Boolean(viewerId);
 
   async function toggleLike(comment: CommentRow) {
-    if (!canLike(comment)) return;
+    if (!canLike) return;
     const current = likeOf(comment);
     if (current.pending) return;
     const from = { count: comment.like_count, liked: comment.liked_by_viewer };

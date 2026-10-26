@@ -28,8 +28,9 @@ import { fillRichText } from "./fixtures/rich-text";
  * who does not follow its author, by somebody the reader blocked or by a
  * suspended author is a 404 page that says nothing of it, in its words or
  * its title; a removed comment keeps its page while a reply under it
- * remains. The page is followed but not indexed. Six levels on a post need
- * migration 0140.
+ * remains. Its author likes it there as anyone signed in would, and in the
+ * item's thread and on their wall too. The page is followed but not
+ * indexed. Six levels on a post need migration 0140.
  */
 
 async function dismissCookies(page: Page) {
@@ -385,6 +386,261 @@ test.describe("a comment's own page", () => {
     ).toBeVisible({ timeout: 30_000 });
     // Every live reply under it, as "Continuar conversa" counts them.
     await expect(article(page, "focal")).toContainText("3 respostas");
+  });
+
+  /** The replies' first level, top down, as public ids. */
+  const firstLevel = (page: Page) => () =>
+    page
+      .getByRole("region", { name: "Respostas" })
+      .locator("[data-thread-root] > article")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => node.id.replace(/^comment-/, "")),
+      );
+  const ids = (...names: string[]) => names.map((name) => said[name].public_id);
+
+  test("the replies' order: relevant first, recent and most liked reorder, and the choice is kept", async ({
+    browser,
+  }) => {
+    // The owner's comment, and four replies to it, oldest first: the
+    // reader's, which the owner likes; the reader's, answered once; the
+    // owner's own; the reader's newest.
+    await as(browser, owner, async (theirs) => {
+      await say(theirs, "sortOpen", "Uma conversa para ordenar", null);
+    });
+    await as(browser, reader, async (theirs) => {
+      await say(theirs, "sortLiked", "Resposta curtida", said.sortOpen.id);
+      await say(
+        theirs,
+        "sortAnswered",
+        "Resposta respondida",
+        said.sortOpen.id,
+      );
+    });
+    await as(browser, owner, async (theirs) => {
+      await say(theirs, "sortOwn", "Resposta da autora", said.sortOpen.id);
+      const liked = await theirs.request.post("/api/v1/likes", {
+        data: { on: "content_comment", id: said.sortLiked.id },
+      });
+      expect(liked.ok(), await liked.text()).toBe(true);
+    });
+    await as(browser, reader, async (theirs) => {
+      await say(
+        theirs,
+        "sortUnder",
+        "Resposta à respondida",
+        said.sortAnswered.id,
+      );
+      await say(theirs, "sortNewest", "Resposta mais nova", said.sortOpen.id);
+    });
+    const relevant = ids("sortOwn", "sortAnswered", "sortLiked", "sortNewest");
+    const recent = ids("sortNewest", "sortOwn", "sortAnswered", "sortLiked");
+    const liked = ids("sortLiked", "sortNewest", "sortOwn", "sortAnswered");
+
+    const visitor = await browser.newContext();
+    try {
+      const page = await visitor.newPage();
+      await page.goto(`/pt-BR/comment/${said.sortOpen.public_id}`);
+      await dismissCookies(page);
+      const order = firstLevel(page);
+      const sort = page.getByRole("button", { name: /^Ordenar respostas/ });
+
+      // Relevant by default: the author's own reply, then the one with a
+      // reply under it (twice), then the liked one, then the newer rest.
+      await expect.poll(order).toEqual(relevant);
+      await expect(sort).toContainText("Relevantes");
+      await sort.click();
+      await expect(page.getByRole("menu")).toContainText("Ordenar respostas");
+      await expect(
+        page.getByRole("menuitemradio", { name: "Relevantes" }),
+      ).toHaveAttribute("aria-checked", "true");
+      await page.getByRole("menuitemradio", { name: "Recentes" }).click();
+      await expect.poll(order).toEqual(recent);
+      await expect(sort).toContainText("Recentes");
+      // A reply's own branch keeps its order inside.
+      await expect(article(page, "sortUnder")).toBeVisible();
+
+      // Kept on this browser: a reload draws the same order.
+      await page.reload();
+      await expect(sort).toContainText("Recentes");
+      await expect.poll(order).toEqual(recent);
+
+      await sort.click();
+      await page.getByRole("menuitemradio", { name: "Mais curtidas" }).click();
+      await expect.poll(order).toEqual(liked);
+      await page.reload();
+      await expect(sort).toContainText("Mais curtidas");
+      await expect.poll(order).toEqual(liked);
+    } finally {
+      await visitor.close();
+    }
+
+    // A reply the reader has just posted leads, whatever the order, until
+    // the conversation is next loaded; then it takes its place.
+    await as(browser, reader, async (theirs) => {
+      const page = await theirs.newPage();
+      await page.goto(`/pt-BR/comment/${said.sortOpen.public_id}`);
+      await dismissCookies(page);
+      const order = firstLevel(page);
+      await page.getByRole("button", { name: /^Ordenar respostas/ }).click();
+      await page.getByRole("menuitemradio", { name: "Mais curtidas" }).click();
+      await expect.poll(order).toEqual(liked);
+      const field = page
+        .getByRole("textbox", { name: `Responder a @${owner.username}` })
+        .filter({ visible: true });
+      await fillRichText(field, "Acabei de responder");
+      await page
+        .locator("form.profile-comment-composer")
+        .getByRole("button", { name: "Responder" })
+        .click();
+      const first = page
+        .getByRole("region", { name: "Respostas" })
+        .locator("[data-thread-root] > article");
+      await expect(first.first()).toContainText("Acabei de responder", {
+        timeout: 30_000,
+      });
+      await page.reload();
+      await expect(first.nth(1)).toContainText("Acabei de responder");
+
+      // The order holds still while the reader answers inside a branch:
+      // ranked again by the fresh counts after the re-read, the newest
+      // reply's branch would jump from last to second (a reply under it is
+      // worth two, as the answered one's is, and the newer wins the tie).
+      const mine = (await first.nth(1).getAttribute("id"))?.replace(
+        /^comment-/,
+        "",
+      );
+      expect(mine).toBeTruthy();
+      await page.getByRole("button", { name: /^Ordenar respostas/ }).click();
+      await page.getByRole("menuitemradio", { name: "Relevantes" }).click();
+      const held = [
+        ...ids("sortOwn", "sortAnswered", "sortLiked"),
+        mine,
+        said.sortNewest.public_id,
+      ];
+      await expect.poll(order).toEqual(held);
+      await article(page, "sortNewest")
+        .locator('[data-context-action="reply"]')
+        .click();
+      const inner = page
+        .getByRole("textbox", { name: /^Respondendo a / })
+        .filter({ visible: true });
+      await fillRichText(inner, "Dentro do ramo");
+      await page
+        .locator("form", { has: inner })
+        .getByRole("button", { name: "Responder" })
+        .click();
+      await expect(
+        page.locator("article", { hasText: "Dentro do ramo" }),
+      ).toBeVisible({ timeout: 30_000 });
+      expect(await order()).toEqual(held);
+    });
+  });
+
+  test("an author likes their own comment on its page, in the item's thread and on their wall, and takes it back", async ({
+    context,
+  }) => {
+    // Liking what is yours is allowed everywhere (owner, 2026-10-26),
+    // comments included. A post of the owner's own, so no other test here
+    // shares its thread, with a comment of theirs under it, and a comment of
+    // theirs on their own wall.
+    const [mine] = await fixtureQuery<{ id: string; public_id: string }>(
+      owner,
+      `insert into public.reviews(profile_id,igdb_id,game_slug,rating,rating_mode,title,content,visibility)
+       values($1,$2,$3,80,'score_10',$4,$5,'PUBLIC')
+       returning id, public_id`,
+      [owner.id, 900_026, "e2e-game-26", "Uma conversa minha", "Curta."],
+    );
+    await signIn(context, owner);
+    await say(context, "selfLiked", "Curto o meu próprio comentário", null, {
+      on: "review",
+      id: mine.id,
+    });
+    await say(context, "selfWall", "Curto o meu próprio recado", null, {
+      on: "profile",
+      id: owner.username,
+    });
+    const page = await context.newPage();
+
+    /** The comment as drawn (a streamed page may hold a hidden copy). */
+    const drawn = (name: string) =>
+      page
+        .locator(`article#comment-${said[name].public_id}`)
+        .filter({ visible: true });
+    // By its hook rather than its name, which turns to "Remover curtida".
+    const like = (name: string) =>
+      drawn(name).locator('[data-context-action="like"]');
+    const likeAnswer = () =>
+      page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/api/v1/likes") &&
+          response.request().method() === "POST",
+      );
+    /** Presses the like and waits for the database's answer. */
+    async function press(name: string) {
+      const answer = likeAnswer();
+      await like(name).click();
+      expect((await answer).ok()).toBe(true);
+    }
+    /** The like as its author sees it: a button, pressed and counted or not. */
+    async function expectLiked(name: string, liked: boolean) {
+      await expect(like(name)).toHaveAttribute("aria-pressed", String(liked), {
+        timeout: 30_000,
+      });
+      await expect(like(name)).toHaveAccessibleName(
+        liked ? "Remover curtida" : "Curtir comentário",
+      );
+      await expect(like(name)).toHaveText(liked ? "1" : "");
+      await expect(like(name).locator("svg")).toHaveAttribute(
+        "fill",
+        liked ? "currentColor" : "none",
+      );
+    }
+
+    // On the comment's own page: the like on its bar, and its count above.
+    await page.goto(`/pt-BR/comment/${said.selfLiked.public_id}`);
+    await dismissCookies(page);
+    await expectLiked("selfLiked", false);
+    await expect(drawn("selfLiked")).not.toContainText("curtida");
+    await press("selfLiked");
+    await expectLiked("selfLiked", true);
+    await expect(drawn("selfLiked")).toContainText("1 curtida");
+    await page.reload();
+    await expectLiked("selfLiked", true);
+    await press("selfLiked");
+    await expectLiked("selfLiked", false);
+    await expect(drawn("selfLiked")).not.toContainText("curtida");
+
+    // In the review's thread, and the right-click menu offers it too, as
+    // "Remover curtida" once it is theirs.
+    await page.goto(`/pt-BR/review/${mine.public_id}`);
+    await expectLiked("selfLiked", false);
+    await press("selfLiked");
+    await expectLiked("selfLiked", true);
+    await page.reload();
+    await expectLiked("selfLiked", true);
+    await drawn("selfLiked")
+      .locator("[data-context-text]")
+      .click({ button: "right" });
+    const menu = page.getByRole("menu", {
+      name: "Menu de contexto",
+      exact: true,
+    });
+    const answer = likeAnswer();
+    await menu
+      .getByRole("menuitem", { name: "Remover curtida", exact: true })
+      .click();
+    expect((await answer).ok()).toBe(true);
+    await expectLiked("selfLiked", false);
+
+    // On their own wall.
+    await page.goto(`/pt-BR/u/${owner.username}`);
+    await expectLiked("selfWall", false);
+    await press("selfWall");
+    await expectLiked("selfWall", true);
+    await page.reload();
+    await expectLiked("selfWall", true);
+    await press("selfWall");
+    await expectLiked("selfWall", false);
   });
 
   test("a removed comment keeps its page while a reply under it remains", async ({

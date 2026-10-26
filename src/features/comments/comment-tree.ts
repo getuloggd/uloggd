@@ -24,6 +24,10 @@ import {
  *   opens them or a link to one of them opens the way.
  * - What the reader has just posted is drawn wherever it lands, past a fold
  *   or below the last level.
+ * - The first level may be ordered by the reader's choice (`sort`, the
+ *   comment page's "Ordenar respostas"), measured as the order was taken
+ *   (`replyCounts`) so it holds still while the reader likes and replies;
+ *   the levels under it keep the thread's order, oldest first.
  */
 
 export type ThreadNode = {
@@ -43,6 +47,100 @@ export type ThreadNode = {
   continued: number;
 };
 
+/**
+ * How a reader orders the replies to a comment ("Ordenar respostas", on the
+ * comment page): `relevant`, the default, `recent` or `liked`.
+ */
+export type ReplySort = "relevant" | "recent" | "liked";
+
+export const REPLY_SORTS: readonly ReplySort[] = [
+  "relevant",
+  "recent",
+  "liked",
+];
+
+export const DEFAULT_REPLY_SORT: ReplySort = "relevant";
+
+export function isReplySort(value: unknown): value is ReplySort {
+  return (
+    typeof value === "string" &&
+    (REPLY_SORTS as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * The first level ordered by the reader's choice, in place of `order`. Only
+ * the first level moves: each reply's own branch keeps the thread's order
+ * inside, oldest first.
+ */
+export type ThreadSort = {
+  by: ReplySort;
+  /**
+   * Who wrote the comment the first level answers: under `relevant` their
+   * own replies come first, as Twitter shows the author's.
+   */
+  author?: string | null;
+  /**
+   * The first level's measures as they stood when the order was taken
+   * (`replyCounts`: the page loading, or the reader choosing an order).
+   * Ranked by these, a like or a reply read in after a write moves nothing
+   * under the reader's eyes; a reply missing from them (one that arrived
+   * since) is measured as it is now.
+   */
+  counts?: ReadonlyMap<string, ReplyCounts>;
+};
+
+/** A first-level reply's likes and the live replies in its branch. */
+export type ReplyCounts = {
+  likes: number;
+  /** Live replies in its branch, every level down. */
+  branch: number;
+};
+
+/** What a reply on the first level is ordered by. */
+export type ReplyRank = ReplyCounts & {
+  id: string;
+  /** When it was written, an ISO time. */
+  at: string;
+  /** Written by the author of the comment it answers. */
+  byAuthor: boolean;
+  /** Just posted by the reader. */
+  pinned: boolean;
+};
+
+/** `relevant`'s measure: the likes, and each reply in the branch twice. */
+export const replyScore = (rank: ReplyRank) => rank.likes + 2 * rank.branch;
+
+/** The newer first; two written in the same instant keep one order. */
+const newer = (a: ReplyRank, b: ReplyRank) =>
+  b.at.localeCompare(a.at) || b.id.localeCompare(a.id);
+
+/**
+ * The comparison each sort orders the first level by. A reply the reader
+ * has just posted leads under every sort, the newest of them first, where
+ * they can see it, until the conversation is next loaded (Twitter's way);
+ * then:
+ * - `relevant`: the answered comment's author's own replies first, then by
+ *   `replyScore`, high first, a tie to the newer;
+ * - `recent`: newest first;
+ * - `liked`: likes, high first, a tie to the newer.
+ */
+export function compareReplies(by: ReplySort) {
+  return (a: ReplyRank, b: ReplyRank): number => {
+    if (a.pinned || b.pinned)
+      return a.pinned === b.pinned ? newer(a, b) : a.pinned ? -1 : 1;
+    switch (by) {
+      case "recent":
+        return newer(a, b);
+      case "liked":
+        return b.likes - a.likes || newer(a, b);
+      case "relevant":
+        if (a.byAuthor !== b.byAuthor) return a.byAuthor ? -1 : 1;
+        return replyScore(b) - replyScore(a) || newer(a, b);
+    }
+  };
+}
+
 export type ThreadOptions = {
   /**
    * The comment the thread's first level answers: none on an item or a
@@ -51,6 +149,8 @@ export type ThreadOptions = {
   rootParent?: string | null;
   /** The first level's order; replies are always oldest first. */
   order?: "newest-first" | "oldest-first";
+  /** The reader's order for the first level, which replaces `order`. */
+  sort?: ThreadSort;
   /** Comments whose folded replies are open. */
   open?: ReadonlySet<string>;
   /** Comments drawn wherever they are: the ones the reader has just posted. */
@@ -86,11 +186,67 @@ function index(rows: readonly CommentRow[], rootParent: string | null) {
   return { byId, children, roots, orphans };
 }
 
+/** Live replies under a comment, every level down, each counted once. */
+function liveCounter(children: ReadonlyMap<string, CommentRow[]>) {
+  const below = new Map<string, number>();
+  const liveBelow = (id: string): number => {
+    const known = below.get(id);
+    if (known !== undefined) return known;
+    below.set(id, 0);
+    let count = 0;
+    for (const kid of children.get(id) ?? [])
+      count += (kid.deleted_at ? 0 : 1) + liveBelow(kid.id);
+    below.set(id, count);
+    return count;
+  };
+  return liveBelow;
+}
+
+/**
+ * A first-level reply's measures: `row` (none for a hidden comment's
+ * placeholder) and the replies `under` it.
+ */
+function measure(
+  row: CommentRow | null,
+  under: readonly CommentRow[],
+  liveBelow: (id: string) => number,
+): ReplyCounts {
+  return {
+    // The list sends a count as text where the database counts in bigint;
+    // a tombstone's likes no longer count for it.
+    likes: row && !row.deleted_at ? Number(row.like_count) || 0 : 0,
+    branch: under.reduce(
+      (sum, reply) => sum + (reply.deleted_at ? 0 : 1) + liveBelow(reply.id),
+      0,
+    ),
+  };
+}
+
+/**
+ * The measures of the replies on the first level under `rootParent`, by id
+ * (a hidden comment's placeholder by the hidden comment's), as they stand in
+ * `rows`: what a reader's order is taken with (`ThreadSort.counts`).
+ */
+export function replyCounts(
+  rows: readonly CommentRow[],
+  rootParent: string | null = null,
+): ReadonlyMap<string, ReplyCounts> {
+  const { children, roots, orphans } = index(rows, rootParent);
+  const liveBelow = liveCounter(children);
+  const counts = new Map<string, ReplyCounts>();
+  for (const row of roots)
+    counts.set(row.id, measure(row, children.get(row.id) ?? [], liveBelow));
+  for (const [parent, replies] of orphans)
+    counts.set(parent, measure(null, replies, liveBelow));
+  return counts;
+}
+
 export function buildThread(
   rows: readonly CommentRow[],
   {
     rootParent = null,
     order = "newest-first",
+    sort,
     open = NONE,
     pinned = NONE,
   }: ThreadOptions = {},
@@ -99,17 +255,7 @@ export function buildThread(
   const kids = (id: string) => children.get(id) ?? [];
 
   // Live replies under a comment, every level down.
-  const below = new Map<string, number>();
-  const liveBelow = (id: string): number => {
-    const known = below.get(id);
-    if (known !== undefined) return known;
-    below.set(id, 0);
-    let count = 0;
-    for (const kid of kids(id))
-      count += (kid.deleted_at ? 0 : 1) + liveBelow(kid.id);
-    below.set(id, count);
-    return count;
-  };
+  const liveBelow = liveCounter(children);
   const keeps = (row: CommentRow) => !row.deleted_at || liveBelow(row.id) > 0;
 
   // Whether a reply the reader has just posted is under a comment.
@@ -179,12 +325,13 @@ export function buildThread(
     };
   }
 
-  const firsts: { node: ThreadNode; at: string }[] = [];
+  const firsts: { node: ThreadNode; at: string; under: CommentRow[] }[] = [];
   for (const row of roots)
     if (keeps(row))
       firsts.push({
         node: grow(row.id, row, 0, kids(row.id)),
         at: row.created_at,
+        under: kids(row.id),
       });
   for (const [parent, replies] of orphans) {
     const kept = replies.filter(keeps);
@@ -193,7 +340,27 @@ export function buildThread(
     firsts.push({
       node: grow(parent, null, 0, replies),
       at: kept[0].created_at,
+      under: replies,
     });
+  }
+  if (sort) {
+    const author = sort.author ?? null;
+    const ranked = firsts.map((first) => {
+      const row = first.node.row;
+      const live = row !== null && !row.deleted_at;
+      const rank: ReplyRank = {
+        id: first.node.id,
+        at: first.at,
+        ...(sort.counts?.get(first.node.id) ??
+          measure(row, first.under, liveBelow)),
+        byAuthor: live && author !== null && row.author_id === author,
+        pinned: live && pinned.has(row.id),
+      };
+      return { node: first.node, rank };
+    });
+    const compare = compareReplies(sort.by);
+    ranked.sort((a, b) => compare(a.rank, b.rank));
+    return ranked.map(({ node }) => node);
   }
   firsts.sort((a, b) =>
     order === "newest-first"

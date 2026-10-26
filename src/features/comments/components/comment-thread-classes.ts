@@ -19,32 +19,37 @@ import { cn } from "@/shared/utils/utils";
  * | from 621px | 32px | 32px |
  */
 
-/** A first comment's avatar, every width, or a reply's (24px on a phone). */
+/**
+ * A first comment's avatar, every width, or a reply's (24px on a phone);
+ * `lg` is the comment opened on its own page alone, at 48px.
+ */
 export type CommentAvatarSize = "md" | "reply" | "lg";
 
 /** The avatar's box, for the picture, a vacant circle and a placeholder. */
 export const commentAvatarBoxClass: Record<CommentAvatarSize, string> = {
   md: "size-8",
   reply: "size-6 sm:size-8",
-  lg: "size-10",
+  lg: "size-12",
 };
 
 /** A line as tall as the avatar beside it: a removed comment's words. */
 export const commentAvatarRowClass: Record<CommentAvatarSize, string> = {
   md: "min-h-8",
   reply: "min-h-6 sm:min-h-8",
-  lg: "min-h-10",
+  lg: "min-h-12",
 };
 
 /**
  * A comment's frame: the avatar's column and the words. The padding and the
- * column are what the lines are measured from.
+ * column are what the lines are measured from. The opened comment's (`lg`)
+ * has a third column at the end of its header row, for its more menu, and
+ * its words, date, counts and actions span the three under it.
  */
 export const commentFrameClass: Record<CommentAvatarSize, string> = {
   md: "relative grid max-w-full grid-cols-[2rem_minmax(0,1fr)] gap-x-2.25 py-4",
   reply:
     "relative grid max-w-full grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.25 py-3 sm:grid-cols-[2rem_minmax(0,1fr)]",
-  lg: "relative grid max-w-full grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-3 py-2",
+  lg: "relative grid max-w-full grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 pt-2",
 };
 
 /**
@@ -103,6 +108,14 @@ export const commentRowClass = "flex h-9 min-w-0 items-center";
 /** The link or button in such a row. */
 export const commentRowActionClass =
   "min-w-0 truncate rounded-4 text-11 font-semibold text-brand-bright no-underline hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright";
+
+/**
+ * The opened comment's actions (`CommentActionsRow` with `size="focus"`):
+ * one bar between hairlines, spread evenly across the comment as Twitter's
+ * is, wrapping only if an armed "Excluir mesmo?" leaves no room.
+ */
+export const commentFocusActionsClass =
+  "flex flex-wrap items-center justify-around gap-1 py-1.5";
 
 /** The reply box, one step in, its label's middle where the elbow ends. */
 export const commentReplyBoxClass = "pt-2 pb-3";

@@ -1,35 +1,45 @@
 import { cn } from "@/shared/utils/utils";
 import {
-  commentColumnClass,
+  commentContextAuthorClass,
   commentContextFrameClass,
   commentContextTextClass,
-  commentConversationClass,
   commentCountsClass,
   commentEarlierClass,
+  commentFocusBarsClass,
   commentIncomingClass,
+  commentLayoutClass,
+  commentMainClass,
   commentPageClass,
-  commentReplyAreaClass,
+  commentPanelClass,
+  commentRepliesHeaderClass,
+  commentRepliesSectionClass,
+  commentReplyAvatarClass,
+  commentReplyFormClass,
+  commentReplyRowClass,
+  commentClosedClass,
 } from "./comment-page-classes";
 import {
   commentAvatarBoxClass,
   commentComposerClass,
+  commentFocusActionsClass,
   commentFrameClass,
   commentListClass,
-  commentNoticeClass,
   commentTrunkClass,
 } from "./comment-thread-classes";
 
 /**
  * A comment's page while it is on its way, in the page's own frames
- * (`comment-page-classes.ts`, `comment-thread-classes.ts`): the item's
- * card, one earlier comment joined to the opened one by the chain's line,
- * the opened comment with its date, counts and actions, the reply box, and
- * two replies. Drawn still, as a page never fades in; the blocks' pulse is
- * the only motion, and it holds still when motion is unwelcome.
+ * (`comment-page-classes.ts`, `comment-thread-classes.ts`): the item's card
+ * (first on a phone, the rail's card from 1024px), and in the panel one
+ * earlier comment joined to the opened one by the chain's line, the opened
+ * comment with its date, counts and actions, the reply box; then the
+ * replies' header and two replies. Drawn still, as a page never fades in;
+ * the blocks' pulse is the only motion, and it holds still when motion is
+ * unwelcome.
  *
  * `signedIn` is the route's guess (`useSignedInSkeleton`): a reader who is
- * signed in gets the reply box's field, anybody else the line saying why
- * there is none.
+ * signed in gets the reply box with their picture, anybody else the notice
+ * saying why there is none.
  */
 
 /** A button in a comment's actions row, at its 32px. */
@@ -68,61 +78,111 @@ function ThreadComment({ trunk = false }: { trunk?: boolean }) {
   );
 }
 
-/** Everything under the item's card. */
+/**
+ * Everything in the conversation's column: the panel and the replies. Also
+ * what the page draws while the comments' renderer is on its way.
+ */
 export function CommentConversationSkeleton({
   signedIn,
 }: {
   signedIn: boolean;
 }) {
   return (
-    <div className={commentConversationClass} aria-hidden>
-      <div className={commentEarlierClass}>
-        <ThreadComment trunk />
-      </div>
-      <div className="relative min-w-0">
-        <span className={commentIncomingClass("lg")} />
-        <div className={commentFrameClass.lg}>
-          <span className="relative z-1 skeleton-block size-10 rounded-full" />
-          <span className="grid min-w-0 gap-1.5">
-            <span className="skeleton-block h-3.5 w-[min(180px,60%)] rounded-4" />
-            <span className="skeleton-block h-3 w-[min(110px,40%)] rounded-4" />
-          </span>
-          <div className="col-span-2 min-w-0">
-            <span className="skeleton-block h-4 w-[min(560px,96%)] rounded-4" />
-            <span className="mt-2 skeleton-block h-4 w-[min(340px,64%)] rounded-4" />
-            <span className="mt-4 skeleton-block h-3 w-40 rounded-4" />
-            <div className={commentCountsClass}>
-              <span className="my-0.75 skeleton-block h-3 w-36 rounded-4" />
-            </div>
-            <span className="mt-3 flex gap-2">
-              <Action wide />
-              <Action />
-              <Action />
+    <>
+      <div className={commentPanelClass} aria-hidden>
+        <div className={commentEarlierClass}>
+          <ThreadComment trunk />
+        </div>
+        <div className="relative min-w-0">
+          <span className={commentIncomingClass} />
+          <div className={commentFrameClass.lg}>
+            <span
+              className={cn(
+                "relative z-1 skeleton-block rounded-full",
+                commentAvatarBoxClass.lg,
+              )}
+            />
+            <span className="grid min-w-0 gap-2">
+              <span className="skeleton-block h-3.5 w-[min(180px,60%)] rounded-4" />
+              <span className="skeleton-block h-3 w-[min(120px,45%)] rounded-4" />
             </span>
+            <div className="col-span-full min-w-0">
+              <span className="skeleton-block h-4.5 w-[min(560px,96%)] rounded-4" />
+              <span className="mt-2 skeleton-block h-4.5 w-[min(340px,64%)] rounded-4" />
+              <span className="mt-4.5 skeleton-block h-3 w-40 rounded-4" />
+              <div className={commentFocusBarsClass}>
+                <div className={commentCountsClass}>
+                  <span className="my-0.75 skeleton-block h-3 w-36 rounded-4" />
+                </div>
+                <div className={commentFocusActionsClass}>
+                  <Action wide />
+                  <Action wide />
+                  <Action wide />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+        {signedIn ? (
+          <div className={commentReplyRowClass}>
+            <span
+              className={cn(
+                "skeleton-block size-10 rounded-full",
+                commentReplyAvatarClass,
+              )}
+            />
+            <div className={cn(commentComposerClass, commentReplyFormClass)}>
+              <span className="my-0.5 skeleton-block h-3 w-28 rounded-4" />
+              <span className="skeleton-block h-15.5 w-full rounded-8" />
+              <span className="flex items-center gap-3">
+                <span className="skeleton-block h-5 w-24 rounded-5" />
+                <span className="ml-auto skeleton-block h-9 w-28 rounded-8" />
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className={commentClosedClass}>
+            <span className="my-1 skeleton-block h-3 w-[min(240px,70%)] rounded-4" />
+          </div>
+        )}
       </div>
-      {signedIn ? (
-        <div className={cn(commentComposerClass, commentReplyAreaClass)}>
-          <span className="my-0.5 skeleton-block h-3 w-28 rounded-4" />
-          <span className="skeleton-block h-15.5 w-full rounded-8" />
-          <span className="flex items-center gap-3">
-            <span className="skeleton-block h-5 w-24 rounded-5" />
-            <span className="ml-auto skeleton-block h-9 w-28 rounded-8" />
+      <div className={commentRepliesSectionClass} aria-hidden>
+        <div className={commentRepliesHeaderClass}>
+          <span className="flex items-center gap-2.5">
+            <span className="skeleton-block h-4 w-24 rounded-4" />
+            <span className="skeleton-block size-7 rounded-7" />
           </span>
         </div>
-      ) : (
-        <div className={cn(commentNoticeClass, commentReplyAreaClass)}>
-          <span className="my-0.5 skeleton-block h-3 w-[min(240px,70%)] rounded-4" />
+        <div className={commentListClass}>
+          {[0, 1].map((index) => (
+            <div key={index} data-thread-root="">
+              <ThreadComment />
+            </div>
+          ))}
         </div>
-      )}
-      <div className={commentListClass}>
-        {[0, 1].map((index) => (
-          <div key={index} data-thread-root="">
-            <ThreadComment />
-          </div>
-        ))}
       </div>
+    </>
+  );
+}
+
+/**
+ * The item's card: on a phone a review's, the card most comments are
+ * under (its cover, then three lines); from 1024px the rail's, with its
+ * larger cover, a title of two lines and the author's row.
+ */
+function ContextCardSkeleton() {
+  return (
+    <div className={commentContextFrameClass} aria-hidden>
+      <span className="skeleton-block aspect-3/4 w-10 flex-none rounded-8 lg:w-16" />
+      <span className={commentContextTextClass}>
+        <span className="my-0.5 skeleton-block h-3 w-[min(200px,60%)] rounded-4" />
+        <span className="my-0.5 skeleton-block h-3.5 w-[min(260px,75%)] rounded-4 lg:h-4" />
+        <span className="my-0.5 skeleton-block h-3 w-[min(110px,40%)] rounded-4 lg:hidden" />
+      </span>
+      <span className={commentContextAuthorClass}>
+        <span className="skeleton-block size-6 flex-none rounded-full" />
+        <span className="skeleton-block h-3 w-28 rounded-4" />
+      </span>
     </div>
   );
 }
@@ -131,17 +191,11 @@ export function CommentConversationSkeleton({
 export function CommentPageSkeleton({ signedIn }: { signedIn: boolean }) {
   return (
     <main className={commentPageClass} aria-busy="true">
-      <div className={commentColumnClass}>
-        <div className={commentContextFrameClass} aria-hidden>
-          {/* A review's cover, the card most comments are under. */}
-          <span className="skeleton-block aspect-3/4 w-10 flex-none rounded-8" />
-          <span className={commentContextTextClass}>
-            <span className="my-0.5 skeleton-block h-3 w-[min(200px,60%)] rounded-4" />
-            <span className="my-0.5 skeleton-block h-3.5 w-[min(260px,75%)] rounded-4" />
-            <span className="my-0.5 skeleton-block h-3 w-[min(110px,40%)] rounded-4" />
-          </span>
+      <div className={commentLayoutClass}>
+        <ContextCardSkeleton />
+        <div className={commentMainClass}>
+          <CommentConversationSkeleton signedIn={signedIn} />
         </div>
-        <CommentConversationSkeleton signedIn={signedIn} />
       </div>
     </main>
   );

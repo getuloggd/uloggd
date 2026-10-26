@@ -1,6 +1,14 @@
 "use client";
 
-import { LoaderCircle, MessageCircle } from "lucide-react";
+import {
+  LoaderCircle,
+  LogIn,
+  MessageCircle,
+  MessageCircleOff,
+  MessagesSquare,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useRouter } from "next/navigation";
 import {
@@ -10,6 +18,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Avatar, type AvatarPerson } from "@/components/shared/avatar";
+import { EmptyState } from "@/components/shared/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import {
   loadRichText,
@@ -22,6 +32,7 @@ import {
   replyState,
   type ReplyState,
 } from "@/features/comments/comment-permission";
+import { buildThread, replyCounts } from "@/features/comments/comment-tree";
 import type {
   CommentConversation,
   CommentRow,
@@ -32,6 +43,7 @@ import { cn } from "@/shared/utils/utils";
 import {
   CommentActionsRow,
   commentEdited,
+  CommentMoreMenu,
   commentName,
 } from "./comment-branch";
 import { CommentComposer } from "./comment-composer";
@@ -45,19 +57,27 @@ import {
 import {
   commentChainRailClass,
   commentChainRowClass,
-  commentConversationClass,
+  commentClosedClass,
   commentCountsClass,
   commentEarlierClass,
+  commentFocusBarsClass,
   commentIncomingClass,
-  commentReplyAreaClass,
+  commentPageErrorClass,
+  commentPanelClass,
+  commentRepliesEmptyClass,
+  commentRepliesHeaderClass,
+  commentRepliesSectionClass,
+  commentReplyAvatarClass,
+  commentReplyFormClass,
+  commentReplyRowClass,
 } from "./comment-page-classes";
 import { CommentConversationSkeleton } from "./comment-page-skeleton";
+import { CommentSortMenu, useReplySort } from "./comment-sort-menu";
 import { CommentThread } from "./comment-thread";
 import {
-  commentEmptyClass,
-  commentErrorClass,
+  commentCountClass,
+  commentHeadingClass,
   commentListClass,
-  commentNoticeClass,
   commentRowActionClass,
 } from "./comment-thread-classes";
 import { useCommentThread, type CommentController } from "./use-comment-thread";
@@ -91,24 +111,29 @@ function earlierWords(count: number, lang: UiLang) {
       );
 }
 
-/** "3 respostas · 12 curtidas", only the counts that are not zero. */
-function countWords(replies: number, likes: number, lang: UiLang) {
-  const words: string[] = [];
-  const r = replies.toLocaleString(lang);
-  const l = likes.toLocaleString(lang);
+/**
+ * "3 respostas · 12 curtidas", only the counts that are not zero, each
+ * number apart from its word so it can be drawn in the text colour.
+ */
+function countParts(replies: number, likes: number, lang: UiLang) {
+  const parts: { n: string; word: string }[] = [];
   if (replies)
-    words.push(
-      replies === 1
-        ? tri(lang, "1 resposta", "1 reply", "1 respuesta")
-        : tri(lang, `${r} respostas`, `${r} replies`, `${r} respuestas`),
-    );
+    parts.push({
+      n: replies.toLocaleString(lang),
+      word:
+        replies === 1
+          ? tri(lang, "resposta", "reply", "respuesta")
+          : tri(lang, "respostas", "replies", "respuestas"),
+    });
   if (likes)
-    words.push(
-      likes === 1
-        ? tri(lang, "1 curtida", "1 like", "1 me gusta")
-        : tri(lang, `${l} curtidas`, `${l} likes`, `${l} me gusta`),
-    );
-  return words;
+    parts.push({
+      n: likes.toLocaleString(lang),
+      word:
+        likes === 1
+          ? tri(lang, "curtida", "like", "me gusta")
+          : tri(lang, "curtidas", "likes", "me gusta"),
+    });
+  return parts;
 }
 
 /** Why there is no reply box under the opened comment. */
@@ -154,6 +179,14 @@ function closedWords(state: ReplyState, wall: boolean, lang: UiLang) {
       return commentErrorMessage("reply depth limit", lang);
   }
 }
+
+/** The icon on the first line of each reason. */
+const CLOSED_ICONS: Record<Exclude<ReplyState, "open">, LucideIcon> = {
+  "signed-out": LogIn,
+  nobody: MessageCircleOff,
+  followers: Users,
+  depth: MessagesSquare,
+};
 
 /**
  * A comment's words being edited in place, as a thread edits them, with its
@@ -213,7 +246,9 @@ function CommentEditor({
 /**
  * One comment of the chain, or the opened one (`focus`), as a thread draws
  * a comment (`CommentBranch`): the same article, edit form and actions row.
- * Only the comment being edited loses its row; a removed one has none.
+ * Only the comment being edited loses its row; a removed one has none. The
+ * opened comment has its more menu at the end of its header and its counts
+ * and actions between hairlines, as Twitter draws an opened post.
  */
 function PageComment({
   controller,
@@ -239,6 +274,17 @@ function PageComment({
   const { lang } = controller;
   const editing = controller.editing === comment.id;
   const deleted = Boolean(comment.deleted_at);
+  const focus = size === "focus";
+  const row = (
+    <CommentActionsRow
+      controller={controller}
+      comment={comment}
+      depth={depth}
+      canReply={canReply}
+      size={size}
+      onReply={onReply}
+    />
+  );
   return (
     <CommentArticle
       id={comment.public_id}
@@ -253,9 +299,7 @@ function PageComment({
       edited={commentEdited(comment)}
       // An earlier comment's time opens it on its own page; the opened
       // comment says its whole date instead.
-      openHref={
-        size === "thread" ? commentHref(lang, comment.public_id) : undefined
-      }
+      openHref={focus ? undefined : commentHref(lang, comment.public_id)}
       trunk={trunk}
       size={size}
       badge={
@@ -265,7 +309,7 @@ function PageComment({
       }
       body={comment.body}
       // Its GIF under the words, behind the spoiler cover with them (a
-      // removed comment has none); under the opened comment's 15px words
+      // removed comment has none); under the opened comment's 17px words
       // it keeps the gap the date keeps, and a GIF alone sits where the
       // words would.
       media={
@@ -273,7 +317,16 @@ function PageComment({
           <CommentGifView
             gif={comment.gif}
             lang={lang}
-            className={cn(size === "focus" && (comment.body ? "mt-3" : "mt-0"))}
+            className={cn(focus && (comment.body ? "mt-3" : "mt-0"))}
+          />
+        ) : undefined
+      }
+      headerEnd={
+        focus ? (
+          <CommentMoreMenu
+            controller={controller}
+            comment={comment}
+            size="focus"
           />
         ) : undefined
       }
@@ -284,29 +337,32 @@ function PageComment({
       }
       actions={
         !deleted && !editing ? (
-          <>
-            {counts}
-            <CommentActionsRow
-              controller={controller}
-              comment={comment}
-              depth={depth}
-              canReply={canReply}
-              size={size}
-              onReply={onReply}
-            />
-          </>
+          focus ? (
+            <div className={commentFocusBarsClass}>
+              {counts}
+              {row}
+            </div>
+          ) : (
+            row
+          )
         ) : null
       }
     />
   );
 }
 
+/** Who is reading, for the picture beside the reply box. */
+export type CommentPageViewer = AvatarPerson;
+
 /**
- * A comment opened on its own page, under its item's card (drawn by the
- * route): the earlier comments in a chain, Twitter's way (not stepped in, one
- * line from avatar to avatar, the middle ones folded past three), the opened
- * comment at reading size with its whole date, its counts and its actions,
- * the reply box, and its replies as a thread whose levels count from it.
+ * A comment opened on its own page, beside its item's card (drawn by the
+ * route): in a panel, the earlier comments in a chain, Twitter's way (not
+ * stepped in, one line from avatar to avatar, the middle ones folded past
+ * three), the opened comment at reading size with its whole date, its
+ * counts and its actions, and the reply box with the reader's picture
+ * beside it; under the panel, its replies as a thread whose levels count
+ * from it, headed by how many there are and the reader's order for them
+ * ("Ordenar respostas", kept on this browser).
  *
  * Its words, its replies and the reply box are the threads' own pieces
  * (`CommentArticle`, `CommentActionsRow`, `CommentComposer`,
@@ -321,10 +377,13 @@ function PageComment({
 export function CommentPage({
   lang,
   viewerId,
+  viewer = null,
   initial,
 }: {
   lang: UiLang;
   viewerId: string | null;
+  /** The reader's name and picture, for the reply box. */
+  viewer?: CommentPageViewer | null;
   /** The page's read, on the server. */
   initial: CommentConversation;
 }) {
@@ -333,12 +392,25 @@ export function CommentPage({
   const [conversation, setConversation] = useState(initial);
   const [loadFailed, setLoadFailed] = useState(false);
   const [earlierOpen, setEarlierOpen] = useState(false);
+  const [sort, setSort] = useReplySort(viewerId);
   // Hydrated, the words keep the server's drawing; drawn on the client (the
   // page opened from a link), the conversation waits for the renderer in
   // its placeholder, as the wall does, so no comment shows empty.
   const texts = useRichTextStatus();
   const publicId = initial.data.public_id;
   const { data, target, ancestors, replies } = conversation;
+  // The replies' likes and branches as they stood when the page loaded or
+  // the reader last chose an order, which the order ranks by: the page
+  // reads the conversation again after every write, and ranked by fresh
+  // counts a branch the reader had just answered, or a reply they had
+  // liked, would jump away from where they were reading. A reply they post
+  // leads until the next load (`buildThread`'s `pinned`).
+  const [ranking, setRanking] = useState(() => ({
+    sort,
+    counts: replyCounts(initial.replies, initial.data.id),
+  }));
+  if (ranking.sort !== sort)
+    setRanking({ sort, counts: replyCounts(replies, data.id) });
 
   const reload = useCallback(async () => {
     try {
@@ -367,16 +439,20 @@ export function CommentPage({
     rows,
     refresh: reload,
   });
+  // The conversations the replies start; there is an order to choose from
+  // two of them.
+  const firstLevel = useMemo(
+    () => buildThread(replies, { rootParent: data.id }).length,
+    [replies, data.id],
+  );
 
   if (texts !== "ready")
     return texts === "failed" ? (
-      <div className={commentConversationClass}>
-        <LoadError
-          lang={lang}
-          what={tri(lang, "a conversa", "the conversation", "la conversación")}
-          onRetry={() => void loadRichText().catch(() => {})}
-        />
-      </div>
+      <LoadError
+        lang={lang}
+        what={tri(lang, "a conversa", "the conversation", "la conversación")}
+        onRetry={() => void loadRichText().catch(() => {})}
+      />
     ) : (
       <div aria-busy="true">
         <CommentConversationSkeleton signedIn={Boolean(viewerId)} />
@@ -441,7 +517,7 @@ export function CommentPage({
     chain.push(
       <div key={row.id} className={commentEarlierClass}>
         {(hiddenAbove || position > 0) && (
-          <span aria-hidden className={commentIncomingClass("md")} />
+          <span aria-hidden className={commentIncomingClass} />
         )}
         <PageComment
           controller={controller}
@@ -457,114 +533,158 @@ export function CommentPage({
   });
 
   const like = controller.likeOf(data);
-  const counts = countWords(
-    replies.filter((reply) => !reply.deleted_at).length,
-    like.count,
-    lang,
-  );
+  // Every live reply under it, every level down, as "Continuar conversa"
+  // counts them.
+  const total = replies.filter((reply) => !reply.deleted_at).length;
+  const counts = countParts(total, like.count, lang);
   const failure =
     controller.error && !controller.errorTarget
       ? controller.error
       : loadFailed
         ? t.couldNotLoad
         : null;
+  const ClosedIcon = box === "open" ? null : CLOSED_ICONS[box];
 
   return (
-    <div className={commentConversationClass}>
-      {/* Drawn with the page, still; a comment the reader removes goes
-          with the thread's exit. */}
-      <AnimatePresence initial={false}>
-        {chain}
-        <div key={data.id} className="relative min-w-0">
-          {chain.length > 0 && (
-            <span aria-hidden className={commentIncomingClass("lg")} />
-          )}
-          <PageComment
-            controller={controller}
-            comment={data}
-            depth={depth}
-            canReply={settingsOpen}
-            size="focus"
-            counts={
-              counts.length > 0 && (
-                <p className={commentCountsClass}>
-                  {counts.map((words, index) => (
-                    <Fragment key={words}>
-                      {index > 0 && <span aria-hidden>·</span>}
-                      <span>{words}</span>
-                    </Fragment>
-                  ))}
-                </p>
-              )
-            }
-            onReply={() =>
-              document.getElementById(`${FIELD_ID}-label`)?.click()
-            }
-          />
-        </div>
-      </AnimatePresence>
+    <>
+      <div className={commentPanelClass}>
+        {/* Drawn with the page, still; a comment the reader removes goes
+            with the thread's exit. */}
+        <AnimatePresence initial={false}>
+          {chain}
+          <div key={data.id} className="relative min-w-0">
+            {chain.length > 0 && (
+              <span aria-hidden className={commentIncomingClass} />
+            )}
+            <PageComment
+              controller={controller}
+              comment={data}
+              depth={depth}
+              canReply={settingsOpen}
+              size="focus"
+              counts={
+                counts.length > 0 && (
+                  <p className={commentCountsClass}>
+                    {counts.map(({ n, word }, index) => (
+                      <Fragment key={word}>
+                        {index > 0 && <span aria-hidden>·</span>}
+                        <span>
+                          <strong className="font-semibold text-fg tabular-nums">
+                            {n}
+                          </strong>{" "}
+                          {word}
+                        </span>
+                      </Fragment>
+                    ))}
+                  </p>
+                )
+              }
+              onReply={() =>
+                document.getElementById(`${FIELD_ID}-label`)?.click()
+              }
+            />
+          </div>
+        </AnimatePresence>
 
-      {/* A removed comment takes no answer: its tombstone says why. */}
-      {!data.deleted_at &&
-        (box === "open" ? (
-          <CommentComposer
-            controller={controller}
-            id={FIELD_ID}
-            parentId={data.id}
-            label={tri(
-              lang,
-              `Responder a @${data.username}`,
-              `Reply to @${data.username}`,
-              `Responder a @${data.username}`,
-            )}
-            placeholder={tri(
-              lang,
-              "Escreva sua resposta…",
-              "Write your reply…",
-              "Escribe tu respuesta…",
-            )}
-            submitLabel={t.reply}
-            className={commentReplyAreaClass}
-          />
-        ) : (
-          <p className={cn(commentNoticeClass, commentReplyAreaClass)}>
-            {closedWords(box, wall, lang)}
-          </p>
-        ))}
+        {/* A removed comment takes no answer: its tombstone says why. */}
+        {!data.deleted_at &&
+          (ClosedIcon ? (
+            <p className={commentClosedClass}>
+              <ClosedIcon size={15} aria-hidden />
+              <span>{closedWords(box, wall, lang)}</span>
+            </p>
+          ) : (
+            <div className={commentReplyRowClass}>
+              <Avatar
+                person={viewer}
+                size="lg"
+                className={commentReplyAvatarClass}
+              />
+              <CommentComposer
+                controller={controller}
+                id={FIELD_ID}
+                parentId={data.id}
+                // Whom it answers, the handle in the accent as a reply
+                // box in a thread says it.
+                label={
+                  <>
+                    {tri(lang, "Responder a", "Reply to", "Responder a")}{" "}
+                    <span className="text-brand-bright">@{data.username}</span>
+                  </>
+                }
+                placeholder={tri(
+                  lang,
+                  "Escreva sua resposta…",
+                  "Write your reply…",
+                  "Escribe tu respuesta…",
+                )}
+                submitLabel={t.reply}
+                className={commentReplyFormClass}
+              />
+            </div>
+          ))}
+      </div>
 
       {failure && (
-        <p className={commentErrorClass} role="alert">
+        <p className={commentPageErrorClass} role="alert">
           {failure}
         </p>
       )}
 
       <section
-        className={commentListClass}
-        aria-label={tri(lang, "Respostas", "Replies", "Respuestas")}
+        className={commentRepliesSectionClass}
+        aria-labelledby="comment-replies-title"
         data-comment-replies=""
       >
-        <CommentThread
-          controller={controller}
-          rows={replies}
-          rootParent={data.id}
-          baseDepth={depth + 1}
-          canReply={settingsOpen}
-          order="oldest-first"
-          empty={
-            <div className={commentEmptyClass}>
-              <MessageCircle size={20} />
-              <span>
-                {tri(
+        <header className={commentRepliesHeaderClass}>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h2 id="comment-replies-title" className={commentHeadingClass}>
+              <MessageCircle size={16} aria-hidden />
+              {tri(lang, "Respostas", "Replies", "Respuestas")}
+            </h2>
+            <span className={commentCountClass}>
+              {total.toLocaleString(lang)}
+            </span>
+          </div>
+          {firstLevel > 1 && (
+            <CommentSortMenu value={sort} onChange={setSort} lang={lang} />
+          )}
+        </header>
+        <div className={commentListClass}>
+          <CommentThread
+            // Drawn anew in another order rather than slid there: the
+            // server draws Relevantes, so a reader who keeps another order
+            // gets theirs once the page is live, and the replies moving
+            // then would be the page animating in. The thread's
+            // `AnimatePresence initial={false}` draws them still; folds the
+            // reader opened close again.
+            key={sort}
+            controller={controller}
+            rows={replies}
+            rootParent={data.id}
+            baseDepth={depth + 1}
+            canReply={settingsOpen}
+            sort={{
+              by: sort,
+              author: data.deleted_at ? null : data.author_id,
+              counts: ranking.counts,
+            }}
+            empty={
+              <EmptyState
+                variant="inline"
+                icon={MessageCircle}
+                title={tri(
                   lang,
                   "Ainda não há respostas.",
                   "No replies yet.",
                   "Todavía no hay respuestas.",
                 )}
-              </span>
-            </div>
-          }
-        />
+                className={commentRepliesEmptyClass}
+              />
+            }
+          />
+        </div>
       </section>
-    </div>
+    </>
   );
 }

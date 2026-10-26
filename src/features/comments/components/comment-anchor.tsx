@@ -170,17 +170,21 @@ export function CommentAnchor() {
           block: comment ? "center" : "start",
           behavior: "instant",
         });
-      align();
-      if (comment) {
+      // Also when the comment is drawn anew under the hold: the comment
+      // page redraws its replies in the reader's order once it is live.
+      const mark = () => {
         target.focus({ preventScroll: true });
         target.dataset.highlight = "true";
+      };
+      align();
+      if (comment) {
+        mark();
         // The mark is not on a timer: it lives as long as the URL points
         // here, so scrolling through the rest of the thread and coming back
         // still shows which comment was linked. Only a new target or
         // leaving clears it.
-        const marked = target;
         disposers.push(() => {
-          delete marked.dataset.highlight;
+          delete target.dataset.highlight;
         });
       }
 
@@ -204,6 +208,7 @@ export function CommentAnchor() {
             const again = findDrawn(id);
             if (!again) return;
             target = again;
+            if (comment) mark();
           }
           align();
           settle();

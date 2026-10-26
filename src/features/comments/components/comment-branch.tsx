@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { iconButtonClass } from "@/components/ui/button";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
 import { getMediaUrl } from "@/features/media/media-url";
@@ -39,6 +40,7 @@ import {
 import { CommentGifView } from "./comment-gif";
 import {
   commentElbowClass,
+  commentFocusActionsClass,
   commentJoinedClass,
   commentRailClass,
   commentRepliesClass,
@@ -126,10 +128,116 @@ function Joint({ join, last }: { join: "comment" | "row"; last: boolean }) {
 }
 
 /**
+ * A comment's more menu. In a thread it ends the row of actions: "Abrir
+ * comentário", "Copiar link", "Denunciar comentário" for a reader who did
+ * not write it, and the surface's own rows (`menuExtras`). On the comment's
+ * own page (`focus`) it sits at the end of the opened comment's header, as
+ * Twitter's does, where opening the comment would open the page it is on
+ * and its link is in the bar; it holds what is left, and is not drawn when
+ * nothing is.
+ */
+export function CommentMoreMenu({
+  controller,
+  comment,
+  size = "thread",
+  menuExtras,
+}: {
+  controller: CommentController;
+  comment: CommentRow;
+  size?: "thread" | "focus";
+  menuExtras?: CommentMenuExtras;
+}) {
+  const { lang, viewerId } = controller;
+  const t = uiText(lang);
+  const focus = size === "focus";
+  const canReport = Boolean(viewerId) && viewerId !== comment.author_id;
+  const moreLabel = tri(
+    lang,
+    "Mais ações do comentário",
+    "More comment actions",
+    "Más acciones del comentario",
+  );
+  const extras = menuExtras?.(comment);
+  if (focus && !canReport && !extras) return null;
+  // In a thread, the row's bordered button; in the opened comment's header,
+  // the quiet icon button an item page's header menu is (a shot's).
+  const moreClass = focus
+    ? iconButtonClass({
+        className: "data-popup-open:bg-hover data-popup-open:text-fg",
+      })
+    : commentActionClass("comment", "min-w-8 px-0");
+  return (
+    <DropdownMenu.Root>
+      <Tooltip label={moreLabel}>
+        <DropdownMenu.Trigger asChild>
+          <button
+            className={cn("profile-comment-more", moreClass)}
+            data-context-action="more"
+            data-ui
+            type="button"
+            aria-label={moreLabel}
+          >
+            <MoreHorizontal size={focus ? 18 : 15} aria-hidden />
+          </button>
+        </DropdownMenu.Trigger>
+      </Tooltip>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content sideOffset={6} align="end">
+          {!focus && (
+            <DropdownMenu.Item asChild>
+              <Link href={commentHref(lang, comment.public_id)}>
+                <MessageSquareText size={14} />
+                {tri(
+                  lang,
+                  "Abrir comentário",
+                  "Open comment",
+                  "Abrir comentario",
+                )}
+              </Link>
+            </DropdownMenu.Item>
+          )}
+          {!focus && (
+            <DropdownMenu.Item
+              onSelect={() => void controller.copyLink(comment)}
+            >
+              {controller.copied === comment.id ? (
+                <Check size={14} />
+              ) : (
+                <Link2 size={14} />
+              )}
+              {controller.copied === comment.id ? t.linkCopied : t.copyLink}
+            </DropdownMenu.Item>
+          )}
+          {canReport && (
+            <DropdownMenu.Item
+              onSelect={() => controller.setReporting(comment)}
+            >
+              <Flag size={14} />
+              {tri(
+                lang,
+                "Denunciar comentário",
+                "Report comment",
+                "Denunciar comentario",
+              )}
+            </DropdownMenu.Item>
+          )}
+          {extras}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/**
  * The row of actions under a comment: like, Responder, the author's and
  * staff's controls after a divider, and the more menu. Drawn in a thread
  * and under the comment opened on its own page; `onReply` replaces the
  * reply box there, where the page has its own.
+ *
+ * Under the opened comment (`focus`) it is Twitter's bar: Responder, the
+ * like with its count, "Copiar link", then the author's and staff's
+ * controls, spread evenly with no divider (`commentFocusActionsClass`).
+ * Its more menu is in the comment's header there (`CommentMoreMenu`).
  */
 export function CommentActionsRow({
   controller,
@@ -162,163 +270,131 @@ export function CommentActionsRow({
       : deleteArmed
         ? tri(lang, "Excluir mesmo?", "Really delete?", "¿Eliminar de verdad?")
         : t.delete;
-  const moreLabel = tri(
-    lang,
-    "Mais ações do comentário",
-    "More comment actions",
-    "Más acciones del comentario",
+  const copied = controller.copied === comment.id;
+  const likeButton = (
+    <CommentLike
+      lang={lang}
+      count={like.count}
+      liked={like.liked}
+      canLike={controller.canLike}
+      pending={like.pending}
+      onToggle={() => void controller.toggleLike(comment)}
+    />
   );
-  const extras = menuExtras?.(comment);
-  return (
-    <footer
-      className={cn(
-        "profile-comment-actions flex flex-wrap items-center gap-2",
-        size === "thread" ? "mt-2.5" : "mt-3",
-      )}
-    >
-      <CommentLike
-        lang={lang}
-        count={like.count}
-        liked={like.liked}
-        canLike={controller.canLike(comment)}
-        pending={like.pending}
-        onToggle={() => void controller.toggleLike(comment)}
-      />
-      {canReply && canReplyAt(controller.kind, depth) && (
-        <CommentActionTip label={t.reply}>
+  const replyButton = canReply && canReplyAt(controller.kind, depth) && (
+    <CommentActionTip label={t.reply}>
+      <button
+        className={cn(
+          "profile-comment-reply-action",
+          commentActionClass("comment"),
+        )}
+        data-context-action="reply"
+        data-ui
+        type="button"
+        aria-expanded={onReply ? undefined : controller.replyTo === comment.id}
+        onClick={() => (onReply ? onReply() : controller.startReply(comment))}
+      >
+        <CornerDownRight size={13} aria-hidden />
+        <span className={commentActionWordClass}>{t.reply}</span>
+      </button>
+    </CommentActionTip>
+  );
+  const tools = (
+    <>
+      {isAuthor && (
+        <CommentActionTip label={t.edit}>
           <button
-            className={cn(
-              "profile-comment-reply-action",
-              commentActionClass("comment"),
-            )}
-            data-context-action="reply"
-            data-ui
             type="button"
-            aria-expanded={
-              onReply ? undefined : controller.replyTo === comment.id
-            }
-            onClick={() =>
-              onReply ? onReply() : controller.startReply(comment)
-            }
+            className={commentActionClass("comment")}
+            data-context-action="edit"
+            data-ui
+            onClick={() => controller.startEdit(comment)}
           >
-            <CornerDownRight size={13} aria-hidden />
-            <span className={commentActionWordClass}>{t.reply}</span>
+            <Pencil size={13} aria-hidden />
+            <span className={commentActionWordClass}>{t.edit}</span>
           </button>
         </CommentActionTip>
       )}
+      <StaffRemove
+        kind={source.on === "profile" ? "PROFILE_COMMENT" : "CONTENT_COMMENT"}
+        id={comment.id}
+        lang={lang}
+        authorId={comment.author_id}
+        // An item's thread is fetched here, so refreshing the route alone
+        // leaves a removed comment sitting where it was.
+        onRemoved={() => void controller.refresh()}
+        compact
+      />
+      {canDelete && (
+        <CommentActionTip label={deleteWord}>
+          <button
+            type="button"
+            className={commentActionClass("comment")}
+            disabled={Boolean(pending)}
+            data-armed={deleteArmed || undefined}
+            data-context-action="delete"
+            data-ui
+            onClick={() => void controller.remove(comment)}
+          >
+            {pending === `delete-${comment.id}` ? (
+              <LoaderCircle className="animate-spin" size={13} aria-hidden />
+            ) : (
+              <Trash2 size={13} aria-hidden />
+            )}
+            {/* Armed, the question is on screen at every width: a red bin
+                alone would not say that a second press deletes. */}
+            <span className={deleteArmed ? undefined : commentActionWordClass}>
+              {deleteWord}
+            </span>
+          </button>
+        </CommentActionTip>
+      )}
+    </>
+  );
+  if (size === "focus")
+    return (
+      <footer
+        className={cn("profile-comment-actions", commentFocusActionsClass)}
+      >
+        {replyButton}
+        {likeButton}
+        {/* The page's own address, as a thread's menu copies it. No
+            `data-context-action`: the right-click menu has its own
+            "Copiar link do comentário". */}
+        <CommentActionTip label={copied ? t.linkCopied : t.copyLink}>
+          <button
+            type="button"
+            className={commentActionClass("comment")}
+            data-ui
+            onClick={() => void controller.copyLink(comment)}
+          >
+            {copied ? (
+              <Check size={13} aria-hidden />
+            ) : (
+              <Link2 size={13} aria-hidden />
+            )}
+            <span className={commentActionWordClass}>
+              {copied ? t.linkCopied : t.copyLink}
+            </span>
+          </button>
+        </CommentActionTip>
+        {tools}
+      </footer>
+    );
+  return (
+    <footer className="profile-comment-actions mt-2.5 flex flex-wrap items-center gap-2">
+      {likeButton}
+      {replyButton}
       {/* One row at every width: on a phone the words give way to their
           icons (commentActionWordClass), so the author's and staff's
           controls stay after the divider instead of wrapping onto rows of
           their own. */}
-      <span className={commentToolsClass}>
-        {isAuthor && (
-          <CommentActionTip label={t.edit}>
-            <button
-              type="button"
-              className={commentActionClass("comment")}
-              data-context-action="edit"
-              data-ui
-              onClick={() => controller.startEdit(comment)}
-            >
-              <Pencil size={13} aria-hidden />
-              <span className={commentActionWordClass}>{t.edit}</span>
-            </button>
-          </CommentActionTip>
-        )}
-        <StaffRemove
-          kind={source.on === "profile" ? "PROFILE_COMMENT" : "CONTENT_COMMENT"}
-          id={comment.id}
-          lang={lang}
-          authorId={comment.author_id}
-          // An item's thread is fetched here, so refreshing the route alone
-          // leaves a removed comment sitting where it was.
-          onRemoved={() => void controller.refresh()}
-          compact
-        />
-        {canDelete && (
-          <CommentActionTip label={deleteWord}>
-            <button
-              type="button"
-              className={commentActionClass("comment")}
-              disabled={Boolean(pending)}
-              data-armed={deleteArmed || undefined}
-              data-context-action="delete"
-              data-ui
-              onClick={() => void controller.remove(comment)}
-            >
-              {pending === `delete-${comment.id}` ? (
-                <LoaderCircle className="animate-spin" size={13} aria-hidden />
-              ) : (
-                <Trash2 size={13} aria-hidden />
-              )}
-              {/* Armed, the question is on screen at every width: a red bin
-                  alone would not say that a second press deletes. */}
-              <span
-                className={deleteArmed ? undefined : commentActionWordClass}
-              >
-                {deleteWord}
-              </span>
-            </button>
-          </CommentActionTip>
-        )}
-      </span>
-      <DropdownMenu.Root>
-        <Tooltip label={moreLabel}>
-          <DropdownMenu.Trigger asChild>
-            <button
-              className={cn(
-                "profile-comment-more",
-                commentActionClass("comment", "min-w-8 px-0"),
-              )}
-              data-context-action="more"
-              data-ui
-              type="button"
-              aria-label={moreLabel}
-            >
-              <MoreHorizontal size={15} aria-hidden />
-            </button>
-          </DropdownMenu.Trigger>
-        </Tooltip>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content sideOffset={6} align="end">
-            <DropdownMenu.Item asChild>
-              <Link href={commentHref(lang, comment.public_id)}>
-                <MessageSquareText size={14} />
-                {tri(
-                  lang,
-                  "Abrir comentário",
-                  "Open comment",
-                  "Abrir comentario",
-                )}
-              </Link>
-            </DropdownMenu.Item>
-            <DropdownMenu.Item
-              onSelect={() => void controller.copyLink(comment)}
-            >
-              {controller.copied === comment.id ? (
-                <Check size={14} />
-              ) : (
-                <Link2 size={14} />
-              )}
-              {controller.copied === comment.id ? t.linkCopied : t.copyLink}
-            </DropdownMenu.Item>
-            {viewerId && !isAuthor && (
-              <DropdownMenu.Item
-                onSelect={() => controller.setReporting(comment)}
-              >
-                <Flag size={14} />
-                {tri(
-                  lang,
-                  "Denunciar comentário",
-                  "Report comment",
-                  "Denunciar comentario",
-                )}
-              </DropdownMenu.Item>
-            )}
-            {extras}
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+      <span className={commentToolsClass}>{tools}</span>
+      <CommentMoreMenu
+        controller={controller}
+        comment={comment}
+        menuExtras={menuExtras}
+      />
     </footer>
   );
 }

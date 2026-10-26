@@ -3,14 +3,15 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { CommentContextCard } from "@/features/comments/components/comment-context-card";
 import { CommentPage } from "@/features/comments/components/comment-page";
 import {
-  commentColumnClass,
+  commentLayoutClass,
+  commentMainClass,
   commentPageClass,
 } from "@/features/comments/components/comment-page-classes";
 import { commentPath } from "@/features/comments/comment-paths";
 import { commentFirstLine } from "@/features/comments/comment-text";
 import type { CommentConversation } from "@/features/comments/comment-types";
 import { getComment } from "@/features/comments/server/comment-page";
-import { getAuthUser } from "@/server/auth/session";
+import { getAuthUser, getNavigationAccount } from "@/server/auth/session";
 import { socialMetadata } from "@/server/seo/seo";
 import { hasLocale, type Locale } from "@/shared/i18n/dictionaries";
 import { tri } from "@/shared/i18n/ui-text";
@@ -98,18 +99,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * One comment on a page of its own (`/{lang}/comment/<public id>`), where a
  * notification, a report, a "Continuar conversa" and the time in a thread
- * lead: its item's card, the conversation above it, the comment, the reply
- * box and its replies. Read as the reader, so a comment or an item they may
- * not see answers 404 like an address that names nothing; a uuid goes to
- * the public id for good.
+ * lead: its item's card (first on a phone, the rail's card from 1024px), the
+ * conversation above it, the comment, the reply box and its replies. Read
+ * as the reader, so a comment or an item they may not see answers 404 like
+ * an address that names nothing; a uuid goes to the public id for good.
+ *
+ * The reader's name and picture, for the reply box, come from the read the
+ * platform's frame makes for its sidebar (`getNavigationAccount`, cached for
+ * the request), so the page asks nothing more for them.
  */
 export default async function CommentRoute({ params }: Props) {
   const { lang, id } = await params;
   const key = contentKey(id);
   if (!hasLocale(lang) || !key) notFound();
-  const [conversation, user] = await Promise.all([
+  const [conversation, user, account] = await Promise.all([
     getComment(id),
     getAuthUser(),
+    getNavigationAccount(),
   ]);
   if (!conversation) notFound();
   const { data, target, ancestors } = conversation;
@@ -118,19 +124,30 @@ export default async function CommentRoute({ params }: Props) {
 
   return (
     <main className={commentPageClass}>
-      <div className={commentColumnClass}>
-        <h1 className="sr-only">{commentTitle(conversation, lang)}</h1>
+      <h1 className="sr-only">{commentTitle(conversation, lang)}</h1>
+      <div className={commentLayoutClass}>
         <CommentContextCard
           target={target}
           top={(ancestors[0] ?? data).public_id}
           lang={lang}
         />
-        <CommentPage
-          key={data.id}
-          lang={lang}
-          viewerId={user?.id ?? null}
-          initial={conversation}
-        />
+        <div className={commentMainClass}>
+          <CommentPage
+            key={data.id}
+            lang={lang}
+            viewerId={user?.id ?? null}
+            viewer={
+              account
+                ? {
+                    username: account.username,
+                    display_name: account.displayName,
+                    avatar_url: account.avatarUrl,
+                  }
+                : null
+            }
+            initial={conversation}
+          />
+        </div>
       </div>
     </main>
   );
