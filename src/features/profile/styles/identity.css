@@ -23,10 +23,14 @@
   color: var(--brand-blurple-bright);
   line-height: 1;
 }
+/* The mark is a filled circle since 2026-10-25: at 1.2em, the size Twitter's
+   lighter scalloped star wore, it read too big beside a name (owner,
+   2026-10-26). One em, the height of the name's letters with their
+   ascenders, keeps it level with the text. */
 .verified-badge .verified-mark,
 .verified-name-mark .verified-mark {
-  width: clamp(14px, 1.2em, 26px);
-  height: clamp(14px, 1.2em, 26px);
+  width: clamp(12px, 1em, 22px);
+  height: clamp(12px, 1em, 22px);
 }
 /* Where the mark is a sibling of the name rather than a child, `em` would
    resolve against the row instead of the name. Restating the name's size on
