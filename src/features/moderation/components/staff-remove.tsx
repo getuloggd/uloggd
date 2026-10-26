@@ -4,6 +4,16 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { LoaderCircle, ShieldX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogMarkClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
 import * as Popover from "@/components/ui/popover";
 import { menuPanelClass } from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -83,13 +93,25 @@ function body(kind: StaffRemovableKind, id: string, reason: string | null) {
 }
 
 /**
+ * Whether the reader may take a post down as staff: staff, and not their
+ * own post. Their own post carries the author's own controls; two removes
+ * side by side, one of which writes an audit line about yourself, is noise.
+ * A comment's more menu asks this to offer "Moderar" among its rows.
+ */
+export function useStaffRemovable(authorId?: string | null) {
+  const { staff, viewerId } = useStaff();
+  return staff && !(authorId && viewerId && authorId === viewerId);
+}
+
+/**
  * Taking somebody else's post down, as staff, wherever it is shown.
  *
  * It decides for itself whether to appear: it reads the staff flag from the
- * context the layout sets and the author from its own props, so a feed card, a
- * comment and a detail page all get the same control by rendering the same
- * component, and nothing has to be passed down through four layers of props
- * to make that happen.
+ * context the layout sets and the author from its own props, so a feed card
+ * and a detail page get the same control by rendering the same component,
+ * and nothing has to be passed down through four layers of props to make
+ * that happen. A comment offers it in its more menu instead
+ * (`StaffRemoveDialog`), with every other action on the comment.
  *
  * The press opens a small confirmation with an optional reason. It used to
  * be two presses and always sent no reason, so the author's notice and the
@@ -101,24 +123,24 @@ function body(kind: StaffRemovableKind, id: string, reason: string | null) {
  * control's state and the router are asked for.
  */
 export function StaffRemove(props: StaffRemoveProps) {
-  const { staff, viewerId } = useStaff();
-  if (!staff) return null;
-  // Their own post carries the author's own controls; two removes side by
-  // side, one of which writes an audit line about yourself, is noise.
-  if (props.authorId && viewerId && props.authorId === viewerId) return null;
+  if (!useStaffRemovable(props.authorId)) return null;
   return <StaffRemoveControl {...props} />;
 }
 
-type StaffRemoveProps = {
+/** What is taken down, and what follows once it is gone. */
+type StaffRemoveTarget = {
   kind: StaffRemovableKind;
   id: string;
   lang: UiLang;
-  /** The author, so staff never sees this on their own post. */
-  authorId?: string | null;
   /** Where to go once it is gone, for a page that is about to not exist. */
   afterRemove?: string;
   /** For a list that can drop the row instead of reloading the page. */
   onRemoved?: () => void;
+};
+
+type StaffRemoveProps = StaffRemoveTarget & {
+  /** The author, so staff never sees this on their own post. */
+  authorId?: string | null;
   compact?: boolean;
   /**
    * The shield alone, at a card's size, in a card's row of buttons; its
@@ -127,32 +149,51 @@ type StaffRemoveProps = {
   icon?: boolean;
 };
 
-function StaffRemoveControl({
+/** The confirmation's words, the same in the popover and in the dialog. */
+function staffRemoveWords(lang: UiLang) {
+  return {
+    title: tri(
+      lang,
+      "Remover (moderação)",
+      "Remove (moderation)",
+      "Quitar (moderación)",
+    ),
+    word: tri(lang, "Moderar", "Moderate", "Moderar"),
+    description: tri(
+      lang,
+      "O autor é avisado com o motivo, e a remoção entra na auditoria.",
+      "The author is notified with the reason, and the removal enters the audit log.",
+      "Se avisa al autor con el motivo, y la retirada entra en la auditoría.",
+    ),
+  };
+}
+
+/**
+ * The reason being written and the request, for the popover and the
+ * dialog. `remove` answers whether the post came down.
+ */
+function useStaffRemoval({
   kind,
   id,
   lang,
   afterRemove,
   onRemoved,
-  compact,
-  icon,
-}: StaffRemoveProps) {
-  const t = uiText(lang);
-  const fieldId = useId();
+}: StaffRemoveTarget) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function remove() {
-    if (pending) return;
+    if (pending) return false;
     setPending(true);
     setError(null);
     const answer = await moderate(body(kind, id, reason.trim() || null));
     setPending(false);
     if (!answer.ok) {
-      // In the popover, read out, and the control stays usable: a dropped
-      // connection used to leave the button spinning and disabled for good.
+      // In the confirmation, read out, and the control stays usable: a
+      // dropped connection used to leave the button spinning and disabled
+      // for good.
       setError(
         answer.error === "not_found"
           ? tri(
@@ -168,22 +209,78 @@ function StaffRemoveControl({
               "No se quitó. Inténtalo de nuevo.",
             ),
       );
-      return;
+      return false;
     }
-    setOpen(false);
     setReason("");
     onRemoved?.();
     if (afterRemove) router.replace(afterRemove);
     router.refresh();
+    return true;
   }
 
-  const title = tri(
-    lang,
-    "Remover (moderação)",
-    "Remove (moderation)",
-    "Quitar (moderación)",
+  return { reason, setReason, pending, error, setError, remove };
+}
+
+type StaffRemoval = ReturnType<typeof useStaffRemoval>;
+
+/** The reason, the saved reasons a tap away, and what went wrong. */
+function StaffRemoveFields({
+  removal,
+  lang,
+}: {
+  removal: StaffRemoval;
+  lang: UiLang;
+}) {
+  const fieldId = useId();
+  const { reason, setReason, error } = removal;
+  return (
+    <>
+      <label className={consoleLabelClass} htmlFor={fieldId}>
+        {tri(
+          lang,
+          "Motivo (opcional)",
+          "Reason (optional)",
+          "Motivo (opcional)",
+        )}
+        <textarea
+          id={fieldId}
+          className={cn(consoleFieldClass, "text-12")}
+          rows={2}
+          maxLength={1000}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </label>
+      <div className="flex flex-wrap gap-1.5">
+        {savedReasons("REMOVAL", lang).map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            className="inline-flex min-h-8 max-w-full items-center rounded-full border border-control bg-raised px-2.5 text-left text-10 text-dim transition-colors duration-(--motion-quick) hover:border-line-strong hover:text-fg aria-pressed:border-brand/45 aria-pressed:bg-brand-wash aria-pressed:text-fg pointer-coarse:min-h-10"
+            aria-pressed={reason.trim() === chip}
+            data-ui
+            onClick={() => setReason(chip)}
+          >
+            <span className="min-w-0 truncate">{chip}</span>
+          </button>
+        ))}
+      </div>
+      {error && (
+        <p className="m-0 text-11 text-danger" role="alert">
+          {error}
+        </p>
+      )}
+    </>
   );
-  const word = tri(lang, "Moderar", "Moderate", "Moderar");
+}
+
+function StaffRemoveControl({ compact, icon, ...target }: StaffRemoveProps) {
+  const { lang } = target;
+  const t = uiText(lang);
+  const removal = useStaffRemoval(target);
+  const { pending } = removal;
+  const [open, setOpen] = useState(false);
+  const { title, word, description } = staffRemoveWords(lang);
 
   const trigger = (
     <Popover.Trigger asChild>
@@ -217,7 +314,7 @@ function StaffRemoveControl({
       onOpenChange={(next) => {
         if (pending) return;
         setOpen(next);
-        if (!next) setError(null);
+        if (!next) removal.setError(null);
       }}
     >
       {icon ? <Tooltip label={word}>{trigger}</Tooltip> : trigger}
@@ -233,48 +330,9 @@ function StaffRemoveControl({
             {title}
           </Popover.Title>
           <Popover.Description className="m-0 -mt-2 text-11 leading-normal text-muted">
-            {tri(
-              lang,
-              "O autor é avisado com o motivo, e a remoção entra na auditoria.",
-              "The author is notified with the reason, and the removal enters the audit log.",
-              "Se avisa al autor con el motivo, y la retirada entra en la auditoría.",
-            )}
+            {description}
           </Popover.Description>
-          <label className={consoleLabelClass} htmlFor={fieldId}>
-            {tri(
-              lang,
-              "Motivo (opcional)",
-              "Reason (optional)",
-              "Motivo (opcional)",
-            )}
-            <textarea
-              id={fieldId}
-              className={cn(consoleFieldClass, "text-12")}
-              rows={2}
-              maxLength={1000}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </label>
-          <div className="flex flex-wrap gap-1.5">
-            {savedReasons("REMOVAL", lang).map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                className="inline-flex min-h-8 max-w-full items-center rounded-full border border-control bg-raised px-2.5 text-left text-10 text-dim transition-colors duration-(--motion-quick) hover:border-line-strong hover:text-fg aria-pressed:border-brand/45 aria-pressed:bg-brand-wash aria-pressed:text-fg pointer-coarse:min-h-10"
-                aria-pressed={reason.trim() === chip}
-                data-ui
-                onClick={() => setReason(chip)}
-              >
-                <span className="min-w-0 truncate">{chip}</span>
-              </button>
-            ))}
-          </div>
-          {error && (
-            <p className="m-0 text-11 text-danger" role="alert">
-              {error}
-            </p>
-          )}
+          <StaffRemoveFields removal={removal} lang={lang} />
           <div className="flex justify-end gap-2">
             <Popover.Close
               className={consoleButtonClass({ tone: "quiet" })}
@@ -288,7 +346,9 @@ function StaffRemoveControl({
               className={consoleButtonClass({ tone: "danger" })}
               disabled={pending}
               data-ui
-              onClick={() => void remove()}
+              onClick={async () => {
+                if (await removal.remove()) setOpen(false);
+              }}
             >
               {pending && (
                 <LoaderCircle className="spin" size={13} aria-hidden />
@@ -299,5 +359,88 @@ function StaffRemoveControl({
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/**
+ * The same confirmation as a dialog, for a post whose actions live in a
+ * menu: a comment's more menu offers "Moderar" among its other rows, and
+ * the menu closes as this opens, as a report's dialog opens from it. The
+ * thread holds one for all its comments, so `id` is whichever one is being
+ * taken down, or none while it is closed. The reader is checked where the
+ * menu offers it (`useStaffRemovable`), and the route refuses anybody who
+ * is not staff anyway.
+ */
+export function StaffRemoveDialog({
+  open,
+  onOpenChange,
+  id,
+  ...target
+}: Omit<StaffRemoveTarget, "id"> & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  id: string | null;
+}) {
+  const { lang } = target;
+  const t = uiText(lang);
+  const removal = useStaffRemoval({ ...target, id: id ?? "" });
+  const { pending } = removal;
+  const { title, description } = staffRemoveWords(lang);
+  return (
+    <Dialog.Root
+      open={open && id !== null}
+      onOpenChange={(next) => {
+        if (pending) return;
+        if (!next) {
+          removal.setError(null);
+          removal.setReason("");
+        }
+        onOpenChange(next);
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        <Dialog.Content
+          className={dialogPopupClass({ size: "sm", tone: "danger" })}
+          data-staff-remove-dialog
+        >
+          <span className={dialogMarkClass({ tone: "danger" })} aria-hidden>
+            <ShieldX size={20} />
+          </span>
+          <div className="min-w-0">
+            <Dialog.Title className={dialogTitleClass}>{title}</Dialog.Title>
+            <Dialog.Description className={dialogDescriptionClass}>
+              {description}
+            </Dialog.Description>
+          </div>
+          <StaffRemoveFields removal={removal} lang={lang} />
+          <footer className={dialogFooterClass}>
+            <Dialog.Close
+              className={dialogActionClass()}
+              disabled={pending}
+              data-ui
+            >
+              {t.cancel}
+            </Dialog.Close>
+            <button
+              type="button"
+              className={dialogActionClass({ tone: "danger" })}
+              disabled={pending || id === null}
+              aria-busy={pending || undefined}
+              data-ui
+              onClick={async () => {
+                if (id !== null && (await removal.remove()))
+                  onOpenChange(false);
+              }}
+            >
+              {pending && (
+                <LoaderCircle className="spin" size={15} aria-hidden />
+              )}
+              {pending ? t.removing : t.remove}
+            </button>
+          </footer>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

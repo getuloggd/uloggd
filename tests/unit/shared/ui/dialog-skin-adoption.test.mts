@@ -214,24 +214,35 @@ test("sharing and the list's members open on the skin, with the old frame gone",
 test("a comment wall's notice and block question open on the skin, in all three languages", async () => {
   // Reporting a comment was already the shared ReportDialog; the two
   // dialogs left still wore the old report frame and its notice box.
-  const source = await read(
+  // The block question is the wall's and a wall comment page's, drawn by
+  // `CommentBlockDialog` (comment-block.tsx) since 2026-10-26; the wall
+  // keeps the notice and draws the question from there.
+  const wall = await read(
     "src/features/comments/components/profile-comments.tsx",
   );
-  assert.doesNotMatch(
-    source,
-    /"report-dialog|profile-comment-(report|removed-notice)/,
+  const block = await read(
+    "src/features/comments/components/comment-block.tsx",
   );
-  assert.equal(
-    source.match(/<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} \/>/g)
-      ?.length,
-    2,
-  );
-  assert.match(source, /dialogPopupClass\(\{ size: "sm" \}\)/);
-  assert.match(source, /dialogPopupClass\(\{ size: "sm", tone: "danger" \}\)/);
-  assert.match(source, /dialogActionClass\(\{ tone: "danger" \}\)/);
-  // The block question switched on `pt ? ... : ...`, so Spanish read English.
-  assert.doesNotMatch(source, /\bpt \?/);
-  assert.match(source, /`¿Bloquear a @\$\{blocking\?\.author\.username/);
+  assert.match(wall, /<CommentBlockDialog \{\.\.\.block\.dialog\} \/>/);
+  for (const source of [wall, block]) {
+    assert.doesNotMatch(
+      source,
+      /"report-dialog|profile-comment-(report|removed-notice)/,
+    );
+    assert.equal(
+      source.match(
+        /<Dialog\.Overlay className=\{dialogBackdropClass\(\)\} \/>/g,
+      )?.length,
+      1,
+    );
+    // The block question switched on `pt ? ... : ...`, so Spanish read
+    // English.
+    assert.doesNotMatch(source, /\bpt \?/);
+  }
+  assert.match(wall, /dialogPopupClass\(\{ size: "sm" \}\)/);
+  assert.match(block, /dialogPopupClass\(\{ size: "sm", tone: "danger" \}\)/);
+  assert.match(block, /dialogActionClass\(\{ tone: "danger" \}\)/);
+  assert.match(block, /`¿Bloquear a @\$\{blocking\?\.username/);
 
   const css = await globals();
   assert.doesNotMatch(css, /\.report-dialog\b/);

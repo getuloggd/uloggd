@@ -12,19 +12,10 @@ import {
   dialogPopupClass,
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
-import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { eyebrowClass } from "@/components/ui/eyebrow";
 import { LoadError } from "@/components/ui/load-error";
-import {
-  Ban,
-  LoaderCircle,
-  MessageCircle,
-  Trash2,
-  UserRoundX,
-  X,
-} from "lucide-react";
+import { MessageCircle, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { api, settle } from "@/shared/api/api-client";
 import { useMemo, useState } from "react";
 import {
   fromWallComment,
@@ -36,6 +27,7 @@ import {
 } from "@/components/shared/rich-text/lazy-rich-text";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { CommentBlockDialog, useCommentBlock } from "./comment-block";
 import { CommentComposer } from "./comment-composer";
 import { PendingComment } from "./comment-parts";
 import { CommentThread } from "./comment-thread";
@@ -91,9 +83,6 @@ export function ProfileComments({
   const texts = useRichTextStatus();
   const waiting = rows.length > 0 && texts !== "ready";
   const [removedReplyNotice, setRemovedReplyNotice] = useState(false);
-  const [blocking, setBlocking] = useState<ProfileComment | null>(null);
-  const [blockPending, setBlockPending] = useState(false);
-  const [blockError, setBlockError] = useState<string | null>(null);
   const controller = useCommentThread({
     source: { on: "profile", id: username, ownerId: profileId },
     viewerId,
@@ -102,31 +91,17 @@ export function ProfileComments({
     refresh: () => router.refresh(),
     onParentGone: () => setRemovedReplyNotice(true),
   });
+  // "Bloquear usuário" in another reader's comment menu; the wall is read
+  // again without the blocked author's comments.
+  const block = useCommentBlock({
+    lang,
+    viewerId,
+    onBlocked: () => router.refresh(),
+  });
   const failure =
-    controller.error && !controller.errorTarget ? controller.error : blockError;
-
-  async function blockCommentAuthor() {
-    if (!blocking || blockPending) return;
-    setBlockPending(true);
-    setBlockError(null);
-    const { error: blockFailed } = await settle(
-      api.put<{ data: unknown }>(`/social/blocks/${blocking.author.username}`),
-    );
-    if (blockFailed) {
-      setBlockError(
-        tri(
-          lang,
-          "Não foi possível bloquear este usuário.",
-          "Could not block this user.",
-          "No se pudo bloquear a este usuario.",
-        ),
-      );
-    } else {
-      setBlocking(null);
-      router.refresh();
-    }
-    setBlockPending(false);
-  }
+    controller.error && !controller.errorTarget
+      ? controller.error
+      : block.error;
 
   return (
     // 56px above the wall, 44px on a phone or in a narrow block of the
@@ -220,27 +195,8 @@ export function ProfileComments({
             canReply={canComment}
             // The wall's read sends its thirty newest conversations.
             complete={false}
-            menuExtras={(comment) =>
-              viewerId &&
-              viewerId !== comment.author_id && (
-                <DropdownMenu.Item
-                  tone="danger"
-                  onSelect={() =>
-                    setBlocking(
-                      comments.find((row) => row.id === comment.id) ?? null,
-                    )
-                  }
-                >
-                  <UserRoundX size={14} />
-                  {tri(
-                    lang,
-                    "Bloquear usuário",
-                    "Block user",
-                    "Bloquear usuario",
-                  )}
-                </DropdownMenu.Item>
-              )
-            }
+            // Beside "Denunciar comentário", for another reader's comment.
+            menuExtras={block.menuExtras}
             empty={
               <div className={commentEmptyClass}>
                 <MessageCircle size={20} />
@@ -315,68 +271,7 @@ export function ProfileComments({
         </Dialog.Portal>
       </Dialog.Root>
 
-      <Dialog.Root
-        open={Boolean(blocking)}
-        onOpenChange={(open) => !open && !blockPending && setBlocking(null)}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className={dialogBackdropClass()} />
-          {/* The question the profile's own "Bloquear" asks
-              (profile-actions.tsx), here from a comment's menu. */}
-          <Dialog.Content
-            className={dialogPopupClass({ size: "sm", tone: "danger" })}
-          >
-            <span className={dialogMarkClass({ tone: "danger" })} aria-hidden>
-              <Ban size={20} />
-            </span>
-            <div className="min-w-0">
-              <Dialog.Title className={cn(dialogTitleClass, "wrap-anywhere")}>
-                {tri(
-                  lang,
-                  `Bloquear @${blocking?.author.username ?? ""}?`,
-                  `Block @${blocking?.author.username ?? ""}?`,
-                  `¿Bloquear a @${blocking?.author.username ?? ""}?`,
-                )}
-              </Dialog.Title>
-              <Dialog.Description className={dialogDescriptionClass}>
-                {tri(
-                  lang,
-                  "Vocês deixarão de se seguir e não poderão ver o conteúdo nem interagir um com o outro.",
-                  "You will unfollow each other and will no longer see or interact with each other's content.",
-                  "Dejaréis de seguiros y no podréis ver el contenido ni interactuar entre vosotros.",
-                )}
-              </Dialog.Description>
-            </div>
-            <footer className={dialogFooterClass}>
-              <Dialog.Close
-                className={dialogActionClass()}
-                disabled={blockPending}
-                data-ui
-              >
-                {t.cancel}
-              </Dialog.Close>
-              <button
-                type="button"
-                className={dialogActionClass({ tone: "danger" })}
-                disabled={blockPending}
-                data-ui
-                onClick={() => void blockCommentAuthor()}
-              >
-                {blockPending && (
-                  <LoaderCircle
-                    className="animate-spin"
-                    size={15}
-                    aria-hidden
-                  />
-                )}
-                {blockPending
-                  ? tri(lang, "Bloqueando…", "Blocking…", "Bloqueando…")
-                  : t.block}
-              </button>
-            </footer>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <CommentBlockDialog {...block.dialog} />
     </section>
   );
 }

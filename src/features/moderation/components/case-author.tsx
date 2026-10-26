@@ -158,7 +158,9 @@ export function CaseAuthor({
         <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5">
           <Avatar person={author} size="lg" />
           <div className="grid min-w-0">
-            <span className="flex min-w-0 items-center gap-1">
+            {/* The name's size on the row, which the verified mark after
+                it is one em of. */}
+            <span className="flex min-w-0 items-center gap-1 text-14">
               <strong className="min-w-0 truncate text-14 font-semibold text-fg">
                 {partyName(author, lang)}
               </strong>

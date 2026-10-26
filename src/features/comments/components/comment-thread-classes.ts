@@ -41,15 +41,14 @@ export const commentAvatarRowClass: Record<CommentAvatarSize, string> = {
 
 /**
  * A comment's frame: the avatar's column and the words. The padding and the
- * column are what the lines are measured from. The opened comment's (`lg`)
- * has a third column at the end of its header row, for its more menu, and
- * its words, date, counts and actions span the three under it.
+ * column are what the lines are measured from. Under the opened comment's
+ * (`lg`) header row its words, date and actions span both columns.
  */
 export const commentFrameClass: Record<CommentAvatarSize, string> = {
   md: "relative grid max-w-full grid-cols-[2rem_minmax(0,1fr)] gap-x-2.25 py-4",
   reply:
     "relative grid max-w-full grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.25 py-3 sm:grid-cols-[2rem_minmax(0,1fr)]",
-  lg: "relative grid max-w-full grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 pt-2",
+  lg: "relative grid max-w-full grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3 gap-y-3 pt-2",
 };
 
 /**
@@ -111,11 +110,13 @@ export const commentRowActionClass =
 
 /**
  * The opened comment's actions (`CommentActionsRow` with `size="focus"`):
- * one bar between hairlines, spread evenly across the comment as Twitter's
- * is, wrapping only if an armed "Excluir mesmo?" leaves no room.
+ * the thread's row, the like and the more menu side by side under the
+ * date, and a hairline under them that ends the comment over its reply
+ * box. They were a bar spread across the comment in thirds, under a line
+ * of counts that a first like pushed it down by (owner, 2026-10-26: "esses
+ * botões afastado aí que não ta muito legal").
  */
-export const commentFocusActionsClass =
-  "flex flex-wrap items-center justify-around gap-1 py-1.5";
+export const commentFocusActionsClass = "mt-3 border-b border-line pb-3.5";
 
 /** The reply box, one step in, its label's middle where the elbow ends. */
 export const commentReplyBoxClass = "pt-2 pb-3";

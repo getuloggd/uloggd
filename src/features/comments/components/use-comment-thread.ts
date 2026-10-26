@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { loadRichText } from "@/components/shared/rich-text/lazy-rich-text";
-import { api, settle } from "@/shared/api/api-client";
+import { api, ApiError, settle } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { requestMineralCheck } from "@/features/wallet/mineral-check";
 import { commentHref } from "@/features/comments/comment-paths";
@@ -162,9 +162,14 @@ export function useCommentThread({
     from: CommentGif | null;
     to: PickedGif | null;
   }>({ from: null, to: null });
-  const [armedDelete, setArmedDelete] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  // The comment each of the thread's three questions is about: deleting it
+  // (the site's confirmation, as a session or a run asks), reporting it and,
+  // for staff, taking it down. The more menu and the right-click menu open
+  // them; `CommentThread` draws them once for every comment.
+  const [deleting, setDeleting] = useState<CommentRow | null>(null);
   const [reporting, setReporting] = useState<CommentRow | null>(null);
+  const [moderating, setModerating] = useState<CommentRow | null>(null);
   const [likes, setLikes] = useState<Record<string, HeldLike>>({});
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -223,6 +228,7 @@ export function useCommentThread({
     if (settled && !settled.deleted_at) return;
     const frame = window.requestAnimationFrame(() => {
       setAwaitingRemovalId(null);
+      setDeleting(null);
       setPending(null);
     });
     return () => window.cancelAnimationFrame(frame);
@@ -234,6 +240,7 @@ export function useCommentThread({
     // that never lands must not leave the page unable to comment.
     const fallback = window.setTimeout(() => {
       setAwaitingRemovalId(null);
+      setDeleting(null);
       setPending(null);
     }, SETTLE_AT_MOST);
     return () => window.clearTimeout(fallback);
@@ -428,27 +435,37 @@ export function useCommentThread({
     }
   }
 
-  async function remove(comment: CommentRow) {
-    if (pending) return;
-    if (armedDelete !== comment.id) {
-      setArmedDelete(comment.id);
-      window.setTimeout(
-        () =>
-          setArmedDelete((current) =>
-            current === comment.id ? null : current,
-          ),
-        4000,
-      );
-      return;
-    }
-    setArmedDelete(null);
-    setPending(`delete-${comment.id}`);
+  /**
+   * Asks before a comment goes. It used to be a bin that armed itself for
+   * four seconds, which in a menu would close before the second press could
+   * land; the site asks the same question everywhere else something goes.
+   */
+  function askDelete(comment: CommentRow) {
+    setError(null);
+    setErrorTarget(null);
+    setDeleting(comment);
+  }
+
+  /** Closes the question, unless the comment is already on its way out. */
+  function cancelDelete() {
+    if (pending?.startsWith("delete-")) return;
+    if (deleting) clearTargetedError(`delete-${deleting.id}`);
+    setDeleting(null);
+  }
+
+  /** Deletes the comment the question is about. */
+  async function remove() {
+    const comment = deleting;
+    if (!comment || pending) return;
+    const key = `delete-${comment.id}`;
+    setPending(key);
     setError(null);
     setErrorTarget(null);
     const { error: deleteError } = await settle(
       api.delete<{ data: unknown }>(`/comments/${comment.id}`),
     );
     if (deleteError) {
+      // Said in the question, which stays open to try again.
       setError(
         tri(
           lang,
@@ -457,12 +474,12 @@ export function useCommentThread({
           "No se pudo eliminar.",
         ),
       );
-      setErrorTarget(null);
+      setErrorTarget(key);
       setPending(null);
       return;
     }
-    // The spinner stays up until the thread read again shows the comment
-    // removed; the effect above clears it.
+    // The question stays, busy, until the thread read again shows the
+    // comment removed; the effect above closes it.
     setAwaitingRemovalId(comment.id);
     void refresh();
   }
@@ -554,7 +571,18 @@ export function useCommentThread({
             },
     }));
     if (likeError) {
-      setError(commentErrorMessage(reasonOf(likeError), lang));
+      // The likes have a limit of their own, which the comments' sentence
+      // ("Você comentou muitas vezes") would misname.
+      setError(
+        likeError instanceof ApiError && likeError.code === "rate_limited"
+          ? tri(
+              lang,
+              "Você curtiu muitas vezes. Aguarde um pouco.",
+              "You are liking too quickly. Please wait.",
+              "Estás dando me gusta demasiado rápido. Espera un poco.",
+            )
+          : commentErrorMessage(reasonOf(likeError), lang),
+      );
       setErrorTarget(null);
     }
   }
@@ -620,12 +648,16 @@ export function useCommentThread({
     startEdit,
     cancelEdit,
     saveEdit,
-    armedDelete,
+    deleting,
+    askDelete,
+    cancelDelete,
     remove,
     copied,
     copyLink,
     reporting,
     setReporting,
+    moderating,
+    setModerating,
     likeOf,
     canLike,
     toggleLike,

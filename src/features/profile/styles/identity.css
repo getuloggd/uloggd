@@ -7,15 +7,25 @@
 }
 .verified-badge,
 .verified-name-mark {
+  /* The mark, and the box around it. The box's floor is what was wrong:
+     tied to `em` alone, a badge beside 10px text came out at 14px and read
+     as a speck on a desktop screen. It stays proportional, with a bottom
+     that keeps it legible in the densest rows. */
+  --verified-mark: clamp(12px, 1em, 22px);
+  --verified-box: clamp(18px, 1.55em, 34px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  /* The floor is what was wrong: tied to `em` alone, a badge beside 10px text
-     came out at 14px and read as a speck on a desktop screen. It stays
-     proportional, with a bottom that keeps it legible in the densest rows. */
-  width: clamp(18px, 1.55em, 34px);
-  height: clamp(18px, 1.55em, 34px);
+  width: var(--verified-box);
+  height: var(--verified-box);
+  /* The box is wider than the mark for the pointer and the hover's wash,
+     and that width sat in the row as empty space: a name stood 3 to 6px
+     further from its mark than the row's gap, and what followed the mark (a
+     comment's "·") as far again, 16px after a mark against 6px after an
+     unverified name. The negative margin gives the difference back, so a
+     row spaces the mark as it spaces a name (2026-10-26). */
+  margin-inline: calc((var(--verified-mark) - var(--verified-box)) / 2);
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -29,15 +39,21 @@
    ascenders, keeps it level with the text. */
 .verified-badge .verified-mark,
 .verified-name-mark .verified-mark {
-  width: clamp(12px, 1em, 22px);
-  height: clamp(12px, 1em, 22px);
+  width: var(--verified-mark);
+  height: var(--verified-mark);
 }
 /* Where the mark is a sibling of the name rather than a child, `em` would
-   resolve against the row instead of the name. Restating the name's size on
-   the row fixes the mark's scale without touching the heading, which carries
-   its own explicit size. */
+   resolve against the row instead of the name: beside a comment's 11px name
+   it was the page's 16px. The row restates the name's size, so the mark
+   takes it (a comment's `comment-identity` does it with a utility, a
+   journey's byline too). The heading carries its own explicit size. */
 .profile-verified-title {
   font-size: 1.75rem;
+}
+/* A list's and an edition's byline: "por Fulano" at 11px, the mark after
+   the link. */
+.list-detail-author {
+  font-size: 0.6875rem;
 }
 /* The header's name from 621px, in a block wide enough for its row: the
    name runs as text and the marks follow its last word. As flex items
@@ -63,6 +79,13 @@
       top: -0.125em;
       margin-inline-start: 6px;
       vertical-align: middle;
+    }
+    /* 6px from the name to the mark itself, as the flex row's gap puts it,
+       the box's extra width given back as everywhere else. */
+    .profile-header .profile-verified-title > h1 ~ .verified-badge {
+      margin-inline-start: calc(
+        6px + (var(--verified-mark) - var(--verified-box)) / 2
+      );
     }
   }
 }

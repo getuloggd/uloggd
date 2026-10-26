@@ -27,6 +27,13 @@ import type { CommentController } from "./use-comment-thread";
  * may go without words, and it is sent with them (`gifField("draft")`).
  * `tools` are more controls for what the comment carries, beside the
  * spoiler mark, and `attachment` what else is attached, under the field.
+ *
+ * `narrowSubmit` is for a box narrower than its row of spoiler mark,
+ * counter and button: the comment page's, inside its panel, is 266px on a
+ * 320px phone and the row takes 290px with "Responder" (297px in Spanish),
+ * so the button wrapped onto a line of its own at the left. Below 19rem the
+ * button shows its icon alone and stays at the row's end, its word kept for
+ * screen readers; a review's box, 30px wider, keeps "Comentar".
  */
 export function CommentComposer({
   controller,
@@ -37,6 +44,7 @@ export function CommentComposer({
   submitLabel,
   tools,
   attachment,
+  narrowSubmit = false,
   className,
 }: {
   controller: CommentController;
@@ -49,6 +57,7 @@ export function CommentComposer({
   submitLabel?: string;
   tools?: ReactNode;
   attachment?: ReactNode;
+  narrowSubmit?: boolean;
   className?: string;
 }) {
   const { lang, pending } = controller;
@@ -67,6 +76,7 @@ export function CommentComposer({
       className={cn(
         "profile-comment-composer",
         commentComposerClass,
+        narrowSubmit && "@container/composer",
         className,
       )}
       onSubmit={(event) => {
@@ -146,7 +156,11 @@ export function CommentComposer({
             ) : (
               <Send size={14} />
             )}
-            {submitLabel ?? t.comment}
+            <span
+              className={cn(narrowSubmit && "@max-[19rem]/composer:sr-only")}
+            >
+              {submitLabel ?? t.comment}
+            </span>
           </button>
         }
       />

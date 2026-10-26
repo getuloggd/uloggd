@@ -26,7 +26,14 @@ export function VerifiedMark({ size = 18 }: { size?: number }) {
   );
 }
 
-/** Same 24px identity slot used by the interactive profile badge. */
+/**
+ * The mark beside a name where it cannot be a button (inside a link or a
+ * button), in the badge's box. Both are one em of the text they sit in, so
+ * they go inside the name's element, or beside it in a row that carries the
+ * name's size (identity.css): a row at the page's 16px drew a 16px mark
+ * beside an 11px name. Their box takes no more room in the row than the
+ * mark.
+ */
 export function VerifiedNameMark() {
   return (
     <span className="verified-name-mark" aria-hidden="true">

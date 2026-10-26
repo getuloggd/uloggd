@@ -3,9 +3,7 @@ import {
   commentContextAuthorClass,
   commentContextFrameClass,
   commentContextTextClass,
-  commentCountsClass,
   commentEarlierClass,
-  commentFocusBarsClass,
   commentIncomingClass,
   commentLayoutClass,
   commentMainClass,
@@ -32,7 +30,7 @@ import {
  * (`comment-page-classes.ts`, `comment-thread-classes.ts`): the item's card
  * (first on a phone, the rail's card from 1024px), and in the panel one
  * earlier comment joined to the opened one by the chain's line, the opened
- * comment with its date, counts and actions, the reply box; then the
+ * comment with its date and its row of actions, the reply box; then the
  * replies' header and two replies. Drawn still, as a page never fades in;
  * the blocks' pulse is the only motion, and it holds still when motion is
  * unwelcome.
@@ -110,16 +108,10 @@ export function CommentConversationSkeleton({
               <span className="skeleton-block h-4.5 w-[min(560px,96%)] rounded-4" />
               <span className="mt-2 skeleton-block h-4.5 w-[min(340px,64%)] rounded-4" />
               <span className="mt-4.5 skeleton-block h-3 w-40 rounded-4" />
-              <div className={commentFocusBarsClass}>
-                <div className={commentCountsClass}>
-                  <span className="my-0.75 skeleton-block h-3 w-36 rounded-4" />
-                </div>
-                <div className={commentFocusActionsClass}>
-                  <Action wide />
-                  <Action wide />
-                  <Action wide />
-                </div>
-              </div>
+              <span className={cn("flex gap-2", commentFocusActionsClass)}>
+                <Action wide />
+                <Action />
+              </span>
             </div>
           </div>
         </div>

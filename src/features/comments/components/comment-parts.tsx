@@ -60,7 +60,13 @@ import { gifFormParts, type CommentGifField } from "./gif-button";
  * lands here as the generic sentence and falls to the last branch below.
  */
 export function reasonOf(reason: unknown) {
-  return reason instanceof ApiError ? reason.message : String(reason ?? "");
+  if (!(reason instanceof ApiError)) return String(reason ?? "");
+  // A limit is named by its code: the API answers every one in words of its
+  // own ("The account's own limit for this action is full."), which no
+  // longer say "rate", so a comment refused by it read as a broken button.
+  return reason.code === "rate_limited"
+    ? `rate limited: ${reason.message}`
+    : reason.message;
 }
 
 export function commentErrorMessage(message: string, lang: UiLang) {
@@ -215,16 +221,23 @@ export function CommentHeader({
   const focus = size === "focus";
   // The mark is a sibling of the link rather than inside it: the verified
   // badge is a button, and a button in an anchor is invalid and would fight
-  // it for the click. `comment-identity` stays as the specs' hook.
+  // it for the click. The name's size is on the row, which the link and the
+  // mark both take: the mark is one em of what it sits in, and with the
+  // size on the link alone it was an em of the page's 16px beside an 11px
+  // name. `comment-identity` stays as the specs' hook.
   const identity = (
-    <span className="comment-identity flex min-w-0 items-center gap-1.5">
+    <span
+      className={cn(
+        "comment-identity flex min-w-0 items-center gap-1.5",
+        focus ? "text-15" : "text-11",
+      )}
+    >
       <Link
         href={`/${lang}/u/${username}`}
         data-context-link
         data-ui
         className={cn(
           "min-w-0 truncate rounded-2 font-[640] text-fg no-underline hover:text-brand-bright",
-          focus ? "text-15" : "text-11",
           ringClass,
         )}
       >
@@ -312,7 +325,6 @@ export function CommentArticle({
   editor,
   actions,
   media,
-  headerEnd,
   trunk = false,
   removedByStaff = false,
   spoiler = false,
@@ -338,11 +350,6 @@ export function CommentArticle({
    * cover with them; nothing on a removed comment.
    */
   media?: ReactNode;
-  /**
-   * At the end of the opened comment's header row (`focus`): its more
-   * menu, where Twitter has it. Nothing on a removed comment.
-   */
-  headerEnd?: ReactNode;
   /** Draws the thread line that hangs off this comment's avatar to its replies. */
   trunk?: boolean;
   /**
@@ -360,8 +367,8 @@ export function CommentArticle({
   spoiler?: boolean;
   /**
    * `focus` is the comment opened on its own page: a 48px avatar, the name
-   * over the handle with the more menu at the row's end, the words at 17px
-   * in the text colour, the whole date under them.
+   * over the handle, the words at 17px in the text colour at a reading
+   * measure, the whole date under them, then its actions.
    */
   size?: CommentArticleSize;
   /** In a thread: a first comment's 32px avatar, or a reply's (24px on a phone). */
@@ -408,9 +415,12 @@ export function CommentArticle({
       text={body}
       dialect="comment"
       lang={lang}
+      // The opened comment's words keep a reading measure, about seventy
+      // letters a line: its column takes a wide window's whole width (the
+      // page's rail stays at the right), and at 1920px a line ran 1190px.
       className={
         focus
-          ? "text-17 leading-[1.5] text-fg"
+          ? "max-w-[40rem] text-17 leading-[1.5] text-fg"
           : "mt-1.75 text-13 leading-[1.6] text-dim"
       }
     />
@@ -489,7 +499,6 @@ export function CommentArticle({
               size="focus"
             />
           )}
-          {!deleted && headerEnd}
           <div className="col-span-full min-w-0 empty:hidden">
             {!deleted && content}
             {!deleted && !editor && (
@@ -776,7 +785,7 @@ export function CommentInlineForm({
 /**
  * The buttons under a comment: the review row's bordered button
  * (`reactionClass`), the like taking the liked colours and the rest the
- * neutral hover, and Excluir red once armed.
+ * neutral hover.
  */
 export function commentActionClass(
   kind: "like" | "comment",
@@ -785,12 +794,19 @@ export function commentActionClass(
   return reactionClass({
     size: "post",
     kind,
-    className: cn(
-      "disabled:cursor-not-allowed data-armed:border-danger data-armed:bg-danger/18 data-armed:text-danger",
-      className,
-    ),
+    className: cn("disabled:cursor-not-allowed", className),
   });
 }
+
+/**
+ * The like's width with one figure in it, kept while it has none. The count
+ * is drawn from the first like (the heart alone before it, as Twitter's),
+ * and that first like pushed Responder and the more menu right by the
+ * figure and its gap. The width is the button's 10px sides and 1px edges,
+ * the 13px heart, the 6px gap and one figure (`1ch`, the figures being
+ * tabular); with no count the heart sits in the middle of it.
+ */
+export const commentLikeWidthClass = "min-w-[calc(2.5625rem+1ch)]";
 
 /**
  * Interactive for every signed-in reader, the comment's author included; a
@@ -816,7 +832,10 @@ export function CommentLike({
     // can see is the whole point of the counter.
     return (
       <span
-        className="inline-flex min-h-8 flex-none items-center gap-1.5 rounded-8 border border-edge px-2.5 text-11 font-semibold whitespace-nowrap text-dim tabular-nums opacity-72"
+        className={cn(
+          "inline-flex min-h-8 flex-none items-center justify-center gap-1.5 rounded-8 border border-edge px-2.5 text-11 font-semibold whitespace-nowrap text-dim tabular-nums opacity-72",
+          commentLikeWidthClass,
+        )}
         aria-label={
           count === 1
             ? tri(lang, "1 curtida", "1 like", "1 me gusta")
@@ -835,7 +854,7 @@ export function CommentLike({
   }
   return (
     <button
-      className={commentActionClass("like")}
+      className={commentActionClass("like", commentLikeWidthClass)}
       data-context-action="like"
       data-feedback="semantic"
       data-ui
@@ -862,14 +881,12 @@ export function CommentLike({
 }
 
 /**
- * The row of actions under a comment holds on one line on a phone. Under a
- * comment the reader wrote it was like, Responder, a divider, Editar,
- * Excluir and the more menu, and at 390px the words wrapped it onto three
- * rows, the more menu alone on the last. Below 700px an action named by a
- * word shows its icon alone: the word stays for screen readers and for the
- * context menu, which names the action from the button's text, and a
- * pointer reads it as a tooltip. From 700px the word is on screen, and a
- * tooltip repeating it would be noise.
+ * The row of actions under a comment holds on one line on a phone, at the
+ * third level too, where a 320px screen leaves its words about 210px.
+ * Below 700px Responder shows its icon alone: the word stays for screen
+ * readers and for the context menu, which names the action from the
+ * button's text, and a pointer reads it as a tooltip. From 700px the word
+ * is on screen, and a tooltip repeating it would be noise.
  */
 export const commentActionWordClass = "max-[700px]:sr-only";
 
@@ -887,14 +904,6 @@ export function CommentActionTip({
     </Tooltip>
   );
 }
-
-/**
- * The author's and staff's controls, after a divider on the same row as
- * everyone's, at every width. Nothing at all when the reader has none of
- * them, rather than a divider with nothing after it.
- */
-export const commentToolsClass =
-  "inline-flex flex-wrap items-center gap-2 border-l border-line pl-2.5 [&:not(:has(button,a))]:hidden";
 
 /**
  * A comment on its way, in the shape it will take. One being posted rises

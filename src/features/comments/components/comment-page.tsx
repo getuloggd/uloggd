@@ -11,13 +11,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useRouter } from "next/navigation";
-import {
-  Fragment,
-  useCallback,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Avatar, type AvatarPerson } from "@/components/shared/avatar";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadError } from "@/components/ui/load-error";
@@ -27,6 +21,7 @@ import {
 } from "@/components/shared/rich-text/lazy-rich-text";
 import { getMediaUrl } from "@/features/media/media-url";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
+import { PROFILE_COMMENTS_ANCHOR } from "@/features/comments/comment-anchors";
 import { commentHref } from "@/features/comments/comment-paths";
 import {
   replyState,
@@ -40,11 +35,12 @@ import type {
 import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { CommentBlockDialog, useCommentBlock } from "./comment-block";
 import {
   CommentActionsRow,
   commentEdited,
-  CommentMoreMenu,
   commentName,
+  type CommentMenuExtras,
 } from "./comment-branch";
 import { CommentComposer } from "./comment-composer";
 import { CommentGifView } from "./comment-gif";
@@ -58,9 +54,7 @@ import {
   commentChainRailClass,
   commentChainRowClass,
   commentClosedClass,
-  commentCountsClass,
   commentEarlierClass,
-  commentFocusBarsClass,
   commentIncomingClass,
   commentPageErrorClass,
   commentPanelClass,
@@ -87,7 +81,7 @@ import { useCommentThread, type CommentController } from "./use-comment-thread";
 // here, and waits for it.
 if (typeof window !== "undefined") loadRichText().catch(() => {});
 
-/** The reply box's field; its label, `<id>-label`, is how Responder reaches it. */
+/** The reply box's field, under the opened comment. */
 const FIELD_ID = "comment-reply-body";
 
 /** More earlier comments than this fold, leaving the first and the parent. */
@@ -109,31 +103,6 @@ function earlierWords(count: number, lang: UiLang) {
         `Show ${n} earlier comments`,
         `Mostrar ${n} comentarios anteriores`,
       );
-}
-
-/**
- * "3 respostas · 12 curtidas", only the counts that are not zero, each
- * number apart from its word so it can be drawn in the text colour.
- */
-function countParts(replies: number, likes: number, lang: UiLang) {
-  const parts: { n: string; word: string }[] = [];
-  if (replies)
-    parts.push({
-      n: replies.toLocaleString(lang),
-      word:
-        replies === 1
-          ? tri(lang, "resposta", "reply", "respuesta")
-          : tri(lang, "respostas", "replies", "respuestas"),
-    });
-  if (likes)
-    parts.push({
-      n: likes.toLocaleString(lang),
-      word:
-        likes === 1
-          ? tri(lang, "curtida", "like", "me gusta")
-          : tri(lang, "curtidas", "likes", "me gusta"),
-    });
-  return parts;
 }
 
 /** Why there is no reply box under the opened comment. */
@@ -247,8 +216,9 @@ function CommentEditor({
  * One comment of the chain, or the opened one (`focus`), as a thread draws
  * a comment (`CommentBranch`): the same article, edit form and actions row.
  * Only the comment being edited loses its row; a removed one has none. The
- * opened comment has its more menu at the end of its header and its counts
- * and actions between hairlines, as Twitter draws an opened post.
+ * opened comment's row is the like and the more menu, with no Responder
+ * (its reply box is under it) and no line of counts: its likes are on the
+ * like, its replies on the "Respostas" header.
  */
 function PageComment({
   controller,
@@ -257,7 +227,7 @@ function PageComment({
   canReply,
   size,
   trunk = false,
-  counts,
+  menuExtras,
   onReply,
 }: {
   controller: CommentController;
@@ -267,24 +237,15 @@ function PageComment({
   canReply: boolean;
   size: "thread" | "focus";
   trunk?: boolean;
-  /** Over the actions: the opened comment's counts. */
-  counts?: ReactNode;
-  onReply: () => void;
+  /** A wall's "Bloquear usuário", as the wall's own menu has it. */
+  menuExtras?: CommentMenuExtras;
+  /** An earlier comment's Responder: to its own page, where its box is. */
+  onReply?: () => void;
 }) {
   const { lang } = controller;
   const editing = controller.editing === comment.id;
   const deleted = Boolean(comment.deleted_at);
   const focus = size === "focus";
-  const row = (
-    <CommentActionsRow
-      controller={controller}
-      comment={comment}
-      depth={depth}
-      canReply={canReply}
-      size={size}
-      onReply={onReply}
-    />
-  );
   return (
     <CommentArticle
       id={comment.public_id}
@@ -321,15 +282,6 @@ function PageComment({
           />
         ) : undefined
       }
-      headerEnd={
-        focus ? (
-          <CommentMoreMenu
-            controller={controller}
-            comment={comment}
-            size="focus"
-          />
-        ) : undefined
-      }
       editor={
         editing ? (
           <CommentEditor controller={controller} comment={comment} />
@@ -337,14 +289,15 @@ function PageComment({
       }
       actions={
         !deleted && !editing ? (
-          focus ? (
-            <div className={commentFocusBarsClass}>
-              {counts}
-              {row}
-            </div>
-          ) : (
-            row
-          )
+          <CommentActionsRow
+            controller={controller}
+            comment={comment}
+            depth={depth}
+            canReply={canReply}
+            size={size}
+            menuExtras={menuExtras}
+            onReply={onReply}
+          />
         ) : null
       }
     />
@@ -358,8 +311,8 @@ export type CommentPageViewer = AvatarPerson;
  * A comment opened on its own page, beside its item's card (drawn by the
  * route): in a panel, the earlier comments in a chain, Twitter's way (not
  * stepped in, one line from avatar to avatar, the middle ones folded past
- * three), the opened comment at reading size with its whole date, its
- * counts and its actions, and the reply box with the reader's picture
+ * three), the opened comment at reading size with its whole date and its
+ * actions, and the reply box with the reader's picture
  * beside it; under the panel, its replies as a thread whose levels count
  * from it, headed by how many there are and the reader's order for them
  * ("Ordenar respostas", kept on this browser).
@@ -370,9 +323,9 @@ export type CommentPageViewer = AvatarPerson;
  * write it reads the comment again (`GET /api/v1/comments/{id}`), with the
  * comments' renderer, and the write settles once the read shows it.
  *
- * Responder on the opened comment goes to the box under it; on an earlier
- * comment it opens that comment's own page, where its box is (an answer to
- * it would not be drawn here).
+ * The opened comment has no Responder: its box is right under it. On an
+ * earlier comment Responder opens that comment's own page, where its box
+ * is (an answer to it would not be drawn here).
  */
 export function CommentPage({
   lang,
@@ -439,6 +392,20 @@ export function CommentPage({
     rows,
     refresh: reload,
   });
+  // A wall's comments offer "Bloquear usuário" here as on the wall. Once
+  // the opened comment's author, or the wall's owner, is blocked, the page
+  // has nothing left to show the reader: they go to the wall, which reads
+  // itself without that author (or says whom they blocked). Anyone else's
+  // replies go with the conversation read again.
+  const block = useCommentBlock({
+    lang,
+    viewerId,
+    onBlocked: (author) =>
+      author.id === data.author_id || author.id === target.author.id
+        ? router.replace(`/${lang}/${target.path}#${PROFILE_COMMENTS_ANCHOR}`)
+        : void reload(),
+  });
+  const menuExtras = target.on === "profile" ? block.menuExtras : undefined;
   // The conversations the replies start; there is an order to choose from
   // two of them.
   const firstLevel = useMemo(
@@ -526,23 +493,20 @@ export function CommentPage({
           canReply={settingsOpen}
           size="thread"
           trunk
+          menuExtras={menuExtras}
           onReply={() => router.push(commentHref(lang, row.public_id))}
         />
       </div>,
     );
   });
 
-  const like = controller.likeOf(data);
   // Every live reply under it, every level down, as "Continuar conversa"
-  // counts them.
+  // counts them: the count on the "Respostas" header.
   const total = replies.filter((reply) => !reply.deleted_at).length;
-  const counts = countParts(total, like.count, lang);
   const failure =
     controller.error && !controller.errorTarget
       ? controller.error
-      : loadFailed
-        ? t.couldNotLoad
-        : null;
+      : (block.error ?? (loadFailed ? t.couldNotLoad : null));
   const ClosedIcon = box === "open" ? null : CLOSED_ICONS[box];
 
   return (
@@ -562,26 +526,7 @@ export function CommentPage({
               depth={depth}
               canReply={settingsOpen}
               size="focus"
-              counts={
-                counts.length > 0 && (
-                  <p className={commentCountsClass}>
-                    {counts.map(({ n, word }, index) => (
-                      <Fragment key={word}>
-                        {index > 0 && <span aria-hidden>·</span>}
-                        <span>
-                          <strong className="font-semibold text-fg tabular-nums">
-                            {n}
-                          </strong>{" "}
-                          {word}
-                        </span>
-                      </Fragment>
-                    ))}
-                  </p>
-                )
-              }
-              onReply={() =>
-                document.getElementById(`${FIELD_ID}-label`)?.click()
-              }
+              menuExtras={menuExtras}
             />
           </div>
         </AnimatePresence>
@@ -619,6 +564,7 @@ export function CommentPage({
                   "Escribe tu respuesta…",
                 )}
                 submitLabel={t.reply}
+                narrowSubmit
                 className={commentReplyFormClass}
               />
             </div>
@@ -664,6 +610,7 @@ export function CommentPage({
             rootParent={data.id}
             baseDepth={depth + 1}
             canReply={settingsOpen}
+            menuExtras={menuExtras}
             sort={{
               by: sort,
               author: data.deleted_at ? null : data.author_id,
@@ -685,6 +632,8 @@ export function CommentPage({
           />
         </div>
       </section>
+
+      <CommentBlockDialog {...block.dialog} />
     </>
   );
 }

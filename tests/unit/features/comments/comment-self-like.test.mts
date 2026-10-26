@@ -272,13 +272,17 @@ test("on the comment page the author can like their own comment, the earlier one
       `${comment.public_id} draws its like as a button`,
     );
   assert.deepEqual(plainCounts(page), []);
-  // The opened comment, liked by its author: pressed, and counted on its
-  // bar and in the counts above it.
+  // The opened comment, liked by its author: pressed, and counted on the
+  // like itself, once. A line of counts above it ("1 curtida") said it a
+  // second time and pushed the row down under the pointer on a first like.
   const [focal] = likeButtons(article(opened.public_id));
   assert.ok(focal);
   assert.match(focal, /aria-pressed="true"/);
   assert.match(focal, /<span>1<\/span>/);
-  assert.match(article(opened.public_id), /<strong[^>]*>1<\/strong> curtida/);
+  assert.doesNotMatch(
+    article(opened.public_id),
+    /<strong[^>]*>\d+<\/strong> curtidas?/,
+  );
 });
 
 test("no comment code keeps an author from their own like", async () => {

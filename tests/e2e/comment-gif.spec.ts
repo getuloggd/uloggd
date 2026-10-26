@@ -95,6 +95,14 @@ const commentWith = (page: Page, has: Locator | string) =>
     .locator('article[data-context-kind="comment"]')
     .filter(typeof has === "string" ? { hasText: has } : { has });
 
+/** Picks a row of a comment's more menu, where Editar and Excluir live. */
+async function fromMenu(page: Page, comment: Locator, row: string) {
+  await comment
+    .getByRole("button", { name: "Mais ações do comentário" })
+    .click();
+  await page.getByRole("menuitem", { name: row, exact: true }).click();
+}
+
 test.describe("GIFs in comments", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.describe.configure({ mode: "serial" });
@@ -298,7 +306,7 @@ test.describe("GIFs in comments", () => {
     await expect(withWords.locator("[data-comment-gif]")).toBeVisible({
       timeout: 30_000,
     });
-    await withWords.getByRole("button", { name: "Editar" }).click();
+    await fromMenu(page, withWords, "Editar");
     const form = withWords.locator("form");
     await expect(form.locator("[data-gif-attachment]")).toHaveCount(1);
     await form.getByRole("button", { name: "Remover GIF" }).click();
@@ -324,7 +332,7 @@ test.describe("GIFs in comments", () => {
       page,
       page.getByRole("img", { name: "GIF: Thumbs up" }),
     );
-    await alone.getByRole("button", { name: "Editar" }).click();
+    await fromMenu(page, alone, "Editar");
     const aloneForm = alone.locator("form");
     await expect(aloneForm.locator("[data-gif-attachment]")).toHaveCount(1);
     await expect(

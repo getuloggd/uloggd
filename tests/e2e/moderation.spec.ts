@@ -689,6 +689,91 @@ test.describe("moderation", () => {
   });
 
   /**
+   * A comment's actions are rows of its more menu, staff's removal among
+   * them: "Moderar" opens the same confirmation, as a dialog, for staff
+   * only.
+   */
+  test("staff takes a comment down from its more menu, and nobody else is offered it", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    await staffed(context);
+    const offender = await createAccount("cmtspam");
+    accounts.push(offender);
+    const theirs = await browser.newContext();
+    await signIn(theirs, offender);
+    const written = await theirs.request.post("/api/v1/comments", {
+      data: {
+        on: "profile",
+        id: offender.username,
+        body: "comentário para moderar",
+      },
+    });
+    expect(written.status(), await written.text()).toBe(201);
+    const { public_id } = (await written.json()).data as {
+      public_id: string;
+    };
+    const moreMenu = (where: Page) =>
+      where.getByRole("menu").filter({
+        has: where.getByRole("menuitem", {
+          name: "Copiar link do comentário",
+          exact: true,
+        }),
+      });
+
+    // Its author is not staff: their menu has no "Moderar".
+    const theirPage = await theirs.newPage();
+    await theirPage.goto(`/pt-BR/u/${offender.username}`);
+    await dismissCookies(theirPage);
+    await theirPage
+      .locator(`article#comment-${public_id}`)
+      .filter({ visible: true })
+      .getByRole("button", { name: "Mais ações do comentário" })
+      .click();
+    await expect(
+      moreMenu(theirPage).getByRole("menuitem", { name: "Editar" }),
+    ).toBeVisible();
+    await expect(
+      moreMenu(theirPage).getByRole("menuitem", { name: "Moderar" }),
+    ).toHaveCount(0);
+    await theirPage.keyboard.press("Escape");
+
+    await page.goto(`/pt-BR/u/${offender.username}`);
+    await dismissCookies(page);
+    const comment = page
+      .locator(`article#comment-${public_id}`)
+      .filter({ visible: true });
+    await expect(comment).toContainText("comentário para moderar");
+    // Staff is known once the page asks (`StaffProvider`), so the row may
+    // join the open menu a moment after it opens.
+    await comment
+      .getByRole("button", { name: "Mais ações do comentário" })
+      .click();
+    const moderate = moreMenu(page).getByRole("menuitem", {
+      name: "Moderar",
+      exact: true,
+    });
+    await expect(moderate).toBeVisible({ timeout: 20_000 });
+    await moderate.click();
+    const dialog = page.locator("[data-staff-remove-dialog]");
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel(/motivo/i).fill("spam no mural");
+    await dialog.getByRole("button", { name: /^remover$/i }).click();
+    await expect(dialog).toBeHidden({ timeout: 20_000 });
+    await expect(page.getByText("comentário para moderar")).toHaveCount(0, {
+      timeout: 20_000,
+    });
+
+    const inbox = await theirs.request.get("/api/v1/notifications");
+    const notices = (await inbox.json()).data as { kind: string }[];
+    expect(
+      notices.some((one) => one.kind === "moderation_comment_removed"),
+    ).toBe(true);
+    await theirs.close();
+  });
+
+  /**
    * The same control, wherever the post is drawn, and only for staff.
    */
   test("the removal follows the content, and only for staff", async ({

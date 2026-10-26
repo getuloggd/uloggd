@@ -204,12 +204,14 @@ export function JourneyHero({
               <span className="truncate">{gameName}</span>
               <ArrowRight size={13} aria-hidden className="flex-none" />
             </Link>
-            <div className="mt-3 flex min-w-0 items-center gap-2">
+            <div className="mt-3 flex min-w-0 items-center gap-2 text-13">
               {/* The picture and the name are one link; the picture is left
                   out of the keyboard's way, the name is the stop. On the
                   panel colour with the line around it, so a circle without
                   a picture still reads over the game's art. One line, the
-                  name cut rather than the picture left on a line alone. */}
+                  name cut rather than the picture left on a line alone. The
+                  row carries the name's 13px, which the verified mark beside
+                  it is one em of. */}
               <Link
                 href={profileHref}
                 className="flex-none rounded-full"

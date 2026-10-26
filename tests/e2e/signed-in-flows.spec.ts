@@ -63,10 +63,9 @@ test.describe("signed in", () => {
       .click();
     await expect(page.getByText(first)).toBeVisible();
 
-    // The reported bug lived here. Deleting is armed on the first press and
-    // confirmed on the second, so the button is pressed twice; arming only
-    // changes its label, from "Excluir" to "Excluir mesmo?", which is why one
-    // locator finds it in both states.
+    // The reported bug lived here. Deleting is a row of the comment's more
+    // menu, and the thread asks before the comment goes; the question stays,
+    // busy, until the wall read again shows the comment gone.
     // Whether the row of actions appears at all depends on the viewer, which
     // the client settles after the comment itself is on screen. Waiting for
     // the row rather than for the button is what makes this steady: under a
@@ -74,11 +73,18 @@ test.describe("signed in", () => {
     await expect(page.locator(".profile-comment-actions").first()).toBeVisible({
       timeout: 15_000,
     });
-    const remove = page.getByRole("button", { name: /excluir/i }).first();
-    await expect(remove).toBeVisible({ timeout: 15_000 });
-    await remove.click();
-    await remove.click();
+    const written = page
+      .locator('article[data-context-kind="comment"]')
+      .filter({ hasText: first, visible: true })
+      .first();
+    await written
+      .getByRole("button", { name: "Mais ações do comentário" })
+      .click();
+    await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
+    const ask = page.getByRole("dialog", { name: "Excluir este comentário?" });
+    await ask.getByRole("button", { name: "Excluir", exact: true }).click();
     await expect(page.getByText(first)).toBeHidden();
+    await expect(ask).toBeHidden();
 
     // The whole point: the composer has to come back on its own. Before the
     // fix, `pending` stayed set because the panel waited for the comment to

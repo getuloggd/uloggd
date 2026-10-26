@@ -1,10 +1,14 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useMemo, useState, type ReactNode } from "react";
 import { ReportDialog } from "@/components/shared/report-dialog";
+import { ConfirmDialog } from "@/features/library/components/confirm-dialog";
+import { StaffRemoveDialog } from "@/features/moderation/components/staff-remove";
 import { buildThread, type ThreadSort } from "@/features/comments/comment-tree";
 import type { CommentRow } from "@/features/comments/comment-types";
+import { tri, uiText } from "@/shared/i18n/ui-text";
 import { useCommentLanding } from "./comment-anchor";
 import {
   CommentBranch,
@@ -25,7 +29,10 @@ const NO_IDS: ReadonlySet<string> = new Set();
  * in `comment-thread-classes.ts`.
  *
  * Drawn inside a list frame (`commentListClass`), which separates the
- * conversations on the first level.
+ * conversations on the first level. It holds the questions a comment's
+ * more menu and the right-click menu open, once for the whole
+ * conversation (on the comment page, for the opened comment and the chain
+ * above it too): deleting it, reporting it and, for staff, taking it down.
  */
 export function CommentThread({
   controller,
@@ -68,6 +75,7 @@ export function CommentThread({
   empty?: ReactNode;
 }) {
   const { lang } = controller;
+  const t = uiText(lang);
   // Folds the reader opened. They stay open: a group closing by itself
   // after a reply would lose the reader's place.
   const [opened, setOpened] = useState<ReadonlySet<string>>(NO_IDS);
@@ -107,7 +115,10 @@ export function CommentThread({
   const posting = controller.pending === "create" && (
     <PendingComment lang={lang} />
   );
-  const reporting = controller.reporting;
+  const { deleting, reporting, moderating } = controller;
+  const commentKind =
+    controller.source.on === "profile" ? "PROFILE_COMMENT" : "CONTENT_COMMENT";
+  const deleteKey = deleting ? `delete-${deleting.id}` : null;
   return (
     <>
       {postsOnTop && posting}
@@ -128,16 +139,56 @@ export function CommentThread({
         subject={
           reporting
             ? {
-                kind:
-                  controller.source.on === "profile"
-                    ? "PROFILE_COMMENT"
-                    : "CONTENT_COMMENT",
+                kind: commentKind,
                 id: reporting.id,
                 username: reporting.username,
               }
             : null
         }
         lang={lang}
+      />
+      {/* Busy until the thread read again shows the comment gone, as the
+          spinner on the old bin was; a refusal is said here and the
+          question stays to try again. */}
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        onOpenChange={(next) => {
+          if (!next) controller.cancelDelete();
+        }}
+        lang={lang}
+        icon={<Trash2 size={20} />}
+        title={tri(
+          lang,
+          "Excluir este comentário?",
+          "Delete this comment?",
+          "¿Eliminar este comentario?",
+        )}
+        description={tri(
+          lang,
+          "Isso não pode ser desfeito. Se alguém já respondeu, as respostas continuam na conversa.",
+          "This cannot be undone. If someone has replied, the replies stay in the conversation.",
+          "Esto no se puede deshacer. Si alguien ya respondió, las respuestas siguen en la conversación.",
+        )}
+        confirmLabel={controller.pending === deleteKey ? t.deleting : t.delete}
+        busy={controller.pending === deleteKey}
+        error={
+          deleteKey && controller.errorTarget === deleteKey
+            ? controller.error
+            : null
+        }
+        onConfirm={() => void controller.remove()}
+      />
+      <StaffRemoveDialog
+        open={Boolean(moderating)}
+        onOpenChange={(next) => {
+          if (!next) controller.setModerating(null);
+        }}
+        kind={commentKind}
+        id={moderating?.id ?? null}
+        lang={lang}
+        // An item's thread is fetched here, so refreshing the route alone
+        // would leave a removed comment sitting where it was.
+        onRemoved={() => void controller.refresh()}
       />
     </>
   );

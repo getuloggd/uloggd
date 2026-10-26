@@ -310,7 +310,9 @@
 .home-playing-person .home-playing-identity {
   display: flex;
   align-items: center;
-  gap: 3px;
+  /* The name to its verified mark, 6px as in every name row (the mark's
+     box no longer adds room of its own, identity.css). */
+  gap: 6px;
   min-width: 0;
   overflow: hidden;
   color: var(--screen-dim);

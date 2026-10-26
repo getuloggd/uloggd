@@ -23,6 +23,8 @@ import {
   Trash2,
   ShieldX,
   UserPlus,
+  Flag,
+  UserRoundX,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -368,8 +370,10 @@ export function SiteContextMenu({
       }
       // A comment's own page, where it stands with what it answers and what
       // answers it: opened and copied from here as from the thread's own
-      // menu. Opening is not offered on that page itself, nor a second time
-      // when the pointer is on the comment's own link (its time).
+      // menu, in that menu's words ("Copiar link do comentário", since
+      // "Copiar link" above is the link under the pointer's). Opening is
+      // not offered on that page itself, nor a second time when the pointer
+      // is on the comment's own link (its time).
       if (scope?.id.startsWith("comment-")) {
         const page = new URL(
           commentHref(lang, scope.id.slice("comment-".length)),
@@ -404,7 +408,11 @@ export function SiteContextMenu({
           button.dataset.contextAction === "image" ||
           button.closest("[data-context-kind]") !== scope ||
           button.disabled ||
-          !button.getClientRects().length ||
+          // A comment keeps the actions of its more menu out of sight for
+          // this menu to offer (`data-context-menu-only`); any other hidden
+          // button is not on offer.
+          (!button.getClientRects().length &&
+            !button.closest("[data-context-menu-only]")) ||
           button.getAttribute("aria-disabled") === "true"
         )
           continue;
@@ -437,6 +445,10 @@ export function SiteContextMenu({
             <Trash2 />
           ) : kind === "moderate" ? (
             <ShieldX />
+          ) : kind === "report" ? (
+            <Flag />
+          ) : kind === "block" ? (
+            <UserRoundX />
           ) : kind === "follow" ? (
             <UserPlus />
           ) : (
@@ -444,7 +456,7 @@ export function SiteContextMenu({
           );
         actions.push({
           id: `action-${actions.length}`,
-          danger: kind === "delete" || kind === "moderate",
+          danger: kind === "delete" || kind === "moderate" || kind === "block",
           label,
           icon,
           run: () => {

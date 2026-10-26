@@ -624,9 +624,29 @@ test("comment context menu copies the comment and keeps author actions private",
       .locator('[data-context-kind="comment"]')
       .filter({ hasText: body })
       .first();
+    // The author's actions are rows of the comment's more menu, not buttons
+    // in its row; the right-click menu offers the same rows.
     await expect(
       comment.getByRole("button", { name: "Editar", exact: true }),
+    ).toHaveCount(0);
+    await comment
+      .getByRole("button", { name: "Mais ações do comentário" })
+      .click();
+    // The more menu, by the row both menus name alike.
+    const more = page.getByRole("menu").filter({
+      has: page.getByRole("menuitem", {
+        name: "Copiar link do comentário",
+        exact: true,
+      }),
+    });
+    await expect(
+      more.getByRole("menuitem", { name: "Editar", exact: true }),
     ).toBeVisible();
+    await expect(
+      more.getByRole("menuitem", { name: "Excluir", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeHidden();
     await comment.locator("[data-context-text]").click({ button: "right" });
     await expect(
       menu(page).getByRole("menuitem", { name: "Editar", exact: true }),
@@ -659,6 +679,28 @@ test("comment context menu copies the comment and keeps author actions private",
       menu(other).getByRole("menuitem", { name: "Excluir", exact: true }),
     ).toHaveCount(0);
     await other.keyboard.press("Escape");
+
+    // Its rows act as the more menu's do: Editar opens the edit form in
+    // place, Excluir asks first.
+    await comment.locator("[data-context-text]").click({ button: "right" });
+    await menu(page)
+      .getByRole("menuitem", { name: "Editar", exact: true })
+      .click();
+    const editing = comment.locator("form");
+    await expect(
+      editing.getByRole("textbox", { name: "Editar comentário" }),
+    ).toBeVisible();
+    await editing.getByRole("button", { name: "Cancelar" }).click();
+    await expect(editing).toHaveCount(0);
+    await comment.locator("[data-context-text]").click({ button: "right" });
+    await menu(page)
+      .getByRole("menuitem", { name: "Excluir", exact: true })
+      .click();
+    const ask = page.getByRole("dialog", { name: "Excluir este comentário?" });
+    await expect(ask).toBeVisible();
+    await ask.getByRole("button", { name: "Cancelar" }).click();
+    await expect(ask).toBeHidden();
+    await expect(comment.locator("[data-context-text]")).toBeVisible();
 
     // "Abrir comentário" opens that page, where the comment is shown...
     await comment.locator("[data-context-text]").click({ button: "right" });

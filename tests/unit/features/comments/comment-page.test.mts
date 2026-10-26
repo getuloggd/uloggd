@@ -197,7 +197,7 @@ function opened(replies: Partial<CommentRow>[]): CommentConversation {
   };
 }
 
-test("the opened comment is Twitter's: its menu in the header, its counts and its actions between hairlines", () => {
+test("the opened comment's row is the thread's: the like and the more menu, its counts said once", () => {
   const page = draw(opened([{ like_count: 2 }, {}, { author_id: "writer" }]), {
     username: "leitora",
   });
@@ -205,19 +205,37 @@ test("the opened comment is Twitter's: its menu in the header, its counts and it
     page,
   )?.[0];
   assert.ok(focal, "the opened comment is drawn");
-  // The more menu ends the header row, before the words.
+  // Its header is the name over the handle, with no menu at its end: the
+  // more menu is in the row, as under every comment.
   assert.match(
     focal,
-    /aria-label="Mais ações do comentário"[\s\S]*Palavras de FocalCom01/,
+    /Palavras de FocalCom01[\s\S]*data-context-action="like"[\s\S]*aria-label="Mais ações do comentário"/,
   );
-  // "3 respostas", the number apart in the text colour, then the bar:
-  // Responder, the like, Copiar link.
-  assert.match(focal, /<strong[^>]*>3<\/strong> respostas/);
-  assert.match(
+  assert.equal(
+    focal.match(/aria-label="Mais ações do comentário"/g)?.length,
+    1,
+  );
+  const row = /<footer[^>]*profile-comment-actions[^>]*>/.exec(focal)?.[0];
+  assert.ok(row, "its row is drawn");
+  // A compact row with a hairline under it, not a bar spread in thirds.
+  assert.match(row, /\bborder-b\b/);
+  assert.doesNotMatch(row, /justify-around/);
+  // No Responder: the reply box is right under it.
+  assert.doesNotMatch(focal, /data-context-action="reply"/);
+  // No line of counts: the likes are on the like, the replies on the
+  // header, so a first like moves nothing.
+  assert.doesNotMatch(
     focal,
-    /data-context-action="reply"[\s\S]*data-context-action="like"[\s\S]*Copiar link/,
+    /<strong[^>]*>\d+<\/strong> (respostas?|curtidas?)/,
   );
-  assert.match(focal, /justify-around/);
+  assert.doesNotMatch(focal, /Copiar link/);
+  const replies = page.slice(page.indexOf("data-comment-replies"));
+  assert.match(
+    replies,
+    /id="comment-replies-title"[\s\S]*?Respostas[\s\S]*?<span[^>]*>3<\/span>/,
+  );
+  // The words keep a reading measure on a wide screen.
+  assert.match(focal, /max-w-\[40rem\] text-17/);
   // The reply box carries the reader's picture beside the field.
   assert.match(
     page,
@@ -226,6 +244,13 @@ test("the opened comment is Twitter's: its menu in the header, its counts and it
   assert.match(
     page,
     /Responder a <span class="text-brand-bright">@ana<\/span>/,
+  );
+  // Narrower than its row on a 320px phone, its send button keeps to the
+  // row's end with its icon alone.
+  assert.match(page, /<form[^>]*@container\/composer/);
+  assert.match(
+    page,
+    /<span class="@max-\[19rem\]\/composer:sr-only">Responder<\/span><\/button>/,
   );
 });
 

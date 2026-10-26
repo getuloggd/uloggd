@@ -89,16 +89,8 @@ test("no stylesheet rule reaches the staff removal any more", async () => {
     /\.staff-remove-action|\.staff-overlay|\.screenshot-gallery-staff/,
   );
   // The comment footer's own buttons are utilities too (comment-branch.tsx),
-  // with no rule of the footer's left to reach the removal beside them.
+  // with no rule of the footer's left to reach them.
   assert.doesNotMatch(css, /\.profile-comment-actions\b/);
-  const footer = await read(
-    "src/features/comments/components/comment-branch.tsx",
-  );
-  assert.match(footer, /<StaffRemove\b[\s\S]*?\bcompact\s*\/>/);
-  assert.match(
-    footer,
-    /data-armed=\{deleteArmed \|\| undefined\}\s+data-context-action="delete"\s+data-ui/,
-  );
   const source = await read(
     "src/features/moderation/components/staff-remove.tsx",
   );
@@ -111,6 +103,51 @@ test("no stylesheet rule reaches the staff removal any more", async () => {
   assert.match(source, /<Tooltip label=\{word\}>\{trigger\}<\/Tooltip>/);
   // The overlay over a linked card is gone, with its wrapper.
   assert.doesNotMatch(source, /function StaffOverlay|group\/staff|overlay=/);
+});
+
+test("a comment offers it in its more menu, and the thread asks in a dialog", async () => {
+  // Every action on a comment is in its more menu (2026-10-26), staff's
+  // removal among them: "Moderar" in the danger tone, for staff and never
+  // on their own comment, opening the same confirmation as a dialog held
+  // once for the whole thread.
+  const menu = await read(
+    "src/features/comments/components/comment-branch.tsx",
+  );
+  assert.doesNotMatch(menu, /<StaffRemove\b/);
+  assert.match(menu, /const staff = useStaffRemovable\(comment\.author_id\);/);
+  assert.match(
+    menu,
+    /key: "moderate",\s*label: tri\(lang, "Moderar", "Moderate", "Moderar"\),[\s\S]{0,120}?danger: true,\s*context: "moderate",/,
+  );
+  const thread = await read(
+    "src/features/comments/components/comment-thread.tsx",
+  );
+  assert.match(
+    thread,
+    /<StaffRemoveDialog\s+open=\{Boolean\(moderating\)\}[\s\S]*?kind=\{commentKind\}\s+id=\{moderating\?\.id \?\? null\}[\s\S]*?onRemoved=\{\(\) => void controller\.refresh\(\)\}/,
+  );
+  const source = await read(
+    "src/features/moderation/components/staff-remove.tsx",
+  );
+  // One check for the popover and the menu, one set of words, one request.
+  assert.match(
+    source,
+    /export function useStaffRemovable\(authorId\?: string \| null\) \{\s*const \{ staff, viewerId \} = useStaff\(\);\s*return staff && !\(authorId && viewerId && authorId === viewerId\);/,
+  );
+  assert.match(
+    source,
+    /export function StaffRemove\(props: StaffRemoveProps\) \{\s*if \(!useStaffRemovable\(props\.authorId\)\) return null;/,
+  );
+  assert.equal(source.match(/await moderate\(/g)?.length, 1);
+  // The dialog is the site's confirmation, with the popover's reason and
+  // saved reasons, and a hook of its own for the specs.
+  assert.match(source, /dialogPopupClass\(\{ size: "sm", tone: "danger" \}\)/);
+  assert.match(source, /data-staff-remove-dialog/);
+  assert.equal(
+    source.match(/<StaffRemoveFields removal=\{removal\} lang=\{lang\} \/>/g)
+      ?.length,
+    2,
+  );
 });
 
 test("the list, review and gallery cards keep it in their row, after the report", async () => {

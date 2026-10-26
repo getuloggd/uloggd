@@ -4,6 +4,7 @@ import {
   test,
   type Browser,
   type BrowserContext,
+  type Locator,
   type Page,
 } from "@playwright/test";
 import {
@@ -138,6 +139,15 @@ test.describe("a comment's own page", () => {
 
   const article = (page: Page, name: string) =>
     page.locator(`article#comment-${said[name].public_id}`);
+
+  /** A comment's more menu, open. */
+  const menuOf = (page: Page) =>
+    page.getByRole("menu").filter({
+      has: page.getByRole("menuitem", {
+        name: "Copiar link do comentário",
+        exact: true,
+      }),
+    });
 
   test("a visitor opens a comment on a public review, its card leading to the thread", async ({
     browser,
@@ -384,8 +394,12 @@ test.describe("a comment's own page", () => {
         .locator('article[data-context-kind="comment"]')
         .filter({ hasText: "Uma resposta pela página" }),
     ).toBeVisible({ timeout: 30_000 });
-    // Every live reply under it, as "Continuar conversa" counts them.
-    await expect(article(page, "focal")).toContainText("3 respostas");
+    // Every live reply under it, as "Continuar conversa" counts them, said
+    // once: on the replies' header, not again over the opened comment.
+    await expect(
+      page.locator("[data-comment-replies] header h2 + span"),
+    ).toHaveText("3");
+    await expect(article(page, "focal")).not.toContainText("respostas");
   });
 
   /** The replies' first level, top down, as public ids. */
@@ -582,6 +596,21 @@ test.describe("a comment's own page", () => {
           response.url().endsWith("/api/v1/likes") &&
           response.request().method() === "POST",
       );
+    /** Where a control sits on the page, whatever the scroll. */
+    const placeOf = (target: Locator) =>
+      target.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return {
+          x: Math.round(box.left + window.scrollX),
+          y: Math.round(box.top + window.scrollY),
+        };
+      });
+    const place = (name: string) => placeOf(like(name));
+    /** The more menu after the like, which a first count used to push. */
+    const morePlace = (name: string) =>
+      placeOf(
+        drawn(name).getByRole("button", { name: "Mais ações do comentário" }),
+      );
     /** Presses the like and waits for the database's answer. */
     async function press(name: string) {
       const answer = likeAnswer();
@@ -603,18 +632,27 @@ test.describe("a comment's own page", () => {
       );
     }
 
-    // On the comment's own page: the like on its bar, and its count above.
+    // On the comment's own page: the like in its row, counted on itself
+    // alone. A line of counts over the row used to appear with the first
+    // like and push the row 44px down under the pointer, and the first
+    // count pushed the more menu beside it; nothing moves now.
     await page.goto(`/pt-BR/comment/${said.selfLiked.public_id}`);
     await dismissCookies(page);
     await expectLiked("selfLiked", false);
     await expect(drawn("selfLiked")).not.toContainText("curtida");
+    const before = await place("selfLiked");
+    const moreBefore = await morePlace("selfLiked");
     await press("selfLiked");
     await expectLiked("selfLiked", true);
-    await expect(drawn("selfLiked")).toContainText("1 curtida");
+    expect(await place("selfLiked")).toEqual(before);
+    expect(await morePlace("selfLiked")).toEqual(moreBefore);
+    await expect(drawn("selfLiked")).not.toContainText("curtida");
     await page.reload();
     await expectLiked("selfLiked", true);
     await press("selfLiked");
     await expectLiked("selfLiked", false);
+    expect(await place("selfLiked")).toEqual(before);
+    expect(await morePlace("selfLiked")).toEqual(moreBefore);
     await expect(drawn("selfLiked")).not.toContainText("curtida");
 
     // In the review's thread, and the right-click menu offers it too, as
@@ -648,6 +686,200 @@ test.describe("a comment's own page", () => {
     await expectLiked("selfWall", true);
     await press("selfWall");
     await expectLiked("selfWall", false);
+  });
+
+  test("the opened comment's actions: the like and one more menu, edited, reported and deleted from it", async ({
+    browser,
+  }) => {
+    // An account of its own, as the sort test's replier: the reader has
+    // spent most of the comments the database takes from one account in
+    // five minutes.
+    const author = await createAccount("cpageactions");
+    accounts.push(author);
+    await as(browser, author, async (theirs) => {
+      await say(theirs, "actionsOpen", "Um comentário para agir", null);
+      await say(
+        theirs,
+        "actionsReply",
+        "Uma resposta para agir",
+        said.actionsOpen.id,
+      );
+    });
+
+    // Another reader: the like, no Responder (the box is right under it),
+    // one more menu, which offers the report.
+    await as(browser, reader, async (theirs) => {
+      const page = await theirs.newPage();
+      await page.goto(`/pt-BR/comment/${said.actionsOpen.public_id}`);
+      await dismissCookies(page);
+      const opened = article(page, "actionsOpen");
+      const row = opened.locator(".profile-comment-actions");
+      await expect(
+        row.getByRole("button", { name: "Curtir comentário" }),
+      ).toBeVisible();
+      await expect(row.getByRole("button", { name: "Responder" })).toHaveCount(
+        0,
+      );
+      const more = opened.getByRole("button", {
+        name: "Mais ações do comentário",
+      });
+      await expect(more).toHaveCount(1);
+      await more.click();
+      await expect(menuOf(page).getByRole("menuitem")).toHaveText([
+        "Copiar link do comentário",
+        "Denunciar comentário",
+      ]);
+      await menuOf(page)
+        .getByRole("menuitem", { name: "Denunciar comentário" })
+        .click();
+      const report = page.getByRole("dialog", {
+        name: "Denunciar comentário",
+      });
+      await expect(report).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(report).toBeHidden();
+    });
+
+    await as(browser, author, async (theirs) => {
+      const page = await theirs.newPage();
+      await page.goto(`/pt-BR/comment/${said.actionsOpen.public_id}`);
+      await dismissCookies(page);
+      const opened = article(page, "actionsOpen");
+      // Its author's menu: the link, then theirs to change, the delete in
+      // the danger tone. A reply's menu opens it on its page as well.
+      await opened
+        .getByRole("button", { name: "Mais ações do comentário" })
+        .click();
+      await expect(menuOf(page).getByRole("menuitem")).toHaveText([
+        "Copiar link do comentário",
+        "Editar",
+        "Excluir",
+      ]);
+      await page.keyboard.press("Escape");
+      await article(page, "actionsReply")
+        .getByRole("button", { name: "Mais ações do comentário" })
+        .click();
+      await expect(menuOf(page).getByRole("menuitem")).toHaveText([
+        "Abrir comentário",
+        "Copiar link do comentário",
+        "Editar",
+        "Excluir",
+      ]);
+      await page.keyboard.press("Escape");
+
+      // On the reply's page the comment is the earlier one in its chain:
+      // Responder opens its page, as its time does, so its menu does not
+      // offer the way there a third time.
+      await page.goto(`/pt-BR/comment/${said.actionsReply.public_id}`);
+      const earlier = article(page, "actionsOpen");
+      await expect(
+        earlier.getByRole("button", { name: "Responder" }),
+      ).toBeVisible();
+      await earlier
+        .getByRole("button", { name: "Mais ações do comentário" })
+        .click();
+      await expect(menuOf(page).getByRole("menuitem")).toHaveText([
+        "Copiar link do comentário",
+        "Editar",
+        "Excluir",
+      ]);
+      await page.keyboard.press("Escape");
+      await page.goto(`/pt-BR/comment/${said.actionsOpen.public_id}`);
+
+      // Edited in place from the menu.
+      await opened
+        .getByRole("button", { name: "Mais ações do comentário" })
+        .click();
+      await menuOf(page)
+        .getByRole("menuitem", { name: "Editar", exact: true })
+        .click();
+      const form = opened.locator("form");
+      await fillRichText(
+        form.getByRole("textbox", { name: "Editar comentário" }),
+        "Um comentário editado",
+      );
+      const saved = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname.startsWith("/api/v1/comments/") &&
+          response.request().method() === "PATCH",
+      );
+      await form.getByRole("button", { name: "Salvar" }).click();
+      expect((await saved).ok()).toBe(true);
+      await expect(form).toHaveCount(0, { timeout: 30_000 });
+      await expect(opened).toContainText("Um comentário editado");
+
+      // Deleted from the menu, after the question; with a reply under it,
+      // it keeps its page as a tombstone.
+      await opened
+        .getByRole("button", { name: "Mais ações do comentário" })
+        .click();
+      await menuOf(page)
+        .getByRole("menuitem", { name: "Excluir", exact: true })
+        .click();
+      const ask = page.getByRole("dialog", {
+        name: "Excluir este comentário?",
+      });
+      await ask.getByRole("button", { name: "Excluir", exact: true }).click();
+      await expect(ask).toBeHidden({ timeout: 30_000 });
+      await expect(opened).toContainText("Comentário excluído");
+      await expect(
+        page.getByRole("region", { name: "Respostas" }),
+      ).toContainText("Uma resposta para agir");
+    });
+  });
+
+  test("a wall comment's page offers the wall's block, and blocking its author leads to the wall", async ({
+    browser,
+  }) => {
+    // Accounts of their own: a block hides each from the other everywhere.
+    const writer = await createAccount("cpagewallw");
+    accounts.push(writer);
+    const blocker = await createAccount("cpagewallb");
+    accounts.push(blocker);
+    await as(browser, writer, async (theirs) => {
+      await say(theirs, "wallBlock", "Um recado para bloquear", null, {
+        on: "profile",
+        id: owner.username,
+      });
+    });
+    await as(browser, blocker, async (theirs) => {
+      const page = await theirs.newPage();
+      await page.goto(`/pt-BR/comment/${said.wallBlock.public_id}`);
+      await dismissCookies(page);
+      // The wall's menu for another reader's comment, here as there.
+      await article(page, "wallBlock")
+        .getByRole("button", { name: "Mais ações do comentário" })
+        .click();
+      await expect(menuOf(page).getByRole("menuitem")).toHaveText([
+        "Copiar link do comentário",
+        "Denunciar comentário",
+        "Bloquear usuário",
+      ]);
+      await menuOf(page)
+        .getByRole("menuitem", { name: "Bloquear usuário" })
+        .click();
+      const ask = page.getByRole("dialog", {
+        name: `Bloquear @${writer.username}?`,
+      });
+      await expect(ask).toBeVisible();
+      const blocked = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+            `/api/v1/social/blocks/${writer.username}` &&
+          response.request().method() === "PUT",
+      );
+      await ask.getByRole("button", { name: "Bloquear", exact: true }).click();
+      expect((await blocked).ok()).toBe(true);
+      // Nothing of the comment is left to show here: the wall, without it.
+      await expect(page).toHaveURL(
+        new RegExp(`/pt-BR/u/${owner.username}#profile-comments-title$`),
+        { timeout: 30_000 },
+      );
+      await expect(
+        page.getByRole("heading", { level: 2, name: "Comentários" }),
+      ).toBeVisible();
+      await expect(page.getByText("Um recado para bloquear")).toHaveCount(0);
+    });
   });
 
   test("a removed comment keeps its page while a reply under it remains", async ({

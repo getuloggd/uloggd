@@ -51,9 +51,9 @@ const STYLES = {
   weekdayShort: { weekday: "short" },
   /** `S`, for a calendar's column headings. */
   weekdayNarrow: { weekday: "narrow" },
-  /** `05:42`, for a moment on a day already named. */
+  /** `05:42` (`5:42 AM` in English), for a moment on a day already named. */
   time: { hour: "2-digit", minute: "2-digit" },
-  /** `5 de fev., 05:42` */
+  /** `5 de fev., 05:42` (`Feb 5, 5:42 AM`) */
   dayMonthTime: {
     day: "numeric",
     month: "short",
@@ -66,12 +66,28 @@ export type DateStyle = keyof typeof STYLES;
 
 const cache = new Map<string, Intl.DateTimeFormat>();
 
+/**
+ * The hour as the language writes it. A 24-hour clock pads it ("05:42",
+ * "14:40"); a 12-hour one does not, and English read "02:40 PM" under an
+ * opened comment until the hour was asked for as `numeric` there.
+ */
+function clockOptions(
+  lang: UiLang,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormatOptions {
+  if (options.hour !== "2-digit") return options;
+  const twelve = new Intl.DateTimeFormat(lang, {
+    hour: "numeric",
+  }).resolvedOptions().hour12;
+  return twelve ? { ...options, hour: "numeric" } : options;
+}
+
 function formatter(lang: UiLang, style: DateStyle, utc: boolean) {
   const key = `${lang}|${style}|${utc}`;
   const cached = cache.get(key);
   if (cached) return cached;
   const made = new Intl.DateTimeFormat(lang, {
-    ...STYLES[style],
+    ...clockOptions(lang, STYLES[style]),
     ...(utc ? { timeZone: "UTC" } : {}),
   });
   cache.set(key, made);

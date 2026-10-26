@@ -1069,7 +1069,7 @@ notifies nobody of a like on one's own comment and grants nothing for it
   on the first level, rather than standing as a comment of its own.
 - **Opening a comment.** Its time is a link to its page, the whole date in a
   `Tooltip` ("14:32 · 25 de out. de 2026"); the more menu has "Abrir
-  comentário", and "Copiar link" copies the page's address. A link to
+  comentário", and "Copiar link do comentário" copies the page's address. A link to
   `#comment-<id>` (older notifications and reports) opens the folds on its
   way and marks the comment with `data-highlight` (a tint that arrives with
   a flash, `comment-notification-highlight` in `formats.css`; the second
@@ -1077,20 +1077,59 @@ notifies nobody of a like on one's own comment and grants nothing for it
   a wall not among the thirty conversations it loaded, sends the reader to
   its page with `router.replace` (`useCommentLanding`): the wall used to
   wait fifteen seconds for it and give up.
+- **Actions** (decided 2026-10-26; the owner, on the opened comment's bar:
+  "não faz sentido ter o botão responder ali se logo abaixo ja tem a caixa
+  pra vc comentar, olha as incoerências e redundâncias"). One model on
+  every surface, each action once per comment (`CommentActionsRow`): the
+  like with its count, Responder where an answer is written in place, and
+  the more menu (`profile-comment-more`, the row's bordered button, held
+  while open) with everything else, from `useCommentMenu` in groups
+  between separators: "Abrir comentário" (not where the row already goes
+  there: on the comment's own page, and on an earlier comment of a page's
+  chain, whose Responder opens its page as its time does) and "Copiar link
+  do comentário" (stays open to say "Link copiado"; the right-click
+  menu's name for it too, since over a comment that menu also offers
+  "Copiar link" for the link under the pointer); Editar for its author and
+  Excluir for its author or the item's owner; "Denunciar comentário" for
+  another signed-in reader, with a wall's "Bloquear usuário" (`menuExtras`
+  from `useCommentBlock`, `comment-block.tsx`, on the wall and on a wall
+  comment's own page, the profile's question in `CommentBlockDialog`); and
+  "Moderar" for staff on somebody else's comment (`useStaffRemovable`).
+  Excluir, Bloquear and Moderar take the danger tone. A row that opens something runs once the menu has closed
+  and given the focus back (`onOpenChangeComplete`), so the edit form or
+  the dialog takes it. Excluir asks first, in the site's confirmation
+  (`ConfirmDialog`), busy until the thread read again shows the comment
+  gone; it used to be a bin that armed itself for four seconds. Moderar
+  opens the staff removal as a dialog (`StaffRemoveDialog`, the popover's
+  reason and saved reasons). `CommentThread` holds the three questions
+  (delete, report, moderate) once for the conversation. The right-click
+  menu offers the same rows: the menu's actions are also hidden buttons in
+  the comment (`hidden`, `tabIndex={-1}`, `data-context-menu-only`), which
+  `site-context-menu.tsx` takes although they are not drawn, named by
+  their words, with the same danger tone. A refusal for the account's
+  limit (`rate_limited`) says "Você comentou muitas vezes. Aguarde um
+  pouco." (`reasonOf` names it by its code; a like's says "Você curtiu
+  muitas vezes"). Responder shows its icon alone below 700px (the word for
+  screen readers and the right-click menu, a `Tooltip` for the pointer),
+  so a third-level reply's row holds on a 320px phone. The like is the
+  heart alone until its first like, in a button one figure wider than the
+  heart (`commentLikeWidthClass`, the heart in its middle): the first count
+  used to push Responder and the more menu along by the figure and its
+  gap.
 - **The opened comment.** `CommentArticle` with `size="focus"` is drawn
   as Twitter draws an opened post (2026-10-26): a 48px avatar, the name
-  with its verified mark over the handle and its more menu at the end of
-  that row (`headerEnd`, `CommentMoreMenu`, the quiet icon button a shot's
-  header has; without "Abrir comentário" and "Copiar link", and not drawn
-  when nothing is left in it), the words at 17px in the text colour, the
-  whole date, then between hairlines its counts ("3 respostas · 12
-  curtidas", the numbers in the text colour) and its actions as one bar
-  spread evenly (`CommentActionsRow` with `size="focus"`,
-  `commentFocusActionsClass`): Responder (to the box under it), the like
-  with its count, "Copiar link", then the author's and staff's controls,
-  which stay buttons so the right-click menu still finds them. Its replies
-  are a `CommentThread` whose levels count from it (`rootParent`,
-  `baseDepth`).
+  with its verified mark over the handle, the words at 17px in the text
+  colour at a reading measure (40rem, about seventy letters, since the
+  column reaches the rail), the whole date, then the thread's row with no
+  Responder (its box is right under it): the like and the more menu,
+  side by side over a hairline that ends the comment
+  (`commentFocusActionsClass`). No line of counts: the likes are on the
+  like and the replies on the "Respostas" header; the line said them a
+  second time and a first like pushed the row 44px down under the
+  pointer. They were a bar spread across the comment in thirds,
+  Responder, the like and "Copiar link", with another menu in the header.
+  Its replies are a `CommentThread` whose levels count from it
+  (`rootParent`, `baseDepth`).
 - **The comment page** (`/{lang}/comment/<public id>`, `comment-page.tsx`
   under the route `app/[lang]/(platform)/comment/[id]`). The inbox
   (`comment_path`), push, the moderation console's "Abrir", the context
@@ -1113,7 +1152,8 @@ notifies nobody of a like on one's own comment and grants nothing for it
   their own, and from 1024px a rail beside them at the journey's, the
   wallet's and a company's widths (19rem, 21rem from 1280px, at the
   content's right edge, the conversation taking the rest: a 48rem cap left
-  a 1920px window's middle empty again). The item's card
+  a 1920px window's middle empty again; the opened comment's words keep
+  their own measure instead, and a review's page caps nothing). The item's card
   (`CommentContextCard`, a single link and no back control, to the item's
   page at `#comment-<the first comment of the chain the reader sees>`) is
   first in the markup: first and compact on a phone (the picture, what the
@@ -1128,10 +1168,19 @@ notifies nobody of a like on one's own comment and grants nothing for it
   opened comment; the reply box, from 621px the reader's picture beside
   "Responder a @ana" (the handle in the accent) and the field (on a phone
   the field has the row, since a touch screen keeps 130px of it for its
-  buttons), or why there is none as
+  buttons; inside the panel it is 266px on a 320px phone, and its row of
+  spoiler mark, counter and Responder takes 290px, 297px in Spanish, so
+  below 19rem the button shows its icon alone at the row's end,
+  `narrowSubmit`, rather than wrapping onto a line of its own at the
+  left), or why there is none as
   the site's inset notice with its icon. The box follows `replyState`
   (`comment-permission.ts`), so a wall set to "nobody" stays closed to its
-  owner here too, as the wall offers them no box. The replies' header is
+  owner here too, as the wall offers them no box. A wall's comment offers the
+  wall's "Bloquear usuário" here as on the wall; once the opened comment's
+  author or the wall's owner is blocked the page has nothing left to
+  show, and the reader goes to the wall (`#profile-comments-title`), which
+  reads itself without them; blocking anyone else reads the conversation
+  again. The replies' header is
   the item threads' heading and count badge, "Respostas", with
   "Ordenar respostas" at its end once two conversations start under the
   comment: Twitter's menu (`CommentSortMenu`, `DropdownMenu` with its
@@ -1184,7 +1233,8 @@ notifies nobody of a like on one's own comment and grants nothing for it
   `profile-comment-composer`, `profile-comment-actions`,
   `profile-comment-more`, `profile-comment-reply-action`,
   `profile-comment-pending` and `comment-identity` stay on the markup for
-  the specs, and no stylesheet may name them
+  the specs (the staff removal's dialog is `data-staff-remove-dialog`),
+  and no stylesheet may name them
   (`comment-thread-style.test.mts`): an unlayered rule would beat the
   utilities. A comment is `article[data-context-kind="comment"]` with the
   id `comment-<public id>`; the pair holding a thread's place while it
@@ -1664,7 +1714,15 @@ name (on the profile, in every byline, in comments, cards, the search and
 the account menu), the XP breakdown it opened and the dialog on reaching a
 level are gone, with their rules and the per-page level requests
 (`no-levels.test.mts` keeps the words and the pieces out, in the three
-languages). A byline is the name and then the verified mark. What still
+languages). A byline is the name and then the verified mark. The mark is
+one em of the text it sits in, so it goes inside the name's element or
+after it in a row that carries the name's size (a comment's
+`comment-identity`, `.review-page-byline`, `.list-detail-author`, a
+journey's byline): beside a comment's 11px name it had been an em of the
+page's 16px. Its box, wider than the mark for the pointer and the hover,
+gives the extra width back with a negative margin (identity.css), so a row
+spaces the mark as it spaces a name (2026-10-26; the owner: "tem umas
+partes que o selo de verificado ta grande dms"). What still
 reads the standing is the wallet's next mineral, for its maths only:
 `levelPosition` (`features/profile/profile-level.ts`) takes the exact
 total, the lines' tenths summed (`exactXp`), worked in whole tenths (the

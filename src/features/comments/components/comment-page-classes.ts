@@ -16,9 +16,9 @@ import { cn } from "@/shared/utils/utils";
  *
  * In the panel, from the top: the earlier comments in a chain (not stepped
  * in, a line from each avatar to the next), the opened comment, Twitter's
- * way (a 48px avatar, its words at 17px, the whole date, the counts and the
- * actions between hairlines), and the reply box with the reader's avatar
- * beside it. The replies are drawn by `CommentThread`, with the thread's
+ * way (a 48px avatar, its words at 17px, the whole date, then the thread's
+ * row of actions over a hairline), and the reply box with the reader's
+ * avatar beside it. The replies are drawn by `CommentThread`, with the thread's
  * own lines (`comment-thread-classes.ts`).
  */
 
@@ -31,7 +31,9 @@ export const commentPageClass =
  * 1280px), the rail at the content's right edge and the conversation taking
  * the rest, as a wallet's, a company's and a journey's are. A reading width
  * on the conversation left a wide window's middle empty, the very complaint
- * this page was redone for. The item's card comes first in the markup:
+ * this page was redone for; the opened comment's words keep a measure of
+ * their own instead (`CommentArticle`), the column and its reply box
+ * still reaching the rail. The item's card comes first in the markup:
  * first on a phone, in the rail from 1024px.
  */
 export const commentLayoutClass =
@@ -129,17 +131,6 @@ export const commentChainRailClass = cn(
   "pointer-events-none absolute top-0 bottom-0 w-[2px] bg-line-strong",
   CHAIN_X,
 );
-
-/**
- * Under the opened comment's date, between hairlines, as Twitter draws
- * them: its counts (when it has any), then its actions.
- */
-export const commentFocusBarsClass =
-  "mt-4 divide-y divide-line border-y border-line";
-
-/** "3 respostas · 12 curtidas", the numbers in the text colour. */
-export const commentCountsClass =
-  "m-0 flex flex-wrap items-center gap-x-1.5 py-3 text-13 text-muted";
 
 /**
  * The reply box under the opened comment: from 621px the reader's avatar

@@ -1226,9 +1226,9 @@ header[data-context-actions] .profile-secondary-actions {
 .profile-connection-copy > strong {
   display: flex;
   align-items: center;
-  /* 3px, the same as every other name row: the marks carry their own padding
-     inside a slot wider than the glyph, so 6 on top of that reads as drift. */
-  gap: 3px;
+  /* 6px, as every other name row: the mark's box gives back its width
+     beyond the glyph (identity.css), so the gap is the room the mark gets. */
+  gap: 6px;
   color: var(--screen-white);
   font-size: 0.75rem;
   font-weight: 600;
