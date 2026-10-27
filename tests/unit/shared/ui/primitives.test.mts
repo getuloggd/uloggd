@@ -56,6 +56,7 @@ import { menuLabelClass } from "@/components/ui/dropdown-menu.tsx";
 import {
   fieldLabelClass as studioFieldLabelClass,
   panelHeadingClass,
+  panelLabelClass,
 } from "@/features/profile/studio/studio-ui.ts";
 import {
   portalDanger,
@@ -362,13 +363,59 @@ test("small labels are written in normal case, one class for all of them", () =>
   lacks(menuLabelClass(), "uppercase");
   assert.doesNotMatch(menuLabelClass(), /\btracking-/);
   assert.equal(consoleEyebrowClass, eyebrowClass);
-  // Studio's group headings sit over field labels of the same size and
-  // weight in the dim grey (`fieldLabelClass`); without capitals, the text's
-  // own colour is what still marks the heading as the parent.
-  has(panelHeadingClass, "text-11", "font-semibold", "text-fg");
-  lacks(panelHeadingClass, "text-muted", "text-dim", "uppercase");
+  // Studio's small labels over rows (a palette category, a layers column,
+  // a group of shortcuts) are the eyebrow in the text's own colour.
+  has(panelLabelClass, "text-11", "font-semibold", "text-fg");
+  lacks(panelLabelClass, "text-muted", "text-dim", "uppercase");
+  assert.doesNotMatch(panelLabelClass, /\btracking-/);
+});
+
+test("a group's heading over fields is a size above their labels, not one more label", async () => {
+  // Studio's property groups ("Em telas menores" over "No tablet") were
+  // the labels' 11px semibold in another colour, and read as two labels of
+  // one rank (2026-10-26): the heading is 14px, between the field labels
+  // (11px) and the switches' names (12px) under it and the panel's 15px
+  // title over it, and never in capitals. At 13px, one step over the
+  // switches' names, "Conteúdo" over "Banner" still read as one rank.
+  const size = (value: string) =>
+    Number(/(?:^|\s)text-(\d+)(?:\s|$)/.exec(value)?.[1]);
+  has(panelHeadingClass, "text-14", "font-semibold", "text-fg");
+  lacks(panelHeadingClass, "uppercase", "text-muted", "text-dim");
   assert.doesNotMatch(panelHeadingClass, /\btracking-/);
   has(studioFieldLabelClass, "text-11", "font-semibold", "text-dim");
+  assert.ok(size(panelHeadingClass) > size(studioFieldLabelClass));
+  assert.ok(size(panelHeadingClass) > size(panelLabelClass));
+  assert.ok(size(panelHeadingClass) >= 12 + 2, "two steps over the switches");
+  assert.ok(size(panelHeadingClass) < 15, "under the panel's title");
+  const controls = await readFile(
+    path.join(ROOT, "src/features/profile/studio/studio-controls.tsx"),
+    "utf8",
+  );
+  assert.match(controls, /className="text-12 font-medium text-fg"/);
+  const properties = await readFile(
+    path.join(ROOT, "src/features/profile/studio/studio-properties.tsx"),
+    "utf8",
+  );
+  assert.match(properties, /<h2 className="truncate text-15 font-semibold/);
+  // The properties' groups are its only headings over fields; every other
+  // panel heading (the palette, the layers, the shortcuts, the properties'
+  // name in its bar) is a label over rows.
+  const headings = properties.match(/<h3 className=\{panelHeadingClass\}>/g);
+  assert.ok(headings && headings.length >= 7, String(headings?.length));
+  assert.doesNotMatch(properties, /panelLabelClass/);
+  for (const file of [
+    "studio-insert.tsx",
+    "studio-layers.tsx",
+    "studio-dialogs.tsx",
+    "studio-workspace.tsx",
+  ]) {
+    const source = await readFile(
+      path.join(ROOT, "src/features/profile/studio", file),
+      "utf8",
+    );
+    assert.match(source, /panelLabelClass/, file);
+    assert.doesNotMatch(source, /panelHeadingClass/, file);
+  }
 });
 
 test("an in-app page opens with one title: 28px, 30px from 621px, at 660", () => {

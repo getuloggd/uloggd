@@ -27,11 +27,21 @@ export const panelGroupClass =
   "flex flex-col gap-3 border-b border-line px-4 py-4 last:border-b-0";
 
 /**
- * A group's heading in a panel: the site's small label, in the text's own
- * colour. The field labels under it are the same size and weight in the dim
- * grey; without capitals, only the colour still says which is the parent.
+ * A group's heading in the properties ("Conteúdo", "Aparência", "Em telas
+ * menores"): a heading over fields, so a size above their labels (11px in
+ * the dim grey) and the switches' names (12px medium), and under the
+ * panel's title (15px). At the labels' size and weight it read as one more
+ * label, and at 13px "Conteúdo" over "Banner" still read as two rows of one
+ * rank (2026-10-26).
  */
-export const panelHeadingClass = cn(eyebrowClass, "text-fg");
+export const panelHeadingClass = "text-14 font-semibold text-fg";
+
+/**
+ * A small label in a panel over rows rather than fields: a palette category,
+ * a column in the layers, a group of shortcuts, the properties' name in its
+ * bar. The site's small label, in the text's own colour.
+ */
+export const panelLabelClass = cn(eyebrowClass, "text-fg");
 
 /**
  * The stage: the room the canvas scrolls in and the frame the device is

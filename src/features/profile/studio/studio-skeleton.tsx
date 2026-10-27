@@ -63,18 +63,19 @@ function Square({ size = "size-8" }: { size?: "size-8" | "size-9" }) {
 /**
  * A segmented row (`SegmentedField`) while it loads: its label's line, then
  * the row itself, drawn with the row's own frame and a bar where each
- * option's words go.
+ * option's words go. No `label` for a row whose label is not drawn
+ * (`labelHidden`).
  */
 function SegmentedSkeleton({
   label,
   options,
 }: {
-  label: string;
+  label?: string;
   options: number;
 }) {
   return (
     <span className="flex min-w-0 flex-col gap-1.5">
-      <Line text="text-11" bar={cn("h-2.5", label)} />
+      {label && <Line text="text-11" bar={cn("h-2.5", label)} />}
       <span className="flex min-w-0 gap-1 rounded-9 border border-line bg-inset p-0.75">
         {Array.from({ length: options }, (_, index) => (
           <span
@@ -108,8 +109,9 @@ function PaletteRowSkeleton({ name }: { name: string }) {
 /**
  * The palette while it loads, as `InsertPanel` draws it for a layout that is
  * still the default: the tab row of "Adicionar" and "Camadas" with the fold
- * button, the "Blocos / Imagens" row under its label, the search, the
- * templates card and every category with its blocks, from the registry.
+ * button, the "Blocos / Imagens" row (its label is not drawn), the search,
+ * the templates card and every category under its title with its blocks,
+ * from the registry.
  */
 function InsertPanelSkeleton() {
   return (
@@ -126,7 +128,7 @@ function InsertPanelSkeleton() {
       </span>
       <span className="flex min-h-0 flex-1 flex-col overflow-hidden pb-4">
         <span className="mx-3 mt-3">
-          <SegmentedSkeleton label="w-14" options={2} />
+          <SegmentedSkeleton options={2} />
         </span>
         <span className="skeleton-block mx-3 mt-3 block h-9.5 flex-none rounded-8 pointer-coarse:h-11" />
         <span className="mx-3 mt-3 grid flex-none grid-cols-[36px_minmax(0,1fr)] items-center gap-3 rounded-10 border border-dashed border-line-strong p-2">

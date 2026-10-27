@@ -20,7 +20,7 @@ import { cn } from "@/shared/utils/utils";
 import { BLOCK_ICONS } from "./block-icons";
 import { IconButton } from "./studio-controls";
 import { useStudioActions } from "./studio-context";
-import { panelHeadingClass } from "./studio-ui";
+import { panelLabelClass } from "./studio-ui";
 import { SpansGlyph } from "./studio-menus";
 import { hiddenEverywhere } from "./studio-blocks";
 import { blockCommand } from "./studio-keys";
@@ -185,7 +185,7 @@ function FlowLayers({
           {section.columns.length > 1 && (
             <span
               className={cn(
-                panelHeadingClass,
+                panelLabelClass,
                 "flex items-center gap-2 px-2 pt-1",
               )}
             >

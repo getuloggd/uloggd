@@ -542,6 +542,40 @@ test("a look is the page's own drawing, shut to the pointer and the keyboard", a
   assert.doesNotMatch(markup, /data-format="(?:heading|link|image)"/);
 });
 
+test("a group's title heads its formats, and the columns' heads are the quietest line", async () => {
+  // "Texto" was the small label (11px semibold muted) under "Você escreve /
+  // Fica assim" (11px muted): the two differed by their weight alone, and
+  // the group's title read as a third line of the heads (2026-10-26).
+  await loadRichText();
+  const markup = renderToStaticMarkup(
+    createElement(FormatHelpBody, {
+      dialect: "comment",
+      surface: "compact",
+      lang: "pt-BR",
+      limit: 500,
+    }),
+  );
+  const classes = (pattern: RegExp) =>
+    (pattern.exec(markup)?.[1] ?? "").split(" ").filter(Boolean);
+  const size = (list: string[]) =>
+    Number(list.find((one) => /^text-\d+$/.test(one))?.slice(5));
+  const heads = classes(
+    /<div aria-hidden="true" class="([^"]*)"><span>Você escreve</,
+  );
+  const title = classes(/<h3 id="[^"]*" class="([^"]*)">Texto</);
+  const name = classes(/<strong class="([^"]*)">Negrito</);
+  // The heads: small, muted, in the text's weight.
+  assert.ok(heads.includes("text-muted"), heads.join(" "));
+  assert.ok(!heads.some((one) => /^font-/.test(one)), heads.join(" "));
+  // The group's title: in the text's colour, semibold, larger than the
+  // names of the formats it heads, and so than the heads.
+  for (const wanted of ["text-fg", "font-semibold"])
+    assert.ok(title.includes(wanted), title.join(" "));
+  assert.ok(!title.includes("uppercase"), title.join(" "));
+  assert.ok(size(title) > size(name), `${size(title)} > ${size(name)}`);
+  assert.ok(size(name) > size(heads), `${size(name)} > ${size(heads)}`);
+});
+
 test("the guide promises coloured code only where the page colours it", async () => {
   const read = (file: string) =>
     readFile(`src/components/shared/${file}`, "utf8");

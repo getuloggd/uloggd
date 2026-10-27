@@ -396,11 +396,16 @@ itself or on a box inside it, and a caller's utilities reach the item.
 label over a value or a group, Settings' fact-card label: 11px, semibold,
 muted, in normal case and without tracking. A menu's title
 (`menuLabelClass`) and the console's section labels (`consoleEyebrowClass`)
-are the same class. Studio's panel groups (`panelHeadingClass`) take it in
-the text's colour (`text-fg`): they head field labels of the same size and
-weight in the dim grey, and without capitals only the colour marks the
-parent. Labels
-were small spaced capitals until 2026-10-26; the owner found them
+are the same class, and Studio's small labels over rows (`panelLabelClass`:
+the palette's categories, the layers' columns, the shortcuts' groups) take
+it in the text's colour. A heading over fields is not a small label: at the
+fields' own 11px semibold it reads as one more of them (2026-10-26), so it
+takes a size above them on the type scale. Studio's property groups
+(`panelHeadingClass`) are 14px semibold in the text's colour, two steps
+over the switches' 12px names and under the panel's 15px title, and the
+formatting guide's groups are 15px over the formats' 13px names, with its
+column heads ("Você escreve", "Fica assim") the quietest line, 11px muted
+in the text's weight. Labels were small spaced capitals until 2026-10-26; the owner found them
 decorative, so they are written as the words are, and a label that only
 repeats what sits beside it (a title, an icon, the trigger that opened the
 menu) is not drawn at all. Capitals stay where they are the convention:

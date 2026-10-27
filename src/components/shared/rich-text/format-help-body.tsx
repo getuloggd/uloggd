@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { useId, useSyncExternalStore } from "react";
-import { eyebrowClass } from "@/components/ui/eyebrow";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { DIALECTS, type DialectName } from "@/shared/text/markdown/dialects";
 import { cn } from "@/shared/utils/utils";
@@ -114,6 +113,10 @@ export function FormatHelpBody({
   const { groups, notes } = formatGuide(dialect, surface, lang, limit, apple);
   return (
     <div data-format-help={dialect} className="grid min-w-0 gap-5">
+      {/* The columns' heads, the quietest line in the guide: small, muted,
+          in the text's weight. A group's title is a heading over the
+          formats' names (13px, semibold), so it is the larger, at 15px in
+          the text's colour; at 11px it read as a third line of the heads. */}
       <div aria-hidden className="grid grid-cols-2 gap-3 text-11 text-muted">
         <span>{tri(lang, "Você escreve", "You type", "Escribes")}</span>
         <span>{tri(lang, "Fica assim", "Shows as", "Se ve así")}</span>
@@ -124,7 +127,10 @@ export function FormatHelpBody({
           aria-labelledby={`${id}-${group.id}`}
           className="grid min-w-0 gap-1"
         >
-          <h3 id={`${id}-${group.id}`} className={cn(eyebrowClass, "m-0")}>
+          <h3
+            id={`${id}-${group.id}`}
+            className="m-0 text-15 font-semibold text-fg"
+          >
             {group.title}
           </h3>
           <ul className="m-0 grid min-w-0 list-none p-0">

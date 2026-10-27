@@ -182,6 +182,10 @@ export function TextField({
  * The options share the row equally, but never below their own words: a
  * set that does not fit (a panel dragged narrow, a larger reading size)
  * wraps to a second row instead of drawing one label over the next.
+ *
+ * With `labelHidden`, the label is the group's name for a screen reader
+ * and is not drawn, for a row whose label only repeats what sits over it
+ * (the palette's "Blocos / Imagens" under its "Adicionar" tab).
  */
 export function SegmentedField<T extends string>({
   label,
@@ -190,6 +194,7 @@ export function SegmentedField<T extends string>({
   onChange,
   hint,
   compact,
+  labelHidden,
 }: {
   label: string;
   value: T;
@@ -197,16 +202,20 @@ export function SegmentedField<T extends string>({
   onChange: (value: T) => void;
   hint?: ReactNode;
   compact?: boolean;
+  labelHidden?: boolean;
 }) {
   const id = useId();
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span id={id} className={fieldLabelClass}>
-        {label}
-      </span>
+      {!labelHidden && (
+        <span id={id} className={fieldLabelClass}>
+          {label}
+        </span>
+      )}
       <div
         role="group"
-        aria-labelledby={id}
+        aria-labelledby={labelHidden ? undefined : id}
+        aria-label={labelHidden ? label : undefined}
         className="flex min-w-0 flex-wrap gap-1 rounded-9 border border-line bg-inset p-0.75"
       >
         {options.map((option) => {

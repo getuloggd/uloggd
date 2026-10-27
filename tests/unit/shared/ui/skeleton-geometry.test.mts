@@ -1356,9 +1356,9 @@ test("the studio waits in the loaded studio's own frames, with its palette, prop
   );
   assert.doesNotMatch(workspace, /!measured && "invisible"/);
 
-  // The palette: the tab row with its fold button, the two-tab row under
-  // its label, the search, the templates card, and every category with as
-  // many rows as it has blocks.
+  // The palette: the tab row with its fold button, the two-tab row with no
+  // label over it (the tab already says "Adicionar"), the search, the
+  // templates card, and every category with as many rows as it has blocks.
   assert.match(
     workspace,
     /tabBarClass\(\{\s+className: "min-w-0 flex-1 border-b-0 px-2",\s+\}\)/,

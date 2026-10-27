@@ -26,7 +26,7 @@ import { BLOCK_ICONS } from "./block-icons";
 import { searchBlockTypes } from "./studio-blocks";
 import { IconButton, Segmented } from "./studio-controls";
 import { MediaLibraryPanel, type Picked } from "./studio-media-library";
-import { inputClass, panelHeadingClass } from "./studio-ui";
+import { inputClass, panelLabelClass } from "./studio-ui";
 import { langIndex, refusalMessage } from "./studio-text";
 import type { DragPayload } from "./use-canvas-drag";
 
@@ -79,7 +79,10 @@ export function InsertPanel({
   return (
     <div className="flex flex-col">
       <div className="mx-3 mt-3">
+        {/* Its label is not drawn: the "Adicionar" tab over it, or the
+            phone's "Adicionar bloco" sheet, already says it. */}
         <Segmented
+          labelHidden
           label={tri(lang, "Adicionar", "Add", "Añadir")}
           value={tab}
           options={[
@@ -300,7 +303,7 @@ function BlockPalette({
           >
             <h3
               id={`studio-insert-${category}`}
-              className={cn(panelHeadingClass, "px-1 pb-1")}
+              className={cn(panelLabelClass, "px-1 pb-1")}
             >
               {CATEGORY_NAMES[category][index]}
             </h3>

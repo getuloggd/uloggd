@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultLayout } from "@/features/profile/layout/default-layout.ts";
 import { duplicateSection } from "@/features/profile/layout/layout-operations.ts";
-import { BLOCK_TYPES } from "@/features/profile/layout/layout-blocks.ts";
+import {
+  BLOCKS,
+  BLOCK_CATEGORIES,
+  BLOCK_TYPES,
+  CATEGORY_NAMES,
+} from "@/features/profile/layout/layout-blocks.ts";
 import {
   searchBlockTypes,
   searchKey,
@@ -167,6 +172,26 @@ test("the palette's search ignores case and accents, in the reader's language", 
     found,
     BLOCK_TYPES.filter((type) => found.includes(type)),
   );
+});
+
+test("a palette category groups several blocks, never one block under its own name", () => {
+  // "Números" was a category holding only the block "Números": titled, it
+  // said the word twice, and untitled it read as one more row of
+  // "Comunidade" above it (2026-10-26). The counts sit under "Identidade".
+  for (const category of BLOCK_CATEGORIES)
+    assert.ok(
+      BLOCK_TYPES.filter((type) => BLOCKS[type].category === category).length >
+        1,
+      category,
+    );
+  assert.equal(BLOCKS.stats.category, "identity");
+  for (const lang of [0, 1, 2] as const)
+    for (const category of BLOCK_CATEGORIES)
+      assert.notEqual(
+        CATEGORY_NAMES[category][lang],
+        BLOCKS.stats.name[lang],
+        `${category} ${lang}`,
+      );
 });
 
 // --- panels ------------------------------------------------------------------

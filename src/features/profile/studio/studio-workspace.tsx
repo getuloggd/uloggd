@@ -134,11 +134,7 @@ import {
   spansText,
 } from "./studio-text";
 import { StageSkeleton } from "./studio-skeleton";
-import {
-  panelHeadingClass,
-  stageFrameClass,
-  stageRoomClass,
-} from "./studio-ui";
+import { panelLabelClass, stageFrameClass, stageRoomClass } from "./studio-ui";
 import { useCanvasDrag, type DragPayload } from "./use-canvas-drag";
 import {
   layoutKey,
@@ -1580,7 +1576,7 @@ export function StudioWorkspace({
                   <div className="flex flex-none items-center justify-between gap-2 border-b border-line pr-1 pl-4">
                     <span
                       className={cn(
-                        panelHeadingClass,
+                        panelLabelClass,
                         "flex min-h-10.5 items-center",
                       )}
                     >

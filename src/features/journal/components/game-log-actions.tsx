@@ -629,6 +629,87 @@ export function GameLogActions({
   }
 
   const namingOpen = naming !== null || selectedJourney === null;
+  /**
+   * The field that names a new journey or renames the open one. The chooser
+   * draws it for a new one; renaming starts from the writing step's
+   * "Renomear", which draws it in place of that row. It used to live in the
+   * chooser alone, so "Renomear" hid its row and showed nothing.
+   */
+  const namingField = (
+    <div className="journey-naming">
+      <span>
+        {naming === "rename"
+          ? tri(
+              lang,
+              "Renomear jornada",
+              "Rename journey",
+              "Renombrar recorrido",
+            )
+          : journeyList.length
+            ? tri(
+                lang,
+                `Nova jornada de ${game.name}`,
+                `New ${game.name} journey`,
+                `Nuevo recorrido de ${game.name}`,
+              )
+            : tri(
+                lang,
+                "Dê um nome à sua jornada",
+                "Name your journey",
+                "Ponle nombre a tu recorrido",
+              )}
+      </span>
+      <div>
+        <input
+          value={namingTitle}
+          maxLength={80}
+          autoFocus
+          disabled={pending}
+          placeholder={tri(
+            lang,
+            "ex: Primeira campanha, Replay…",
+            "e.g. First playthrough, Replay…",
+            "ej.: Primera campaña, Repetición…",
+          )}
+          onChange={(event) => setNamingTitle(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void submitJourneyName();
+            }
+          }}
+        />
+        <button
+          type="button"
+          disabled={!namingTitle.trim() || pending}
+          onClick={() => void submitJourneyName()}
+        >
+          {pending ? (
+            <LoaderCircle className="spin" size={13} aria-hidden />
+          ) : (
+            <Check size={13} />
+          )}
+          {naming === "rename" ? t.save : t.create}
+        </button>
+        {naming !== null && selectedJourney !== null && (
+          <button type="button" data-quiet onClick={() => setNaming(null)}>
+            {t.cancel}
+          </button>
+        )}
+      </div>
+      {naming !== "rename" && (
+        <p>
+          {tri(
+            lang,
+            // The list's header already says what a journey is.
+            "Você pode criar quantas quiser e registrar as sessões de cada uma.",
+            "Create as many as you want and log each one's sessions.",
+            "Crea los que quieras y registra las sesiones de cada uno.",
+          )}
+        </p>
+      )}
+    </div>
+  );
   const journeyLabel =
     activeJourney?.title ??
     tri(lang, "Sessões avulsas", "Loose sessions", "Sesiones sueltas");
@@ -874,10 +955,13 @@ export function GameLogActions({
             )}
             {mode === "review" && step === "work" && (
               <>
-                <div className="studio-step-bar">
-                  {/* Only when there is another one to switch to. On a first
-                      review it led back to a step that has nothing in it. */}
-                  {reviews.length > 0 && (
+                {/* Only when there is another one to switch to: on a first
+                    review it led back to a step that has nothing in it. It
+                    holds the way back alone, since the kicker over the
+                    game's name already says "Nova avaliação", and a bar
+                    saying it again under the header said it twice. */}
+                {reviews.length > 0 && (
+                  <div className="studio-step-bar">
                     <button type="button" onClick={() => setStep("choose")}>
                       <ArrowLeft size={14} />
                       {tri(
@@ -887,11 +971,8 @@ export function GameLogActions({
                         "Cambiar reseña",
                       )}
                     </button>
-                  )}
-                  <span>
-                    {tri(lang, "Nova avaliação", "New review", "Nueva reseña")}
-                  </span>
-                </div>
+                  </div>
+                )}
                 <ReviewStudioForm
                   lang={lang}
                   platforms={platforms}
@@ -1098,90 +1179,7 @@ export function GameLogActions({
                       )}
                     </ul>
                   </section>
-                  {namingOpen && (
-                    <div className="journey-naming">
-                      <span>
-                        {naming === "rename"
-                          ? tri(
-                              lang,
-                              "Renomear jornada",
-                              "Rename journey",
-                              "Renombrar recorrido",
-                            )
-                          : journeyList.length
-                            ? tri(
-                                lang,
-                                `Nova jornada de ${game.name}`,
-                                `New ${game.name} journey`,
-                                `Nuevo recorrido de ${game.name}`,
-                              )
-                            : tri(
-                                lang,
-                                "Dê um nome à sua jornada",
-                                "Name your journey",
-                                "Ponle nombre a tu recorrido",
-                              )}
-                      </span>
-                      <div>
-                        <input
-                          value={namingTitle}
-                          maxLength={80}
-                          autoFocus
-                          disabled={pending}
-                          placeholder={tri(
-                            lang,
-                            "ex: Primeira campanha, Replay…",
-                            "e.g. First playthrough, Replay…",
-                            "ej.: Primera campaña, Repetición…",
-                          )}
-                          onChange={(event) =>
-                            setNamingTitle(event.target.value)
-                          }
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                              event.preventDefault();
-                              void submitJourneyName();
-                            }
-                          }}
-                        />
-                        <button
-                          type="button"
-                          disabled={!namingTitle.trim() || pending}
-                          onClick={() => void submitJourneyName()}
-                        >
-                          {pending ? (
-                            <LoaderCircle
-                              className="spin"
-                              size={13}
-                              aria-hidden
-                            />
-                          ) : (
-                            <Check size={13} />
-                          )}
-                          {naming === "rename" ? t.save : t.create}
-                        </button>
-                        {naming !== null && selectedJourney !== null && (
-                          <button
-                            type="button"
-                            data-quiet
-                            onClick={() => setNaming(null)}
-                          >
-                            {t.cancel}
-                          </button>
-                        )}
-                      </div>
-                      {naming !== "rename" && (
-                        <p>
-                          {tri(
-                            lang,
-                            "Cada jornada é uma passagem pelo jogo. Você pode criar quantas quiser e registrar as sessões de cada uma.",
-                            "Each journey is one playthrough. Create as many as you want and log each one's sessions.",
-                            "Cada recorrido es una partida completa. Crea los que quieras y registra las sesiones de cada uno.",
-                          )}
-                        </p>
-                      )}
-                    </div>
-                  )}
+                  {namingOpen && namingField}
                   <footer className="studio-choose-actions">
                     <Dialog.Close type="button" disabled={pending}>
                       {t.cancel}
@@ -1221,7 +1219,8 @@ export function GameLogActions({
                     </button>
                     <span>{journeyLabel}</span>
                   </div>
-                  {activeJourney && naming === null && (
+                  {activeJourney && naming === "rename" && namingField}
+                  {activeJourney && naming !== "rename" && (
                     <div className="journey-manage">
                       {activeJourney.publicId && (
                         <Link

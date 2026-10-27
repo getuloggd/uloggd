@@ -35,11 +35,18 @@ import {
 
 type Tri = readonly [pt: string, en: string, es: string];
 
+/**
+ * The palette's groups, in its order. Only the palette reads them; a stored
+ * layout names block types, never a category, so one can go or change
+ * without touching a saved profile. The profile's counts ("Números") had a
+ * category of their own, with that one block in it: titled, it said the
+ * word twice, and untitled it read as part of the group above (2026-10-26).
+ * They sit with the profile's other facts, under "Identidade".
+ */
 export const BLOCK_CATEGORIES = [
   "identity",
   "games",
   "community",
-  "numbers",
   "presentation",
 ] as const;
 export type BlockCategory = (typeof BLOCK_CATEGORIES)[number];
@@ -48,7 +55,6 @@ export const CATEGORY_NAMES: Record<BlockCategory, Tri> = {
   identity: ["Identidade", "Identity", "Identidad"],
   games: ["Jogos", "Games", "Juegos"],
   community: ["Comunidade", "Community", "Comunidad"],
-  numbers: ["Números", "Numbers", "Números"],
   presentation: ["Apresentação", "Presentation", "Presentación"],
 };
 
@@ -297,7 +303,7 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
   },
   stats: {
     type: "stats",
-    category: "numbers",
+    category: "identity",
     name: ["Números", "Numbers", "Números"],
     description: [
       "Contagens reais do perfil: jogos, avaliações, sessões e mais.",
