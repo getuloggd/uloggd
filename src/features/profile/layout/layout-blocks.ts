@@ -53,7 +53,9 @@ export type BlockCategory = (typeof BLOCK_CATEGORIES)[number];
 
 export const CATEGORY_NAMES: Record<BlockCategory, Tri> = {
   identity: ["Identidade", "Identity", "Identidad"],
-  games: ["Jogos", "Games", "Juegos"],
+  // Not "Jogos": its first block is named that, and the title over it said
+  // the word twice (owner, 2026-10-26).
+  games: ["Biblioteca", "Library", "Biblioteca"],
   community: ["Comunidade", "Community", "Comunidad"],
   presentation: ["Apresentação", "Presentation", "Presentación"],
 };
