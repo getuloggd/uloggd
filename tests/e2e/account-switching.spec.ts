@@ -104,8 +104,19 @@ async function readAccounts(context: BrowserContext, origin: string) {
 
 /** The account menu in the sidebar, and its "Mudar de conta" submenu. */
 async function openSwitcher(page: Page) {
-  await page.locator(".sidebar button[data-account]").click();
   const entry = page.getByRole("menuitem", { name: "Mudar de conta" });
+  // A menu closed just before (Escape) is still leaving, its items still
+  // showing: the one it opens is waited for only once that one has gone.
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  // The account button does nothing until the page has hydrated, and one
+  // just loaded may not have yet: a click before then was lost and the test
+  // waited out its whole timeout for the menu. It is pressed again until the
+  // menu opens, and never while it is open, which would close it.
+  await expect(async () => {
+    if (!(await entry.isVisible()))
+      await page.locator(".sidebar button[data-account]").click();
+    await expect(entry).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await entry.click();
   const submenu = page
     .getByRole("menu")
