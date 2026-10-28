@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import { buttonClass } from "@/components/ui/button";
@@ -15,16 +16,30 @@ import {
 import { holdCookieNotice } from "@/features/cookies/cookie-notice-hold";
 import {
   WELCOME_DELAY_MS,
+  countWelcomePage,
   markWelcomeSeen,
   readWelcomeContext,
   shouldWelcome,
+  welcomePossible,
+  welcomeWouldInterrupt,
 } from "@/features/auth/welcome";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { accessGradientClass } from "./auth-ui";
 
 /**
- * The welcome a signed-out visitor's first visit opens with (`welcome.ts`
+ * Whether the cookie notice is on the screen: while it is, it keeps the
+ * room it takes at the bottom in `--bottom-notice` (`CookieConsent`), which
+ * the pages that end above it read too.
+ */
+function cookieNoticeUp() {
+  return (
+    document.documentElement.style.getPropertyValue("--bottom-notice") !== ""
+  );
+}
+
+/**
+ * The welcome a signed-out visitor meets once, a few pages in (`welcome.ts`
  * says when): uloggd in three lines over a game's picture (or the accent's
  * gradient and its ambient decoration, `AmbientBackdrop`), creating an
  * account, looking around first, or signing in. On the dialog skin, a
@@ -34,15 +49,31 @@ import { accessGradientClass } from "./auth-ui";
  * Drawn by the site's shell (`(platform)/layout.tsx`) for a signed-out
  * reader only, so never on the sign-in pages, which are outside it, and
  * only after hydration: the server's page and a crawler's first paint have
- * no dialog in them, and it opens over the page without moving it.
+ * no dialog in them, and it opens over the page without moving it. The
+ * shell stays mounted while somebody follows its links, so it sees each
+ * page they open, loaded or reached by a link (`usePathname`), and counts
+ * it (`countWelcomePage`); it opens on the third, `WELCOME_DELAY_MS` after
+ * that page shows. Somebody writing in a field or in another dialog or
+ * menu at that moment is left to it (`welcomeWouldInterrupt`), and the next
+ * page they open tries again.
  *
- * The cookie notice waits while it is open (`holdCookieNotice`) and comes up
- * as it closes, so the two never cover each other; the welcome goes first,
- * since it is what the visit is for, and the notice asks nothing the site
- * needs answered before then (only necessary cookies are set). "Criar
- * conta" and "Entrar" leave the dialog open while the sign-in page loads, so
- * they keep the notice waiting too: the shell goes as that page comes, and
- * the effect's cleanup lets the notice up there, never under the veil.
+ * The cookie notice and the welcome never cover each other. On the pages
+ * before the one it opens on nothing holds the notice: the welcome will
+ * not open there, and the visitor can answer it. On that page the notice
+ * waits while the welcome is open (`holdCookieNotice`) and comes up as it
+ * closes; the welcome goes first, since it is what the visit is for, and
+ * the notice asks nothing the site needs answered before then (only
+ * necessary cookies are set). A page that was loaded decides before the
+ * notice comes up (it waits for hydration), so the notice is held from the
+ * decision on: it would otherwise come up during the delay and go again as
+ * the welcome opened. A page reached by a link may find it up since an
+ * earlier page, and then it stays where the visitor has been seeing it and
+ * goes as the welcome opens, before its veil has begun to fade in, so it
+ * never sits under it; if the welcome gives way to somebody busy, it never
+ * moved at all. "Criar conta" and "Entrar" leave the dialog open while the
+ * sign-in page loads, so they keep the notice waiting too: the shell goes
+ * as that page comes, and its cleanup lets the notice up there, never
+ * under the veil.
  *
  * It is marked seen as it opens (`markWelcomeSeen`), so it opens once per
  * browser however the visit ends.
@@ -67,23 +98,44 @@ export function WelcomeDialog({
   /** The game's picture, streamed from the server; the gradient until then. */
   art: ReactNode;
 }) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const popup = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!shouldWelcome(readWelcomeContext(e2e))) return;
-    // Held from the decision on, not from the opening: the notice would
-    // otherwise come up during the delay and go again under the veil.
-    holdCookieNotice(true);
+    const context = readWelcomeContext(e2e);
+    // Pages are counted only while it can still open: nothing is kept for a
+    // browser that will never see it, or for a spec that has not asked.
+    if (!welcomePossible(context)) return;
+    if (!shouldWelcome(context, countWelcomePage(pathname))) return;
+    // A notice not up yet is held from the decision on, or it would come up
+    // during the delay and go again as the welcome opened; one already up
+    // from an earlier page stays until then.
+    if (!cookieNoticeUp()) holdCookieNotice(true);
+    let opened = false;
     const opening = window.setTimeout(() => {
+      if (welcomeWouldInterrupt()) {
+        // Not over that: the next page tries again, and the notice may come
+        // up meanwhile.
+        holdCookieNotice(false);
+        return;
+      }
+      opened = true;
+      holdCookieNotice(true);
       markWelcomeSeen();
       setOpen(true);
     }, WELCOME_DELAY_MS);
     return () => {
       window.clearTimeout(opening);
-      holdCookieNotice(false);
+      // Once it is open the notice waits until it closes: a page changed
+      // under it (the browser's back button) does not close it.
+      if (!opened) holdCookieNotice(false);
     };
-  }, [e2e]);
+  }, [e2e, pathname]);
+
+  // The shell going, to the sign-in pages through "Criar conta" or "Entrar"
+  // with the dialog still open, lets the notice up there.
+  useEffect(() => () => holdCookieNotice(false), []);
 
   const lines = [
     tri(lang, "Seus jogos.", "Your games.", "Tus juegos."),

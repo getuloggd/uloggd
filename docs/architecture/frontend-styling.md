@@ -2106,8 +2106,21 @@ welcome (`WelcomeDialog`, `features/auth/welcome.ts`) is the shell's: on the
 dialog skin with the same picture, for somebody signed out, once per browser
 (`uloggd:welcome-seen` in localStorage, sessionStorage or the page load
 where storage is refused), never for a browser that has signed in or a
-crawler, 1.2s after hydration; the cookie notice waits while it is open
-(`holdCookieNotice`) and comes up as it closes. Focus starts on the dialog
+crawler. It waits until two pages have been read (2026-10-28,
+`WELCOME_AFTER_PAGES`; a shared link is read before anything stands in
+front of it) and opens on the third, 1.2s after that page shows. A page is
+a pathname other than the last one, loaded or reached by a link
+(`usePathname`), so a reload, a query or a hash is not another; the count
+(`uloggd:welcome-pages`, `{ count, last }`) is kept where the seen mark is,
+so an earlier visit's pages count too, and only while the welcome can still
+open. Somebody writing in a field, or in another dialog or menu (an open
+Base UI popup, `data-open`), when the moment comes is left to it, and the
+next page tries again. Nothing holds the cookie notice on the pages before;
+on the page it opens on the notice waits while it is open
+(`holdCookieNotice`) and comes up as it closes: held from the decision on
+when the page was loaded (the notice is not up yet then), and, when a link
+led there with the notice up since an earlier page, kept in place until the
+welcome opens and gone before its veil fades in. Focus starts on the dialog
 itself (its popup, `initialFocus`), not on a button (2026-10-22): it opens by
 itself, before any input, and a button focused then is drawn ringed, which
 made "Explorar o site" look heavier than "Criar conta"; a screen reader reads

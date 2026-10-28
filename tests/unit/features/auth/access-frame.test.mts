@@ -8,10 +8,15 @@ import { promisify } from "node:util";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  WELCOME_AFTER_PAGES,
+  WELCOME_PAGES_KEY,
   WELCOME_SEEN_KEY,
+  countWelcomePage,
   markWelcomeSeen,
+  nextWelcomePages,
   readWelcomeContext,
   shouldWelcome,
+  welcomePossible,
 } from "@/features/auth/welcome.ts";
 import {
   AccessArtFill,
@@ -299,29 +304,71 @@ test("the picture pans slowly across its box and back, and rests centred", async
     assert.doesNotMatch(bare, /ambient-pan|<img [^>]*data-access-art/);
 });
 
-test("the welcome opens for a first visit only", () => {
-  const first = {
-    seen: false,
-    returning: false,
-    automated: false,
-    e2e: false,
-    optedIn: false,
-  };
-  assert.equal(shouldWelcome(first), true);
-  // Shown before, a browser that has signed in, a crawler.
-  assert.equal(shouldWelcome({ ...first, seen: true }), false);
-  assert.equal(shouldWelcome({ ...first, returning: true }), false);
-  assert.equal(shouldWelcome({ ...first, automated: true }), false);
-  // The specs' server: only for a spec that asks, and still only once.
-  assert.equal(shouldWelcome({ ...first, e2e: true }), false);
-  assert.equal(
-    shouldWelcome({ ...first, e2e: true, optedIn: true, automated: true }),
-    true,
-  );
-  assert.equal(
-    shouldWelcome({ ...first, e2e: true, optedIn: true, seen: true }),
-    false,
-  );
+const FIRST_VISIT = {
+  seen: false,
+  returning: false,
+  automated: false,
+  e2e: false,
+  optedIn: false,
+};
+
+test("the welcome opens on the third page of a first visit only", () => {
+  const first = FIRST_VISIT;
+  // Two pages read first (2026-10-28): a shared link is read before
+  // anything stands in front of it.
+  assert.equal(WELCOME_AFTER_PAGES, 2);
+  assert.equal(shouldWelcome(first, 1), false);
+  assert.equal(shouldWelcome(first, 2), false);
+  assert.equal(shouldWelcome(first, 3), true);
+  // Past the third (it gave way to somebody busy), the next page tries again.
+  assert.equal(shouldWelcome(first, 4), true);
+  for (const pages of [1, 3, 40]) {
+    // Shown before, a browser that has signed in, a crawler.
+    assert.equal(shouldWelcome({ ...first, seen: true }, pages), false);
+    assert.equal(shouldWelcome({ ...first, returning: true }, pages), false);
+    assert.equal(shouldWelcome({ ...first, automated: true }, pages), false);
+    // The specs' server: only for a spec that asks.
+    assert.equal(shouldWelcome({ ...first, e2e: true }, pages), false);
+  }
+  // A spec that asks still waits for the third page, and sees it once.
+  const asked = { ...first, e2e: true, optedIn: true, automated: true };
+  assert.equal(shouldWelcome(asked, 2), false);
+  assert.equal(shouldWelcome(asked, 3), true);
+  assert.equal(shouldWelcome({ ...asked, seen: true }, 3), false);
+
+  // Whether pages are counted at all: only while it can still open.
+  assert.equal(welcomePossible(first), true);
+  assert.equal(welcomePossible(asked), true);
+  for (const never of [
+    { ...first, seen: true },
+    { ...first, returning: true },
+    { ...first, automated: true },
+    { ...first, e2e: true },
+    { ...asked, seen: true },
+  ])
+    assert.equal(welcomePossible(never), false);
+});
+
+test("the welcome counts a page per pathname, not per load", () => {
+  // The page a visit starts on is the first read.
+  const first = nextWelcomePages(null, "/pt-BR");
+  assert.deepEqual(first, { count: 1, last: "/pt-BR" });
+  // Reloading it, or the same page with another query or hash, is the page
+  // already counted.
+  assert.equal(nextWelcomePages(first, "/pt-BR"), first);
+  assert.equal(nextWelcomePages(first, "/pt-BR?tab=reviews"), first);
+  assert.equal(nextWelcomePages(first, "/pt-BR#comments"), first);
+  // Another pathname is another page, kept without its query.
+  const second = nextWelcomePages(first, "/pt-BR/about?ref=share#team");
+  assert.deepEqual(second, { count: 2, last: "/pt-BR/about" });
+  assert.equal(nextWelcomePages(second, "/pt-BR/about"), second);
+  assert.equal(shouldWelcome(FIRST_VISIT, second.count), false);
+  // The third distinct page makes it due.
+  const third = nextWelcomePages(second, "/pt-BR/branding");
+  assert.deepEqual(third, { count: 3, last: "/pt-BR/branding" });
+  assert.equal(shouldWelcome(FIRST_VISIT, third.count), true);
+  // Going back to a page read before is opening a page again.
+  assert.equal(nextWelcomePages(third, "/pt-BR").count, 4);
 });
 
 test("the welcome is the shell's, for somebody signed out, and the cookie notice waits for it", async () => {
@@ -334,22 +381,46 @@ test("the welcome is the shell's, for somebody signed out, and the cookie notice
   assert.doesNotMatch(await read("src/app/[lang]/layout.tsx"), /WelcomeDialog/);
 
   const dialog = await read("src/features/auth/components/welcome-dialog.tsx");
-  // Held from the decision on, released however it closes, or as the shell
-  // goes.
+  // Every page the shell shows is counted, loaded or reached by a link, but
+  // only while it can still open; it opens on the third.
+  assert.match(dialog, /const pathname = usePathname\(\);/);
+  assert.match(dialog, /\}, \[e2e, pathname\]\);/);
   assert.match(
     dialog,
-    /if \(!shouldWelcome\(readWelcomeContext\(e2e\)\)\) return;\s*\/\/[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*holdCookieNotice\(true\);/,
+    /const context = readWelcomeContext\(e2e\);\s*(?:\/\/[^\n]*\n\s*)*if \(!welcomePossible\(context\)\) return;\s*if \(!shouldWelcome\(context, countWelcomePage\(pathname\)\)\) return;/,
   );
+  // Nothing holds the notice before that page. On it, a notice not up yet
+  // is held from the decision on (it would come up during the delay and go
+  // again as the welcome opened); one up since an earlier page goes as the
+  // welcome opens, never under its veil.
+  assert.ok(
+    dialog.indexOf("holdCookieNotice(true)") >
+      dialog.indexOf("countWelcomePage(pathname)"),
+  );
+  assert.match(
+    dialog,
+    /return \(\) => \{\s*window\.clearTimeout\(opening\);\s*(?:\/\/[^\n]*\n\s*)*if \(!opened\) holdCookieNotice\(false\);\s*\};/,
+  );
+  assert.match(dialog, /if \(!cookieNoticeUp\(\)\) holdCookieNotice\(true\);/);
+  assert.match(dialog, /getPropertyValue\("--bottom-notice"\) !== ""/);
+  // Somebody busy when the moment comes is left to it, and the notice let
+  // up; the next page tries again.
+  assert.match(
+    dialog,
+    /if \(welcomeWouldInterrupt\(\)\) \{\s*(?:\/\/[^\n]*\n\s*)*holdCookieNotice\(false\);\s*return;\s*\}/,
+  );
+  // Released however it closes, or as the shell goes, not by a page changing
+  // under it while it is open.
   assert.match(dialog, /if \(!next\) holdCookieNotice\(false\);/);
   assert.match(
     dialog,
-    /return \(\) => \{\s*window\.clearTimeout\(opening\);\s*holdCookieNotice\(false\);\s*\};/,
+    /useEffect\(\(\) => \(\) => holdCookieNotice\(false\), \[\]\);/,
   );
   // "Só uma vez": seen as it opens, so a reload or a visit left with it open
-  // does not bring it back; nowhere else.
+  // does not bring it back; nowhere else. The notice goes first.
   assert.match(
     dialog,
-    /window\.setTimeout\(\(\) => \{\s*markWelcomeSeen\(\);\s*setOpen\(true\);\s*\}, WELCOME_DELAY_MS\)/,
+    /opened = true;\s*holdCookieNotice\(true\);\s*markWelcomeSeen\(\);\s*setOpen\(true\);\s*\}, WELCOME_DELAY_MS\)/,
   );
   assert.equal(dialog.match(/markWelcomeSeen\(\)/g)?.length, 1);
   // Creating an account or signing in leaves it open while the sign-in page
@@ -405,16 +476,75 @@ test("the welcome, once marked, is seen in this browser", () => {
     const local = new MemoryStorage();
     browse(local);
     assert.equal(readWelcomeContext(false).seen, false);
-    assert.equal(shouldWelcome(readWelcomeContext(false)), true);
+    assert.equal(shouldWelcome(readWelcomeContext(false), 3), true);
     markWelcomeSeen();
     assert.ok(local.items.get(WELCOME_SEEN_KEY));
-    assert.equal(shouldWelcome(readWelcomeContext(false)), false);
+    assert.equal(shouldWelcome(readWelcomeContext(false), 3), false);
 
     // Without localStorage, the tab's storage keeps it.
     const session = new MemoryStorage();
     browse(new MemoryStorage(true), session);
     markWelcomeSeen();
     assert.equal(session.items.get(WELCOME_SEEN_KEY), "1");
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
+test("the pages read before the welcome are kept where its seen mark is", () => {
+  const browse = (local: MemoryStorage, session = new MemoryStorage()) =>
+    Object.assign(globalThis, {
+      window: { localStorage: local, sessionStorage: session },
+    });
+  const kept = (storage: MemoryStorage) =>
+    JSON.parse(storage.items.get(WELCOME_PAGES_KEY) ?? "null");
+  try {
+    // In localStorage, so the pages of an earlier visit count too.
+    const local = new MemoryStorage();
+    browse(local);
+    assert.equal(countWelcomePage("/pt-BR"), 1);
+    assert.equal(countWelcomePage("/pt-BR"), 1);
+    assert.equal(countWelcomePage("/pt-BR/about"), 2);
+    assert.deepEqual(kept(local), { count: 2, last: "/pt-BR/about" });
+    browse(local);
+    assert.equal(countWelcomePage("/pt-BR/branding"), 3);
+
+    // Something else under the key is nothing read.
+    const odd = new MemoryStorage();
+    odd.setItem(WELCOME_PAGES_KEY, JSON.stringify({ count: "9", last: "/" }));
+    browse(odd);
+    assert.equal(countWelcomePage("/pt-BR"), 1);
+
+    // Without localStorage, the tab's storage keeps them.
+    const session = new MemoryStorage();
+    browse(new MemoryStorage(true), session);
+    assert.equal(countWelcomePage("/pt-BR"), 1);
+    assert.equal(countWelcomePage("/pt-BR/about"), 2);
+    assert.deepEqual(kept(session), { count: 2, last: "/pt-BR/about" });
+
+    // A localStorage that still reads but no longer writes (full): the
+    // tab's record is the later one, and the count goes on from it.
+    const full = new MemoryStorage();
+    full.setItem(
+      WELCOME_PAGES_KEY,
+      JSON.stringify({ count: 1, last: "/pt-BR" }),
+    );
+    full.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+    const tab = new MemoryStorage();
+    browse(full, tab);
+    assert.equal(countWelcomePage("/pt-BR/about"), 2);
+    assert.equal(countWelcomePage("/pt-BR/branding"), 3);
+    assert.deepEqual(kept(tab), { count: 3, last: "/pt-BR/branding" });
+
+    // Neither storage: this page load holds them, across its links. Last,
+    // as that record stays for the rest of this process.
+    browse(new MemoryStorage(true), new MemoryStorage(true));
+    assert.equal(countWelcomePage("/pt-BR"), 1);
+    assert.equal(countWelcomePage("/pt-BR/about"), 2);
+    assert.equal(countWelcomePage("/pt-BR/about"), 2);
+    assert.equal(countWelcomePage("/pt-BR/branding"), 3);
   } finally {
     Reflect.deleteProperty(globalThis, "window");
   }
