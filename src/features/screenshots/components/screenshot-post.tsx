@@ -269,6 +269,9 @@ export function ScreenshotPost({
     />
   );
   const gallery = `/${lang}/gallery/${profile.username}${clip ? "?kind=clips" : ""}`;
+  const authorHref = `/${lang}/u/${profile.username}`;
+  const authorHandle = `@${profile.username}`;
+  const authorName = profile.display_name || authorHandle;
 
   return (
     <main
@@ -307,12 +310,21 @@ export function ScreenshotPost({
               a gap between the author and the game that read as something
               missing. The name gives way first. */}
             <header className="flex min-w-0 items-center gap-2">
-              <Link
-                href={`/${lang}/u/${profile.username}`}
-                data-ui
-                className="group/author flex min-w-0 items-center gap-2.25 rounded-8 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
-              >
-                <span className="relative grid size-9 flex-none place-items-center overflow-hidden rounded-full bg-inset text-12 font-semibold text-dim">
+              {/* The name over the handle, as an opened comment has them,
+                and the mark on the name's own line, a sibling of its link
+                (the mark opens a dialog, and a button inside a link is
+                neither): beside the whole block it stood centred on the two
+                lines, under the name. The picture and the handle lead to
+                the profile too, but the name is the keyboard's one stop, as
+                on a journey's byline. */}
+              <span className="flex min-w-0 items-center gap-2.25">
+                <Link
+                  href={authorHref}
+                  data-ui
+                  tabIndex={-1}
+                  aria-hidden
+                  className="relative grid size-9 flex-none place-items-center overflow-hidden rounded-full bg-inset text-12 font-semibold text-dim no-underline"
+                >
                   {profile.avatar_url ? (
                     <Image
                       src={getMediaUrl(profile.avatar_url)}
@@ -325,21 +337,36 @@ export function ScreenshotPost({
                   ) : (
                     avatarInitial(profile)
                   )}
-                </span>
+                </Link>
                 <span className="grid min-w-0 gap-0.5">
-                  <strong className="truncate text-12 font-semibold text-fg transition-colors duration-(--motion-quick) group-hover/author:text-brand-bright">
-                    {profile.display_name || `@${profile.username}`}
-                  </strong>
-                  <small className="truncate text-10 text-dim">
-                    @{profile.username}
-                  </small>
+                  {/* The row carries the name's 12px, which the mark is one
+                    em of: on the header it was an em of the page's 16px. */}
+                  <span className="flex min-w-0 items-center gap-1.5 text-12">
+                    <Link
+                      href={authorHref}
+                      data-ui
+                      className="min-w-0 truncate rounded-4 font-semibold text-fg no-underline transition-colors duration-(--motion-quick) hover:text-brand-bright focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
+                    >
+                      {authorName}
+                    </Link>
+                    {profile.verified && (
+                      <VerifiedBadge lang={lang} profileId={shot.profile_id} />
+                    )}
+                  </span>
+                  {/* An account without a display name is its handle alone,
+                    said once, on the name's line. */}
+                  {authorName !== authorHandle && (
+                    <Link
+                      href={authorHref}
+                      data-ui
+                      tabIndex={-1}
+                      className="min-w-0 truncate text-10 text-dim no-underline transition-colors duration-(--motion-quick) hover:text-fg"
+                    >
+                      {authorHandle}
+                    </Link>
+                  )}
                 </span>
-              </Link>
-              {/* Beside the name and never inside the link: the mark opens
-                a dialog of its own, and a button inside a link is neither. */}
-              {profile.verified && (
-                <VerifiedBadge lang={lang} profileId={shot.profile_id} />
-              )}
+              </span>
               <span className="ml-auto flex flex-none items-center gap-1">
                 <RelativeTime
                   value={shot.created_at}

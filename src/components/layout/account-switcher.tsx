@@ -332,8 +332,11 @@ function AccountLines({
   const handle = accountHandle(account);
   return (
     <span className="grid min-w-0 flex-1 gap-0.5 text-left">
-      <span className="flex min-w-0 items-center gap-1.5">
-        <span className="min-w-0 truncate text-12 font-semibold text-fg">
+      {/* The name's 12px on the row, which the verified mark beside it is
+          one em of: it took the menu's 11px, and in the dialog the page's
+          16px beside a 12px name. */}
+      <span className="flex min-w-0 items-center gap-1.5 text-12">
+        <span className="min-w-0 truncate font-semibold text-fg">
           {accountName(account)}
         </span>
         {account.verified && <VerifiedNameMark />}

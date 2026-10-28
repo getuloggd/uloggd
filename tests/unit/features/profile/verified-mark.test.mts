@@ -98,4 +98,47 @@ test("a comment's name row carries the name's size, which the mark takes", async
     caseAuthor,
     /className="flex min-w-0 items-center gap-1 text-14">\s*<strong className="min-w-0 truncate text-14/,
   );
+  // The account switcher's lines: on a row at the menu's 11px or the
+  // dialog's 16px, the mark was an em of those beside a 12px name.
+  const switcher = await readFile(
+    "src/components/layout/account-switcher.tsx",
+    "utf8",
+  );
+  assert.match(
+    switcher,
+    /<span className="flex min-w-0 items-center gap-1\.5 text-12">\s*<span className="min-w-0 truncate font-semibold text-fg">\s*\{accountName\(account\)\}\s*<\/span>\s*\{account\.verified && <VerifiedNameMark \/>\}/,
+  );
+});
+
+/**
+ * A shot's and a clip's page (owner, 2026-10-28): the mark stood beside the
+ * link that held the avatar and both lines, so it sat centred on the name
+ * and the handle together, and the header's 16px made it an em of that
+ * rather than of the 12px name. It is on the name's own line now, in a row
+ * at the name's size, with the handle under that line.
+ */
+test("a shot's header puts the mark on the name's line, at its size", async () => {
+  const post = await readFile(
+    "src/features/screenshots/components/screenshot-post.tsx",
+    "utf8",
+  );
+  const header =
+    /<header className="flex min-w-0 items-center gap-2">[\s\S]*?<\/header>/.exec(
+      post,
+    )?.[0];
+  assert.ok(header, "the post's header");
+  // The name's row, holding the name's link and the mark, then the handle.
+  assert.match(
+    header,
+    /<span className="flex min-w-0 items-center gap-1\.5 text-12">\s*<Link[^>]*>\s*\{authorName\}\s*<\/Link>\s*\{profile\.verified && \(\s*<VerifiedBadge lang=\{lang\} profileId=\{shot\.profile_id\} \/>\s*\)\}\s*<\/span>[\s\S]*?\{authorHandle\}/,
+  );
+  // The mark appears once, and the size is on the row rather than the link.
+  assert.equal(header.match(/<VerifiedBadge/g)?.length, 1);
+  const nameLink = /<Link[^>]*>\s*\{authorName\}/.exec(header)?.[0];
+  assert.ok(nameLink, "the name's link");
+  assert.doesNotMatch(nameLink, /text-1\d/);
+  // One stop for the keyboard: the picture and the handle lead to the
+  // profile too, out of the tab order.
+  assert.equal(header.match(/tabIndex=\{-1\}/g)?.length, 2);
+  assert.doesNotMatch(nameLink, /tabIndex/);
 });
