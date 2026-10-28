@@ -41,4 +41,11 @@ quando o texto tem uma crase e duas barras verticais seguidas (`||`),
 porque aí é o código que decide o que é spoiler. As três curtidas vão
 para quem escreveu o comentário e mantêm o título.
 
+Nos mesmos seis tipos, `comment_gif` vem `true` quando o comentário tem
+um GIF, com palavras ou sem, lido do comentário como ele está agora:
+com ele, um `target_title` `null` de um comentário que é só um GIF pode
+ser mostrado como GIF, em vez de a frase acabar em nada. Vem `false` em
+todos os outros tipos, e quando o comentário foi removido ou quem lê
+não pode mais vê-lo.
+
 <Resource slug="notifications" />

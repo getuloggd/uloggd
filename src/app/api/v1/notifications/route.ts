@@ -33,6 +33,8 @@ type Row = {
   wall_is_reply: boolean | null;
   post_comment_public_id: string | null;
   post_comment_is_reply: boolean | null;
+  /** On the six kinds about a comment, whether that comment has a GIF. */
+  comment_gif: boolean;
   post_parent_kind: string | null;
   target_igdb_id: number | null;
   post_parent_public_id: string | null;
@@ -148,6 +150,11 @@ function commentPathOf(row: Row, path: string | null) {
 // Row level security applies to every join here, so a target the reader may no
 // longer see comes back as nulls and the notification keeps its words without
 // a link, rather than pointing at a page that would refuse them.
+//
+// The two comment joins are on the target alone, and a moderation notice's
+// target can be a comment too, so only the six kinds about a comment read its
+// GIF. A removed comment keeps none (forget_removed_gif), and one the reader
+// cannot see joins as nulls: false either way.
 const QUERY = `
   select notification.id, notification.kind, notification.target_id,
          notification.target_title, notification.created_at,
@@ -168,6 +175,15 @@ const QUERY = `
          (wall.parent_id is not null) as wall_is_reply,
          post_comment.public_id as post_comment_public_id,
          (post_comment.parent_id is not null) as post_comment_is_reply,
+         case
+           when notification.kind in ('profile_comment', 'profile_comment_like')
+             then wall.gif is not null
+           when notification.kind in ('screenshot_comment',
+                                      'screenshot_comment_like',
+                                      'post_comment', 'post_comment_like')
+             then post_comment.gif is not null
+           else false
+         end as comment_gif,
          post_comment.content_type as post_parent_kind,
          coalesce(liked_review.igdb_id, liked_shot.igdb_id, liked_entry.igdb_id)
            as target_igdb_id,
@@ -271,6 +287,10 @@ export const GET = apiRoute({
             target_title:
               names.get(Number(row.target_igdb_id)) ??
               (notificationTitle(row.kind, row.target_title) || null),
+            // Whether the comment the notice is about carries a GIF, so a
+            // sentence left without a title by a comment that is a GIF alone
+            // can say so rather than end on nothing. False on other kinds.
+            comment_gif: row.comment_gif === true,
             // A notice from moderation or from Arcade is about the account's
             // own things, and its sentence stands alone: whoever decided it is
             // never named or pictured, even where the row still records them

@@ -2012,6 +2012,53 @@ test.describe("api v1", () => {
     });
     expect((await again.json()).data.read_at).toBe(firstTime);
 
+    // A reply that is a GIF alone has no words to be its title; the item
+    // says it carries a GIF, so the sentence can say so rather than end on
+    // nothing. The reply with words carries none.
+    const pictured = await request.post("/api/v1/comments", {
+      headers: bearer(readerKey.token),
+      data: {
+        on: "review",
+        id: reviewId,
+        gif: {
+          provider: "klipy",
+          slug: "victory-dance",
+          title: "Victory dance",
+          width: 220,
+          height: 124,
+          mp4: "https://static.klipy.com/ii/e2e/victory.mp4",
+          webp: "https://static1.klipy.com/ii/e2e/victory.webp",
+          poster: "https://static2.klipy.com/ii/e2e/victory.jpg",
+        },
+      },
+    });
+    expect(pictured.status(), await pictured.text()).toBe(201);
+    const gifAlone = (await pictured.json()).data.public_id;
+    const later = (
+      await (
+        await request.get("/api/v1/notifications", {
+          headers: bearer(authorKey.token),
+        })
+      ).json()
+    ).data as {
+      id: string;
+      kind: string;
+      target_title: string | null;
+      comment_path: string | null;
+      comment_gif: boolean;
+    }[];
+    expect(
+      later.find((one) => one.comment_path === `comment/${gifAlone}`),
+    ).toMatchObject({
+      kind: "post_comment",
+      target_title: null,
+      comment_gif: true,
+    });
+    expect(later.find((one) => one.id === item!.id)).toMatchObject({
+      target_title: "Replying.",
+      comment_gif: false,
+    });
+
     const preferred = await request.patch("/api/v1/notifications/preferences", {
       headers: bearer(authorKey.token),
       data: { comments_enabled: false },

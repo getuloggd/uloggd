@@ -11,7 +11,7 @@ import type { CommentConversation } from "@/features/comments/comment-types.ts";
  * comment with its chain, its replies and its item
  * (`GET /api/v1/comments/{id}`, read by uuid or public id, as the caller),
  * the GIF the rows carry and `POST` and `PATCH` take, and the
- * notifications' `comment_path`.
+ * notifications' `comment_path` and `comment_gif`.
  *
  * The handlers run for real in a child process (see the probe), with only
  * identity, the rate counter, the transaction, the media queue and the
@@ -529,4 +529,57 @@ test("a notification about a comment names the comment's page beside its item's"
   );
   // A like on a comment that is a GIF alone stored no words: no title.
   assert.equal(rows[1].target_title, null);
+});
+
+test("a notification about a comment says whether it carries a GIF, and no other does", async () => {
+  const found = await answer("notifications");
+  assert.equal(found.status, 200, JSON.stringify(found.body));
+  const rows = found.body!.data as unknown as {
+    kind: string;
+    target_title: string | null;
+    comment_gif: boolean;
+  }[];
+  // A GIF alone, with no title left, and a GIF beside words.
+  assert.deepEqual(
+    rows.map((row) => row.comment_gif),
+    [false, true, false, false, false, true, false, false, false, false],
+  );
+  assert.equal(rows[1].target_title, null);
+  assert.equal(rows[5].target_title, "Look at this");
+
+  // The comment joins are on the target alone, and a moderation notice's
+  // target is a comment too: the kind decides whose GIF is read, and every
+  // other kind is false.
+  const sql = call(found, "select notification.id")!.sql;
+  assert.match(
+    sql,
+    /left join public\.profile_comments wall on wall\.id = notification\.target_id /,
+  );
+  assert.match(
+    sql,
+    /left join public\.content_comments post_comment on post_comment\.id = notification\.target_id /,
+  );
+  const gif = /\bcase (.*?) end as comment_gif\b/.exec(sql)?.[1];
+  assert.ok(gif, "the query selects comment_gif");
+  const branches = [
+    ...gif.matchAll(
+      /when notification\.kind in \(([^)]*)\) then (\w+)\.gif is not null/g,
+    ),
+  ].map(([, kinds, table]) => [
+    table,
+    [...kinds.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]).sort(),
+  ]);
+  assert.deepEqual(branches, [
+    ["wall", ["profile_comment", "profile_comment_like"]],
+    [
+      "post_comment",
+      [
+        "post_comment",
+        "post_comment_like",
+        "screenshot_comment",
+        "screenshot_comment_like",
+      ],
+    ],
+  ]);
+  assert.match(gif, / else false$/);
 });

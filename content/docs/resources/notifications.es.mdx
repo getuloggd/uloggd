@@ -42,4 +42,11 @@ verticales seguidas (`||`), porque entonces es el código el que decide
 qué es spoiler. Los tres me gusta van a quien escribió el comentario y
 conservan su título.
 
+En los mismos seis tipos, `comment_gif` viene `true` cuando el
+comentario tiene un GIF, con palabras o sin ellas, leído del comentario
+tal como está ahora: con él, un `target_title` `null` de un comentario
+que es solo un GIF puede mostrarse como GIF, en vez de que la frase
+termine en nada. Viene `false` en todos los demás tipos, y cuando el
+comentario fue eliminado o quien lee ya no puede verlo.
+
 <Resource slug="notifications" />

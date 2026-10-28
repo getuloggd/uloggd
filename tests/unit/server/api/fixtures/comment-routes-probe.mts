@@ -2,9 +2,10 @@ import { mock } from "node:test";
 
 /**
  * Runs the comment routes (`GET /api/v1/comments/{id}`, the list, `POST`,
- * `PATCH`) and the notifications' `comment_path` against a database that
- * only records what it is asked and answers what each scenario gives it,
- * and prints each answer beside the statements behind it. Run in a child
+ * `PATCH`) and the notifications' `comment_path` and `comment_gif` against
+ * a database that only records what it is asked and answers what each
+ * scenario gives it, and prints each answer beside the statements behind
+ * it. Run in a child
  * process by `tests/unit/server/api/comment-routes.test.mts`: module mocks
  * have to be in place before a route is imported, and the routes'
  * `server-only` marker needs the react-server condition.
@@ -495,6 +496,7 @@ answers.patchByPublicId = await run(one.PATCH, "/api/v1/comments/Wa22Comm3n", {
 const note = (extra: Record<string, unknown>) => ({
   id: `n-${Object.values(extra).join("-")}`,
   target_title: null,
+  comment_gif: false,
   ...extra,
 });
 answers.notifications = await run(notifications.GET, "/api/v1/notifications", {
@@ -507,12 +509,14 @@ answers.notifications = await run(notifications.GET, "/api/v1/notifications", {
             post_parent_public_id: "Rev2Pub3kA",
             post_comment_public_id: "Com2Pub3kA",
           }),
+          // A like on a comment that is a GIF alone: no words, a GIF.
           note({
             kind: "post_comment_like",
             post_parent_kind: "list",
             post_parent_public_id: "Lst2Pub3kA",
             post_comment_public_id: "Com2Pub3kB",
             target_title: "",
+            comment_gif: true,
           }),
           note({
             kind: "post_comment",
@@ -534,10 +538,13 @@ answers.notifications = await run(notifications.GET, "/api/v1/notifications", {
             post_comment_public_id: "Com2Pub3kE",
             screenshot_media_kind: "image",
           }),
+          // A wall comment with words and a GIF.
           note({
             kind: "profile_comment",
             wall_owner: "ana",
             wall_public_id: "Wal2Pub3kA",
+            target_title: "Look at this",
+            comment_gif: true,
           }),
           note({
             kind: "profile_comment_like",

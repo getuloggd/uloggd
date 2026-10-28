@@ -13,6 +13,7 @@ import { eyebrowClass } from "@/components/ui/eyebrow";
 import { menuPanelClass } from "@/components/ui/dropdown-menu";
 import * as Popover from "@/components/ui/popover";
 import { popupScrollClass } from "@/components/ui/popup-bounds";
+import { statusPillClass } from "@/components/ui/status-pill";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/shared/utils/utils";
 import {
@@ -45,6 +46,7 @@ import {
   isSystemPushKind,
   type PushKind,
 } from "@/features/notifications/push-copy";
+import { notificationLineEnd } from "@/features/notifications/notification-line";
 
 type Labels = Dictionary["notifications"];
 
@@ -322,6 +324,12 @@ type NotificationRow = {
    * comment pages, whose `path` is the item's page at the comment's anchor.
    */
   comment_path?: string | null;
+  /**
+   * Whether the comment a comment's notice is about carries a GIF, so one
+   * with no words to quote still says what it was; absent from a server
+   * before it, which reads as no GIF.
+   */
+  comment_gif?: boolean;
   is_reply: boolean;
 };
 type Preferences = {
@@ -658,6 +666,7 @@ export function NotificationCenter({
                   // words say clip; one from a build before clips leads to a
                   // shot's page and reads as a shot.
                   const clip = item.path?.startsWith("clip/") ?? false;
+                  const end = notificationLineEnd(item);
                   // A comment's notice opens the comment's own page; from a
                   // server before those pages, its anchor on the item's.
                   const destination = item.comment_path ?? item.path;
@@ -791,14 +800,30 @@ export function NotificationCenter({
                                                               "sent an update",
                                                               "envió una actualización",
                                                             )}
-                              {item.target_title && (
+                              {end.colon && ":"}
+                              {end.words && (
                                 <>
                                   {" "}
                                   <b>
                                     {item.kind === "mineral_transfer"
-                                      ? `(${item.target_title})`
-                                      : item.target_title}
+                                      ? `(${end.words})`
+                                      : end.words}
                                   </b>
+                                </>
+                              )}
+                              {/* A tag, not the GIF: the inbox loads no
+                                media. 16px tall, inside the line's 17px, so
+                                a wrapped line keeps its spacing. */}
+                              {end.gif && (
+                                <>
+                                  {" "}
+                                  <span
+                                    className={statusPillClass({
+                                      className: "h-4 align-middle",
+                                    })}
+                                  >
+                                    GIF
+                                  </span>
                                 </>
                               )}
                             </>

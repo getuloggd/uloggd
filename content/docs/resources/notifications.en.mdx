@@ -40,4 +40,11 @@ text holds a backtick and two pipes in a row (`||`), because its code
 then decides what a spoiler is. The three likes go to the comment's
 author and keep their title.
 
+On the same six kinds, `comment_gif` is `true` when the comment has a
+GIF, with words or without, read from the comment as it is now: with
+it, a `null` `target_title` on a comment that is only a GIF can be
+shown as a GIF rather than the sentence ending on nothing. It is
+`false` on every other kind, and when the comment has been removed or
+the reader may no longer see it.
+
 <Resource slug="notifications" />

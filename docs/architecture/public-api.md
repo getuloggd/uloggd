@@ -333,7 +333,11 @@ the owner's decision or v2.
 **Notifications.** The six kinds about a comment gained `comment_path`
 (`comment/<public id>`), null on the others and whenever `path` is. `path`
 keeps its item page and `#comment-` anchor, which clients and tests already
-read.
+read. They also gained `comment_gif` (October 2026), true when the comment
+has a GIF, with words or without, read from the comment as it is now, so a
+null `target_title` on a GIF alone can be shown as a GIF. It is false on
+every other kind, and when the comment was removed or the reader can no
+longer see it.
 
 **GIFs (October 2026).** A comment may carry one GIF from KLIPY as `gif`, an
 object in exactly the stored shape (`isCommentGif` in

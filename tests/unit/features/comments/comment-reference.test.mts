@@ -4,6 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { RESOURCES, type Text } from "@/features/docs/api-reference.ts";
 import { COMMENT_MAX_CHARACTERS } from "@/features/comments/comments.ts";
 import { notificationTitle } from "@/features/notifications/notification-title.ts";
+import { COMMENT_KINDS } from "@/features/notifications/notification-line.ts";
 import { DIALECTS } from "@/shared/text/markdown/dialects.ts";
 import { isCommentGif } from "@/features/comments/comment-gif.ts";
 
@@ -75,14 +76,12 @@ function namesTheDialect(text: string, lang: number, where: string) {
   assert.match(text, /\bliteral\b/, where);
 }
 
-/** The kinds whose title is a comment's start, as the module lists them. */
-async function commentTitledKinds() {
-  const source = await read("src/features/notifications/notification-title.ts");
-  const set = /const COMMENT_TITLED = new Set\(\[([\s\S]*?)\]\)/.exec(
-    source,
-  )?.[1];
-  assert.ok(set, "COMMENT_TITLED is readable");
-  const kinds = [...set.matchAll(/"([a-z_]+)"/g)].map((match) => match[1]);
+/**
+ * The kinds whose title is a comment's start, as the modules list them: the
+ * title module reads the inbox line's set, so both say the same six.
+ */
+function commentTitledKinds() {
+  const kinds = [...COMMENT_KINDS];
   assert.equal(kinds.length, 6);
   for (const kind of kinds)
     assert.equal(notificationTitle(kind, "**x** `y`"), "x y", kind);
@@ -141,7 +140,7 @@ test("every route that answers or takes a comment's body says it is Markdown", a
 });
 
 test("the notifications docs say which titles are a comment's plain words", async () => {
-  const kinds = await commentTitledKinds();
+  const kinds = commentTitledKinds();
   const inbox = endpoint("notifications", "GET", "/api/v1/notifications");
   const where = (file: string, text: string) => {
     for (const kind of kinds)
@@ -191,7 +190,7 @@ const KEPT: Text = [
 ];
 
 test("the notifications docs say when a reply's title is withheld", async () => {
-  const kinds = await commentTitledKinds();
+  const kinds = commentTitledKinds();
   // The database gives a reply no title when it is marked (0134) or holds
   // a backtick and two pipes, where its code decides its spoilers (0139).
   const title = await latestFunction("private.comment_notification_title");
@@ -358,7 +357,7 @@ test("the single read's example is the answer's shape, its GIF one the routes ac
 });
 
 test("the notifications say where comment_path leads, and only for comments", async () => {
-  const kinds = await commentTitledKinds();
+  const kinds = commentTitledKinds();
   const inbox = endpoint("notifications", "GET", "/api/v1/notifications");
   const where = (file: string, text: string) => {
     assert.match(text, /\bcomment_path\b/, file);
@@ -372,5 +371,32 @@ test("the notifications say where comment_path leads, and only for comments", as
   assert.match(
     item.path,
     new RegExp(`#comment-${item.comment_path.slice(8)}$`),
+  );
+});
+
+test("the notifications say comment_gif is the comment's GIF, false on every other kind", async () => {
+  const kinds = commentTitledKinds();
+  const inbox = endpoint("notifications", "GET", "/api/v1/notifications");
+  const where = (file: string, text: string) => {
+    assert.match(text, /\bcomment_gif\b/, file);
+    assert.match(text, /\btrue\b/, file);
+    assert.match(text, /\bfalse\b/, file);
+    assert.match(text, /\bGIF\b/, file);
+  };
+  inbox.summary.forEach((text, lang) => where(`summary [${lang}]`, text));
+  for (const [file] of pages("notifications")) where(file, await read(file));
+  const items = JSON.parse(inbox.example ?? "null").data as {
+    kind: string;
+    target_title: string | null;
+    comment_gif: unknown;
+  }[];
+  for (const item of items) {
+    assert.equal(typeof item.comment_gif, "boolean", item.kind);
+    if (item.comment_gif) assert.ok(kinds.includes(item.kind), item.kind);
+  }
+  // The case it is for: a comment that is a GIF alone, which has no title.
+  assert.ok(
+    items.some((item) => item.comment_gif === true && !item.target_title),
+    "the example shows a GIF alone",
   );
 });
