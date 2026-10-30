@@ -60,6 +60,36 @@ async function seed(tx: Tx) {
     `insert into public.game_list_items (list_id, igdb_id, game_slug) values ($1, 5501, 'suspend-game')`,
     [ids.list],
   );
+  // A tier list's board and a bingo card's cells read their list through
+  // its policy (0142).
+  await one(
+    "board",
+    `insert into public.game_lists (profile_id, name, kind) values ($1, 'A board', 'TIERLIST') returning id`,
+    [author],
+  );
+  await one(
+    "tier",
+    `insert into public.tierlist_tiers (list_id, label, color, position)
+     values ($1, 'S', '#e35d6a', 0) returning id`,
+    [ids.board],
+  );
+  await one(
+    "tierItem",
+    `insert into public.tierlist_items (list_id, tier_id, igdb_id, game_slug, position)
+     values ($1, $2, 5501, 'suspend-game', 0) returning id`,
+    [ids.board, ids.tier],
+  );
+  await one(
+    "card",
+    `insert into public.game_lists (profile_id, name, kind) values ($1, 'A card', 'BINGO') returning id`,
+    [author],
+  );
+  await one(
+    "cardCell",
+    `insert into public.game_list_items (list_id, igdb_id, game_slug, cell)
+     values ($1, 5501, 'suspend-game', 0) returning id`,
+    [ids.card],
+  );
   await one(
     "screenshot",
     `insert into public.screenshots (profile_id, igdb_id, game_slug, width, height, image_url)
@@ -94,6 +124,11 @@ const SURFACES: [key: string, table: string][] = [
   ["entry", "diary_entries"],
   ["run", "journeys"],
   ["list", "game_lists"],
+  ["board", "game_lists"],
+  ["tier", "tierlist_tiers"],
+  ["tierItem", "tierlist_items"],
+  ["card", "game_lists"],
+  ["cardCell", "game_list_items"],
   ["screenshot", "screenshots"],
   ["wallComment", "profile_comments"],
   ["threadComment", "content_comments"],
@@ -139,12 +174,18 @@ test(
     await withRollback(async (tx) => {
       const { author, reader, moderator, ids } = await seed(tx);
 
+      const markCard = () =>
+        tx.attempt(`select public.set_bingo_marks($1, array[$2]::uuid[])`, [
+          ids.card,
+          ids.cardCell,
+        ]);
       await tx.become("authenticated", reader);
       assert.deepEqual(
         await visible(tx, ids),
         EVERYTHING,
         "the seed is not visible to begin with",
       );
+      assert.equal(await markCard(), null);
 
       await asSuperuser(tx);
       await tx.query(
@@ -159,6 +200,7 @@ test(
         [],
         "a signed-in reader still sees it",
       );
+      assert.equal(await markCard(), "P0002", "a reader marks the card");
       const overview = await tx.query(
         `select 1 from public.journey_overview(owner => $1)`,
         [author],

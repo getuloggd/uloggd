@@ -256,6 +256,22 @@ async function seedEverything(
      values ($1, $2, 3, 'g-3', 0)`,
     [board.id, tier.id],
   );
+  // A pyramid and a bingo card (0142): the shape, the cell and the marks
+  // other readers leave on the card are what the export must sort out.
+  await tx.query(
+    `insert into public.game_lists (profile_id, name, kind, tier_shape)
+     values ($1, 'Pyramid', 'TIERLIST', 'PYRAMID')`,
+    [id],
+  );
+  const [card] = await tx.query<{ id: string }>(
+    `insert into public.game_lists (profile_id, name, kind) values ($1, 'Card', 'BINGO') returning id`,
+    [id],
+  );
+  await tx.query(
+    `insert into public.game_list_items (list_id, igdb_id, game_slug, cell)
+     values ($1, 4, 'g-4', 13)`,
+    [card.id],
+  );
   await tx.query(
     `insert into public.game_awards (profile_id, name, year, mode, categories)
      values ($1, 'Awards', 2026, 'PERSONAL', $2)`,
@@ -276,6 +292,26 @@ async function seedEverything(
   return list.id;
 }
 
+async function markCards(
+  tx: Parameters<Parameters<typeof withRollback>[0]>[0],
+  reader: string,
+  owner: string,
+) {
+  const [card] = await tx.query<{ id: string; item: string }>(
+    `select l.id, i.id as item from public.game_lists l
+       join public.game_list_items i on i.list_id = l.id
+      where l.profile_id = $1 and l.kind = 'BINGO'`,
+    [owner],
+  );
+  await tx.become("authenticated", reader);
+  await tx.query(`select public.set_bingo_marks($1, array[$2]::uuid[])`, [
+    card.id,
+    card.item,
+  ]);
+  await tx.query("reset role");
+  return card;
+}
+
 test(
   "the export carries list items, tier lists, copies, awards and likes",
   { skip },
@@ -285,6 +321,9 @@ test(
       const yoursId = await seed(tx, "exportfullother");
       await seedEverything(tx, mineId);
       const theirList = await seedEverything(tx, yoursId);
+      // Each marks the other's card, so only one of the two marks is mine.
+      await markCards(tx, yoursId, mineId);
+      const theirCard = await markCards(tx, mineId, yoursId);
       await tx.become("authenticated", mineId);
       await tx.query(`select public.toggle_content_like('list', $1)`, [
         theirList,
@@ -298,13 +337,15 @@ test(
         lists: {
           name: string;
           profile_id: string;
-          items: { igdb_id: number }[];
+          tier_shape: string;
+          items: { igdb_id: number; cell: number | null }[];
           tiers: { label: string }[];
-          tier_items: { igdb_id: number }[];
+          tier_items: { igdb_id: number; from_catalog: boolean }[];
         }[];
         copies: { profile_id: string }[];
         awards: { profile_id: string }[];
         likes: { profile_id: string; content_id: string }[];
+        bingo_marks: { profile_id: string; item_id: string; list_id: string }[];
       };
       const favourites = payload.lists.find(
         (list) => list.name === "Favourites",
@@ -321,8 +362,26 @@ test(
         ["S"],
       );
       assert.deepEqual(
-        tiers.tier_items.map((t) => t.igdb_id),
-        [3],
+        tiers.tier_items.map((t) => [t.igdb_id, t.from_catalog]),
+        [[3, false]],
+      );
+      assert.equal(tiers.tier_shape, "ROWS");
+      assert.equal(
+        payload.lists.find((list) => list.name === "Pyramid")?.tier_shape,
+        "PYRAMID",
+      );
+      assert.deepEqual(
+        payload.lists
+          .find((list) => list.name === "Card")
+          ?.items.map((item) => [item.igdb_id, item.cell]),
+        [[4, 13]],
+        "the card arrived without its cells",
+      );
+      assert.equal(favourites.items[0].cell, null);
+      assert.deepEqual(
+        payload.bingo_marks.map((mark) => [mark.list_id, mark.item_id]),
+        [[theirCard.id, theirCard.item]],
+        "the export carries somebody else's marks, or none of mine",
       );
       assert.equal(payload.copies.length, 1);
       assert.equal(payload.awards.length, 1);
@@ -335,6 +394,7 @@ test(
         ...payload.copies,
         ...payload.awards,
         ...payload.likes,
+        ...payload.bingo_marks,
       ])
         assert.equal(
           item.profile_id,

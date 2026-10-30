@@ -223,6 +223,101 @@ them never enters a shared cache. `tests/db/viewer-game-sets.test.mts` runs the
 reader as the owner, a stranger and a follower who may read the library, a
 moderator, a blocked and a suspended account, and an anonymous reader.
 
+## Lists, tier lists, pyramids and bingo cards
+
+`game_lists.kind` is COLLECTION, TIERLIST or BINGO (`game_lists_kind_check`),
+and a ranked list is a collection with `ranked`. `tier_shape` is ROWS, or
+PYRAMID on a tier list only (`game_lists_tier_shape_check`). A trigger
+(`game_lists_kind_fixed`, 22023) keeps both as the list was created, for every
+writer: a collection turned into a card would hold games without cells.
+`create_game_list` keeps its five parameters (an overload would make the
+running build's named calls ambiguous) and reads `list_kind` as COLLECTION,
+TIERLIST, PYRAMID (kind TIERLIST, shape PYRAMID) or BINGO; anything else is a
+collection, and only a collection keeps `ranked`. Tier lists and pyramids are
+seeded with the rows S, A, B, C, D; a card with nothing.
+
+**Tier lists.** The board is `tierlist_tiers` and `tierlist_items`, written
+only by `save_tierlist` (a definer; since 0142 the request roles hold no
+INSERT, UPDATE or DELETE on either table, so the limits below hold for every
+path). It replaces the whole board: at most 26 rows and 1000 games, labels
+cut to 30 characters, a bad colour becomes `#8b949e`, and a game whose row is
+not in the set is skipped. The owner and every collaborator save it. The
+board shows a game while it is in the owner's or a collaborator's library
+(`tierlist_live_ids`, which every reader of a board goes through), so a game
+leaving the library leaves the board and comes back with it. A game placed
+from outside all of those libraries (the editor's catalogue search) is a
+catalogue pick, `tierlist_items.from_catalog`, set by `save_tierlist` and kept
+for as long as the game stays on the board, even if it later enters and
+leaves a library; it shows whatever the libraries hold. Before 0142 the save
+kept only the saver's own library games, so catalogue picks and, on a shared
+board, the other editors' picks vanished on save. The rows and games are as
+visible as their list: their read policies read the list through its own
+policy (before 0142 they allowed only PUBLIC or the owner, and a follower of a
+followers-only board saw none of it).
+
+**Pyramids.** A tier list with `tier_shape` PYRAMID has exactly five rows, and
+the k-th from the top (by `position`, then `id`) holds at most k games, fifteen
+in all. The capacity is derived from the rank, never stored, and
+`save_tierlist` checks it on what it wrote (22023 `a pyramid has five rows`,
+`a pyramid row is full`), so a refusal leaves the board as it was. Labels and
+colours are free. Being kind TIERLIST, a pyramid is a tier list to the
+moderation targets, the export, the community numbers, the searches and
+filters by kind, and a build that does not know the shape.
+
+**Bingo cards.** A card's games are `game_list_items` rows with a `cell`, 0 to
+24 row by row on the 5x5 card; the centre, 12, is FREE and never stored
+(`game_list_items_cell_check`). `UNIQUE (list_id, cell)` is `DEFERRABLE
+INITIALLY IMMEDIATE`, so a swap moves both games in one statement, and with
+`UNIQUE (list_id, igdb_id)` it holds a card to 24 distinct games at the table.
+Any game may go on a card, as on a collection. `game_list_items_kind_guard`
+(`private.guard_list_item_kind`, on insert and on a change of `list_id` or
+`cell`) refuses, for every writer: a row in a tier list (whose board is
+`tierlist_items`), a card's game without a cell, a cell on anything but a
+card (22023), and a change of cell by anybody but the list's owner (42501).
+Adding is open to the owner and collaborators: `add_game_to_list` puts a
+card's game in the first free cell, and `add_game_to_bingo(target_list,
+game_id, game_slug, target_cell)` in the free cell chosen, or the first free
+one when `target_cell` is null (`cell taken` 23505, `invalid cell` and `bingo
+card is full` 22023, a game already on the card returned where it is); both
+lock the card's row first, so two editors never race for a cell.
+`place_bingo_cell(target_list, item_id, target_cell)` is the owner's: it moves
+a game to a free cell or swaps it with the occupant, and answers false when
+nothing moved. The collection reorder functions move `position` only, never a
+cell, and removing a game frees its cell.
+
+**Bingo marks.** Every reader marks their own card. A signed-in reader's marks
+are `list_bingo_marks (profile_id, item_id, created_at)`, one row per marked
+game, private to them: the read and delete policies are own rows only, nobody
+else (the card's owner included) reads them, and visitors have no grant. The
+insert policy also asks that the item belong to a BINGO list the reader can
+read, through that list's own policies, so a private or followers-only card, a
+block either way and a suspended author all refuse a mark. A mark is on a
+game, not a cell: it follows the game when the owner moves it and goes with
+it (cascades from the item, the card and the account). Suspended accounts and
+sessions owing a second factor change nothing (`require_mfa_for_mutation`; a
+cascade is checked as whoever deleted the game, card or account, who passed
+the same check first), and marking is limited to 120 new marks in five
+minutes (`bingo_mark`, 53400). `set_bingo_marks(target_list, item_ids)`
+replaces the caller's marks on one card and returns the ids marked, in cell
+order; it writes only what changed, so a toggle costs one mark of the limit.
+It is `SECURITY INVOKER` on purpose, as `mark_all_notifications_read` is:
+every statement runs under the caller's own policies, so the rules are the
+table's rather than a copy (a definer would bypass them). A visitor is refused
+(42501), a card the caller cannot read is not found (P0002), and a list that
+is not a card or an id that is not one of its games is 22023 with nothing
+written. A visitor's marks live in the browser. The centre is always marked.
+
+0142 goes before the build that uses it: every list read of that build asks
+for `tier_shape`, `cell` and `from_catalog`, and fails without them. Replica
+health names `public.set_bingo_marks(uuid,uuid[])` in `PRODUCT_SCHEMA`
+(`src/server/health/health-probes.ts`), so a replica on that build against a
+database without 0142 answers down and the rolling deploy stops there.
+
+`tests/db/tierlist-shapes.test.mts`, `bingo-marks.test.mts`,
+`list-integrity.test.mts` and `list-collaborators.test.mts` cover every rule
+and refusal above as the owner, a collaborator, a follower, a stranger, a
+visitor, a blocked and a suspended account.
+
 ## Profile layouts
 
 `profile_layouts` holds the Profile Studio arrangement of a public profile, one
@@ -626,8 +721,8 @@ use it in place of `viewer_blocked_with`, at one call per row as before, and
 so do the definer readers that bypass those policies (`content_comments_visible`,
 `diary_entry_visible`, `folder_has_visible_list`, `journey_overview`,
 `tierlist_live_ids`, `get_content_comments`, `get_content_comment_counts`).
-List items, tiers and folder entries read their list through its policy, so
-they follow. A suspension therefore hides an account's content on every
+List items, tiers (since 0142) and folder entries read their list through its
+policy, so they follow. A suspension therefore hides an account's content on every
 surface, the home feed and other people's threads included, until it ends; the
 profile page's notice is a presentation of the same rule. A comment is hidden
 when its own author is hidden from the reader, not only when the post's owner
@@ -781,8 +876,10 @@ person's own account deletion halfway. Both are much rarer, fail with 40P01,
 and can be retried.
 
 `game_list_items` refuses rows for a tier list, whose board reads
-`tierlist_items`, and a statement trigger moves a list's `updated_at` whenever
-its items are added, removed, reordered or annotated.
+`tierlist_items`, keeps a bingo card's games in cells (see "Lists, tier lists,
+pyramids and bingo cards" above), and a statement trigger moves a list's
+`updated_at` whenever its items are added, removed, reordered, moved between
+cells or annotated.
 
 A review writes the game's own rating (`user_games.quick_rating`, in steps of
 ten) only when it carries a rating and no newer review of the game carries
@@ -812,9 +909,12 @@ account with more than 30 people waiting used to fail with 53400.
 `mastered`, `library_entry_id`); setting and clearing one detail at once, or a
 finish before the start, is refused with 22023.
 
-The account export carries each list's items, a tier list's tiers and placed
-games, copies, awards, likes, folders, ignored games, drafts and the profile
-layout; clearing the library clears its copies.
+The account export carries each list's items (a card's with their `cell`), a
+tier list's tiers and placed games (with `from_catalog`, and the list's
+`tier_shape`), copies, awards, likes, the account's bingo marks (each with the
+card's `list_id`, as a like names what it is on and not its contents),
+folders, ignored games, drafts and the profile layout; clearing the library
+clears its copies.
 
 ## Arcade
 

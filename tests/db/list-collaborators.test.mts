@@ -260,6 +260,156 @@ test("a collaborator's pick stays on a shared tierlist", { skip }, async () => {
   });
 });
 
+// The board shows the games in the owner's and every collaborator's
+// libraries, and save_tierlist used to keep only the saver's: whoever saved a
+// shared board last silently dropped everybody else's picks.
+test(
+  "the owner's save keeps a collaborator's pick, which still follows the collaborator's library",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { owner, friend } = await setup(tx);
+      const [board] = await tx.query<{ id: string }>(
+        `insert into public.game_lists (profile_id, name, visibility, kind)
+         values ($1, 'Shared tiers', 'PUBLIC', 'TIERLIST') returning id`,
+        [owner],
+      );
+      await tx.query(
+        `insert into public.user_games (profile_id, igdb_id, game_slug) values ($1, 7346, 'zelda-botw')`,
+        [friend],
+      );
+      await tx.become("authenticated", owner);
+      await tx.query(
+        "select public.add_list_collaborator($1, 'sharedfriend')",
+        [board.id],
+      );
+      const tier = "00000000-0000-4000-8000-000000000001";
+      await tx.query("select public.save_tierlist($1, $2::jsonb, $3::jsonb)", [
+        board.id,
+        JSON.stringify([
+          { id: tier, label: "S", color: "#ff0000", position: 0 },
+        ]),
+        JSON.stringify([
+          {
+            tier_id: tier,
+            igdb_id: 7346,
+            game_slug: "zelda-botw",
+            position: 0,
+          },
+        ]),
+      ]);
+      const live = async () =>
+        (
+          await tx.query<{ igdb_id: number }>(
+            "select public.tierlist_live_ids(target_list => $1) as igdb_id",
+            [board.id],
+          )
+        ).map((row) => Number(row.igdb_id));
+      assert.deepEqual(
+        await live(),
+        [7346],
+        "the owner's save dropped the collaborator's pick",
+      );
+
+      // A library pick, not a catalogue one: it leaves the board with the
+      // collaborator's copy of the game.
+      await tx.query("reset role");
+      await tx.query("select set_config('uloggd.profile_id', '', true)");
+      await tx.query(
+        "delete from public.user_games where profile_id = $1 and igdb_id = 7346",
+        [friend],
+      );
+      await tx.become("anon");
+      assert.deepEqual(await live(), []);
+    });
+  },
+);
+
+test(
+  "a collaborator fills a bingo card with the owner, and the cells stay the owner's",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const { owner, friend, stranger } = await setup(tx);
+      await tx.become("authenticated", owner);
+      const [card] = await tx.query<{ id: string }>(
+        `select id from public.create_game_list(list_name => 'Shared card', list_kind => 'BINGO')`,
+      );
+      await tx.query(
+        "select public.add_list_collaborator($1, 'sharedfriend')",
+        [card.id],
+      );
+
+      await tx.become("authenticated", friend);
+      const [first] = await tx.query<{
+        id: string;
+        cell: number;
+        added_by: string;
+      }>(
+        "select * from public.add_game_to_list(target_list => $1, game_id => 1, game_slug => 'one')",
+        [card.id],
+      );
+      assert.equal(first.cell, 0, "into the first free cell");
+      assert.equal(first.added_by, friend);
+      const [chosen] = await tx.query<{ cell: number }>(
+        "select * from public.add_game_to_bingo(target_list => $1, game_id => 2, game_slug => 'two', target_cell => 9)",
+        [card.id],
+      );
+      assert.equal(chosen.cell, 9, "into the cell they chose");
+      assert.equal(
+        await tx.attempt(
+          "insert into public.game_list_items (list_id, igdb_id, game_slug) values ($1, 3, 'three')",
+          [card.id],
+        ),
+        "22023",
+        "a direct write follows the card's rules too",
+      );
+
+      assert.equal(
+        await tx.attempt("select public.place_bingo_cell($1, $2, 3)", [
+          card.id,
+          first.id,
+        ]),
+        "42501",
+        "moving games is the owner's",
+      );
+      assert.equal(
+        await tx.attempt(
+          "update public.game_list_items set cell = 3 where id = $1",
+          [first.id],
+        ),
+        "42501",
+        "even their own pick, directly",
+      );
+
+      for (const role of ["stranger", "anon"] as const) {
+        if (role === "anon") await tx.become("anon");
+        else await tx.become("authenticated", stranger);
+        for (const sql of [
+          "select public.add_game_to_list(target_list => $1, game_id => 4, game_slug => 'x')",
+          "select public.add_game_to_bingo(target_list => $1, game_id => 4, game_slug => 'x', target_cell => 4)",
+          "select public.place_bingo_cell($1, $2, 4)",
+        ])
+          assert.equal(
+            await tx.attempt(
+              sql,
+              sql.includes("$2") ? [card.id, first.id] : [card.id],
+            ),
+            "42501",
+            `${role}: ${sql}`,
+          );
+      }
+
+      await tx.become("authenticated", owner);
+      const [moved] = await tx.query<{ moved: boolean }>(
+        "select public.place_bingo_cell($1, $2, 3) as moved",
+        [card.id, first.id],
+      );
+      assert.equal(moved.moved, true, "the owner moves anybody's pick");
+    });
+  },
+);
+
 test(
   "being added notifies the person once, and removal takes it back",
   { skip },

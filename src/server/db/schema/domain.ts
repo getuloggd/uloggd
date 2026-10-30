@@ -378,6 +378,9 @@ export const gameListItems = pgTable("game_list_items", {
     .notNull(),
   markMode: text("mark_mode"),
   markColor: text("mark_color"),
+  // 0142: a bingo card's cell, 0 to 24 row by row without the free centre
+  // (12); always set on a card's games and never on any other list's.
+  cell: smallint("cell"),
 });
 
 export const gameLists = pgTable("game_lists", {
@@ -411,11 +414,17 @@ export const gameLists = pgTable("game_lists", {
   ranked: boolean("ranked")
     .default(sql`false`)
     .notNull(),
+  // COLLECTION, TIERLIST or BINGO (0142); fixed once the list exists.
   kind: text("kind")
     .default(sql`'COLLECTION'::text`)
     .notNull(),
   draft: boolean("draft")
     .default(sql`false`)
+    .notNull(),
+  // 0142: ROWS, or PYRAMID for a tier list of five rows holding 1 to 5
+  // games; fixed once the list exists.
+  tierShape: text("tier_shape")
+    .default(sql`'ROWS'::text`)
     .notNull(),
 });
 
@@ -977,6 +986,11 @@ export const tierlistItems = pgTable("tierlist_items", {
   })
     .defaultNow()
     .notNull(),
+  // 0142: placed from outside the editors' libraries, so it stays on the
+  // board whatever they hold. Set by public.save_tierlist only.
+  fromCatalog: boolean("from_catalog")
+    .default(sql`false`)
+    .notNull(),
 });
 
 export const tierlistTiers = pgTable("tierlist_tiers", {
@@ -1097,6 +1111,16 @@ export const follows = pgTable("follows", {
 export const listFolderItems = pgTable("list_folder_items", {
   folderId: uuid("folder_id").notNull(),
   listId: uuid("list_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+    .defaultNow()
+    .notNull(),
+});
+
+// 0142: a signed-in reader's own marks on a bingo card, one row per marked
+// game, read and written by that reader alone (public.set_bingo_marks).
+export const listBingoMarks = pgTable("list_bingo_marks", {
+  profileId: uuid("profile_id").notNull(),
+  itemId: uuid("item_id").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
     .defaultNow()
     .notNull(),

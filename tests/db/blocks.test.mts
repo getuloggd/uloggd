@@ -26,6 +26,17 @@ const OWNED_SURFACES: [table: string, column: string][] = [
   ["journeys", "profile_id"],
 ];
 
+/**
+ * Rows nobody but their owner ever reads, with or without a block (a
+ * reader's bingo marks, 0142). They cannot be checked like the surfaces
+ * above, which must be visible before the block to prove anything; they are
+ * listed so that a policy which ever lets somebody else read them is caught
+ * here, block or no block.
+ */
+const ONLY_THEIR_OWN: [table: string, column: string][] = [
+  ["list_bingo_marks", "profile_id"],
+];
+
 test(
   "a blocked account cannot read anything the blocker owns",
   { skip: hasDatabase ? false : "DIRECT_URL is not set" },
@@ -76,6 +87,37 @@ test(
          values ($1, 'Block test', 'PUBLIC')`,
         [blocker.id],
       );
+      const [card] = await tx.query<{ id: string }>(
+        `insert into public.game_lists (profile_id, name, kind, visibility)
+         values ($1, 'Block card', 'BINGO', 'PUBLIC') returning id`,
+        [blocker.id],
+      );
+      const [cell] = await tx.query<{ id: string }>(
+        `insert into public.game_list_items (list_id, igdb_id, game_slug, cell)
+         values ($1, 700, 'b-game', 0) returning id`,
+        [card.id],
+      );
+      await tx.query(
+        `insert into public.list_bingo_marks (profile_id, item_id) values ($1, $2)`,
+        [blocker.id, cell.id],
+      );
+      const ownRows = async () => {
+        let rows = 0;
+        for (const [table, column] of ONLY_THEIR_OWN)
+          rows += (
+            await tx.query(
+              `select 1 from public.${table} where ${column} = $1`,
+              [blocker.id],
+            )
+          ).length;
+        return rows;
+      };
+      await tx.become("authenticated", blocker.id);
+      assert.equal(
+        await ownRows(),
+        ONLY_THEIR_OWN.length,
+        "the owner's own rows were never seeded",
+      );
       // Establish what is visible before the block, so a surface that is empty
       // for unrelated reasons is not mistaken for a working block.
       await tx.become("authenticated", blocked.id);
@@ -90,6 +132,11 @@ test(
             )
           ).length,
         );
+      assert.equal(
+        await ownRows(),
+        0,
+        "somebody else reads the owner's own rows",
+      );
       await tx.query("reset role");
 
       await tx.query(
@@ -110,6 +157,8 @@ test(
         );
         if (rows.length > 0) leaking.push(table);
       }
+      if ((await ownRows()) > 0)
+        leaking.push(...ONLY_THEIR_OWN.map(([table]) => table));
       await tx.query("reset role");
 
       assert.equal(
