@@ -58,15 +58,16 @@ async function dismissCookies(page: Page) {
 
 /**
  * KLIPY's attribution in the picker (its guideline): "Search KLIPY" in the
- * box, and its "Powered by KLIPY" mark at the end of the search row, the
- * black one on the light theme and the white one on the others, one of them
- * in sight; never the words alone.
+ * box, in the reader's language ("Buscar no KLIPY" here, the owner's choice
+ * of 2026-10-30), and its "Powered by KLIPY" mark at the end of the search
+ * row, the black one on the light theme and the white one on the others,
+ * one of them in sight; never the words alone.
  */
 async function expectKlipyAttribution(page: Page, picker: Locator) {
   const search = picker.getByRole("searchbox", {
     name: "Buscar GIFs no KLIPY",
   });
-  await expect(search).toHaveAttribute("placeholder", "Search KLIPY");
+  await expect(search).toHaveAttribute("placeholder", "Buscar no KLIPY");
   const mark = picker.getByRole("img", { name: "Powered by KLIPY" });
   await expect(mark).toHaveCount(1);
   await expect(mark).toBeVisible();
@@ -87,6 +88,30 @@ async function expectKlipyAttribution(page: Page, picker: Locator) {
   expect(at.x).toBeGreaterThanOrEqual(box.x + box.width);
   expect(at.y).toBeGreaterThanOrEqual(box.y);
   expect(at.y + at.height).toBeLessThanOrEqual(box.y + box.height);
+}
+
+/**
+ * The box's placeholder whole inside it: its words, measured in the box's
+ * own font, no wider than the room its padding leaves (the icon's on the
+ * left, the clear button's on the right while it is there).
+ */
+async function expectPlaceholderWhole(search: Locator) {
+  const fit = await search.evaluate(async (node) => {
+    await document.fonts.ready;
+    const field = node as HTMLInputElement;
+    const style = getComputedStyle(field);
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!pen) throw new Error("no canvas");
+    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    return {
+      words: pen.measureText(field.placeholder).width,
+      room:
+        field.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight),
+    };
+  });
+  expect(fit.words).toBeLessThanOrEqual(fit.room);
 }
 
 /** The comment drawn in the thread whose text or GIF `has` names. */
@@ -271,13 +296,19 @@ test.describe("GIFs in comments", () => {
     // KLIPY's watermark in its bottom-left corner, over the playing clip.
     const watermark = gif.locator("[data-klipy-watermark]");
     await expect(watermark).toBeVisible();
-    const frame = await gif.boundingBox();
-    const corner = await watermark.boundingBox();
-    if (!frame || !corner)
-      throw new Error("the GIF or its watermark has no box");
+    // Both boxes from one layout: the thread is still settling after the
+    // send, and two separate reads catch it at two different places.
+    const { fromLeft, fromBottom } = await gif.evaluate((node) => {
+      const mark = node.querySelector("[data-klipy-watermark]");
+      if (!mark) throw new Error("the GIF has no watermark");
+      const frame = node.getBoundingClientRect();
+      const corner = mark.getBoundingClientRect();
+      return {
+        fromLeft: corner.left - frame.left,
+        fromBottom: frame.bottom - corner.bottom,
+      };
+    });
     // Inside the box (never pushed out and clipped away), near the corner.
-    const fromLeft = corner.x - frame.x;
-    const fromBottom = frame.y + frame.height - (corner.y + corner.height);
     expect(fromLeft).toBeGreaterThanOrEqual(0);
     expect(fromLeft).toBeLessThanOrEqual(8);
     expect(fromBottom).toBeGreaterThanOrEqual(0);
@@ -499,7 +530,49 @@ test.describe("GIFs in comments", () => {
     await expect(picker).toBeHidden();
   });
 
-  test("at 320px on the largest reading size, KLIPY's mark goes under the box and Search KLIPY stays whole", async ({
+  test("at 350px on the default size, KLIPY's mark shares the row and Buscar no KLIPY stays whole beside the clear button", async ({
+    context,
+    page,
+  }) => {
+    await serveKlipy(page);
+    // Just wider than the narrowest window where the mark still fits beside
+    // the box (about 342px), so the box is close to its 12rem, the least
+    // room the placeholder gets beside the mark.
+    await page.setViewportSize({ width: 350, height: 700 });
+    await signIn(context, reader);
+    await page.goto(reviewPath);
+    await dismissCookies(page);
+    const composer = page.locator("form.profile-comment-composer");
+    await composer
+      .getByRole("button", { name: "Adicionar GIF" })
+      .click({ timeout: 30_000 });
+    const picker = page.getByRole("dialog", { name: "Escolher um GIF" });
+    // Trending: the box is empty, so the placeholder shows beside the clear
+    // button, the narrowest it gets.
+    await picker.getByRole("button", { name: "Em alta" }).click();
+    await expect(
+      picker.getByRole("button", { name: "Limpar busca" }),
+    ).toBeVisible();
+    const search = picker.getByRole("searchbox", {
+      name: "Buscar GIFs no KLIPY",
+    });
+    await expect(search).toHaveAttribute("placeholder", "Buscar no KLIPY");
+    await expectPlaceholderWhole(search);
+    // The mark beside the box, level with it, inside the popup.
+    const mark = picker.getByRole("img", { name: "Powered by KLIPY" });
+    await expect(mark).toBeVisible();
+    const box = await search.boundingBox();
+    const at = await mark.boundingBox();
+    const frame = await picker.boundingBox();
+    if (!box || !at || !frame)
+      throw new Error("the box, KLIPY's mark or the picker has no box");
+    expect(at.x).toBeGreaterThanOrEqual(box.x + box.width);
+    expect(at.y).toBeGreaterThanOrEqual(box.y);
+    expect(at.y + at.height).toBeLessThanOrEqual(box.y + box.height);
+    expect(at.x + at.width).toBeLessThanOrEqual(frame.x + frame.width);
+  });
+
+  test("at 320px on the largest reading size, KLIPY's mark goes under the box and Buscar no KLIPY stays whole", async ({
     context,
     page,
   }) => {
@@ -525,7 +598,7 @@ test.describe("GIFs in comments", () => {
       .getByRole("button", { name: "Adicionar GIF" })
       .click({ timeout: 30_000 });
     const picker = page.getByRole("dialog", { name: "Escolher um GIF" });
-    // Trending: the box is empty, so "Search KLIPY" shows, beside the
+    // Trending: the box is empty, so "Buscar no KLIPY" shows, beside the
     // clear button, the narrowest it gets.
     await picker.getByRole("button", { name: "Em alta" }).click();
     await expect(
@@ -534,23 +607,8 @@ test.describe("GIFs in comments", () => {
     const search = picker.getByRole("searchbox", {
       name: "Buscar GIFs no KLIPY",
     });
-    await expect(search).toHaveAttribute("placeholder", "Search KLIPY");
-    const fit = await search.evaluate(async (node) => {
-      await document.fonts.ready;
-      const field = node as HTMLInputElement;
-      const style = getComputedStyle(field);
-      const pen = document.createElement("canvas").getContext("2d");
-      if (!pen) throw new Error("no canvas");
-      pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      return {
-        words: pen.measureText(field.placeholder).width,
-        room:
-          field.clientWidth -
-          Number.parseFloat(style.paddingLeft) -
-          Number.parseFloat(style.paddingRight),
-      };
-    });
-    expect(fit.words).toBeLessThanOrEqual(fit.room);
+    await expect(search).toHaveAttribute("placeholder", "Buscar no KLIPY");
+    await expectPlaceholderWhole(search);
     // The mark, on a row of its own under the box, at its end, inside the
     // popup.
     const mark = picker.getByRole("img", { name: "Powered by KLIPY" });

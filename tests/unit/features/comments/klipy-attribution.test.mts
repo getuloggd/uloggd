@@ -19,7 +19,8 @@ await loadRichText();
 /**
  * KLIPY's attribution (docs/architecture/rich-text.md, "GIFs in comments";
  * KLIPY's attribution guideline, which makes it a condition of the
- * production key): "Search KLIPY" in the picker's box, required; the
+ * production key): "Search KLIPY" in the picker's box, required, said in
+ * the reader's language with KLIPY in capitals; the
  * "Powered by KLIPY" mark by the search box, in sight while the picker is
  * open; and KLIPY's watermark in the bottom-left corner of a GIF a comment
  * carries. The marks are KLIPY's own files in public/klipy, as drawn.
@@ -68,11 +69,11 @@ async function viewBoxRatio(src: string) {
   return Number(box[1]) / Number(box[2]);
 }
 
-function picker() {
+function picker(lang: "pt-BR" | "en" | "es" = "pt-BR") {
   return clean(
     renderToStaticMarkup(
       createElement(GifPicker, {
-        lang: "pt-BR",
+        lang,
         autoFocus: false,
         onPick: () => {},
         onReady: () => {},
@@ -106,11 +107,16 @@ test("KLIPY's marks are its own files, as drawn, with nothing that runs or reach
 
 test("the picker shows KLIPY's mark at the end of the search row, not words in a footer", async () => {
   const html = picker();
-  // The search box keeps KLIPY's required words, in every language.
-  assert.match(html, /placeholder="Search KLIPY"/);
+  // The search box keeps KLIPY's required words, in the reader's language
+  // with KLIPY always in capitals (the owner's choice, 2026-10-30); the
+  // box's name is ours.
+  assert.match(html, /placeholder="Buscar no KLIPY"/);
+  assert.match(html, /aria-label="Buscar GIFs no KLIPY"/);
+  assert.match(picker("en"), /placeholder="Search KLIPY"/);
+  assert.match(picker("es"), /placeholder="Buscar en KLIPY"/);
   // The box, then the mark, then the results (the scroller): the mark is
   // outside what scrolls, so it stays in sight.
-  const box = html.indexOf('placeholder="Search KLIPY"');
+  const box = html.indexOf('placeholder="Buscar no KLIPY"');
   // The scroller, not the picker's frame, which also holds the focus.
   const results = html.search(
     /<div tabindex="-1" class="[^"]*\boverflow-y-auto\b/,
@@ -136,16 +142,18 @@ test("the picker shows KLIPY's mark at the end of the search row, not words in a
       "in KLIPY's proportions",
     );
   }
-  // In the search row, beside the box's own frame, which keeps 10.5rem
-  // (168px) of it: the mark goes under the box when the row has less, so
-  // "Search KLIPY" is never cut (a narrow phone, a larger reading size).
+  // In the search row, beside the box's own frame, which keeps 12rem
+  // (192px) of it: the mark goes under the box when the row has less, so
+  // the placeholder is never cut (a narrow phone, a larger reading size).
   assert.match(
     html,
-    /<div class="flex flex-none flex-wrap items-center gap-2\.5 p-2\.5"><div class="relative min-w-0 grow basis-42">[\s\S]*?placeholder="Search KLIPY"[\s\S]*?<\/div><img\b[^>]*powered-by-klipy-white\.svg[^>]*><img\b[^>]*powered-by-klipy-black\.svg[^>]*><\/div>/,
+    /<div class="flex flex-none flex-wrap items-center gap-2\.5 p-2\.5"><div class="relative min-w-0 grow basis-48">[\s\S]*?placeholder="Buscar no KLIPY"[\s\S]*?<\/div><img\b[^>]*powered-by-klipy-white\.svg[^>]*><img\b[^>]*powered-by-klipy-black\.svg[^>]*><\/div>/,
   );
   // With nothing to clear the box keeps no room for the clear button, which
-  // "Search KLIPY" has instead.
-  const field = /<input\b[^>]*placeholder="Search KLIPY"[^>]*>/.exec(html)?.[0];
+  // the placeholder has instead.
+  const field = /<input\b[^>]*placeholder="Buscar no KLIPY"[^>]*>/.exec(
+    html,
+  )?.[0];
   assert.ok(field && classes(field).includes("pl-9"));
   assert.ok(!classes(field).includes("pr-10"));
   // The old footer, KLIPY's name as text, is gone.
@@ -187,8 +195,16 @@ test("the picker's skeleton keeps a place for the mark at the end of the search 
     /function GifPickerSkeleton\([\s\S]*?\r?\n\}\r?\n/.exec(button)?.[0] ?? "";
   assert.match(
     skeleton,
-    /flex flex-none flex-wrap items-center gap-2\.5 p-2\.5[\s\S]*?skeleton-block block h-10 min-w-0 grow basis-42 [\s\S]*?skeleton-block ml-auto block h-4 w-23\.5 flex-none/,
+    /flex flex-none flex-wrap items-center gap-2\.5 p-2\.5[\s\S]*?skeleton-block block h-10 min-w-0 grow basis-48 [\s\S]*?skeleton-block ml-auto block h-4 w-23\.5 flex-none/,
   );
+  // The box's basis is the picker's own, or the mark would sit beside the
+  // box in the placeholder and drop under it once the picker draws (a 320px
+  // window), and the row would jump.
+  const box = /class="relative min-w-0 grow (basis-[\w.]+)"/.exec(
+    picker(),
+  )?.[1];
+  assert.ok(box, "the picker's search box has a basis");
+  assert.ok(skeleton.includes(` grow ${box} `), `the placeholder keeps ${box}`);
   // 16px tall in KLIPY's proportions is the 94px the placeholder holds.
   assert.equal(Math.round(16 * (await viewBoxRatio(MARK.white))), 94);
   assert.doesNotMatch(skeleton, /border-t/);

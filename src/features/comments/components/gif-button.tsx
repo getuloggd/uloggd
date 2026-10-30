@@ -78,7 +78,7 @@ function GifPickerSkeleton({ lang }: { lang: UiLang }) {
         className="flex flex-none flex-wrap items-center gap-2.5 p-2.5"
         aria-hidden="true"
       >
-        <span className="skeleton-block block h-10 min-w-0 grow basis-42 rounded-8" />
+        <span className="skeleton-block block h-10 min-w-0 grow basis-48 rounded-8" />
         <span className="skeleton-block ml-auto block h-4 w-23.5 flex-none rounded-full" />
       </div>
       <div

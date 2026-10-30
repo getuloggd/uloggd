@@ -468,13 +468,17 @@ export function GifPicker({
     >
       {/* The search row: the box, and KLIPY's mark at its end, the shape
           of KLIPY's own picker in its attribution guideline. The box keeps
-          10.5rem of the row (`basis-42`, 168px at the default size), what
-          "Search KLIPY" needs beside the icon and the clear button, and
-          the mark goes under it when the row has less: a narrow phone, or
-          the larger reading sizes, whose rem grow while the popup stays
-          the window's width. */}
+          12rem of the row (`basis-48`, 192px at the default size), what
+          the longest placeholder needs beside the icon and the clear
+          button: "Buscar no KLIPY" is 102px in Inter at 13px (103px in
+          Source Serif 4, the widest of the faces the site loads), and
+          the box leaves it 114px there, where 10.5rem left 90px, enough
+          for "Search KLIPY" (84px) alone. The mark goes under the box
+          when the row has less: a phone under about 342px, or the larger
+          reading sizes, whose rem grow while the popup stays the window's
+          width. */}
       <div className="flex flex-none flex-wrap items-center gap-2.5 p-2.5">
-        <div className="relative min-w-0 grow basis-42">
+        <div className="relative min-w-0 grow basis-48">
           <Search
             size={15}
             aria-hidden
@@ -484,9 +488,15 @@ export function GifPicker({
             ref={input}
             type="search"
             value={term}
-            // KLIPY's attribution asks for these words in the search box, in
-            // every language (its "Search KLIPY"); the box's name is ours.
-            placeholder="Search KLIPY"
+            // KLIPY's attribution asks for "Search KLIPY" in the search box,
+            // KLIPY in capitals; the owner chose to say it in the reader's
+            // language (2026-10-30). The box's name is ours.
+            placeholder={tri(
+              lang,
+              "Buscar no KLIPY",
+              "Search KLIPY",
+              "Buscar en KLIPY",
+            )}
             aria-label={searchLabel}
             enterKeyHint="search"
             autoComplete="off"
