@@ -107,7 +107,9 @@ export function EntitySearchClient({
       requestedSort === "name" || requestedSort === "oldest"
         ? requestedSort
         : "recent";
-    address = `/search/lists?${new URLSearchParams({ q: query, sort, page: String(current), kind: scope === "tierlists" ? "TIERLIST" : "COLLECTION" })}`;
+    // Bingo cards are lists to a reader, so the Lists tab holds them with
+    // the collections, as its count does; pyramids are tier lists.
+    address = `/search/lists?${new URLSearchParams({ q: query, sort, page: String(current), kind: scope === "tierlists" ? "TIERLIST" : "COLLECTION,BINGO" })}`;
   }
 
   // The last answer stays while the next one loads, so a sort or a page number

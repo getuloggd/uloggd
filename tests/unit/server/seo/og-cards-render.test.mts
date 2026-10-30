@@ -38,6 +38,7 @@ test("every kind of card draws offline, as a JPEG of the card's size", () => {
         transformed: string[];
         tracked: string[];
         muted: string[];
+        words: string[];
       }
     >;
     asked: string[];
@@ -73,4 +74,19 @@ test("every kind of card draws offline, as a JPEG of the card's size", () => {
   assert.ok(muted("profile-private").includes("Perfil privado"));
   assert.ok(muted("game").includes("Nota da comunidade · 1 avaliação"));
   assert.ok(muted("wallet").includes("Cobre"));
+
+  // A pyramid and a bingo card draw full and empty: an empty pyramid is its
+  // five labelled rows, an empty card its 24 open cells around the FREE
+  // centre, which says so in the card's language and is drawn on every card.
+  const words = (kind: string) => seen.cards[kind].words;
+  for (const kind of ["pyramid", "pyramid-empty", "bingo", "bingo-empty"])
+    assert.ok(seen.cards[kind], `${kind} was not drawn`);
+  for (const label of ["S", "A", "B", "C", "D"])
+    assert.ok(words("pyramid-empty").includes(label), label);
+  assert.ok(words("bingo").includes("Livre"));
+  assert.ok(words("bingo-empty").includes("Libre"));
+  // The count is the card's games, and an empty board says none.
+  assert.ok(words("bingo").includes("21 jogos"));
+  assert.ok(words("pyramid").includes("9 jogos"));
+  assert.ok(!words("pyramid-empty").some((word) => /jogos?$/.test(word)));
 });

@@ -321,19 +321,29 @@ test.describe("public content API", () => {
     const shot = await read("/api/v1/screenshots/" + shots.data[0].public_id);
     expect(shot.data.description).toBe("API detail capture");
     const lists = [];
-    for (const kind of ["COLLECTION", "TIERLIST"]) {
+    for (const [kind, shape] of [
+      ["COLLECTION", "ROWS"],
+      ["TIERLIST", "ROWS"],
+      ["TIERLIST", "PYRAMID"],
+      ["BINGO", "ROWS"],
+    ]) {
       const made = await context.request.post("/api/v1/lists", {
-        data: { name: "API detail " + kind, kind },
+        data: { name: `API detail ${kind} ${shape}`, kind, tier_shape: shape },
       });
       expect(made.status(), await made.text()).toBe(201);
       const list = (await made.json()).data;
       lists.push(list);
       const detail = await read("/api/v1/lists/" + list.public_id);
       expect(detail.data.owned).toBe(false);
-      if (kind === "TIERLIST")
-        expect(
-          (await read("/api/v1/lists/" + list.public_id + "/tiers")).data.items,
-        ).toEqual([]);
+      expect(detail.data.kind).toBe(kind);
+      expect(detail.data.tier_shape).toBe(shape);
+      // A visitor has no marks of their own on anything.
+      expect(detail.viewer_marks).toEqual([]);
+      if (kind === "TIERLIST") {
+        const board = await read("/api/v1/lists/" + list.public_id + "/tiers");
+        expect(board.data.items).toEqual([]);
+        expect(board.data.tierShape).toBe(shape);
+      }
     }
     const index = await read("/api/v1/index");
     expect(

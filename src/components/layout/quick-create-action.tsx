@@ -161,9 +161,9 @@ export function QuickCreateAction({
                   <small>
                     {tri(
                       lang,
-                      "Monte uma coleção, ranking ou tierlist",
-                      "Build a collection, ranking, or tier list",
-                      "Crea una colección, ranking o tierlist",
+                      "Monte uma coleção, ranking, tierlist, pirâmide ou bingo",
+                      "Build a collection, ranking, tier list, pyramid, or bingo card",
+                      "Crea una colección, ranking, tierlist, pirámide o bingo",
                     )}
                   </small>
                 </span>

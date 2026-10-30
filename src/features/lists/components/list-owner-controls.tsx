@@ -25,7 +25,7 @@ import {
   CommunityScopeSelect,
   type CommunityScope,
 } from "@/components/shared/community-scope-select";
-import type { ListFolder } from "@/features/lists/lists-types";
+import type { ListFolder, ListKind } from "@/features/lists/lists-types";
 import { CompactField } from "@/components/shared/rich-text/compact-field";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { dialectLimit } from "@/shared/text/markdown/dialects";
@@ -47,7 +47,7 @@ export function ListOwnerControls({
     visibility: Visibility;
     comments_scope?: CommentScope;
     ranked: boolean;
-    kind?: "COLLECTION" | "TIERLIST";
+    kind?: ListKind;
     folders?: { id: string; name: string }[];
   };
   lang: UiLang;
@@ -55,7 +55,8 @@ export function ListOwnerControls({
   /** More owner controls in the same row, before settings (collaborators). */
   extra?: React.ReactNode;
 }) {
-  const isTierlist = list.kind === "TIERLIST";
+  // Only a collection is numbered; a list from before kinds is one.
+  const rankable = (list.kind ?? "COLLECTION") === "COLLECTION";
   const t = uiText(lang);
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -235,9 +236,10 @@ export function ListOwnerControls({
                 lang={lang}
                 rows={5}
               />
-              {/* A tierlist ranks through its tiers, so it never shows the
+              {/* A tierlist (a pyramid too) ranks through its tiers and a
+                  bingo card is a grid with no order, so neither shows the
                   numbered-ranking switch. */}
-              {!isTierlist && (
+              {rankable && (
                 <ListRankSwitch
                   lang={lang}
                   checked={ranked}

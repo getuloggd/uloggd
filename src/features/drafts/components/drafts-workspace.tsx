@@ -7,10 +7,12 @@ import {
   ArrowRight,
   Camera,
   FilePen,
+  Grid3x3,
   LayoutGrid,
   Layers3,
   LoaderCircle,
   NotebookPen,
+  Pyramid,
   Star,
   Trash2,
   Trophy,
@@ -45,6 +47,19 @@ const ICONS: Record<DraftKind, typeof Star> = {
   session: NotebookPen,
   award: Trophy,
 };
+
+/**
+ * What a list draft will be, when it is a board: its mark and its word, the
+ * ones its page's meta row wears. A collection keeps the list's own.
+ */
+function boardKind(draft: DraftSummary, lang: UiLang) {
+  if (draft.kind !== "list") return null;
+  if (draft.list_kind === "BINGO") return { icon: Grid3x3, label: "Bingo" };
+  if (draft.list_kind !== "TIERLIST") return null;
+  return draft.list_tier_shape === "PYRAMID"
+    ? { icon: Pyramid, label: tri(lang, "Pirâmide", "Pyramid", "Pirámide") }
+    : { icon: LayoutGrid, label: "Tierlist" };
+}
 
 /**
  * Everything somebody started and has not published, in one place.
@@ -188,10 +203,8 @@ export function DraftsWorkspace({
       {page.data.length ? (
         <ul className="drafts-list" aria-busy={loading || undefined}>
           {page.data.map((draft) => {
-            const Icon =
-              draft.kind === "list" && draft.list_kind === "TIERLIST"
-                ? LayoutGrid
-                : ICONS[draft.kind];
+            const board = boardKind(draft, lang);
+            const Icon = board?.icon ?? ICONS[draft.kind];
             const picture = draft.image_url
               ? getMediaUrl(draft.image_url)
               : (draft.game?.coverUrl ?? null);
@@ -213,9 +226,7 @@ export function DraftsWorkspace({
                   <span className="drafts-copy">
                     <small>
                       <Icon size={12} aria-hidden />
-                      {draft.kind === "list" && draft.list_kind === "TIERLIST"
-                        ? "Tierlist"
-                        : draftKindLabel(draft.kind, lang)}
+                      {board?.label ?? draftKindLabel(draft.kind, lang)}
                       {draft.game?.name ? ` · ${draft.game.name}` : ""}
                     </small>
                     <strong>

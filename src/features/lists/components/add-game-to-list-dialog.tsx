@@ -12,6 +12,7 @@ import { eyebrowClass } from "@/components/ui/eyebrow";
 import {
   ArrowUpRight,
   Check,
+  Grid3x3,
   Layers3,
   ListOrdered,
   LoaderCircle,
@@ -21,10 +22,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, settle } from "@/shared/api/api-client";
+import { api, ApiError, settle } from "@/shared/api/api-client";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type { Visibility } from "@/features/privacy/visibility";
+import { BINGO_GAMES } from "@/features/lists/lists-types";
 import { cn } from "@/shared/utils/utils";
 
 export type GameListOption = {
@@ -35,7 +37,7 @@ export type GameListOption = {
   /** The row holding this game in the list, which removing it addresses. */
   itemId?: string | null;
   count?: number;
-  kind?: "COLLECTION" | "RANKED";
+  kind?: "COLLECTION" | "RANKED" | "BINGO";
   visibility?: Visibility;
   shared?: boolean;
   owner?: string | null;
@@ -45,14 +47,30 @@ export type GameListOption = {
 /** Where one list's toggle stands: being written, written, or refused. */
 type RowState = "saving" | "saved" | "failed";
 
+/**
+ * A bingo card with no free cell left for this game. Taking a game off a
+ * full card still works, so only one that does not hold it is closed.
+ */
+function cardFull(list: GameListOption) {
+  return (
+    list.kind === "BINGO" &&
+    !list.containsGame &&
+    (list.count ?? 0) >= BINGO_GAMES
+  );
+}
+
 /** What a list is, in a few words under its name. */
 function optionMeta(list: GameListOption, lang: UiLang) {
   const kind =
     list.kind === "RANKED"
       ? tri(lang, "Ranking", "Ranking", "Ranking")
-      : tri(lang, "Coleção", "Collection", "Colección");
-  const count =
-    typeof list.count === "number"
+      : list.kind === "BINGO"
+        ? "Bingo"
+        : tri(lang, "Coleção", "Collection", "Colección");
+  // Why a full card cannot be pressed, where its count would be.
+  const count = cardFull(list)
+    ? tri(lang, "Cartela cheia", "Card full", "Cartón lleno")
+    : typeof list.count === "number"
       ? tri(
           lang,
           `${list.count} ${list.count === 1 ? "jogo" : "jogos"}`,
@@ -78,7 +96,12 @@ function optionMeta(list: GameListOption, lang: UiLang) {
 /** The list's first covers, fanned; its kind's mark when it is empty. */
 function OptionPreview({ list }: { list: GameListOption }) {
   const covers = (list.covers ?? []).slice(0, 3);
-  const Icon = list.kind === "RANKED" ? ListOrdered : Layers3;
+  const Icon =
+    list.kind === "RANKED"
+      ? ListOrdered
+      : list.kind === "BINGO"
+        ? Grid3x3
+        : Layers3;
   return (
     <span className="game-list-option-preview" aria-hidden>
       {covers.length ? (
@@ -250,7 +273,7 @@ export function AddGameToListDialog({
    * without the right to remove, or a list deleted in another tab, gets.
    */
   async function toggle(list: GameListOption) {
-    if (rows[list.id] === "saving" || creating) return;
+    if (rows[list.id] === "saving" || creating || cardFull(list)) return;
     const adding = !list.containsGame;
     setRows((current) => ({ ...current, [list.id]: "saving" }));
     patch(list.id, {
@@ -275,15 +298,30 @@ export function AddGameToListDialog({
           )
         : { data: null, error: new Error("no item to remove") };
     if (result.error) {
-      patch(list.id, { containsGame: list.containsGame, count: list.count });
+      // A card filled from another tab since the picker opened: it is full
+      // now, and its row closes and says so.
+      const full =
+        result.error instanceof ApiError &&
+        result.error.extra.reason === "card_full";
+      patch(list.id, {
+        containsGame: list.containsGame,
+        count: full ? BINGO_GAMES : list.count,
+      });
       setRows((current) => ({ ...current, [list.id]: "failed" }));
       setAnnouncement(
-        tri(
-          lang,
-          `Não deu para salvar em ${list.name}.`,
-          `Could not save to ${list.name}.`,
-          `No se pudo guardar en ${list.name}.`,
-        ),
+        full
+          ? tri(
+              lang,
+              `${list.name} já tem ${BINGO_GAMES} jogos, a cartela está cheia.`,
+              `${list.name} already holds ${BINGO_GAMES} games; the card is full.`,
+              `${list.name} ya tiene ${BINGO_GAMES} juegos, el cartón está lleno.`,
+            )
+          : tri(
+              lang,
+              `Não deu para salvar em ${list.name}.`,
+              `Could not save to ${list.name}.`,
+              `No se pudo guardar en ${list.name}.`,
+            ),
       );
       return;
     }
@@ -577,6 +615,7 @@ export function AddGameToListDialog({
                           <ul className="m-0 grid list-none gap-0.5 p-0">
                             {group.map((list) => {
                               const state = rows[list.id];
+                              const full = cardFull(list);
                               return (
                                 <li
                                   key={list.id}
@@ -587,13 +626,17 @@ export function AddGameToListDialog({
                                     aria-pressed={list.containsGame}
                                     aria-busy={state === "saving" || undefined}
                                     data-member={list.containsGame || undefined}
+                                    // Closed but still reachable, so a
+                                    // screen reader hears why with its name.
+                                    aria-disabled={full || undefined}
+                                    data-full={full || undefined}
                                     disabled={state === "saving" || creating}
                                     onClick={() => void toggle(list)}
                                     className={cn(
                                       "grid min-h-15 min-w-0 flex-1 grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-2.75 rounded-8 py-1.75 pr-2.5 pl-2 text-left text-12 text-dim",
                                       "transition-colors duration-(--motion-instant) hover:bg-hover",
                                       "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
-                                      "aria-pressed:bg-brand-wash disabled:cursor-progress",
+                                      "aria-pressed:bg-brand-wash disabled:cursor-progress data-full:cursor-not-allowed data-full:opacity-60 data-full:hover:bg-transparent",
                                     )}
                                     data-ui
                                   >

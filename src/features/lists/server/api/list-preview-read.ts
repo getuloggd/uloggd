@@ -1,9 +1,13 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import type {
-  ListFilters,
-  ListPreview,
-  ListVisibility,
+import {
+  BINGO_CELLS,
+  LIST_KINDS,
+  type ListFilters,
+  type ListKind,
+  type ListPreview,
+  type ListVisibility,
+  type TierShape,
 } from "@/features/lists/lists-types";
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
@@ -15,7 +19,8 @@ export type PreviewOptions = ListFilters & {
   offset: number;
   before?: string;
   query?: string;
-  kind?: "COLLECTION" | "TIERLIST";
+  /** One kind, or several: the search's Lists tab is collections and cards. */
+  kind?: ListKind | ListKind[];
   /**
    * The lists this account helps build on other people's lists, rather than
    * its own. The reader's policies still decide which of them it may see.
@@ -39,20 +44,14 @@ export async function readListPreviews(
     return `$${args.length}`;
   };
   if (options.kind)
-    where.push(
-      options.kind === "TIERLIST"
-        ? "kind='TIERLIST'"
-        : "(kind is null or kind='COLLECTION')",
-    );
+    where.push(`kind = any(${arg([options.kind].flat())}::text[])`);
   if (options.visibility && options.visibility !== "ALL")
     where.push(`visibility = ${arg(options.visibility)}`);
   if (options.mode && options.mode !== "ALL")
     where.push(
-      options.mode === "TIERLIST"
-        ? "kind = 'TIERLIST'"
-        : `(kind is null or kind = 'COLLECTION') and ranked = ${arg(
-            options.mode === "RANKED",
-          )}`,
+      options.mode === "TIERLIST" || options.mode === "BINGO"
+        ? `kind = ${arg(options.mode)}`
+        : `kind = 'COLLECTION' and ranked = ${arg(options.mode === "RANKED")}`,
     );
   // A folder is a heading, so filtering by one is filtering by a column. The
   // word rather than an id for the unfiled: "no folder" is a real answer, and
@@ -119,6 +118,7 @@ export async function readListPreviews(
       visibility: ListVisibility;
       ranked: boolean | null;
       kind: string | null;
+      tier_shape: TierShape | null;
       draft: boolean | null;
       updated_at: string;
       owner: {
@@ -136,7 +136,7 @@ export async function readListPreviews(
     games: number;
   }>(
     `with filtered as (
-        select id,public_id,name,description,visibility,ranked,kind,draft,updated_at,
+        select id,public_id,name,description,visibility,ranked,kind,tier_shape,draft,updated_at,
           ${
             // Whose list it is, for a listing that spans more than one person.
             // A listing of one account's lists says the name once, above them
@@ -172,7 +172,12 @@ export async function readListPreviews(
   const { rows: lists, ...base } = summary.rows[0];
   if (!lists.length) return { data: [] as ListPreview[], ...base };
   const ids = lists.map((list) => list.id);
+  const cards = lists
+    .filter((list) => list.kind === "BINGO")
+    .map((list) => list.id);
   // What the cards need about those lists, in one round trip rather than four.
+  // A bingo card's miniature is its whole card, so its cells come too, read
+  // as the reader like everything else here.
   const extras = await client.query<{
     previews: { list_id: string; igdb_id: number; item_count: number }[];
     likes: {
@@ -182,20 +187,26 @@ export async function readListPreviews(
     }[];
     comments: { content_id: string; comment_count: number }[];
     custom_cover_scope: string | null;
+    cells?: { list_id: string; cell: number; igdb_id: number }[];
   }>(
     `select
       coalesce((select jsonb_agg(item) from public.get_list_preview_items(target_lists => $1::uuid[],items_per_list => 5) item), '[]'::jsonb) as previews,
       coalesce((select jsonb_agg(liked) from public.get_content_likes(target_type => 'list',target_ids => $1::uuid[]) liked), '[]'::jsonb) as likes,
       coalesce((select jsonb_agg(counted) from public.get_content_comment_counts(target_type => 'list',target_ids => $1::uuid[]) counted), '[]'::jsonb) as comments,
-      (select custom_cover_scope from public.profiles where id = $2) as custom_cover_scope`,
-    [ids, viewerId],
+      (select custom_cover_scope from public.profiles where id = $2) as custom_cover_scope,
+      coalesce((select jsonb_agg(jsonb_build_object('list_id',card.list_id,'cell',card.cell,'igdb_id',card.igdb_id))
+         from public.game_list_items card where card.list_id = any($3::uuid[]) and card.cell is not null), '[]'::jsonb) as cells`,
+    [ids, viewerId, cards],
   );
   const { custom_cover_scope } = extras.rows[0];
   const previews = { rows: extras.rows[0].previews };
   const likes = { rows: extras.rows[0].likes };
   const comments = { rows: extras.rows[0].comments };
+  const cells = extras.rows[0].cells ?? [];
   const preference = { rows: [{ custom_cover_scope }] };
-  const gameIds = [...new Set(previews.rows.map((row) => Number(row.igdb_id)))];
+  const gameIds = [
+    ...new Set([...previews.rows, ...cells].map((row) => Number(row.igdb_id))),
+  ];
   const [games, covers, tiers] = await series(
     () => getGamesByIds(gameIds),
     async () =>
@@ -212,6 +223,13 @@ export async function readListPreviews(
       getTierlistPreviews(
         client,
         lists.filter((list) => list.kind === "TIERLIST").map((list) => list.id),
+        {
+          pyramids: new Set(
+            lists
+              .filter((list) => list.tier_shape === "PYRAMID")
+              .map((list) => list.id),
+          ),
+        },
       ),
   );
   const byGame = new Map(games.map((game) => [game.id, game]));
@@ -228,9 +246,32 @@ export async function readListPreviews(
   const byComment = new Map(
     comments.rows.map((row) => [row.content_id, Number(row.comment_count)]),
   );
+  const coverOf = (igdbId: number) => {
+    const game = byGame.get(Number(igdbId));
+    return game
+      ? {
+          url: resolveGameCover(game.coverUrl, byCover.get(game.id)),
+          fallbackUrl: game.coverUrl,
+          name: game.name,
+        }
+      : null;
+  };
   const data: ListPreview[] = lists.map((list) => {
     const items = previews.rows.filter((row) => row.list_id === list.id);
     const tier = byTier.get(list.id);
+    // Every kind as itself: this once called anything but a tier list a
+    // collection, which would draw a bingo card as a plain stack.
+    const kind: ListKind = LIST_KINDS.includes(list.kind as ListKind)
+      ? (list.kind as ListKind)
+      : "COLLECTION";
+    const card =
+      kind === "BINGO"
+        ? new Map(
+            cells
+              .filter((cell) => cell.list_id === list.id)
+              .map((cell) => [Number(cell.cell), Number(cell.igdb_id)]),
+          )
+        : null;
     return {
       id: list.id,
       publicId: list.public_id,
@@ -238,24 +279,26 @@ export async function readListPreviews(
       description: list.description,
       visibility: list.visibility,
       ranked: Boolean(list.ranked),
-      kind: list.kind === "TIERLIST" ? "TIERLIST" : "COLLECTION",
+      kind,
+      tierShape: list.tier_shape === "PYRAMID" ? "PYRAMID" : "ROWS",
       draft: Boolean(list.draft),
       owner: list.owner,
       count: tier?.count ?? Number(items[0]?.item_count ?? 0),
       tierRows: tier?.rows,
+      // The centre is FREE and never stored, so it comes out null with the
+      // empty cells; a game the catalogue no longer knows leaves its cell
+      // empty rather than shifting the others along.
+      bingoCells: card
+        ? Array.from({ length: BINGO_CELLS }, (_, index) => {
+            const igdbId = card.get(index);
+            return igdbId === undefined ? null : coverOf(igdbId);
+          })
+        : undefined,
       covers: tier
         ? []
         : items.flatMap((item) => {
-            const game = byGame.get(item.igdb_id);
-            return game
-              ? [
-                  {
-                    url: resolveGameCover(game.coverUrl, byCover.get(game.id)),
-                    fallbackUrl: game.coverUrl,
-                    name: game.name,
-                  },
-                ]
-              : [];
+            const cover = coverOf(item.igdb_id);
+            return cover ? [cover] : [];
           }),
       likes: byLike.get(list.id)?.count ?? 0,
       likedByViewer: byLike.get(list.id)?.mine ?? false,

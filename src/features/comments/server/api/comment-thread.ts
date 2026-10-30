@@ -217,8 +217,8 @@ const ITEMS: Record<PostOn, string> = {
       null::integer as igdb_id, item.name::text as own_title,
       false as contains_spoilers, false as sensitive, item.comments_scope,
       null::text as thumbnail_url,
-      case when item.kind = 'TIERLIST' then 'tierlist' else 'collection' end
-        as variant
+      case item.kind when 'TIERLIST' then 'tierlist' when 'BINGO' then 'bingo'
+        else 'collection' end as variant
     from public.game_lists item where item.id = $1`,
   screenshot: `select item.id, item.public_id, item.profile_id, item.igdb_id,
       item.description::text as own_title, item.contains_spoilers,

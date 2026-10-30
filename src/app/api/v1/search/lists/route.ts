@@ -1,6 +1,7 @@
 import { ApiFailure, apiRoute } from "@/server/api/route";
 import { entitySearch } from "@/features/search/server/api/search-input";
 import { readListPreviews } from "@/features/lists/server/api/list-preview-read";
+import { LIST_KINDS, type ListKind } from "@/features/lists/lists-types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const GET = apiRoute({
@@ -15,11 +16,14 @@ export const GET = apiRoute({
   handle: async ({ request, identity, db }) => {
     const input = entitySearch(request, ["recent", "oldest", "name", "likes"]);
     const params = new URL(request.url).searchParams;
+    // One kind, several joined by commas (the site's Lists tab asks for
+    // COLLECTION,BINGO), or ALL. A single kind means what it always did.
     const kind = params.get("kind") ?? "COLLECTION";
-    if (kind !== "COLLECTION" && kind !== "TIERLIST" && kind !== "ALL")
+    const kinds = kind === "ALL" ? null : [...new Set(kind.split(","))];
+    if (kinds?.some((one) => !LIST_KINDS.includes(one as ListKind)))
       throw new ApiFailure(
         "invalid_request",
-        "kind must be COLLECTION, TIERLIST or ALL.",
+        "kind must be COLLECTION, TIERLIST, BINGO, several of them joined by commas, or ALL.",
       );
     const limit = Number(params.get("limit") ?? 24);
     if (!Number.isInteger(limit) || limit < 1 || limit > 24)
@@ -34,7 +38,7 @@ export const GET = apiRoute({
     const result = await db((client) =>
       readListPreviews(client, null, identity?.profileId ?? null, {
         visibility: "PUBLIC",
-        kind: kind === "ALL" ? undefined : kind,
+        kind: (kinds as ListKind[] | null) ?? undefined,
         sort: input.sort as "recent" | "oldest" | "name" | "likes",
         limit,
         offset: (input.page - 1) * limit,

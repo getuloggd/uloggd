@@ -4,10 +4,12 @@ import {
   ratingOutOfFive,
 } from "@/features/reviews/review-rating";
 import { playtime, playtimeHours } from "@/features/play/playtime";
+import { BINGO_FREE_CELL, PYRAMID_ROWS } from "@/features/lists/lists-types";
 import { calendarDate } from "@/shared/utils/dates";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
   Body,
+  Brand,
   Byline,
   Cover,
   OG_COLOR,
@@ -33,10 +35,10 @@ import { numberText } from "./og-person-cards";
 
 /**
  * The cards for something a person made: a review, a session, a journey, a
- * list, a tier list, an awards edition, a shot or a clip. Each names the
- * thing in its title, says what it holds in the head, ends with its author
- * (`Byline`, the mark included) and shows the game, the covers or the
- * picture as the art.
+ * list, a tier list (in rows or a pyramid), a bingo card, an awards edition,
+ * a shot or a clip. Each names the thing in its title, says what it holds in
+ * the head, ends with its author (`Byline`, the mark included) and shows the
+ * game, the covers or the picture as the art.
  *
  * The spoiler and sensitive rules are the caller's to apply, by what it
  * passes: a covered text arrives as null with `covered` saying why, and a
@@ -519,6 +521,30 @@ export async function tierlistCard({
       </Plate>
     ),
   };
+  return boardCard({ lang, name, body, count, art, person, avatar });
+}
+
+/**
+ * A board's head and foot, whatever its shape (rows, a pyramid, a bingo
+ * card): its name, its words and how many games it holds, then its author.
+ */
+function boardCard({
+  lang,
+  name,
+  body,
+  count,
+  art,
+  person,
+  avatar,
+}: {
+  lang: UiLang;
+  name: string;
+  body: string | null;
+  count: number;
+  art: Art;
+  person: OgAuthor;
+  avatar: string | null;
+}): ShareDrawing {
   return {
     element: (
       <Spread
@@ -534,6 +560,286 @@ export async function tierlistCard({
       />
     ),
   };
+}
+
+/**
+ * A place on a board that holds no game: the same quiet tile `coverStrip`
+ * leaves where a cover did not arrive, so an open place drawn in the markup
+ * and one inside a row's picture read alike.
+ */
+function QuietTile({
+  tile,
+}: {
+  tile: { width: number; height: number; radius: number };
+}) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        width: tile.width,
+        height: tile.height,
+        flexShrink: 0,
+        borderRadius: tile.radius,
+        background: "rgba(255,255,255,0.06)",
+        border: "2px solid rgba(255,255,255,0.12)",
+      }}
+    />
+  );
+}
+
+/**
+ * A row's covers as one picture (`coverStrip`), then a quiet tile for each
+ * place left open. Without the picture (the worker's image slot was busy,
+ * which marks the card to be drawn again in a minute) every place is quiet.
+ */
+function Places({
+  strip,
+  filled,
+  places,
+  tile,
+}: {
+  strip: { image: string; width: number } | null;
+  filled: number;
+  places: number;
+  tile: { width: number; height: number; gap: number; radius: number };
+}) {
+  const open = strip ? places - filled : places;
+  return (
+    <div style={{ display: "flex", gap: tile.gap, flexShrink: 0 }}>
+      {strip ? (
+        // The covers' corners and borders are in the picture.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={strip.image}
+          alt=""
+          width={strip.width}
+          height={tile.height}
+          style={{ width: strip.width, height: tile.height }}
+        />
+      ) : null}
+      {Array.from({ length: Math.max(0, open) }, (_, index) => (
+        <QuietTile key={index} tile={tile} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A pyramid: its five rows centred one over the other, the k-th holding k
+ * places, each with its tier's colour and label, and its covers as one
+ * picture (`coverStrip`). A place nobody filled is a quiet tile, so the
+ * pyramid keeps its outline however full it is; an empty pyramid is that
+ * outline, and costs no picture at all.
+ */
+export async function pyramidCard({
+  lang,
+  name,
+  body,
+  count,
+  rows,
+  person,
+}: {
+  lang: UiLang;
+  name: string;
+  /** The description's words, read and cut by the caller. */
+  body: string | null;
+  count: number;
+  /** The five rows from the top, each with its games' covers in order. */
+  rows: TierRow[];
+  person: OgAuthor;
+}): Promise<ShareDrawing> {
+  const tile = { width: 63, height: 84, gap: 8, radius: 6 };
+  const shown = rows.slice(0, PYRAMID_ROWS);
+  // The k-th row from the top holds k games, as save_tierlist counts them.
+  const covers = shown.map((row, index) => row.covers.slice(0, index + 1));
+  const [strips, avatar] = await Promise.all([
+    Promise.all(
+      covers.map((row) =>
+        row.length ? coverStrip(row, tile, 1) : Promise.resolve(null),
+      ),
+    ),
+    author(person),
+  ]);
+  const label = 64;
+  const rowWidth = (places: number) =>
+    label + places * tile.width + (places - 1) * tile.gap + 24;
+  const width = rowWidth(PYRAMID_ROWS) + 2 * OG_MEASURE.inset;
+  const art: Art = {
+    width,
+    node: (
+      <Plate
+        width={width}
+        style={{ flexDirection: "column", gap: 8, padding: OG_MEASURE.inset }}
+      >
+        {shown.map((row, index) => (
+          <div
+            key={`${row.label}-${index}`}
+            style={{
+              display: "flex",
+              width: rowWidth(index + 1),
+              height: tile.height + 16,
+              borderRadius: 10,
+              overflow: "hidden",
+              background: OG_COLOR.raised,
+              flexShrink: 0,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                width: label,
+                flexShrink: 0,
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 6,
+                background: tierColor(row.color),
+              }}
+            >
+              <Title
+                text={row.label}
+                size={[...row.label].length > 2 ? 15 : 28}
+                lines={[...row.label].length > 2 ? 3 : 1}
+                style={{
+                  color: OG_COLOR.black,
+                  textAlign: "center",
+                  letterSpacing: -0.4,
+                }}
+              />
+            </div>
+            <div
+              style={{ display: "flex", alignItems: "center", paddingLeft: 12 }}
+            >
+              <Places
+                strip={strips[index]}
+                filled={covers[index].length}
+                places={index + 1}
+                tile={tile}
+              />
+            </div>
+          </div>
+        ))}
+      </Plate>
+    ),
+  };
+  return boardCard({ lang, name, body, count, art, person, avatar });
+}
+
+/** A bingo card is five cells by five (`BINGO_CELLS`), read row by row. */
+const BINGO_SIDE = 5;
+
+/**
+ * A bingo card: its 25 cells as the card lays them out, each row's covers
+ * one picture (`coverStrip`, which keeps an empty cell's place as a quiet
+ * tile), and the FREE centre over its place with the site's lockup and the
+ * word for it. Nobody's marks: the card is the same picture for everyone,
+ * and each reader's marks are their own.
+ */
+export async function bingoCard({
+  lang,
+  name,
+  body,
+  count,
+  cells,
+  person,
+}: {
+  lang: UiLang;
+  name: string;
+  /** The description's words, read and cut by the caller. */
+  body: string | null;
+  count: number;
+  /**
+   * The 25 cells in order, each its game's cover or null when it holds none
+   * (or its cover is missing); the centre (`BINGO_FREE_CELL`) is never read.
+   */
+  cells: (string | null)[];
+  person: OgAuthor;
+}): Promise<ShareDrawing> {
+  const tile = { width: 72, height: 96, gap: 8, radius: 6 };
+  const rows = Array.from({ length: BINGO_SIDE }, (_, row) =>
+    Array.from({ length: BINGO_SIDE }, (_, column) => {
+      const cell = row * BINGO_SIDE + column;
+      return cell === BINGO_FREE_CELL ? null : (cells[cell] ?? null);
+    }),
+  );
+  const [strips, avatar] = await Promise.all([
+    Promise.all(
+      rows.map((row) =>
+        row.some(Boolean) ? coverStrip(row, tile, 1) : Promise.resolve(null),
+      ),
+    ),
+    author(person),
+  ]);
+  const pad = 12;
+  const side = BINGO_SIDE * tile.width + (BINGO_SIDE - 1) * tile.gap;
+  const width = side + 2 * pad + 2 * OG_MEASURE.inset;
+  const free = Math.floor(BINGO_FREE_CELL / BINGO_SIDE);
+  const art: Art = {
+    width,
+    node: (
+      <Plate width={width} style={{ padding: OG_MEASURE.inset }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: tile.gap,
+            padding: pad,
+            borderRadius: 14,
+            background: OG_COLOR.raised,
+            border: `1px solid ${OG_COLOR.line}`,
+            flexShrink: 0,
+          }}
+        >
+          {rows.map((row, index) => (
+            <div
+              key={index}
+              style={{
+                display: "flex",
+                position: "relative",
+                width: side,
+                height: tile.height,
+                flexShrink: 0,
+              }}
+            >
+              <Places
+                strip={strips[index]}
+                filled={BINGO_SIDE}
+                places={BINGO_SIDE}
+                tile={tile}
+              />
+              {index === free ? (
+                <div
+                  style={{
+                    display: "flex",
+                    position: "absolute",
+                    top: 0,
+                    left:
+                      (BINGO_FREE_CELL % BINGO_SIDE) * (tile.width + tile.gap),
+                    width: tile.width,
+                    height: tile.height,
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    borderRadius: tile.radius,
+                    background: OG_COLOR.blurple,
+                  }}
+                >
+                  <Brand size={11} />
+                  <Title
+                    text={tri(lang, "Livre", "Free", "Libre")}
+                    size={17}
+                    lines={1}
+                    style={{ letterSpacing: -0.3 }}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </Plate>
+    ),
+  };
+  return boardCard({ lang, name, body, count, art, person, avatar });
 }
 
 /** A category of an awards edition and its winner, as the board shows it. */

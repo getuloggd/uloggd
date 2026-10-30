@@ -3,6 +3,7 @@ import type { ProfileJoin } from "@/features/profile/profile-join";
 import type { SocialEntry } from "@/features/activity/types";
 import type { JournalImage } from "@/features/journal/journal-images";
 import type { TierlistData } from "@/features/tierlists/tierlists";
+import type { ListKind, TierShape } from "@/features/lists/lists-types";
 
 import type { Visibility } from "@/features/privacy/visibility";
 export type { Visibility };
@@ -100,6 +101,11 @@ export type ListItem = {
   igdb_id: number;
   game_slug: string;
   position: number;
+  /**
+   * Where the game sits on a bingo card, 0 to 24 row by row, never the FREE
+   * centre (12); null on every other kind of list.
+   */
+  cell?: number | null;
   note: string | null;
   /** Who put it on a shared list; null on lists nobody shares. */
   /** Whether the reader may change this game (owner, or who added it). */
@@ -141,7 +147,9 @@ export type ListRecord = Pick<
   name: string;
   description: string | null;
   ranked: boolean;
-  kind: "COLLECTION" | "TIERLIST";
+  kind: ListKind;
+  /** ROWS, or PYRAMID on a tier list of five rows holding 1 to 5 games. */
+  tier_shape?: TierShape;
   /** Being made: private until its owner publishes it. */
   draft?: boolean;
   /**
@@ -307,5 +315,11 @@ export type JourneySessions = {
 export type ListResponse = ContentResponse<ListRecord> & {
   live_ids: number[];
   viewer_states: import("@/features/profile/profile-types").ProfileLibraryRecord[];
+  /**
+   * On a bingo card, the ids of the items the signed-in reader marked on
+   * their own card, in cell order; empty for a visitor and on other kinds.
+   * The FREE centre is always marked and never listed.
+   */
+  viewer_marks?: string[];
 };
 export type TierlistResponse = { data: TierlistData };

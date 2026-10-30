@@ -94,7 +94,8 @@ test("list and review pages respect the post's own comment scope", async () => {
   assert.match(list, /const listScope = list\.comments_scope/);
   assert.match(list, /allows\(ownerScope\) && allows\(listScope\)/);
   assert.doesNotMatch(list, /commentsScope=\{owner\?\.content_comment_scope/);
-  assert.equal(list.match(/canComment=\{canComment\}/g)?.length, 2);
+  // A collection's, a tier list's and a bingo card's threads.
+  assert.equal(list.match(/canComment=\{canComment\}/g)?.length, 3);
   const review = await read("src/app/[lang]/(platform)/review/[id]/page.tsx");
   assert.match(review, /const reviewScope = review\.comments_scope/);
   assert.match(review, /allows\(authorScope\) && allows\(reviewScope\)/);

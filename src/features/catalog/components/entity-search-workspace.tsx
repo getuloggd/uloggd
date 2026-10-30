@@ -204,9 +204,9 @@ export function EntitySearchWorkspace({
               )
             : tri(
                 lang,
-                "Coleções públicas de jogos criadas pela comunidade.",
-                "Public game collections created by the community.",
-                "Colecciones públicas de juegos creadas por la comunidad.",
+                "Coleções públicas de jogos e bingos criados pela comunidade.",
+                "Public game collections and bingo cards created by the community.",
+                "Colecciones públicas de juegos y bingos creados por la comunidad.",
               );
   // Recent and oldest only. Both walk the same `created_at` cursor the load
   // button uses; a "best rated" sort would order by something the cursor

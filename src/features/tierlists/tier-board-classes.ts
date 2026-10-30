@@ -53,16 +53,23 @@ const labelWidth =
 export const tierBoardClass = "grid min-w-0 gap-2";
 
 /**
+ * The tier's colour mixed faintly into a row's fill (8%) and edge (22%), low
+ * enough that the covers stay what the eye goes to in every theme; a row
+ * without a colour (the placeholder) is the plain panel.
+ */
+const tierTintClass = cn(
+  "border-[color-mix(in_srgb,var(--tier,var(--color-edge))_22%,var(--color-edge))]",
+  "bg-[color-mix(in_srgb,var(--tier,var(--color-panel))_8%,var(--color-panel))]",
+);
+
+/**
  * One tier: the label block and its games, in a panel at the cards' 12px
- * with the tier's colour mixed faintly into its fill (8%) and edge (22%),
- * low enough that the covers stay what the eye goes to in every theme. A
- * row without a colour (the placeholder) is the plain panel.
+ * in the tier's tint.
  */
 export const tierRowClass = cn(
   labelWidth,
   "grid min-w-0 grid-cols-[var(--tier-label)_minmax(0,1fr)] overflow-hidden rounded-12 border",
-  "border-[color-mix(in_srgb,var(--tier,var(--color-edge))_22%,var(--color-edge))]",
-  "bg-[color-mix(in_srgb,var(--tier,var(--color-panel))_8%,var(--color-panel))]",
+  tierTintClass,
 );
 
 /** The block in the tier's colour: the name over the count, centred. */
@@ -77,6 +84,64 @@ export const tierGamesClass =
 export const tierCoverClass =
   "block flex-none overflow-hidden rounded-5 bg-raised";
 export const tierCoverImageClass = "block h-28 w-21 object-cover";
+
+/**
+ * A pyramid (2026-10-30): five rows, the k-th from the top holding k games,
+ * each the board's row (its tint, its colour block, the name over the
+ * count) holding exactly its places, and the rows centred one under the
+ * other so the board reads as the shape. The colour block is one place
+ * wide, so the k-th row is k + 1 places and the five step out evenly on
+ * both sides; a block of the board's 76 to 120px made the top row mostly
+ * label.
+ *
+ * A place is measured against the board (a size container, `@container`):
+ * the bottom row is six places plus 30px (the edge, the games' padding and
+ * their four gaps), so a place is a sixth of what is left, and 84px at
+ * most, the board's cover. 56 by 75px at 390px, 51px at 360px, 84 by 112px
+ * once the board is 534px wide. Literal, for Tailwind to see.
+ */
+const pyramidPlaceWidth = "w-[min(5.25rem,calc((100cqw_-_1.875rem)/6))]";
+
+/** The five rows, centred one under the other. */
+export const pyramidBoardClass =
+  "@container grid min-w-0 justify-items-center gap-2";
+
+/** One row: as wide as its block and its places, in the tier's tint. */
+export const pyramidRowClass = cn(
+  "grid max-w-full min-w-0 grid-cols-[auto_minmax(0,auto)] overflow-hidden rounded-12 border",
+  tierTintClass,
+);
+
+/** The colour block, one place wide. */
+export const pyramidLabelClass = cn(tierLabelClass, pyramidPlaceWidth);
+/** The block's room in the placeholder, without its colour's fill. */
+export const pyramidLabelSpaceClass = cn("block", pyramidPlaceWidth);
+
+/** The row's places, side by side; they wrap only if a row ever held more. */
+export const pyramidPlacesClass =
+  "flex min-w-0 flex-wrap items-center gap-1 p-1.5";
+
+/**
+ * A place's size and shape, 3:4, for a cover, an empty place and the
+ * placeholder alike (a fill here would paint over the placeholder's).
+ */
+export const pyramidPlaceClass = cn(
+  "block aspect-3/4 flex-none overflow-hidden rounded-5",
+  pyramidPlaceWidth,
+);
+
+/** A cover in its place, the board's raised fill behind it. */
+export const pyramidCoverClass = cn(pyramidPlaceClass, "bg-raised");
+export const pyramidCoverImageClass = "block size-full object-cover";
+
+/**
+ * A place nobody has filled: its outline in the tier's colour over a
+ * breath of it, so the row's room shows without reading as a game.
+ */
+export const pyramidEmptyClass = cn(
+  pyramidPlaceClass,
+  "border border-dashed border-[color-mix(in_srgb,var(--tier,var(--color-edge))_45%,var(--color-edge))] bg-[color-mix(in_srgb,var(--tier,var(--color-panel))_5%,transparent)]",
+);
 
 export type TierLabelScale = "board" | "plot" | "card";
 

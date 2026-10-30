@@ -8,6 +8,7 @@ import {
   optionalTrimmedText,
 } from "@/server/api/body";
 import { MARK_COLORS, MARK_MODES } from "@/server/api/enums";
+import { listRefusal } from "@/features/lists/server/api/list-refusals";
 import { LIST_ID, segmentBefore, lastSegment, UUID } from "@/server/api/path";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 
@@ -46,6 +47,7 @@ async function locate(
 export const PATCH = apiRoute({
   scope: "lists.write",
   bucket: "write",
+  refusal: listRefusal,
   handle: async ({ request, db }) => {
     const listRef = segmentBefore(request, 2, "list id", LIST_ID);
     const itemId = lastSegment(request, "item id", UUID);
@@ -56,6 +58,9 @@ export const PATCH = apiRoute({
     const note = optionalTrimmedText(body, "note", 300);
     const position = optionalInt(body, "position", 0, 10_000);
     const direction = optionalOneOf(body, "direction", DIRECTIONS);
+    // Another cell of a bingo card, the owner's to choose as a collection's
+    // order is: onto a free one it moves, onto a taken one the two swap.
+    const cell = optionalInt(body, "cell", 0, 24);
     // How the item looks in this list, and nothing about what it means: the
     // author decides that, in the list's own description. A colour only
     // travels with COLOR, and `null` for the mode is no treatment at all.
@@ -82,10 +87,16 @@ export const PATCH = apiRoute({
       legacyMarked !== null ||
       markColor !== null;
 
-    if (note === null && position === null && direction === null && !marking)
+    if (
+      note === null &&
+      position === null &&
+      direction === null &&
+      cell === null &&
+      !marking
+    )
       throw new ApiFailure(
         "invalid_request",
-        "Send a note, a mark, a position, or a direction of up, down or top.",
+        "Send a note, a mark, a cell, a position, or a direction of up, down or top.",
       );
     if (position !== null && direction !== null)
       throw new ApiFailure(
@@ -111,6 +122,11 @@ export const PATCH = apiRoute({
           "select public.move_list_item(target_list => $1, item_id => $2, direction => $3)",
           [listId, itemId, direction],
         );
+      if (cell !== null)
+        await client.query(
+          "select public.place_bingo_cell(target_list => $1, item_id => $2, target_cell => $3)",
+          [listId, itemId, cell],
+        );
       if (marking) {
         const mode = clearMark
           ? null
@@ -125,8 +141,8 @@ export const PATCH = apiRoute({
       }
 
       const { rows } = await client.query(
-        `select id, igdb_id, game_slug, position, note, mark_mode, mark_color,
-                created_at
+        `select id, igdb_id, game_slug, position, cell, note, mark_mode,
+                mark_color, created_at
            from public.game_list_items where id = $1`,
         [itemId],
       );

@@ -126,6 +126,13 @@ test.describe("site API reads", () => {
     expect(people.data[0].username).toBe(owner.username);
     const lists = await read("/api/v1/search/lists?q=" + owner.username, true);
     expect(lists.data[0].name).toContain(owner.username);
+    // The site's Lists tab: collections and bingo cards in one read.
+    const tab = await read(
+      "/api/v1/search/lists?kind=COLLECTION,BINGO&q=" + owner.username,
+      true,
+    );
+    expect(tab.data[0].kind).toBe("COLLECTION");
+    expect(tab.data[0].tierShape).toBe("ROWS");
     const reviews = await read(
       "/api/v1/search/reviews?q=" + owner.username,
       true,
@@ -157,6 +164,7 @@ test.describe("site API reads", () => {
     for (const path of [
       "/api/v1/search/people?page=0",
       "/api/v1/search/lists?kind=wrong",
+      "/api/v1/search/lists?kind=COLLECTION,ALL",
       "/api/v1/search/reviews?sort=wrong",
     ])
       expect((await request.get(path)).status()).toBe(400);

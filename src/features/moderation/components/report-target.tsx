@@ -574,9 +574,13 @@ export function ReportTarget({
         <div className="grid min-w-0 gap-2.5">
           <Meta
             items={[
+              // A pyramid is a tier list here: the target carries the
+              // list's kind, not its shape.
               target.list_kind === "TIERLIST"
                 ? "Tier list"
-                : tri(lang, "Coleção", "Collection", "Colección"),
+                : target.list_kind === "BINGO"
+                  ? "Bingo"
+                  : tri(lang, "Coleção", "Collection", "Colección"),
               typeof target.item_count === "number" &&
                 tri(
                   lang,

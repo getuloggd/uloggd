@@ -184,7 +184,7 @@ export const blockConfigs = {
   }),
   lists: z.strictObject({
     title,
-    mode: z.enum(["ALL", "COLLECTION", "RANKED", "TIERLIST"]),
+    mode: z.enum(["ALL", "COLLECTION", "RANKED", "TIERLIST", "BINGO"]),
     sort: z.enum(["recent", "likes"]),
     /** A folder's public id, to feature a hand-picked set of lists. */
     folder: z.string().regex(PUBLIC_REF).nullable(),

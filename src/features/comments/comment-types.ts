@@ -105,7 +105,7 @@ export type CommentTarget = {
   public_id: string | null;
   /** The item's page under `/{lang}/`: `review/<public id>`, `u/<username>`. */
   path: string;
-  variant: "shot" | "clip" | "collection" | "tierlist" | null;
+  variant: "shot" | "clip" | "collection" | "tierlist" | "bingo" | null;
   title: string | null;
   game: { igdb_id: number; name: string } | null;
   thumbnail_url: string | null;

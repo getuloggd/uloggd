@@ -13,9 +13,9 @@ export type ListOption = {
   containsGame: boolean;
   /** The row that holds this game, which is what removing it addresses. */
   itemId: string | null;
-  /** How many games it holds. */
+  /** How many games it holds; a bingo card is full at 24 (`BINGO_GAMES`). */
   count: number;
-  kind: "COLLECTION" | "RANKED";
+  kind: "COLLECTION" | "RANKED" | "BINGO";
   visibility: Visibility;
   /** Somebody else's list this account helps build, and whose it is. */
   shared: boolean;
@@ -34,6 +34,10 @@ export type ListOption = {
  * `game_list_items`, so adding one here wrote a row the board never showed
  * and the picker then said "already in it" forever. The database refuses that
  * row now (migration 0116); the picker no longer offers the choice.
+ *
+ * Bingo cards are offered: adding puts the game in the card's first free
+ * cell (`add_game_to_list`, 0142), and a full card refuses with reason
+ * `card_full`, which the picker can foresee from `count`.
  */
 export async function readOwnerListOptions(
   owner: AuthUser,
@@ -44,6 +48,7 @@ export async function readOwnerListOptions(
     public_id: string;
     name: string;
     ranked: boolean;
+    kind: string;
     visibility: Visibility;
     shared: boolean;
     owner: string | null;
@@ -54,7 +59,7 @@ export async function readOwnerListOptions(
   };
   const rows = await ownedDatabase(owner, async (db) => {
     const result = await db.execute(sql`
-      select l.id, l.public_id, l.name, l.ranked, l.visibility,
+      select l.id, l.public_id, l.name, l.ranked, l.kind, l.visibility,
         l.profile_id <> ${owner.id} as shared,
         (select p.username from public.profiles p where p.id = l.profile_id) as owner,
         exists(select 1 from public.game_list_items item
@@ -66,7 +71,7 @@ export async function readOwnerListOptions(
         array(select item.igdb_id from public.game_list_items item where item.list_id = l.id
           order by item.position asc, item.id asc limit 3) as preview
       from public.game_lists l
-      where l.kind <> 'TIERLIST'
+      where l.kind in ('COLLECTION', 'BINGO')
         and (l.profile_id = ${owner.id}
          or l.id in (select c.list_id from public.list_collaborators c where c.profile_id = ${owner.id}))
       order by (l.profile_id <> ${owner.id}), l.updated_at desc`);
@@ -82,7 +87,8 @@ export async function readOwnerListOptions(
     containsGame: row.contains_game,
     itemId: row.item_id,
     count: row.count,
-    kind: row.ranked ? "RANKED" : "COLLECTION",
+    // A card is never ranked, whatever an older build set on it.
+    kind: row.kind === "BINGO" ? "BINGO" : row.ranked ? "RANKED" : "COLLECTION",
     visibility: row.visibility,
     shared: row.shared,
     owner: row.shared ? row.owner : null,

@@ -4,12 +4,19 @@ import { readRows } from "@/server/api/read";
 import { getGamesByIds, type Game } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { series } from "@/features/series/server/api/series";
+import { PYRAMID_ROWS, type TierShape } from "@/features/lists/lists-types";
 
 export type TierlistTier = {
   id: string;
   label: string;
   color: string;
   position: number;
+  /**
+   * How many games the row holds: k for the k-th row of a pyramid (by
+   * position, then id, as save_tierlist counts), null on a rows board,
+   * which has no limit per row.
+   */
+  capacity: number | null;
 };
 
 export type TierlistGame = {
@@ -21,9 +28,21 @@ export type TierlistGame = {
   releaseTimestamp: number | null;
 };
 
-export type TierlistItem = TierlistGame & { tierId: string; position: number };
+export type TierlistItem = TierlistGame & {
+  tierId: string;
+  position: number;
+  /**
+   * Placed from the catalogue rather than from an editor's library: it stays
+   * on the board until an editor takes it off, whatever the libraries hold
+   * (0142). Only in an editor's read (`includePool`), where it tells the
+   * editor that moving it back to the pool takes it away.
+   */
+  fromCatalog?: boolean;
+};
 
 export type TierlistData = {
+  /** ROWS, or PYRAMID: five rows, the k-th holding at most k games. */
+  tierShape: TierShape;
   tiers: TierlistTier[];
   items: TierlistItem[];
   /** Owner's library games not placed in any tier, the editor's pool. */
@@ -38,19 +57,24 @@ type ItemRow = {
   igdb_id: number;
   game_slug: string;
   position: number;
+  from_catalog?: boolean;
 };
 
 /**
- * Reads a tierlist and reconciles it with the owner's current library. A game
- * that has left the library is dropped from the board even if it still sits in
- * a tier row, and the leftover library games become the pool. `includePool` is
- * off for public viewers, who never see the owner's unranked library.
+ * Reads a tierlist and reconciles it with the editors' current libraries. A
+ * game that has left every one of them is dropped from the board even if it
+ * still sits in a tier row, unless it was placed from the catalogue (0142,
+ * `tierlist_live_ids`), and the leftover library games become the pool.
+ * `includePool` is off for public viewers, who never see the owner's unranked
+ * library. `shape` gives a pyramid's rows their capacities.
  */
 export async function getTierlist(
   client: PoolClient,
   listId: string,
   ownerId: string,
-  options: { includePool: boolean } = { includePool: false },
+  options: { includePool: boolean; shape?: TierShape } = {
+    includePool: false,
+  },
 ): Promise<TierlistData> {
   const [
     { data: tierRows },
@@ -61,13 +85,15 @@ export async function getTierlist(
     () =>
       readRows(
         client,
-        "select id,label,color,position from public.tierlist_tiers where list_id = $1 order by position",
+        // Position, then id: the order save_tierlist counts a pyramid's rows
+        // in, so the capacities below are the ones it enforces.
+        "select id,label,color,position from public.tierlist_tiers where list_id = $1 order by position, id",
         [listId],
       ),
     () =>
       readRows(
         client,
-        "select tier_id,igdb_id,game_slug,position from public.tierlist_items where list_id = $1",
+        "select tier_id,igdb_id,game_slug,position,from_catalog from public.tierlist_items where list_id = $1",
         [listId],
       ),
     () =>
@@ -90,7 +116,13 @@ export async function getTierlist(
         : Promise.resolve({ data: null as { igdb_id: number }[] | null }),
   );
 
-  const tiers: TierlistTier[] = (tierRows ?? []) as TierRow[];
+  const shape = options.shape ?? "ROWS";
+  const tiers: TierlistTier[] = ((tierRows ?? []) as TierRow[]).map(
+    (tier, index) => ({
+      ...tier,
+      capacity: shape === "PYRAMID" ? index + 1 : null,
+    }),
+  );
   const items = (itemRows ?? []) as ItemRow[];
   const libraryIds = new Set<number>(
     ((liveIds ?? []) as (number | { igdb_id: number })[]).map((row) =>
@@ -123,10 +155,19 @@ export async function getTierlist(
     };
   };
 
-  const resolvedItems = liveItems.flatMap((item) => {
+  const resolvedItems: TierlistItem[] = liveItems.flatMap((item) => {
     const game = toGame(item.igdb_id, item.game_slug);
     return game
-      ? [{ ...game, tierId: item.tier_id, position: item.position }]
+      ? [
+          {
+            ...game,
+            tierId: item.tier_id,
+            position: item.position,
+            ...(options.includePool
+              ? { fromCatalog: item.from_catalog === true }
+              : {}),
+          },
+        ]
       : [];
   });
   resolvedItems.sort((a, b) => a.position - b.position);
@@ -139,6 +180,7 @@ export async function getTierlist(
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return {
+    tierShape: shape,
     tiers,
     items: resolvedItems,
     pool,
@@ -171,11 +213,23 @@ export type TierlistPreviewRow = {
  * answer only grows. The items were already read whole; what grows is the
  * catalogue lookup and the answer, from 24 covers a board to 48 at most
  * (about 7KB of addresses before compression).
+ *
+ * A pyramid (`pyramids`) keeps all of its five rows, empty ones included:
+ * its miniature is the pyramid's outline, which an empty row is part of,
+ * and five rows of at most five covers stay inside the limits above.
  */
 export async function getTierlistPreviews(
   client: PoolClient,
   listIds: string[],
-  { maxTiers = 4, maxCoversPerTier = 12 } = {},
+  {
+    maxTiers = 4,
+    maxCoversPerTier = 12,
+    pyramids = new Set<string>(),
+  }: {
+    maxTiers?: number;
+    maxCoversPerTier?: number;
+    pyramids?: Set<string>;
+  } = {},
 ): Promise<Map<string, { rows: TierlistPreviewRow[]; count: number }>> {
   const previews = new Map<
     string,
@@ -194,7 +248,7 @@ export async function getTierlistPreviews(
           position: number;
         }>(
           client,
-          "select list_id,id,label,color,position from public.tierlist_tiers where list_id = any($1::uuid[]) order by list_id, position",
+          "select list_id,id,label,color,position from public.tierlist_tiers where list_id = any($1::uuid[]) order by list_id, position, id",
           [listIds],
         ),
       () =>
@@ -237,12 +291,13 @@ export async function getTierlistPreviews(
       if (bucket) bucket.push(item.igdb_id);
       else byTier.set(item.tier_id, [item.igdb_id]);
     }
+    const pyramid = pyramids.has(listId);
     shownByList.set(listId, {
       count: new Set([...byTier.values()].flat()).size,
       tiers: tierRows
         .filter((tier) => tier.list_id === listId)
-        .filter((tier) => (byTier.get(tier.id)?.length ?? 0) > 0)
-        .slice(0, maxTiers)
+        .filter((tier) => pyramid || (byTier.get(tier.id)?.length ?? 0) > 0)
+        .slice(0, pyramid ? PYRAMID_ROWS : maxTiers)
         .map((tier) => ({
           label: tier.label,
           color: tier.color,

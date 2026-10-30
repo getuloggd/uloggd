@@ -86,7 +86,7 @@ export const GET = apiRoute({
         // draws (tierlist_live_ids), as its card on the lists page does.
         () =>
           client.query(
-            `select l.public_id,l.name,l.kind,l.created_at,
+            `select l.public_id,l.name,l.kind,l.tier_shape,l.created_at,
                     (case when l.kind = 'TIERLIST'
                        then (select count(*)
                                from public.tierlist_live_ids(target_list => l.id))

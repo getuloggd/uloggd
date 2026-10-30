@@ -106,18 +106,22 @@ export function TierlistModes({
     if (editor.error != null)
       return <LoadError lang={lang} onRetry={editor.reload} />;
     const data = usesInitialEditor ? initial : editor.payload?.data;
-    if (!data) return <TierlistSkeleton />;
+    if (!data) return <TierlistSkeleton shape={initial.tierShape} />;
     return (
       <TierlistEditor
         key={visits.edit}
         listId={listId}
         initial={data}
+        shape={data.tierShape ?? initial.tierShape}
         lang={lang}
       />
     );
   }
 
   const data = board.payload?.data ?? initial;
+  // The shape is fixed when the list is made; a read answered by a replica
+  // still on the build before pyramids says none, so the page's stands.
+  const shape = data.tierShape ?? initial.tierShape;
   if (board.invalidated)
     return <LoadError lang={lang} onRetry={board.reload} />;
   const refreshing = visits.view > 0 && (board.loading || board.stale);
@@ -144,6 +148,7 @@ export function TierlistModes({
             items={data.items}
             lang={lang}
             linkGames
+            shape={shape}
           />
         </div>
       )}

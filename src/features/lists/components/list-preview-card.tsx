@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Visibility } from "@/features/privacy/visibility";
 import { ReportAction } from "@/features/moderation/components/report-action";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid, Pyramid } from "lucide-react";
 import type { ReactNode } from "react";
 import { withEmoji } from "@/shared/text/emoji";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -24,6 +24,13 @@ import {
 } from "@/components/shared/card-caption";
 import { Reactions } from "@/components/shared/reactions";
 import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
+import type {
+  ListKind,
+  ListPreview,
+  TierShape,
+} from "@/features/lists/lists-types";
+import { ListPreviewPyramid } from "./list-preview-pyramid";
+import { ListPreviewBingo } from "./list-preview-bingo";
 
 /**
  * The single way a list is previewed anywhere on the platform: a fanned stack
@@ -31,9 +38,10 @@ import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
  * sized by the card's width, so the same markup works in the lists index,
  * the profile, search and home without per-page overrides.
  *
- * `ranked` numbers the covers and `kind` draws a board instead of a stack, so
- * the card says what kind of list it is by looking like one rather than by
- * wearing a word.
+ * `ranked` numbers the covers and `kind` draws a board instead of a stack (a
+ * tier list's rows, a pyramid's five rows narrowing to the top, a bingo
+ * card's 5x5 grid), so the card says what kind of list it is by looking like
+ * one rather than by wearing a word.
  *
  * Its caption is the site's one caption (`card-caption.tsx`), which the
  * gallery's shots and clips wear too, with the site's like and comment
@@ -264,7 +272,14 @@ export function ListPreviewCard({
     description: string | null;
     visibility: Visibility;
     ranked?: boolean;
-    kind?: "COLLECTION" | "TIERLIST";
+    kind?: ListKind;
+    /** PYRAMID on a tier list laid out as one; absent or ROWS otherwise. */
+    tierShape?: TierShape;
+    /**
+     * A bingo card's 25 cells, each its game's cover or null (the FREE
+     * centre always), as the preview read sends them; absent on other kinds.
+     */
+    bingoCells?: ListPreview["bingoCells"];
     /** Being made, and private until published; its owner alone sees it. */
     draft?: boolean;
     count: number;
@@ -301,7 +316,17 @@ export function ListPreviewCard({
         : tri(lang, "Pública", "Public", "Pública");
   const ranked = Boolean(list.ranked);
   const tierlist = list.kind === "TIERLIST";
-  const mode = tierlist ? "tierlist" : ranked ? "ranked" : "collection";
+  const pyramid = tierlist && list.tierShape === "PYRAMID";
+  const bingo = list.kind === "BINGO";
+  const mode = bingo
+    ? "bingo"
+    : pyramid
+      ? "pyramid"
+      : tierlist
+        ? "tierlist"
+        : ranked
+          ? "ranked"
+          : "collection";
   const slots = listPreviewSlots(covers);
   const VisibilityMark = VISIBILITY_MARKS[list.visibility];
   const href = `/${lang}/lists/${list.publicId ?? list.id}`;
@@ -321,7 +346,22 @@ export function ListPreviewCard({
         data-context-link
         href={href}
       >
-        {tierlist ? (
+        {/* The boards get the frame from here, so every card's picture keeps
+            the one frame (the miniatures' files cannot import it back). */}
+        {bingo ? (
+          <ListPreviewBingo
+            cells={list.bingoCells ?? []}
+            className={listPreviewFrameClass}
+            draft={list.draft}
+          />
+        ) : pyramid ? (
+          <ListPreviewPyramid
+            rows={tierRows ?? []}
+            className={listPreviewFrameClass}
+            empty={<Pyramid size={22} />}
+            draft={list.draft}
+          />
+        ) : tierlist ? (
           <ListPreviewBoard
             rows={(tierRows ?? []).map((row, rowIndex) => ({
               key: String(rowIndex),
@@ -377,8 +417,9 @@ export function ListPreviewCard({
         {/* No chip saying what kind of list this is. "Collection" over a
             shelf of covers is a word about the software, not about the list,
             and where the kind matters the card already shows it: a ranking
-            numbers its covers and a tierlist draws its rows. The card keeps
-            `data-mode`, which is what those two styles hang from. */}
+            numbers its covers, a tierlist draws its rows, a pyramid its
+            narrowing rows and a bingo card its grid. The card keeps
+            `data-mode`, which says which for a style or a spec. */}
         <span
           className={cn(
             cardTitleClass({ lines: nameLines }),
@@ -447,6 +488,8 @@ export function ListPreviewCard({
             }}
             comments={{ href, count: comments }}
             subject={{
+              // A pyramid is liked as the tier list it is, a bingo card as
+              // a list.
               kind: tierlist ? "tierlist" : "list",
               name: list.name,
             }}

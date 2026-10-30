@@ -11,6 +11,7 @@ import {
   Clock3,
   Filter,
   Gamepad2,
+  Grid3x3,
   Heart,
   History,
   Layers3,
@@ -43,7 +44,7 @@ import { ListFoldersBar } from "./list-folders-bar";
 import { ListCardsSkeleton } from "./list-cards-skeleton";
 import { LoadError } from "@/components/ui/load-error";
 
-type Mode = "ALL" | "RANKED" | "COLLECTION" | "TIERLIST";
+type Mode = "ALL" | "RANKED" | "COLLECTION" | "TIERLIST" | "BINGO";
 type Visibility = ListVisibility | "ALL";
 
 /** A filter's choices, each with its mark, as the filter row draws them. */
@@ -227,7 +228,7 @@ export function ListsCollection({
       const mode = params.get("mode");
       const visibility = params.get("visibility");
       const sort = params.get("sort");
-      if (["RANKED", "COLLECTION", "TIERLIST"].includes(mode ?? ""))
+      if (["RANKED", "COLLECTION", "TIERLIST", "BINGO"].includes(mode ?? ""))
         next.mode = mode as Mode;
       if (owner && VISIBILITIES.includes(visibility as ListVisibility))
         next.visibility = visibility as Visibility;
@@ -415,11 +416,13 @@ export function ListsCollection({
         label: tri(lang, "Ranking", "Ranking", "Ranking"),
         icon: ListOrdered,
       },
+      // Pyramids are tier lists of another shape, and come with them.
       {
         value: "TIERLIST" as const,
         label: tri(lang, "Tierlist", "Tier list", "Tierlist"),
         icon: LayoutGrid,
       },
+      { value: "BINGO" as const, label: "Bingo", icon: Grid3x3 },
     ],
     [lang, t.all],
   );
@@ -635,6 +638,8 @@ export function ListsCollection({
                 visibility: list.visibility,
                 ranked: list.ranked,
                 kind: list.kind,
+                tierShape: list.tierShape,
+                bingoCells: list.bingoCells,
                 draft: list.draft,
                 count: list.count,
                 // A shared list's byline names its owner; the rest are the

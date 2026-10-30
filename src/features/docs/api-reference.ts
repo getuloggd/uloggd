@@ -322,6 +322,28 @@ const MEDIA_POSITION: Text = [
   "0 para icon, tile y cover; de 0 a 5 para screenshot.",
 ];
 
+// What a list is since migration 0142, said on each read that answers one,
+// because a reader lands on one of them (docs/architecture/public-api.md,
+// "Lists, pyramids and bingo cards"). A new kind is an additive change
+// (content/docs/(start)/versioning*.mdx): a client draws the kinds it knows.
+const LIST_KIND: Text = [
+  "kind é COLLECTION, TIERLIST ou BINGO, e nunca muda depois que a lista existe; trate um kind que você não conhece como uma lista que não sabe desenhar. tier_shape é ROWS, ou PYRAMID numa TIERLIST em pirâmide: cinco faixas, a k-ésima de cima com no máximo k jogos.",
+  "kind is COLLECTION, TIERLIST or BINGO, and never changes once the list exists; treat a kind you do not know as a list you cannot draw. tier_shape is ROWS, or PYRAMID on a TIERLIST laid out as a pyramid: five rows, the k-th from the top holding at most k games.",
+  "kind es COLLECTION, TIERLIST o BINGO, y nunca cambia una vez que la lista existe; trata un kind que no conoces como una lista que no sabes dibujar. tier_shape es ROWS, o PYRAMID en una TIERLIST en pirámide: cinco filas, la k-ésima desde arriba con como máximo k juegos.",
+];
+
+const BINGO_CELLS: Text = [
+  "Uma cartela de bingo tem 25 casas, de 0 a 24, lidas linha por linha; a do meio, 12, é LIVRE: nunca recebe jogo e está sempre marcada. Por isso uma cartela tem no máximo 24 jogos.",
+  "A bingo card has 25 cells, 0 to 24, read row by row; the centre one, 12, is FREE: it never holds a game and is always marked. So a card holds at most 24 games.",
+  "Un cartón de bingo tiene 25 casillas, de 0 a 24, leídas fila por fila; la del centro, 12, es LIBRE: nunca recibe juego y siempre está marcada. Por eso un cartón tiene como máximo 24 juegos.",
+];
+
+const LIST_PREVIEW_SHAPES: Text = [
+  "Cada prévia traz kind (COLLECTION, TIERLIST ou BINGO) e tierShape (ROWS, ou PYRAMID numa pirâmide). Numa tierlist, tierRows são as faixas em miniatura: em faixas, as que têm jogos, até quatro; numa pirâmide, as cinco, vazias incluídas, a k-ésima com no máximo k capas. Numa cartela de bingo, bingoCells são as 25 casas em ordem, cada uma com a capa do jogo (url, fallbackUrl, name) ou null quando vazia; a 12, LIVRE, é sempre null.",
+  "Each preview carries kind (COLLECTION, TIERLIST or BINGO) and tierShape (ROWS, or PYRAMID on a pyramid). On a tier list, tierRows are the miniature rows: on rows, the ones holding games, up to four; on a pyramid, all five, empty ones included, the k-th with at most k covers. On a bingo card, bingoCells are the 25 cells in order, each its game's cover (url, fallbackUrl, name) or null when empty; 12, the FREE centre, is always null.",
+  "Cada vista previa trae kind (COLLECTION, TIERLIST o BINGO) y tierShape (ROWS, o PYRAMID en una pirámide). En una tierlist, tierRows son las filas en miniatura: en filas, las que tienen juegos, hasta cuatro; en una pirámide, las cinco, vacías incluidas, la k-ésima con como máximo k portadas. En un cartón de bingo, bingoCells son las 25 casillas en orden, cada una con la portada del juego (url, fallbackUrl, name) o null cuando está vacía; la 12, LIBRE, siempre es null.",
+];
+
 export const RESOURCES: Resource[] = [
   {
     slug: "awards",
@@ -576,9 +598,9 @@ export const RESOURCES: Resource[] = [
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Lista os rascunhos do dono.",
-          "Lists the owner’s drafts.",
-          "Lista los borradores del dueño.",
+          "Lista os rascunhos do dono. Num rascunho de lista, list_kind (COLLECTION, TIERLIST ou BINGO) e list_tier_shape (ROWS ou PYRAMID) dizem o que ela vai ser; nos outros, os dois vêm null.",
+          "Lists the owner’s drafts. On a list draft, list_kind (COLLECTION, TIERLIST or BINGO) and list_tier_shape (ROWS or PYRAMID) say what it will be; on the others, both are null.",
+          "Lista los borradores del dueño. En un borrador de lista, list_kind (COLLECTION, TIERLIST o BINGO) y list_tier_shape (ROWS o PYRAMID) dicen lo que será; en los demás, los dos vienen null.",
         ],
       },
       {
@@ -2175,9 +2197,9 @@ export const RESOURCES: Resource[] = [
     slug: "lists",
     title: ["Listas", "Lists", "Listas"],
     blurb: [
-      "Coleções e rankings, e os jogos dentro deles.",
-      "Collections and rankings, and the games in them.",
-      "Colecciones y rankings, y los juegos que contienen.",
+      "Coleções, rankings, tierlists (em faixas ou em pirâmide) e cartelas de bingo, e os jogos dentro deles.",
+      "Collections, rankings, tier lists (in rows or as a pyramid) and bingo cards, and the games in them.",
+      "Colecciones, rankings, tierlists (en filas o en pirámide) y cartones de bingo, y los juegos que contienen.",
     ],
     endpoints: [
       {
@@ -2186,10 +2208,33 @@ export const RESOURCES: Resource[] = [
         scope: "lists.read",
         bucket: "read",
         summary: [
-          "Tierlist visível com capas. pool=1 inclui jogos disponíveis para o dono.",
-          "Visible tierlist with covers. pool=1 includes available games for its owner.",
-          "Tierlist visible con portadas. pool=1 incluye juegos disponibles para su dueño.",
+          "O quadro de uma tierlist visível, com capas: tierShape (ROWS ou PYRAMID), tiers (id, label, color, position e capacity: numa pirâmide, k para a k-ésima faixa, contada por position e depois id; null em faixas, que não têm limite), items (cada jogo com tierId e position), pool e rankedCount. Ao contrário do resto da v1, esta resposta é em camelCase. pool=1 inclui, para quem edita, os jogos da própria biblioteca que não estão no quadro, e então cada item traz também fromCatalog: verdadeiro para um jogo posto a partir do catálogo, fora das bibliotecas de quem edita, que fica no quadro até alguém tirá-lo (devolvê-lo ao pool o tira). Uma lista que não é TIERLIST é 404.",
+          "A visible tier list's board, with covers: tierShape (ROWS or PYRAMID), tiers (id, label, color, position and capacity: on a pyramid, k for the k-th row, counted by position and then id; null on rows, which have no limit), items (each game with its tierId and position), pool and rankedCount. Unlike the rest of v1, this answer is camelCase. pool=1 adds, for an editor, the games of their own library that are not on the board, and each item then also carries fromCatalog: true for a game placed from the catalogue, outside the editors' libraries, which stays on the board until somebody takes it off (putting it back in the pool takes it off). A list that is not a TIERLIST is 404.",
+          "El tablero de una tierlist visible, con portadas: tierShape (ROWS o PYRAMID), tiers (id, label, color, position y capacity: en una pirámide, k para la k-ésima fila, contada por position y luego id; null en filas, que no tienen límite), items (cada juego con tierId y position), pool y rankedCount. A diferencia del resto de la v1, esta respuesta va en camelCase. pool=1 añade, para quien edita, los juegos de su propia biblioteca que no están en el tablero, y entonces cada elemento trae también fromCatalog: verdadero para un juego puesto desde el catálogo, fuera de las bibliotecas de quienes editan, que queda en el tablero hasta que alguien lo quite (devolverlo al pool lo quita). Una lista que no es TIERLIST es 404.",
         ],
+        example: `{
+  "data": {
+    "tierShape": "PYRAMID",
+    "tiers": [
+      { "id": "...", "label": "S", "color": "#e35d6a", "position": 0, "capacity": 1 },
+      { "id": "...", "label": "A", "color": "#f0883e", "position": 1, "capacity": 2 }
+    ],
+    "items": [
+      {
+        "igdbId": 1942,
+        "slug": "the-witcher-3-wild-hunt",
+        "name": "The Witcher 3: Wild Hunt",
+        "coverUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1wyy.webp",
+        "fallbackUrl": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1wyy.webp",
+        "releaseTimestamp": 1431993600,
+        "tierId": "...",
+        "position": 0
+      }
+    ],
+    "pool": [],
+    "rankedCount": 1
+  }
+}`,
       },
       {
         method: "GET",
@@ -2229,22 +2274,28 @@ export const RESOURCES: Resource[] = [
         path: "/api/v1/search/lists",
         scope: "lists.read",
         bucket: "read",
-        summary: [
-          "Listas públicas, 24 por página. q, kind: COLLECTION ou TIERLIST, sort: recent, oldest ou name; page: 1 a 100.",
-          "Public lists, 24 per page. q, kind: COLLECTION or TIERLIST, sort: recent, oldest or name; page: 1 to 100.",
-          "Listas públicas, 24 por página. q, kind: COLLECTION o TIERLIST, sort: recent, oldest o name; page: 1 a 100.",
-        ],
+        summary: join(
+          [
+            "Listas públicas, 24 por página. q; kind: COLLECTION (o padrão), TIERLIST (faixas e pirâmides), BINGO, vários deles separados por vírgula (a aba Listas do site pede COLLECTION,BINGO) ou ALL; sort: recent, oldest, name ou likes; page: 1 a 100.",
+            "Public lists, 24 per page. q; kind: COLLECTION (the default), TIERLIST (rows and pyramids), BINGO, several of them joined by commas (the website's Lists tab asks for COLLECTION,BINGO) or ALL; sort: recent, oldest, name or likes; page: 1 to 100.",
+            "Listas públicas, 24 por página. q; kind: COLLECTION (por defecto), TIERLIST (filas y pirámides), BINGO, varios de ellos separados por comas (la pestaña Listas del sitio pide COLLECTION,BINGO) o ALL; sort: recent, oldest, name o likes; page: 1 a 100.",
+          ],
+          LIST_PREVIEW_SHAPES,
+        ),
       },
       {
         method: "GET",
         path: "/api/v1/lists",
         scope: "lists.read",
         bucket: "read",
-        summary: [
-          "As listas do dono.",
-          "The owner's lists.",
-          "Las listas del dueño.",
-        ],
+        summary: join(
+          [
+            "As listas do dono, cada uma com kind e tier_shape.",
+            "The owner's lists, each with its kind and tier_shape.",
+            "Las listas del dueño, cada una con su kind y tier_shape.",
+          ],
+          LIST_KIND,
+        ),
       },
       {
         method: "GET",
@@ -2325,9 +2376,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.write",
         bucket: "write",
         summary: [
-          "Cria uma lista. Responde 201.",
-          "Create a list. Answers 201.",
-          "Crea una lista. Responde 201.",
+          "Cria uma lista. Responde 201, com kind e tier_shape como ficaram.",
+          "Create a list. Answers 201, with kind and tier_shape as they were made.",
+          "Crea una lista. Responde 201, con kind y tier_shape como quedaron.",
         ],
         body: [
           {
@@ -2345,9 +2396,18 @@ export const RESOURCES: Resource[] = [
             name: "kind",
             type: "string",
             note: [
-              "COLLECTION ou TIERLIST. Uma TIERLIST já nasce com cinco faixas: uma criada sem elas não teria onde pôr nada.",
-              "COLLECTION or TIERLIST. A TIERLIST is born with five rows: one made without them would have nowhere to put anything.",
-              "COLLECTION o TIERLIST. Una TIERLIST nace con cinco filas: una creada sin ellas no tendría dónde poner nada.",
+              "COLLECTION (o padrão), TIERLIST ou BINGO, e não muda depois. Uma TIERLIST já nasce com cinco faixas: uma criada sem elas não teria onde pôr nada. Uma BINGO é uma cartela de 5x5 que nasce vazia: até 24 jogos de qualquer lugar do catálogo, cada um numa casa.",
+              "COLLECTION (the default), TIERLIST or BINGO, and it does not change afterwards. A TIERLIST is born with five rows: one made without them would have nowhere to put anything. A BINGO is a 5x5 card born empty: up to 24 games from anywhere in the catalog, each in a cell.",
+              "COLLECTION (por defecto), TIERLIST o BINGO, y no cambia después. Una TIERLIST nace con cinco filas: una creada sin ellas no tendría dónde poner nada. Un BINGO es un cartón de 5x5 que nace vacío: hasta 24 juegos de cualquier parte del catálogo, cada uno en una casilla.",
+            ],
+          },
+          {
+            name: "tier_shape",
+            type: "string",
+            note: [
+              "ROWS (o padrão) ou PYRAMID, só com kind TIERLIST, e não muda depois. Uma pirâmide nasce com as cinco faixas S, A, B, C e D; a k-ésima de cima recebe no máximo k jogos, 15 ao todo. Os nomes e as cores das faixas mudam, mas elas são sempre cinco. PYRAMID com outro kind é 400 invalid_request com field tier_shape.",
+              "ROWS (the default) or PYRAMID, only with kind TIERLIST, and it does not change afterwards. A pyramid is born with the five rows S, A, B, C and D; the k-th from the top holds at most k games, 15 in all. The rows' labels and colours change, but there are always five. PYRAMID with any other kind is 400 invalid_request with field tier_shape.",
+              "ROWS (por defecto) o PYRAMID, solo con kind TIERLIST, y no cambia después. Una pirámide nace con las cinco filas S, A, B, C y D; la k-ésima desde arriba recibe como máximo k juegos, 15 en total. Los nombres y colores de las filas cambian, pero siempre son cinco. PYRAMID con otro kind es 400 invalid_request con field tier_shape.",
             ],
           },
           { name: "visibility", type: "string", note: VISIBILITY },
@@ -2355,9 +2415,9 @@ export const RESOURCES: Resource[] = [
             name: "ranked",
             type: "boolean",
             note: [
-              "Um ranking em vez de uma coleção.",
-              "A ranking rather than a collection.",
-              "Un ranking en lugar de una colección.",
+              "Um ranking em vez de uma coleção. Só uma COLLECTION guarda isso.",
+              "A ranking rather than a collection. Only a COLLECTION keeps it.",
+              "Un ranking en lugar de una colección. Solo una COLLECTION lo guarda.",
             ],
           },
         ],
@@ -2367,11 +2427,20 @@ export const RESOURCES: Resource[] = [
         path: "/api/v1/lists/{id}",
         scope: "lists.read",
         bucket: "read",
-        summary: [
-          "Uma lista com seus itens. Aceita o id ou o id público, e traz `owned`, para o cliente saber se pode escrever antes de tentar. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
-          "One list with its items. Accepts the id or the public id, and carries `owned` so a client knows whether it may write. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
-          "Una lista con sus elementos. Acepta el id o el id público, y trae `owned` para que el cliente sepa si puede escribir. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
-        ],
+        summary: join(
+          [
+            "Uma lista com seus itens. Aceita o id ou o id público, e traz `owned`, para o cliente saber se pode escrever antes de tentar. context.standing (o nível do autor: level, xp e de onde ele veio) está descontinuado: o uloggd não mostra mais níveis desde 21 de outubro de 2026, e o campo continua só por compatibilidade até sair na v2.",
+            "One list with its items. Accepts the id or the public id, and carries `owned` so a client knows whether it may write. context.standing (the author's level: level, xp and where it came from) is deprecated: uloggd has not shown levels since 21 October 2026, and the field remains only for compatibility until it is removed in v2.",
+            "Una lista con sus elementos. Acepta el id o el id público, y trae `owned` para que el cliente sepa si puede escribir. context.standing (el nivel del autor: level, xp y de dónde vino) está obsoleto: uloggd ya no muestra niveles desde el 21 de octubre de 2026, y el campo sigue solo por compatibilidad hasta salir en la v2.",
+          ],
+          LIST_KIND,
+          [
+            "Os jogos de uma tierlist estão no quadro, em GET /api/v1/lists/{id}/tiers, e não em items. Cada item traz cell: a casa dele numa cartela de bingo, ou null em qualquer outra lista; numa cartela, os itens vêm na ordem das casas. viewer_marks são os ids dos itens que quem lê marcou na própria cartela, na ordem das casas: vazio para um visitante e em qualquer outra lista. As marcas de cada pessoa só ela vê, o dono da cartela incluído.",
+            "A tier list's games are on its board, at GET /api/v1/lists/{id}/tiers, not in items. Each item carries cell: its cell on a bingo card, or null on any other list; on a card, the items come in cell order. viewer_marks are the ids of the items the reader marked on their own card, in cell order: empty for a visitor and on any other list. Each person's marks are theirs alone to see, the card's owner included.",
+            "Los juegos de una tierlist están en el tablero, en GET /api/v1/lists/{id}/tiers, y no en items. Cada elemento trae cell: su casilla en un cartón de bingo, o null en cualquier otra lista; en un cartón, los elementos vienen en el orden de las casillas. viewer_marks son los ids de los elementos que quien lee marcó en su propio cartón, en el orden de las casillas: vacío para un visitante y en cualquier otra lista. Las marcas de cada persona solo las ve ella, el dueño del cartón incluido.",
+          ],
+          BINGO_CELLS,
+        ),
       },
       {
         method: "PATCH",
@@ -2379,9 +2448,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.write",
         bucket: "write",
         summary: [
-          "Renomeia uma lista ou altera descrição, visibilidade, ordenação e comments_scope, que aceita EVERYONE, FOLLOWERS ou NOBODY. folder_ids arquiva a lista nas pastas suas que vierem na lista, substituindo as anteriores: uma lista pode estar em várias, e uma lista vazia tira de todas. Arquivar não muda quem vê o quê.",
-          "Rename a list or change its description, visibility, ranking or comments_scope, which takes EVERYONE, FOLLOWERS or NOBODY. folder_ids files the list under the folders of yours it names, replacing whatever it was under: a list can be in several, and an empty list takes it out of all of them. Filing changes nothing about who sees what.",
-          "Renombra una lista o cambia su descripción, visibilidad, orden o comments_scope, que acepta EVERYONE, FOLLOWERS o NOBODY. folder_ids archiva la lista en las carpetas tuyas que nombre, reemplazando las anteriores: una lista puede estar en varias, y una lista vacía la saca de todas. Archivar no cambia quién ve qué.",
+          "Renomeia uma lista ou altera descrição, visibilidade, ordenação e comments_scope, que aceita EVERYONE, FOLLOWERS ou NOBODY. folder_ids arquiva a lista nas pastas suas que vierem na lista, substituindo as anteriores: uma lista pode estar em várias, e uma lista vazia tira de todas. Arquivar não muda quem vê o quê. kind e tier_shape não mudam: a resposta os traz como são.",
+          "Rename a list or change its description, visibility, ranking or comments_scope, which takes EVERYONE, FOLLOWERS or NOBODY. folder_ids files the list under the folders of yours it names, replacing whatever it was under: a list can be in several, and an empty list takes it out of all of them. Filing changes nothing about who sees what. kind and tier_shape do not change: the answer carries them as they are.",
+          "Renombra una lista o cambia su descripción, visibilidad, orden o comments_scope, que acepta EVERYONE, FOLLOWERS o NOBODY. folder_ids archiva la lista en las carpetas tuyas que nombre, reemplazando las anteriores: una lista puede estar en varias, y una lista vacía la saca de todas. Archivar no cambia quién ve qué. kind y tier_shape no cambian: la respuesta los trae como son.",
         ],
         body: [
           { name: "name", type: "string", note: upTo(100) },
@@ -2436,9 +2505,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.write",
         bucket: "write",
         summary: [
-          "Salva as faixas de uma tierlist e onde cada jogo está, de uma vez. Não é um PATCH por item: uma tierlist só faz sentido inteira, e salvar uma faixa e o conteúdo dela separadamente deixaria um instante em que um jogo está numa faixa que ninguém definiu.",
-          "Saves a tierlist's rows and where every game sits, all at once. Not a PATCH per item: a tierlist is only meaningful whole, and saving a row and its contents separately would leave a moment where a game is in a tier nobody defined.",
-          "Guarda las filas de una tierlist y dónde está cada juego, de una vez. No es un PATCH por elemento: una tierlist solo tiene sentido entera, y guardar una fila y su contenido por separado dejaría un instante en que un juego está en una fila que nadie definió.",
+          "Salva as faixas de uma tierlist e onde cada jogo está, de uma vez. Não é um PATCH por item: uma tierlist só faz sentido inteira, e salvar uma faixa e o conteúdo dela separadamente deixaria um instante em que um jogo está numa faixa que ninguém definiu. Numa pirâmide (tier_shape PYRAMID), tiers tem exatamente cinco faixas e a k-ésima, por position e depois id, recebe no máximo k jogos; fora disso nada é salvo, e a resposta é 400 invalid_request com reason pyramid_rows (field tiers) ou pyramid_row_full (field items).",
+          "Saves a tierlist's rows and where every game sits, all at once. Not a PATCH per item: a tierlist is only meaningful whole, and saving a row and its contents separately would leave a moment where a game is in a tier nobody defined. On a pyramid (tier_shape PYRAMID), tiers holds exactly five rows and the k-th, by position and then id, takes at most k games; otherwise nothing is saved, and the answer is 400 invalid_request with reason pyramid_rows (field tiers) or pyramid_row_full (field items).",
+          "Guarda las filas de una tierlist y dónde está cada juego, de una vez. No es un PATCH por elemento: una tierlist solo tiene sentido entera, y guardar una fila y su contenido por separado dejaría un instante en que un juego está en una fila que nadie definió. En una pirámide (tier_shape PYRAMID), tiers tiene exactamente cinco filas y la k-ésima, por position y luego id, recibe como máximo k juegos; si no, no se guarda nada, y la respuesta es 400 invalid_request con reason pyramid_rows (field tiers) o pyramid_row_full (field items).",
         ],
         body: [
           {
@@ -2456,9 +2525,9 @@ export const RESOURCES: Resource[] = [
             type: "array",
             required: true,
             note: [
-              "Cada jogo, com tier_id, igdb_id, game_slug e position. Um jogo que saiu da biblioteca do dono, ou cujo tier_id não está entre as faixas enviadas, é ignorado em silêncio em vez de derrubar o salvamento. Até 1000.",
-              "Each game, with a tier_id, an igdb_id, a game_slug and a position. A game that has left the owner's library, or whose tier_id is not among the rows sent, is skipped quietly rather than failing the save. Up to 1000.",
-              "Cada juego, con tier_id, igdb_id, game_slug y position. Un juego que salió de la biblioteca del dueño, o cuyo tier_id no está entre las filas enviadas, se omite en silencio en vez de tumbar el guardado. Hasta 1000.",
+              "Cada jogo, com tier_id, igdb_id, game_slug e position. Um jogo cujo tier_id não está entre as faixas enviadas é ignorado em silêncio em vez de derrubar o salvamento. Qualquer jogo do catálogo entra: um que está na biblioteca do dono ou de um colaborador aparece enquanto estiver em alguma delas, e um que não está em nenhuma fica como escolha do catálogo até alguém tirá-lo do quadro. Até 1000.",
+              "Each game, with a tier_id, an igdb_id, a game_slug and a position. A game whose tier_id is not among the rows sent is skipped quietly rather than failing the save. Any game in the catalog may go in: one in the owner's or a collaborator's library shows while it is in one of them, and one in none of them stays as a catalog pick until somebody takes it off the board. Up to 1000.",
+              "Cada juego, con tier_id, igdb_id, game_slug y position. Un juego cuyo tier_id no está entre las filas enviadas se omite en silencio en vez de tumbar el guardado. Cualquier juego del catálogo entra: uno que está en la biblioteca del dueño o de un colaborador aparece mientras esté en alguna de ellas, y uno que no está en ninguna queda como elección del catálogo hasta que alguien lo quite del tablero. Hasta 1000.",
             ],
           },
         ],
@@ -2468,11 +2537,19 @@ export const RESOURCES: Resource[] = [
         path: "/api/v1/lists/{id}/items",
         scope: "lists.write",
         bucket: "write",
-        summary: [
-          "Adiciona um jogo a uma lista. Responde 201.",
-          "Add a game to a list. Answers 201.",
-          "Agrega un juego a una lista. Responde 201.",
-        ],
+        summary: join(
+          [
+            "Adiciona um jogo a uma lista. Responde 201 com o item, cell incluída. Uma tierlist não recebe jogos aqui: eles vão no quadro, em PUT /api/v1/lists/{id}/tiers.",
+            "Add a game to a list. Answers 201 with the item, cell included. A tier list takes no games here: they go on its board, at PUT /api/v1/lists/{id}/tiers.",
+            "Agrega un juego a una lista. Responde 201 con el elemento, cell incluida. Una tierlist no recibe juegos aquí: van en su tablero, en PUT /api/v1/lists/{id}/tiers.",
+          ],
+          BINGO_CELLS,
+          [
+            "Numa cartela, o jogo vai para cell, quando vem, ou para a primeira casa livre; um jogo que já está na cartela é devolvido onde está. Dono e colaboradores adicionam. Uma cartela cheia é 400 invalid_request com reason card_full; uma casa ocupada, 409 conflict com reason cell_taken; cell 12 é 400 com reason invalid_cell; cell numa lista que não é cartela, 400 com reason not_a_card.",
+            "On a card, the game goes into cell, when sent, or into the first free cell; a game already on the card is answered where it is. The owner and collaborators add. A full card is 400 invalid_request with reason card_full; a taken cell, 409 conflict with reason cell_taken; cell 12 is 400 with reason invalid_cell; a cell on a list that is not a card, 400 with reason not_a_card.",
+            "En un cartón, el juego va a cell, cuando viene, o a la primera casilla libre; un juego que ya está en el cartón se devuelve donde está. El dueño y los colaboradores añaden. Un cartón lleno es 400 invalid_request con reason card_full; una casilla ocupada, 409 conflict con reason cell_taken; cell 12 es 400 con reason invalid_cell; cell en una lista que no es cartón, 400 con reason not_a_card.",
+          ],
+        ),
         body: [
           { name: "igdb_id", type: "integer", required: true, note: GAME_ID },
           {
@@ -2480,6 +2557,15 @@ export const RESOURCES: Resource[] = [
             type: "string",
             required: true,
             note: GAME_SLUG,
+          },
+          {
+            name: "cell",
+            type: "integer",
+            note: [
+              "Só numa cartela de bingo: a casa, de 0 a 24, menos a 12, que tem de estar livre. Sem ela, a primeira casa livre.",
+              "Only on a bingo card: the cell, 0 to 24 but not 12, which must be free. Without it, the first free cell.",
+              "Solo en un cartón de bingo: la casilla, de 0 a 24 salvo la 12, que tiene que estar libre. Sin ella, la primera casilla libre.",
+            ],
           },
         ],
       },
@@ -2489,9 +2575,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.write",
         bucket: "write",
         summary: [
-          "Anota um item, muda a aparência dele na lista, ou o move de lugar. Posição e direção são dois jeitos de dizer a mesma coisa, então mande um ou outro.",
-          "Note an item, change how it looks in the list, or move it. Position and direction are two ways of saying the same thing, so send one or the other.",
-          "Anota un elemento, cambia cómo se ve en la lista, o lo mueve. Posición y dirección son dos formas de decir lo mismo, así que envía una u otra.",
+          "Anota um item, muda a aparência dele na lista, ou o move de lugar. Posição e direção são dois jeitos de dizer a mesma coisa, então mande um ou outro. Numa cartela de bingo, cell move o jogo para outra casa. Responde o item, cell incluída.",
+          "Note an item, change how it looks in the list, or move it. Position and direction are two ways of saying the same thing, so send one or the other. On a bingo card, cell moves the game to another cell. Answers the item, cell included.",
+          "Anota un elemento, cambia cómo se ve en la lista, o lo mueve. Posición y dirección son dos formas de decir lo mismo, así que envía una u otra. En un cartón de bingo, cell mueve el juego a otra casilla. Responde el elemento, cell incluida.",
         ],
         body: [
           {
@@ -2548,7 +2634,40 @@ export const RESOURCES: Resource[] = [
               "up, down o top, para mover sin saber la posición.",
             ],
           },
+          {
+            name: "cell",
+            type: "integer",
+            note: [
+              "Só numa cartela de bingo, e só o dono: a casa para onde o jogo vai, de 0 a 24, menos a 12. Se outro jogo estiver lá, os dois trocam de lugar: o outro vai para a casa que este deixou. Um colaborador recebe 403 forbidden; cell 12, 400 com reason invalid_cell.",
+              "Only on a bingo card, and only its owner: the cell the game goes to, 0 to 24 but not 12. If another game is there, the two swap: the other goes to the cell this one left. A collaborator gets 403 forbidden; cell 12, 400 with reason invalid_cell.",
+              "Solo en un cartón de bingo, y solo su dueño: la casilla adonde va el juego, de 0 a 24 salvo la 12. Si hay otro juego ahí, los dos se intercambian: el otro va a la casilla que este dejó. Un colaborador recibe 403 forbidden; cell 12, 400 con reason invalid_cell.",
+            ],
+          },
         ],
+      },
+      {
+        method: "PUT",
+        path: "/api/v1/lists/{id}/marks",
+        scope: "lists.write",
+        bucket: "write",
+        summary: [
+          "Substitui de uma vez as marcas de quem chama numa cartela de bingo. Cada pessoa marca a própria cartela, e ninguém mais vê essas marcas, o dono da cartela incluído; elas voltam em viewer_marks no GET /api/v1/lists/{id}. Responde { data: { item_ids } }, as marcas como ficaram, na ordem das casas. A casa LIVRE está sempre marcada e nunca é enviada. Uma marca é de um jogo, não de uma casa: segue o jogo quando o dono o move, e some com ele. Uma lista que quem chama não pode ver é 404 not_found; um id que não é de um item desta cartela é 400 invalid_request com reason not_on_card, e nada é gravado; uma lista que não é cartela, 400 com reason not_a_card. Marcar tem um limite da conta, 120 marcas novas a cada 5 minutos, e depois 429 rate_limited com retry_after; o que já estava marcado e tirar marcas não contam. Para marcar os que você jogou, envie as marcas atuais mais os itens cujos jogos você jogou.",
+          "Replaces the caller's marks on a bingo card, all at once. Every person marks their own card, and nobody else sees those marks, the card's owner included; they come back as viewer_marks on GET /api/v1/lists/{id}. Answers { data: { item_ids } }, the marks as they now are, in cell order. The FREE cell is always marked and is never sent. A mark is on a game, not a cell: it follows the game when the owner moves it, and goes with it. A list the caller may not see is 404 not_found; an id that is not an item of this card is 400 invalid_request with reason not_on_card, and nothing is written; a list that is not a card, 400 with reason not_a_card. Marking has an account limit, 120 new marks every 5 minutes, then 429 rate_limited with retry_after; marks already there and taking marks off do not count. To mark the ones you played, send the current marks plus the items whose games you played.",
+          "Reemplaza de una vez las marcas de quien llama en un cartón de bingo. Cada persona marca su propio cartón, y nadie más ve esas marcas, el dueño del cartón incluido; vuelven en viewer_marks en GET /api/v1/lists/{id}. Responde { data: { item_ids } }, las marcas como quedaron, en el orden de las casillas. La casilla LIBRE siempre está marcada y nunca se envía. Una marca es de un juego, no de una casilla: sigue al juego cuando el dueño lo mueve, y se va con él. Una lista que quien llama no puede ver es 404 not_found; un id que no es de un elemento de este cartón es 400 invalid_request con reason not_on_card, y no se graba nada; una lista que no es cartón, 400 con reason not_a_card. Marcar tiene un límite de la cuenta, 120 marcas nuevas cada 5 minutos, y después 429 rate_limited con retry_after; lo que ya estaba marcado y quitar marcas no cuentan. Para marcar los que jugaste, envía las marcas actuales más los elementos cuyos juegos jugaste.",
+        ],
+        body: [
+          {
+            name: "item_ids",
+            type: "array",
+            required: true,
+            note: [
+              "Os ids dos itens da cartela a deixar marcados, até 24; [] tira todas.",
+              "The ids of the card's items to leave marked, up to 24; [] takes them all off.",
+              "Los ids de los elementos del cartón que quedan marcados, hasta 24; [] las quita todas.",
+            ],
+          },
+        ],
+        example: `{ "data": { "item_ids": ["5d0c2c55-...", "a1f39e0b-..."] } }`,
       },
       {
         method: "DELETE",
@@ -3708,11 +3827,14 @@ curl {{siteUrl}}/api/v1/screenshots \\
         path: "/api/v1/profiles/{username}/lists",
         scope: "lists.read",
         bucket: "read",
-        summary: [
-          "Prévias de listas e contagens visíveis. Filtros: visibility, mode, sort, limit (1 a 48), offset, before, q, folder. folder é o public_id de uma pasta, ou NONE para as que não estão em nenhuma, que é uma resposta diferente de não perguntar. sort é recent (o padrão), oldest, name, likes ou size: size põe primeiro as listas com mais jogos, contados como o count de cada prévia (numa tierlist, os jogos ranqueados que o quadro ainda mostra), e desempata pela atualização mais recente. offset pagina qualquer ordem. before deixa só as listas atualizadas antes daquele instante, e só serve de cursor para recent.",
-          "List previews and visible counts. Filters: visibility, mode, sort, limit (1 to 48), offset, before, q, folder. folder is a folder's public_id, or NONE for the ones in no folder, which is a different answer from not asking. sort is recent (the default), oldest, name, likes or size: size puts the lists with the most games first, counted as each preview's count (on a tier list, the ranked games its board still shows), and breaks ties by the most recent update. offset pages any order. before keeps only the lists updated before that instant, and is a cursor for recent alone.",
-          "Vistas previas y recuentos visibles. Filtros: visibility, mode, sort, limit (1 a 48), offset, before, q, folder. folder es el public_id de una carpeta, o NONE para las que no están en ninguna, que es una respuesta distinta de no preguntar. sort es recent (por defecto), oldest, name, likes o size: size pone primero las listas con más juegos, contados como el count de cada vista previa (en una tierlist, los juegos clasificados que el tablero aún muestra), y desempata por la actualización más reciente. offset pagina cualquier orden. before deja solo las listas actualizadas antes de ese instante, y solo sirve de cursor para recent.",
-        ],
+        summary: join(
+          [
+            "Prévias de listas e contagens visíveis. Filtros: visibility, mode, sort, limit (1 a 48), offset, before, q, folder. mode é ALL (o padrão), COLLECTION, RANKED, TIERLIST (faixas e pirâmides) ou BINGO. folder é o public_id de uma pasta, ou NONE para as que não estão em nenhuma, que é uma resposta diferente de não perguntar. sort é recent (o padrão), oldest, name, likes ou size: size põe primeiro as listas com mais jogos, contados como o count de cada prévia (numa tierlist, os jogos ranqueados que o quadro ainda mostra), e desempata pela atualização mais recente. offset pagina qualquer ordem. before deixa só as listas atualizadas antes daquele instante, e só serve de cursor para recent.",
+            "List previews and visible counts. Filters: visibility, mode, sort, limit (1 to 48), offset, before, q, folder. mode is ALL (the default), COLLECTION, RANKED, TIERLIST (rows and pyramids) or BINGO. folder is a folder's public_id, or NONE for the ones in no folder, which is a different answer from not asking. sort is recent (the default), oldest, name, likes or size: size puts the lists with the most games first, counted as each preview's count (on a tier list, the ranked games its board still shows), and breaks ties by the most recent update. offset pages any order. before keeps only the lists updated before that instant, and is a cursor for recent alone.",
+            "Vistas previas y recuentos visibles. Filtros: visibility, mode, sort, limit (1 a 48), offset, before, q, folder. mode es ALL (por defecto), COLLECTION, RANKED, TIERLIST (filas y pirámides) o BINGO. folder es el public_id de una carpeta, o NONE para las que no están en ninguna, que es una respuesta distinta de no preguntar. sort es recent (por defecto), oldest, name, likes o size: size pone primero las listas con más juegos, contados como el count de cada vista previa (en una tierlist, los juegos clasificados que el tablero aún muestra), y desempata por la actualización más reciente. offset pagina cualquier orden. before deja solo las listas actualizadas antes de ese instante, y solo sirve de cursor para recent.",
+          ],
+          LIST_PREVIEW_SHAPES,
+        ),
       },
       {
         method: "GET",
@@ -3809,9 +3931,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "catalog.read",
         bucket: "read",
         summary: [
-          "Quantos resultados cada aba da busca tem para q (jogos, avaliações, listas, tierlists, premiações, pessoas, empresas), contados pelos mesmos critérios de cada aba e limitados a cap (1000). Sem q, o total visível. Cache de 60 segundos.",
-          "How many results each search tab holds for q (games, reviews, lists, tier lists, awards, people, companies), counted by each tab's own criteria and capped at cap (1000). Without q, the visible total. Cached for 60 seconds.",
-          "Cuántos resultados tiene cada pestaña de búsqueda para q (juegos, reseñas, listas, tierlists, premios, personas, empresas), contados con los criterios de cada pestaña y limitados a cap (1000). Sin q, el total visible. Caché de 60 segundos.",
+          "Quantos resultados cada aba da busca tem para q (jogos, avaliações, listas, tierlists, premiações, pessoas, empresas), contados pelos mesmos critérios de cada aba e limitados a cap (1000). Sem q, o total visível. lists conta coleções e cartelas de bingo; tierlists, as tierlists, pirâmides incluídas. Cache de 60 segundos.",
+          "How many results each search tab holds for q (games, reviews, lists, tier lists, awards, people, companies), counted by each tab's own criteria and capped at cap (1000). Without q, the visible total. lists counts collections and bingo cards; tierlists, the tier lists, pyramids included. Cached for 60 seconds.",
+          "Cuántos resultados tiene cada pestaña de búsqueda para q (juegos, reseñas, listas, tierlists, premios, personas, empresas), contados con los criterios de cada pestaña y limitados a cap (1000). Sin q, el total visible. lists cuenta colecciones y cartones de bingo; tierlists, las tierlists, pirámides incluidas. Caché de 60 segundos.",
         ],
       },
       {
@@ -4193,9 +4315,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         bucket: "read",
         summary: join(
           [
-            "Uma resposta com a conversa em volta: o que a página de um comentário mostra. id é o uuid da resposta ou o public_id de 10 caracteres dos links; outra coisa é 400 invalid_request. Os public_id são únicos em cada uma das duas tabelas, não entre elas: se um dia um coincidir, vale a resposta sob uma publicação. data é a resposta, com on, o tipo do que ela comenta (o mesmo on do POST). ancestors são as respostas acima dela, da primeira da conversa até a que ela responde, e replies, todas as respostas abaixo dela, das mais antigas para as mais novas, numa lista só com parent_id. Todas têm os campos das linhas de GET /api/v1/comments, com like_count como número. Uma resposta removida também é respondida, com body vazio e deleted_at preenchido, porque as respostas a ela continuam lá. Uma resposta, ou o que ela comenta, que quem lê não pode ver (o autor está bloqueado ou suspenso, a publicação é privada ou só para seguidores, a sessão ainda está aberta) é 404 not_found, igual a uma que não existe. ancestors para na primeira resposta acima que quem lê não pode ver (aí a primeira de ancestors, ou a própria data, ainda tem parent_id), e uma resposta abaixo de uma escondida fica de fora de replies. target é o que ela comenta: on e id são o que o POST /api/v1/comments recebe para responder ali (o uuid da publicação, ou o username num perfil); path é a página, sem o prefixo de idioma; variant é shot ou clip numa screenshot, collection ou tierlist numa lista, e null no resto; title é o nome do item ou, sem um, o nome do jogo (um shot ou clip tem como nome as palavras da descrição, a menos que esteja marcado como spoiler); thumbnail_url é a capa do jogo numa avaliação ou sessão, a imagem de um shot ou clip e a foto num perfil; ele e game vêm null quando não há. comments_scope (null em premiações e perfis), author.comment_scope e viewer_follows_author são o que decide se quem lê pode responder, mas é o banco que decide, no POST.",
-            "One reply with the conversation around it: what a comment's own page shows. id is the reply's uuid or the 10-character public_id its links carry; anything else is 400 invalid_request. Public ids are unique within each of the two tables, not across them: should one ever match in both, the reply under a post wins. data is the reply, with on, the kind of thing it sits under (the POST's on). ancestors are the replies above it, from the first of the conversation down to the one it answers, and replies is every reply below it, oldest first, in one list with parent_id. All of them carry the fields of GET /api/v1/comments's rows, with like_count as a number. A removed reply is answered too, with an empty body and deleted_at set, because the replies to it are still there. A reply, or what it sits under, that the reader may not see (its author is blocked or suspended, the post is private or for followers only, the session is still open) is 404 not_found, the same as one that does not exist. ancestors stops at the first reply above that the reader may not see (the first of ancestors, or data itself, then still has a parent_id), and a reply below a hidden one is left out of replies. target is what it sits under: on and id are what POST /api/v1/comments takes to reply there (the post's uuid, or the username on a profile); path is its page, without the language prefix; variant is shot or clip on a screenshot, collection or tierlist on a list, and null otherwise; title is the item's name or, without one, its game's name (a shot's or clip's name is its description's words, unless it is marked as a spoiler); thumbnail_url is the game's cover on a review or a session, a shot's or clip's picture, and the picture on a profile; it and game are null when there is none. comments_scope (null on awards and profiles), author.comment_scope and viewer_follows_author are what decides whether the reader may reply, but the database decides, on the POST.",
-            "Una respuesta con la conversación alrededor: lo que muestra la página de un comentario. id es el uuid de la respuesta o el public_id de 10 caracteres de los enlaces; cualquier otra cosa es 400 invalid_request. Los public_id son únicos en cada una de las dos tablas, no entre ellas: si algún día uno coincidiera, gana la respuesta bajo una publicación. data es la respuesta, con on, el tipo de lo que comenta (el on del POST). ancestors son las respuestas por encima de ella, desde la primera de la conversación hasta la que ella responde, y replies, todas las respuestas por debajo, de las más antiguas a las más nuevas, en una sola lista con parent_id. Todas tienen los campos de las filas de GET /api/v1/comments, con like_count como número. Una respuesta eliminada también se devuelve, con body vacío y deleted_at lleno, porque las respuestas a ella siguen ahí. Una respuesta, o lo que comenta, que quien lee no puede ver (su autor está bloqueado o suspendido, la publicación es privada o solo para seguidores, la sesión sigue abierta) es 404 not_found, igual que una que no existe. ancestors se detiene en la primera respuesta de arriba que quien lee no puede ver (entonces la primera de ancestors, o la propia data, aún tiene parent_id), y una respuesta por debajo de una oculta queda fuera de replies. target es lo que comenta: on e id son lo que POST /api/v1/comments recibe para responder ahí (el uuid de la publicación, o el username en un perfil); path es su página, sin el prefijo de idioma; variant es shot o clip en una screenshot, collection o tierlist en una lista, y null en lo demás; title es el nombre del elemento o, sin uno, el nombre del juego (el nombre de un shot o clip son las palabras de su descripción, salvo que esté marcado como spoiler); thumbnail_url es la portada del juego en una reseña o sesión, la imagen de un shot o clip y la foto en un perfil; él y game vienen null cuando no hay. comments_scope (null en premiaciones y perfiles), author.comment_scope y viewer_follows_author son lo que decide si quien lee puede responder, pero quien decide es la base, en el POST.",
+            "Uma resposta com a conversa em volta: o que a página de um comentário mostra. id é o uuid da resposta ou o public_id de 10 caracteres dos links; outra coisa é 400 invalid_request. Os public_id são únicos em cada uma das duas tabelas, não entre elas: se um dia um coincidir, vale a resposta sob uma publicação. data é a resposta, com on, o tipo do que ela comenta (o mesmo on do POST). ancestors são as respostas acima dela, da primeira da conversa até a que ela responde, e replies, todas as respostas abaixo dela, das mais antigas para as mais novas, numa lista só com parent_id. Todas têm os campos das linhas de GET /api/v1/comments, com like_count como número. Uma resposta removida também é respondida, com body vazio e deleted_at preenchido, porque as respostas a ela continuam lá. Uma resposta, ou o que ela comenta, que quem lê não pode ver (o autor está bloqueado ou suspenso, a publicação é privada ou só para seguidores, a sessão ainda está aberta) é 404 not_found, igual a uma que não existe. ancestors para na primeira resposta acima que quem lê não pode ver (aí a primeira de ancestors, ou a própria data, ainda tem parent_id), e uma resposta abaixo de uma escondida fica de fora de replies. target é o que ela comenta: on e id são o que o POST /api/v1/comments recebe para responder ali (o uuid da publicação, ou o username num perfil); path é a página, sem o prefixo de idioma; variant é shot ou clip numa screenshot, collection, tierlist ou bingo numa lista, e null no resto; title é o nome do item ou, sem um, o nome do jogo (um shot ou clip tem como nome as palavras da descrição, a menos que esteja marcado como spoiler); thumbnail_url é a capa do jogo numa avaliação ou sessão, a imagem de um shot ou clip e a foto num perfil; ele e game vêm null quando não há. comments_scope (null em premiações e perfis), author.comment_scope e viewer_follows_author são o que decide se quem lê pode responder, mas é o banco que decide, no POST.",
+            "One reply with the conversation around it: what a comment's own page shows. id is the reply's uuid or the 10-character public_id its links carry; anything else is 400 invalid_request. Public ids are unique within each of the two tables, not across them: should one ever match in both, the reply under a post wins. data is the reply, with on, the kind of thing it sits under (the POST's on). ancestors are the replies above it, from the first of the conversation down to the one it answers, and replies is every reply below it, oldest first, in one list with parent_id. All of them carry the fields of GET /api/v1/comments's rows, with like_count as a number. A removed reply is answered too, with an empty body and deleted_at set, because the replies to it are still there. A reply, or what it sits under, that the reader may not see (its author is blocked or suspended, the post is private or for followers only, the session is still open) is 404 not_found, the same as one that does not exist. ancestors stops at the first reply above that the reader may not see (the first of ancestors, or data itself, then still has a parent_id), and a reply below a hidden one is left out of replies. target is what it sits under: on and id are what POST /api/v1/comments takes to reply there (the post's uuid, or the username on a profile); path is its page, without the language prefix; variant is shot or clip on a screenshot, collection, tierlist or bingo on a list, and null otherwise; title is the item's name or, without one, its game's name (a shot's or clip's name is its description's words, unless it is marked as a spoiler); thumbnail_url is the game's cover on a review or a session, a shot's or clip's picture, and the picture on a profile; it and game are null when there is none. comments_scope (null on awards and profiles), author.comment_scope and viewer_follows_author are what decides whether the reader may reply, but the database decides, on the POST.",
+            "Una respuesta con la conversación alrededor: lo que muestra la página de un comentario. id es el uuid de la respuesta o el public_id de 10 caracteres de los enlaces; cualquier otra cosa es 400 invalid_request. Los public_id son únicos en cada una de las dos tablas, no entre ellas: si algún día uno coincidiera, gana la respuesta bajo una publicación. data es la respuesta, con on, el tipo de lo que comenta (el on del POST). ancestors son las respuestas por encima de ella, desde la primera de la conversación hasta la que ella responde, y replies, todas las respuestas por debajo, de las más antiguas a las más nuevas, en una sola lista con parent_id. Todas tienen los campos de las filas de GET /api/v1/comments, con like_count como número. Una respuesta eliminada también se devuelve, con body vacío y deleted_at lleno, porque las respuestas a ella siguen ahí. Una respuesta, o lo que comenta, que quien lee no puede ver (su autor está bloqueado o suspendido, la publicación es privada o solo para seguidores, la sesión sigue abierta) es 404 not_found, igual que una que no existe. ancestors se detiene en la primera respuesta de arriba que quien lee no puede ver (entonces la primera de ancestors, o la propia data, aún tiene parent_id), y una respuesta por debajo de una oculta queda fuera de replies. target es lo que comenta: on e id son lo que POST /api/v1/comments recibe para responder ahí (el uuid de la publicación, o el username en un perfil); path es su página, sin el prefijo de idioma; variant es shot o clip en una screenshot, collection, tierlist o bingo en una lista, y null en lo demás; title es el nombre del elemento o, sin uno, el nombre del juego (el nombre de un shot o clip son las palabras de su descripción, salvo que esté marcado como spoiler); thumbnail_url es la portada del juego en una reseña o sesión, la imagen de un shot o clip y la foto en un perfil; él y game vienen null cuando no hay. comments_scope (null en premiaciones y perfiles), author.comment_scope y viewer_follows_author son lo que decide si quien lee puede responder, pero quien decide es la base, en el POST.",
           ],
           COMMENT_MARKDOWN,
           COMMENT_GIF,

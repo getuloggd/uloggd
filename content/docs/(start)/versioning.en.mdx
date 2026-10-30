@@ -10,6 +10,13 @@ The version is in the path: `/api/v1/...`.
 parameter, a new endpoint, a new scope. Write clients that ignore fields they
 do not know, because new ones will appear.
 
+**A new value in a set that already exists is additive too.** A new `kind`
+of list (BINGO joined COLLECTION and TIERLIST on 30 October 2026), a new
+`variant`, a new `reason` on an error. Treat a value you do not know as
+something you cannot draw: a list of an unknown `kind` can still be named and
+linked to, but not drawn as a board or a card. A value never changes its
+meaning, and one that exists does not leave v1.
+
 **Anything that removes a field or changes its meaning waits for v2.** The two
 would run side by side while v1 is deprecated, with a `Deprecation` header and
 a sunset date announced before either means anything.

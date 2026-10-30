@@ -32,9 +32,11 @@ import {
 } from "../../../../src/server/seo/og-person-cards.tsx";
 import {
   awardCard,
+  bingoCard,
   entryCard,
   journeyCard,
   listCard,
+  pyramidCard,
   reviewCard,
   shotCard,
   tierlistCard,
@@ -222,6 +224,59 @@ const cards: Record<string, () => Promise<{ element: ReactElement }>> = {
       ],
       person,
     }),
+  // Five rows holding 1 to 5: the top two full, the third with one of its
+  // three, the fourth empty, and the last given more than its five (only
+  // five are drawn), under labels of one letter and of thirty characters.
+  pyramid: () =>
+    pyramidCard({
+      lang,
+      name: long(20),
+      body: long(30),
+      count: 9,
+      rows: [
+        { label: "S", color: "#ff7f7f", covers: [cover] },
+        { label: "A", color: "#ffbf7f", covers: [cover, cover] },
+        { label: "c".repeat(30), color: "not a colour", covers: [cover] },
+        { label: "C", color: "#ffff7f", covers: [] },
+        { label: "D", color: "#bfff7f", covers: covers.slice(0, 7) },
+      ],
+      person,
+    }),
+  "pyramid-empty": () =>
+    pyramidCard({
+      lang,
+      name: "Pirâmide",
+      body: null,
+      count: 0,
+      rows: ["S", "A", "B", "C", "D"].map((label) => ({
+        label,
+        color: "#ff7f7f",
+        covers: [],
+      })),
+      person: { ...person, avatar_url: null },
+    }),
+  // A full card but for the third row, which holds one game beside FREE, and
+  // a cover handed for the centre, which is never drawn.
+  bingo: () =>
+    bingoCard({
+      lang,
+      name: long(20),
+      body: long(30),
+      count: 21,
+      cells: Array.from({ length: 25 }, (_, cell) =>
+        cell < 10 || cell > 14 || cell === 11 || cell === 12 ? cover : null,
+      ),
+      person,
+    }),
+  "bingo-empty": () =>
+    bingoCard({
+      lang: "es",
+      name: "Bingo",
+      body: null,
+      count: 0,
+      cells: Array.from({ length: 25 }, () => null),
+      person: { ...person, avatar_url: null },
+    }),
   award: () =>
     awardCard({
       lang,
@@ -297,6 +352,8 @@ type Quiet = {
   tracked: string[];
   /** The words drawn in the muted grey: the captions and the quiet facts. */
   muted: string[];
+  /** Every word drawn, whatever its colour. */
+  words: string[];
 };
 
 /**
@@ -310,6 +367,7 @@ function quiet(
 ): Quiet {
   if (typeof node === "string" || typeof node === "number") {
     if (colour === OG_COLOR.muted) seen.muted.push(String(node));
+    seen.words.push(String(node));
   } else if (Array.isArray(node)) {
     for (const child of node) quiet(child, colour, seen);
   } else if (
@@ -355,6 +413,7 @@ for (const [name, draw] of Object.entries(cards)) {
       transformed: [],
       tracked: [],
       muted: [],
+      words: [],
     }),
   };
 }

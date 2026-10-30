@@ -150,6 +150,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // A comment's GIF: the rule behind the `gif` column the threads read and
   // the write functions' `gif` and `keep_gif`, all from the same file.
   { migration: "0140", function: "private.comment_gif_valid(jsonb)" },
+  // Pyramids and bingo cards: every list read asks for the `tier_shape`,
+  // `cell` and `from_catalog` columns created in the same file.
+  { migration: "0142", function: "public.set_bingo_marks(uuid,uuid[])" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

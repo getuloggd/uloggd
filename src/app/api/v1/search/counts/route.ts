@@ -45,10 +45,12 @@ export const GET = apiRoute({
             limit: 1,
             offset: 0,
           }),
+        // Bingo cards are lists to the reader, so the Lists tab holds them
+        // with the collections; a pyramid is a tier list and counts there.
         () =>
           readListPreviews(client, null, viewer, {
             visibility: "PUBLIC",
-            kind: "COLLECTION",
+            kind: ["COLLECTION", "BINGO"],
             sort: "recent",
             limit: 1,
             offset: 0,

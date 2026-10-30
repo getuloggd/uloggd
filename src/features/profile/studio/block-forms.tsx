@@ -7,6 +7,7 @@ import {
   Filter,
   Gamepad2,
   Gift,
+  Grid3x3,
   Heart,
   History,
   Layers3,
@@ -493,10 +494,16 @@ function ListsForm(props: FormProps<"lists">) {
             icon: ListOrdered,
             label: tri(lang, "Rankings", "Rankings", "Rankings"),
           },
+          // Pyramids are tier lists of another shape, and come with them.
           {
             value: "TIERLIST",
             icon: LayoutGrid,
             label: tri(lang, "Tier lists", "Tier lists", "Tier lists"),
+          },
+          {
+            value: "BINGO",
+            icon: Grid3x3,
+            label: tri(lang, "Bingos", "Bingo cards", "Bingos"),
           },
         ]}
         onChange={(mode) => update({ mode })}

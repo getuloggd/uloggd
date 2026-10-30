@@ -922,6 +922,156 @@ covers a tier (`getTierlistPreviews`), more than the widest card's row
 holds, so each row is one line of covers cut at the frame's edge, about 20
 by 26px in a 266px card.
 
+**Pyramids** (2026-10-30; the owner, after grids.fun). A pyramid is a tier
+list of five rows, the k-th from the top holding k games
+(`tier_shape` PYRAMID, migration 0142), drawn from the same class family:
+`pyramidBoardClass`, `pyramidRowClass`, `pyramidLabelClass`,
+`pyramidPlaceClass`, `pyramidCoverClass` and `pyramidEmptyClass` in
+`tier-board-classes.ts`, read by the board (`TierlistBoard` with its
+`shape`), the editor, the placeholder (`TierlistSkeleton shape`, which the
+page's Suspense fallback is given from the list, so the five rows wait in
+their places) and nothing else. Each row is the board's row (its tint, the
+colour block with the name over "2/3", read out as "2 de 3 jogos") holding
+exactly its places, and the rows are centred one under the other, so the
+board reads as the shape. The colour block is one place wide, so the k-th
+row is k + 1 places and the rows step out evenly on both sides; the
+board's 76 to 120px block made the top row mostly label. A place is
+measured against the board (`@container`): the bottom row is six places
+plus 30px of edge, padding and gaps, so a place is a sixth of what is
+left, 84px at most, the board's cover: 56 by 75px at 390px, 51px at
+360px, 84 by 112px once the board is 534px wide. A place nobody filled is
+a dashed outline in the tier's colour over a breath of it, so the shape
+shows whole however few games the pyramid holds. In the editor the rows
+stay where they are (no grip, sort, delete or "Nova tier"; a pencil in the
+colour block edits the name and colour) and the whole row takes a drop,
+its block included, since the top rows are narrow. Putting a game into a
+full row pushes the row's last game down to the start of the next, row
+after row, and a game pushed past the bottom goes back to the start of the
+pool (`pyramid.ts`, pure and unit-tested): nothing is refused and nothing
+is lost. While a game is held over a row, the cover it will go before is
+ringed in the accent, the empty place it will fill is lit, and a full
+row's last game fades. A save the database refuses (`pyramid_row_full`,
+`pyramid_rows`) is said in the editor's error line. A card's miniature
+(`ListPreviewPyramid`, `features/lists/components/list-preview-pyramid.tsx`)
+is the five rows in the frame's twelve columns, each place two of them,
+so the bottom row spans the frame and the five share its height; a cover
+fills its place and is cropped to it (about 42 by 17px in a 266px card),
+since a 3:4 cover in rows that short was 13px wide and left two thirds of
+the frame bare. The card hands it its frame (`listPreviewFrameClass`),
+since the card imports it.
+
+**A bingo card** (2026-10-30; the owner: a 5x5 card of games, every reader
+marking their own). A list of kind BINGO has a page branch of its own (the
+list's header, a `Grid3x3` chip reading "Bingo", the action row with
+"Baixar", the owner's workspace, the comments' "Converse sobre este
+bingo") and a feature of its own, `features/bingo`. The card is drawn from
+`bingo-classes.ts`, read by the board (`BingoBoard`), the editor
+(`BingoEditor`) and their placeholder (`BingoSkeleton`, the page's
+Suspense fallback, the row over the card and 25 `skeleton-block` cells in
+the same frame; on a card opened to be edited, as every new one is from
+the create form, the editor's hint panel over it and the "Adicionar jogos"
+row under it instead, so the card does not move when the editor arrives):
+a panel at the cards' 12px, centred and never wider than
+580px, holding five columns of cells at a cover's 3:4 (about 107 by 143px
+on a desktop, 68 by 91px on a 390px phone). The free centre is the
+accent's wash with the uloggd mark and "Livre" ("Free", "Libre"), always
+marked; an empty cell is a quiet dashed outline. Every reader marks their
+own card: each game is a `Toggle` (`aria-pressed`, named by the game and
+its row and column), a mark being the accent over the cover with a check in
+a disc that settles in as the press lands, and every cell of a completed
+row, column or diagonal, the centre with it, is edged in gold inside the
+cell (`inset-ring-gold` on a layer over the cover, which would paint over
+the cell's own shadow). Over the card, "12/24 marcados", "BINGO!" in a
+gold pill once a line is complete and how many past one; a signed-in
+reader has "Marcar os que joguei" (the games on the card they played, as
+the list's played count reads their library: completed, on hold or
+dropped), switched off while it would mark nothing more, and a visitor is
+told their marks stay in the browser. On a phone that button or line sits
+under the count's line, which is as tall as the pill, so "BINGO!" arriving
+never pushes it to a second line and the card down under the finger that
+marked it; from 621px it sits at the line's end. The lines and the count are the
+downloaded picture's own (`bingo-lines.ts` on `board-image-model.ts`,
+unit-tested), so the page and the picture never disagree. A signed-in
+reader's marks are the account's (`viewer_marks` in the list's read, so
+the server draws them), shown at once and sent whole a moment after the
+last change (`PUT /lists/{id}/marks`, one at a time, the newest set sent
+again when it moved on while one was out); a refusal keeps them on the
+card and says so under the row with "Tentar de novo". A visitor's are in
+local storage per card, read through `useSyncExternalStore`, whose server
+answer is no marks, so only the stamps change once the page is in the
+browser and nothing moves. The editor, for the owner and the people they
+invited, keeps the board's cells: an empty cell opens the picker for that
+cell, and "Adicionar jogos" under the card opens it to fill the first free
+cells one after another (`BingoPicker`, the editor dialog: the editor's
+library filtered as they type and the whole catalogue from two letters, a
+game on the card shown as "Na cartela"). A game is chosen by pressing it,
+pressed again or Esc to let it go; chosen, "Remover" and "Cancelar" take
+the place of "Adicionar jogos" under the card, and the bar over it says
+what a press does now, in three lines kept on a phone and two wider so the
+card never moves when the words change. Only the owner moves games, by
+pressing a game and then another cell (onto a game the two swap) or by
+dragging with a mouse or a pen; a finger does not drag, since over a card
+that is most of a phone's screen a drag would fight the page's scroll. A
+collaborator's view of the owner's picks is pictures. Each change is shown
+at once and written behind, queued with the list's other writes
+(`queueListSave`), and a refusal puts the card back and says why in the bar
+("A cartela já tem 24 jogos."). The header's "Baixar" draws the card on
+screen with the reader's marks (`bingo-snapshot.ts`): the card hands it
+what it shows as it changes, since the header goes out before the card and
+the marks change faster than they are saved. A list card's miniature
+(`ListPreviewBingo`, `features/lists/components/list-preview-bingo.tsx`)
+is the card's five columns across the frame, the free centre in its
+middle and the card cut above and below by the frame; its cells are
+square, since at 5:2 a frame holds two rows of squares and showed one row
+and slivers of 3:4 cells. `[data-bingo-board]`, `[data-bingo-cell]`,
+`[data-bingo-free]`, `[data-bingo-editor]`, `[data-bingo-marking]`,
+`[data-bingo-count]` and `[data-bingo-win]` are the specs' hooks; no
+stylesheet names them.
+
+**The board's picture** (2026-10-30; the owner: a "Baixar" like TierMaker's
+"Download Image", in uloggd's look). A tier list's action row has
+"Baixar" ("Download", "Descargar") after "Compartilhar", for every reader
+(`BoardDownload` and `TierlistDownload`, in
+`features/lists/components/board-download.tsx`), in the share button's own
+classes so the two stand alike. On a phone its word is left to screen
+readers: beside the like, the share and a signed-in reader's report it
+filled a 390px phone's row to within a few pixels and put it on two lines
+at 375px, which the route's one-line placeholder does not draw. It opens a dialog on the skin
+(`lg`) that draws the picture and shows it on the inset well, at most
+56% of the window tall so the buttons stay in sight, with "Baixar imagem"
+(primary; a `Blob` link with `download`, revoked after 30s, as the
+account export does) and, where the device can share a file
+(`navigator.canShare({ files })`), "Enviar"; a spinner while it draws and
+`LoadError` with "Tentar de novo" when it cannot. The picture is drawn in
+the reader's browser on a 2D canvas (`features/lists/export`), with no
+dependency and no server: it costs the replicas nothing, it can only draw
+what the page let this reader see (drafts and private lists included),
+and a bingo card carries the reader's own marks. The model it draws
+(`BoardImageModel`, `board-image-model.ts`) is one of three shapes, tier
+rows, a pyramid's centred rows with their empty places, and a bingo card's
+five by five cells with the free centre (the mark and "Livre"), the
+reader's marks stamped (the accent over the cover and a check) and the
+completed lines edged in gold, with "BINGO!" and the count in the header.
+Its geometry is pure and unit-tested (`board-image-layout.ts`): 1200 points
+wide, the list's name in Inter 800 on up to two lines and "por Nome
+@usuario" over the board, the uloggd mark and uloggd.com at the foot; the rows are
+the board's at 1024px and up, a little larger (a 134pt colour block, ten
+90 by 120 covers to a line, tinted 8% and edged 22% with the tier's colour,
+the name stepped by its length as `tierNameClass` does, over its count).
+The colours are the share cards' dark palette, fixed (`IMAGE_COLOR`, held
+to `OG_COLOR` by a test), since the picture goes into other people's
+chats and themes. The type is the page's own Inter (`--font-inter`, waited
+for with `document.fonts.load`), and an emoji or another script in a
+tier's name falls back to the system's fonts; an x between two digits is
+kept from Inter's multiplication sign with zero-width non-joiners
+(`keepAsTyped`), since a canvas cannot switch contextual alternates off.
+Covers are fetched with CORS (IGDB answers `*`) six at a time, at the IGDB
+size the tile is drawn in pixels (`igdbCoverAt`, the cards' rule); one that
+fails or takes over 10s is its tile with the game's initial. The canvas is
+drawn at twice the points, or less when that passes 16 million pixels
+(`exportScale`), the most iOS Safari draws, so a board of a thousand games
+still comes out.
+
 **The wallet** (2026-10-21; the owner: "melhorar a pagina da carteira
 tambem /wallet e MUITO importante"). `/wallet/[username]` is utilities: the
 body's frames are class strings in `features/wallet/wallet-classes.ts`,

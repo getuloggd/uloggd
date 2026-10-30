@@ -17,10 +17,12 @@ import {
 import { fieldClass, fieldLabelClass } from "@/components/ui/field";
 import {
   FilePen,
+  Grid3x3,
   Layers3,
   LayoutGrid,
   LoaderCircle,
   Plus,
+  Pyramid,
   X,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -47,6 +49,13 @@ const DESCRIPTION_LIMIT =
 
 const formatIconClass =
   "grid size-8 place-items-center rounded-8 bg-raised text-muted group-data-checked:bg-brand group-data-checked:text-white";
+
+/**
+ * What the dialog offers to make. A pyramid is a tier list of another shape
+ * (`tier_shape`), not a kind of its own, so it is asked for as kind TIERLIST
+ * with the shape; the other three are kinds.
+ */
+type ListFormat = "COLLECTION" | "TIERLIST" | "PYRAMID" | "BINGO";
 
 function createListErrorMessage(message: string, lang: UiLang) {
   const lower = message.toLowerCase();
@@ -93,8 +102,9 @@ export function CreateListForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Format and ranking are independent: a collection can be ranked (numbered
-  // best-to-worst) or not, and a tierlist ranks through its tiers instead.
-  const [format, setFormat] = useState<"COLLECTION" | "TIERLIST">("COLLECTION");
+  // best-to-worst) or not, a tierlist and a pyramid rank through their tiers
+  // instead, and a bingo card is not ranked at all.
+  const [format, setFormat] = useState<ListFormat>("COLLECTION");
   const [ranked, setRanked] = useState(false);
   // The rich text field is controlled: it starts empty each time the dialog
   // opens, as the name's own field does.
@@ -144,7 +154,8 @@ export function CreateListForm({
         name,
         description: description || null,
         ranked: format === "COLLECTION" && ranked,
-        kind: format,
+        kind: format === "PYRAMID" ? "TIERLIST" : format,
+        ...(format === "PYRAMID" ? { tier_shape: "PYRAMID" } : {}),
         ...(asDraft ? { draft: true } : {}),
       }),
     );
@@ -163,14 +174,16 @@ export function CreateListForm({
         generic && said ? `${localized} (${said.slice(0, 120)})` : localized,
       );
     } else {
-      // A new tierlist opens straight into its editor, an empty board is
-      // useless until games are dragged in.
-      const tierlistId =
-        format === "TIERLIST" || asDraft ? (created?.public_id ?? null) : null;
+      // A new board (a tierlist, a pyramid or a bingo card) opens straight
+      // into its editor: an empty board is useless until games are put in.
+      const boardId =
+        format !== "COLLECTION" || asDraft
+          ? (created?.public_id ?? null)
+          : null;
       requestMineralCheck();
       startRefresh(() => {
-        if (tierlistId) {
-          router.push(`/${lang}/lists/${tierlistId}?edit=1`);
+        if (boardId) {
+          router.push(`/${lang}/lists/${boardId}?edit=1`);
           return;
         }
         router.refresh();
@@ -258,13 +271,14 @@ export function CreateListForm({
                 "¿Qué conecta los juegos de esta lista?",
               )}
             />
+            {/* One card under another on a phone, where two side by side
+                would leave each description a few words to a line; two by
+                two from 621px, so four formats keep the dialog short. */}
             <RadioGroup
-              className="m-0 grid gap-2 border-0 p-0"
+              className="m-0 grid gap-2 border-0 p-0 sm:grid-cols-2"
               name="format"
               value={format}
-              onValueChange={(value) =>
-                setFormat(value as "COLLECTION" | "TIERLIST")
-              }
+              onValueChange={(value) => setFormat(value as ListFormat)}
               render={<fieldset />}
             >
               <legend className="mb-2 p-0 text-12 font-semibold text-dim">
@@ -306,9 +320,46 @@ export function CreateListForm({
                   </small>
                 </span>
               </RadioGroupItem>
+              <RadioGroupItem value="PYRAMID" className={formatOptionClass}>
+                <span className={formatIconClass}>
+                  <Pyramid size={17} aria-hidden />
+                </span>
+                <span className="grid min-w-0 gap-0.75">
+                  <strong className="text-13 font-semibold text-fg">
+                    {tri(lang, "Pirâmide", "Pyramid", "Pirámide")}
+                  </strong>
+                  <small className="text-11 leading-normal text-muted">
+                    {tri(
+                      lang,
+                      "Só 15 vagas: 1 no topo, 5 na base. Cada escolha conta.",
+                      "Only 15 spots: 1 at the top, 5 at the base. Every pick counts.",
+                      "Solo 15 lugares: 1 arriba, 5 en la base. Cada elección cuenta.",
+                    )}
+                  </small>
+                </span>
+              </RadioGroupItem>
+              <RadioGroupItem value="BINGO" className={formatOptionClass}>
+                <span className={formatIconClass}>
+                  <Grid3x3 size={17} aria-hidden />
+                </span>
+                <span className="grid min-w-0 gap-0.75">
+                  <strong className="text-13 font-semibold text-fg">
+                    Bingo
+                  </strong>
+                  <small className="text-11 leading-normal text-muted">
+                    {tri(
+                      lang,
+                      "Uma cartela 5x5 de jogos para os amigos marcarem.",
+                      "A 5x5 card of games for your friends to mark.",
+                      "Un cartón de 5x5 con juegos para que tus amigos marquen.",
+                    )}
+                  </small>
+                </span>
+              </RadioGroupItem>
             </RadioGroup>
             {/* Ranking is a switch on top of a collection, not a format of its
-                own: a tierlist already ranks through its tiers. */}
+                own: a tierlist and a pyramid already rank through their
+                tiers, and a bingo card is a grid with no order to number. */}
             {format === "COLLECTION" && (
               <ListRankSwitch
                 lang={lang}

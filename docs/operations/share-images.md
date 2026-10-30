@@ -8,7 +8,9 @@ every public page that had none. On 2026-10-26 every card lost the line in
 small accent capitals over its title (below), every card's address
 gained the design's version ("Changing the design"), and the figures'
 captions and quiet facts left their tracked capitals for the words' own
-case (`v5`, below).
+case (`v5`, below). On 2026-10-30 the list card learned the two board
+shapes of migration 0142, a tier list laid out as a pyramid and a bingo
+card (`v6`, "Every card").
 
 ## The path of a request
 
@@ -28,11 +30,11 @@ in the page's language naming the subject when the address does (a
 username, a game's or a company's slug). It reads nothing, since Next calls
 it again on every request for the card, before the Redis lookup; a card
 addressed by an id (a review, a list) names its kind. The picture's id is
-the design's (`card-v5`, from `CARD_DESIGN` in `card-design.ts`), and Next
-puts it in the address: `/pt-BR/opengraph-image/card-v5` for the site's
-card, `.../opengraph-image-<hash>/card-v5` beside a page under a route group
+the design's (`card-v6`, from `CARD_DESIGN` in `card-design.ts`), and Next
+puts it in the address: `/pt-BR/opengraph-image/card-v6` for the site's
+card, `.../opengraph-image-<hash>/card-v6` beside a page under a route group
 (the hash is Next's, from the group's path), and
-`/pt-BR/developers/docs/card/<page>/opengraph-image/card-v5` for a
+`/pt-BR/developers/docs/card/<page>/opengraph-image/card-v6` for a
 documentation page. An address with another id is a 404 from Next.
 
 `shareImage` (`src/server/seo/share-image.ts`, the logic in
@@ -116,21 +118,22 @@ card is a static render and nothing on the path calls `notFound`,
 
 | Key                             | Holds                                                                |
 | ------------------------------- | -------------------------------------------------------------------- |
-| `{uloggd:og:v5}:card:<member>`  | One flags byte (fallback or not), then the JPEG; its own `PX` expiry |
-| `{uloggd:og:v5}:index`          | Sorted set of the members by expiry                                  |
-| `{uloggd:og:v5}:sizes`          | Hash of each member's charge, and `__bytes`, the namespace's total   |
-| `{uloggd:og:v5}:lease:<member>` | The lease: a random token, 10 s                                      |
+| `{uloggd:og:v6}:card:<member>`  | One flags byte (fallback or not), then the JPEG; its own `PX` expiry |
+| `{uloggd:og:v6}:index`          | Sorted set of the members by expiry                                  |
+| `{uloggd:og:v6}:sizes`          | Hash of each member's charge, and `__bytes`, the namespace's total   |
+| `{uloggd:og:v6}:lease:<member>` | The lease: a random token, 10 s                                      |
 
-`v5` is the design version, `CARD_DESIGN` (below): a change in how the
+`v6` is the design version, `CARD_DESIGN` (below): a change in how the
 cards look bumps it, so a card drawn by the old design is never served after
 the deploy. The editorial redesign bumped it from `v2` to `v3`, taking the
-kind's line off every card from `v3` to `v4`, and setting the captions in
-their own case instead of tracked capitals from `v4` to `v5`; the old keys
+kind's line off every card from `v3` to `v4`, setting the captions in
+their own case instead of tracked capitals from `v4` to `v5`, and the
+pyramid's and the bingo card's layouts from `v5` to `v6`; the old keys
 expire on their own within a day and are counted by nobody.
 
 ### Changing the design
 
-Bump `CARD_DESIGN` in `src/server/seo/card-design.ts` (`v5` to `v6`) in the
+Bump `CARD_DESIGN` in `src/server/seo/card-design.ts` (`v6` to `v7`) in the
 same change as anything that alters how a card looks: a colour, a size, a
 line added or taken away, a new kind's layout. Nothing else names the
 version; the one constant changes two things at once.
@@ -274,7 +277,7 @@ nothing else (no route draws a frame of its own; a unit test holds it):
   the title and the facts say what a card is. A fact such a line carried
   moved to the line its card already has: a game's year leads its credits
   ("2025 · Nintendo EPD · Nintendo Switch"), a session's day joins its time
-  played, an edition's year leads its facts (unless its name says it), a list's and a tier list's
+  played, an edition's year leads its facts (unless its name says it), a list's and a board's
   count is a facts line under its words, and a documentation page's tab
   leads its description. The awards board's categories are plain dim text.
 - **No capitals.** The figures' captions, the game's community line, a
@@ -341,6 +344,8 @@ nothing else (no route draws a frame of its own; a unit test holds it):
 | `/entry/[id]`                                                                                      | `entry`                         | The game, the day and the time played on one line, the note (held back on a spoiler or a sensitive session), the author                                                |
 | `/journal/[id]`                                                                                    | `journey`                       | The run's title, the game, sessions and hours, the author; the cover on the hero                                                                                       |
 | `/lists/[id]`                                                                                      | `list`                          | Name, words, count, the first six covers (numbered by each game's place when ranked; a game without a cover leaves its number out); a tier list its board of four rows |
+| `/lists/[id]`, a pyramid                                                                           | `list`                          | Name, words, count; its five rows centred, the k-th with k places in the tier's colour and label, open places quiet                                                    |
+| `/lists/[id]`, a bingo card                                                                        | `list`                          | Name, words, count; its 25 cells, empty ones quiet, the FREE centre in blurple with the lockup and "Livre"; nobody's marks                                             |
 | `/awards/[id]`                                                                                     | `award`                         | Name, rules, the year with categories and winners, a board of the first four winners                                                                                   |
 | `/shot/[id]`, `/clip/[id]`                                                                         | `shot`, `clip`                  | The picture edge to edge (a clip's poster with the play mark), the game's cover, the author; a spoiler shows the cover instead, a sensitive item neither               |
 | `/arcade`                                                                                          | `arcade`                        | What the Arcade is, and the first listed games' tiles                                                                                                                  |
@@ -351,7 +356,7 @@ documentation's address); a page that names a third party's picture (a raw
 cover, hero, logo or upload) fails `seo-contract.test.mts`. The
 documentation is one optional catch-all route, under which Next refuses a
 metadata image ("Catch-all must be the last part of the URL"), so its cards
-answer at `/developers/docs/card/<page>/opengraph-image/card-v5`
+answer at `/developers/docs/card/<page>/opengraph-image/card-v6`
 (`docsCardPath`). The proxy answers unknown paths under `/developers` with a
 404, so it lets these through, and the landing's own card beside it, under
 any design's id.
@@ -433,7 +438,10 @@ embedded as data URIs, never fetched by the renderer:
   nor are bytes sharp cannot decode (an error page served as 200): the card
   without that picture is the real card, kept its hours rather than redrawn
   every minute. In a tier row such a cover is one empty tile; the others
-  stay.
+  stay. A bingo card's empty cell is that same tile (each row of five
+  cells is one strip, which keeps an empty cell's place), and a pyramid's
+  open places are drawn alike in the markup, so a row with no game, and an
+  empty board, fetch nothing and hold no image slot.
 
 ## Measured
 
@@ -457,6 +465,18 @@ converting and composing.
 | Awards edition (board)        | 0.90 to 0.94 s | 0.69 to 0.71 s | 58 KB         |
 | Shot, clip                    | 0.50 to 0.67 s | 0.30 to 0.39 s | 75 to 79 KB   |
 | Game (cover on hero)          | 0.74 to 0.86 s | 0.50 to 0.54 s | 72 KB         |
+
+The two board shapes of 2026-10-30, measured beside the tier card on the
+workstation (`fetch` stubbed, each kind alone in a fresh process, two
+runs), with its covers at the size a board's tiles actually fetch
+(`t_cover_small`, 90x128) and filled with noise, so the JPEG sizes are a
+worst case:
+
+| Card (two runs)             | Cold           | Warm           | JPEG  |
+| --------------------------- | -------------- | -------------- | ----- |
+| Tier list, 24 covers        | 0.73 to 0.76 s | 0.52 s         | 93 KB |
+| Pyramid, 15 covers (full)   | 0.70 to 0.73 s | 0.51 to 0.52 s | 55 KB |
+| Bingo card, 24 covers, FREE | 0.62 to 0.65 s | 0.42 to 0.45 s | 89 KB |
 
 The slowest cold card is under a third of the 3 s deadline; the real
 downloads (in parallel, at most 1.5 s each) come on top. The previous
@@ -485,17 +505,23 @@ the four cold workers.
   shared, and the shared client's 30 s cooldown keeps each attempt fast.
   Nothing falls back to memory.
 - **Rolling deploy:** the replica still on the previous build reads and
-  writes `{uloggd:og:v4}`, draws the captions in tracked capitals and names
-  the cards at `.../card-v4`; the new one reads `{uloggd:og:v5}` only and
-  names them at `.../card-v5`. An address from one build reaching the
-  other is a 404, and the next unfurl reads the page again; for the window
-  a link can unfurl as either design. (The `v4` deploy and the editorial
-  one changed the addresses the same way: from `.../card`, and the site's
-  bare `/<lang>/opengraph-image`, to `.../card-v4`; and to
-  `.../opengraph-image-<hash>/card` with no `twitter-image`.)
+  writes `{uloggd:og:v5}`, draws a pyramid as a tier list of its first
+  four rows and a bingo card as a collection of its first six covers (the
+  kind it does not know), and names the cards at `.../card-v5`; the new one
+  reads `{uloggd:og:v6}` only and names them at `.../card-v6`. An address
+  from one build reaching the other is a 404, and the next unfurl reads
+  the page again; for the window a link can unfurl as either design. (The
+  `v4` deploy and the editorial one changed the addresses the same way:
+  from `.../card`, and the site's bare `/<lang>/opengraph-image`, to
+  `.../card-v4`; and to `.../opengraph-image-<hash>/card` with no
+  `twitter-image`.)
 - `force-dynamic` changes nothing for the previous build, whose card routes
   had no `generateImageMetadata` and were dynamic already.
-- No migration, no environment variable.
+- No environment variable, and no migration of the cards' own. The list
+  card reads the list through the API, whose answers select 0142's
+  `tier_shape` and `cell`, so 0142 is applied before the build that draws
+  the `v6` layouts serves: on a database without it those reads fail, and
+  every list card is the plain one, kept a minute.
 
 ## Not done
 
@@ -506,7 +532,7 @@ the four cold workers.
 - Deleting a card when its subject changes: an edit, and above all a
   change of visibility, a spoiler mark, a deletion or a moderation action.
   Only the hour today. A purge would delete
-  `{uloggd:og:v5}:card:<kind>:{pt-BR,en,es}:<subject>` from wherever those
+  `{uloggd:og:v6}:card:<kind>:{pt-BR,en,es}:<subject>` from wherever those
   changes are made (the database cascades included), which is why the
   kinds a person owns stay at an hour until it exists. A Cloudflare cache
   rule that honours `s-maxage` would keep a card at the edge for a day and

@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test";
 import {
   canSignIn,
   createAccount,
@@ -21,8 +26,8 @@ import { serveClipMedia } from "./fixtures/clip-media";
  *
  * Every main page, signed in with an account that has something on each of
  * them (a long name, a library, a journey, a shot and a clip, a review, a
- * list, a tierlist, an award), at phone, tablet and desktop widths and in
- * landscape.
+ * list, a tierlist, a pyramid, a bingo card, an award), at phone, tablet and
+ * desktop widths and in landscape.
  * A page that is wider than the window is reported with the elements that
  * stick out, so the cause is named rather than hidden with overflow-x on the
  * body. Something that scrolls sideways on purpose (a shelf, a table) is
@@ -44,6 +49,41 @@ const VIEWPORTS = [
 ];
 
 type Overflow = { selector: string; right: number; width: number };
+
+/**
+ * A pyramid full to its base: k games in the k-th row from the top, 15 from
+ * the catalogue, which a board keeps since 0142.
+ */
+async function fillPyramid(request: APIRequestContext, listId: string) {
+  const read = await request.get(`/api/v1/lists/${listId}/tiers`);
+  expect(read.ok(), await read.text()).toBe(true);
+  const tiers = (
+    (await read.json()).data.tiers as {
+      id: string;
+      label: string;
+      color: string;
+      position: number;
+    }[]
+  )
+    .map(({ id, label, color, position }) => ({ id, label, color, position }))
+    .sort((a, b) => a.position - b.position);
+  let game = 0;
+  const items = tiers.flatMap((tier, row) =>
+    Array.from({ length: row + 1 }, (_, position) => {
+      game += 1;
+      return {
+        tier_id: tier.id,
+        igdb_id: 900_000 + game,
+        game_slug: `e2e-game-${game}`,
+        position,
+      };
+    }),
+  );
+  const saved = await request.put(`/api/v1/lists/${listId}/tiers`, {
+    data: { tiers, items },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+}
 
 async function overflowing(page: Page): Promise<{
   scroll: number;
@@ -168,10 +208,22 @@ test.describe("no page scrolls sideways", () => {
       },
     });
     expect(review.ok(), await review.text()).toBe(true);
+    // Every kind of board: a collection, a tier list, a pyramid (a tier
+    // list of another shape) and a bingo card, which takes each game into
+    // its first free cell.
     const lists: string[] = [];
-    for (const kind of ["COLLECTION", "TIERLIST"]) {
+    for (const [kind, shape] of [
+      ["COLLECTION", "ROWS"],
+      ["TIERLIST", "ROWS"],
+      ["TIERLIST", "PYRAMID"],
+      ["BINGO", "ROWS"],
+    ]) {
       const made = await context.request.post("/api/v1/lists", {
-        data: { name: `Uma lista ${kind} com nome comprido`, kind },
+        data: {
+          name: `Uma lista ${shape === "PYRAMID" ? shape : kind} com nome comprido`,
+          kind,
+          tier_shape: shape,
+        },
       });
       expect(made.ok(), await made.text()).toBe(true);
       const list = (await made.json()).data;
@@ -179,6 +231,9 @@ test.describe("no page scrolls sideways", () => {
         await context.request.post(`/api/v1/lists/${list.id}/items`, {
           data: { igdb_id: 900000 + game, game_slug: `e2e-game-${game}` },
         });
+      // A pyramid full to its base, 15 games from the catalogue: the
+      // widest its rows get, the bottom one holding five covers.
+      if (shape === "PYRAMID") await fillPyramid(context.request, list.id);
       lists.push(list.public_id);
     }
     const award = await context.request.post("/api/v1/awards", {
@@ -249,8 +304,7 @@ test.describe("no page scrolls sideways", () => {
       // route (serveClipMedia) intercepts the page, so networkidle never
       // comes. The overflow is measured on the page they lead to either way.
       `/pt-BR/lists/${u}`,
-      `/pt-BR/lists/${lists[0]}`,
-      `/pt-BR/lists/${lists[1]}`,
+      ...lists.map((list) => `/pt-BR/lists/${list}`),
       `/pt-BR/review/${reviewId}`,
       // A comment's own page, with the deep conversation above.
       `/pt-BR/comment/${chain[0]}`,

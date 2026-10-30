@@ -9,12 +9,24 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
-import { FolderClosed, LayoutGrid, Layers3, ListOrdered } from "lucide-react";
+import {
+  FolderClosed,
+  Grid3x3,
+  LayoutGrid,
+  Layers3,
+  ListOrdered,
+  Pyramid,
+} from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { pageHeadingClass } from "@/components/shared/page-sections";
 import { LikeButton } from "@/components/shared/like-button";
 import { RecordView } from "@/features/games/components/record-view";
 import { ShareButton } from "@/components/shared/share-button";
+import { TierlistDownload } from "@/features/lists/components/board-download";
+import { bingoCellsFrom } from "@/features/bingo/bingo-lines";
+import { BingoSkeleton } from "@/features/bingo/components/bingo-board";
+import { BingoDownload } from "@/features/bingo/components/bingo-download";
+import { BingoModes } from "@/features/bingo/components/bingo-modes";
 import { ListAddGame } from "@/features/lists/components/list-add-game";
 import { CollectionGridSkeleton } from "@/features/lists/components/collection-grid-skeleton";
 import { ListItemsGrid } from "@/features/lists/components/list-items-grid";
@@ -161,12 +173,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
           `A game tier list by @${owner?.username} on uloggd.`,
           `Una tierlist de juegos creada por @${owner?.username} en uloggd.`,
         )
-      : tri(
-          lang,
-          `Uma lista de jogos criada por @${owner?.username} no uloggd.`,
-          `A game list by @${owner?.username} on uloggd.`,
-          `Una lista de juegos creada por @${owner?.username} en uloggd.`,
-        ));
+      : list.kind === "BINGO"
+        ? tri(
+            lang,
+            `Um bingo de jogos criado por @${owner?.username} no uloggd.`,
+            `A game bingo card by @${owner?.username} on uloggd.`,
+            `Un bingo de juegos creado por @${owner?.username} en uloggd.`,
+          )
+        : tri(
+            lang,
+            `Uma lista de jogos criada por @${owner?.username} no uloggd.`,
+            `A game list by @${owner?.username} on uloggd.`,
+            `Una lista de juegos creada por @${owner?.username} en uloggd.`,
+          ));
   return {
     title: list.name,
     description,
@@ -492,6 +511,97 @@ async function CollectionBody({
   );
 }
 
+/**
+ * A bingo card's games, streamed under the header as a collection's are:
+ * each game is looked up for its cover and name, which the header does not
+ * wait for. The signed-in reader's marks come with the list's read
+ * (`viewer_marks`), so their card is drawn marked; a visitor's are read
+ * from the browser once it is there (`useBingoMarks`).
+ */
+async function BingoBody({
+  list,
+  items,
+  coverOwner,
+  covers,
+  viewerMarks,
+  viewerStates,
+  canEdit,
+  isOwner,
+  editing,
+  signedIn,
+  lang,
+}: {
+  list: ListData;
+  items: ListItem[];
+  coverOwner: string | undefined;
+  covers: ListResponse["context"]["covers"];
+  viewerMarks: string[];
+  viewerStates: ListResponse["viewer_states"];
+  canEdit: boolean;
+  isOwner: boolean;
+  /** Opened to be edited (`?edit=1`). */
+  editing: boolean;
+  signedIn: boolean;
+  lang: UiLang;
+}) {
+  const games = await getGamesForRows(items);
+  const byId = new Map(games.map((game) => [game.id, game]));
+  // As on a collection: games on the card and not one of them found means
+  // the catalogue did not answer, not that the card is empty.
+  if (items.length && !byId.size)
+    return (
+      <ReloadError
+        lang={lang}
+        what={tri(
+          lang,
+          "os jogos desta cartela",
+          "the games on this card",
+          "los juegos de este cartón",
+        )}
+      />
+    );
+  // The owner's own covers where they show them to everybody, as on a
+  // collection and on the card's miniature.
+  const customById = new Map(
+    (covers ?? [])
+      .filter((cover) => cover.profile_id === coverOwner)
+      .map((cover) => [cover.igdb_id, cover.custom_cover_url]),
+  );
+  const cells = bingoCellsFrom(items, (item) => {
+    const game = byId.get(item.igdb_id);
+    return {
+      itemId: item.id,
+      igdbId: item.igdb_id,
+      slug: game?.slug || item.game_slug,
+      name: game?.name ?? slugTitle(item.game_slug),
+      coverUrl: game
+        ? resolveGameCover(game.coverUrl, customById.get(game.id))
+        : "",
+      fallbackUrl: game?.coverUrl ?? "",
+      mine: Boolean(item.mine),
+    };
+  });
+  return (
+    <>
+      <BingoModes
+        listId={list.id}
+        initialCells={cells}
+        initialMarks={viewerMarks}
+        viewerStates={viewerStates ?? []}
+        signedIn={signedIn}
+        canEdit={canEdit}
+        isOwner={isOwner}
+        lang={lang}
+      />
+      {/* As on a tierlist: the page drawn again once the card is read after
+          an edit, after the editor's last write. */}
+      {canEdit && (
+        <RefreshWhenViewing listId={list.id} drawnForEditing={editing} />
+      )}
+    </>
+  );
+}
+
 export default async function ListPage({ params, searchParams }: Props) {
   const [{ lang, id }, query] = await Promise.all([params, searchParams]);
   const key = contentKey(id);
@@ -563,7 +673,16 @@ export default async function ListPage({ params, searchParams }: Props) {
           )}
           <div className="list-detail-meta flex-wrap">
             <span className="list-preview-mode">
-              <LayoutGrid size={13} aria-hidden /> Tierlist
+              {list.tier_shape === "PYRAMID" ? (
+                <>
+                  <Pyramid size={13} aria-hidden />
+                  {tri(lang, "Pirâmide", "Pyramid", "Pirámide")}
+                </>
+              ) : (
+                <>
+                  <LayoutGrid size={13} aria-hidden /> Tierlist
+                </>
+              )}
             </span>
             <small>
               {rankedCount} {rankedCount === 1 ? t.gameLower : t.gamesLower}
@@ -604,6 +723,18 @@ export default async function ListPage({ params, searchParams }: Props) {
               )}
               label={t.share}
               copiedLabel={t.linkCopied}
+              lang={lang}
+            />
+            {/* The board as one picture, for every reader of the page. A
+                pyramid draws its rows with their places. */}
+            <TierlistDownload
+              listId={list.id}
+              name={list.name}
+              author={{
+                displayName: owner?.display_name ?? null,
+                username: owner?.username ?? "",
+              }}
+              shape={list.tier_shape === "PYRAMID" ? "pyramid" : "rows"}
               lang={lang}
             />
             {user && !canEdit && (
@@ -654,7 +785,7 @@ export default async function ListPage({ params, searchParams }: Props) {
             </div>
           )}
         </header>
-        <Suspense fallback={<TierlistSkeleton />}>
+        <Suspense fallback={<TierlistSkeleton shape={list.tier_shape} />}>
           <TierlistBody
             listId={list.id}
             ownerId={list.profile_id}
@@ -669,6 +800,170 @@ export default async function ListPage({ params, searchParams }: Props) {
         <ContentComments
           contentType="list"
           variant="tierlist"
+          contentId={list.id}
+          ownerId={list.profile_id}
+          viewerId={user?.id ?? null}
+          canComment={canComment}
+          commentsScope={commentsScope}
+          lang={lang}
+        />
+      </main>
+    );
+  }
+
+  if (list.kind === "BINGO") {
+    const t = uiText(lang);
+    const likeState = context.like;
+    const cardItems = list.items ?? [];
+    const author = {
+      displayName: owner?.display_name ?? null,
+      username: owner?.username ?? "",
+    };
+    return (
+      <main className={listDetailPageClass}>
+        {user && <RecordView type="list" listId={list.id} />}
+        <header className="list-detail-header">
+          <h1 className={pageHeadingClass}>{list.name}</h1>
+          <ListAuthor owner={owner} lang={lang} ownerId={list.profile_id} />
+          <ListCollaboratorsLine
+            people={collaborators}
+            owner={owner ?? null}
+            lang={lang}
+          />
+          {list.description && (
+            <RichText
+              text={list.description}
+              dialect="caption"
+              lang={lang}
+              className={descriptionClass}
+            />
+          )}
+          <div className="list-detail-meta flex-wrap">
+            <span className="list-preview-mode">
+              <Grid3x3 size={13} aria-hidden /> Bingo
+            </span>
+            <small>
+              {cardItems.length}{" "}
+              {cardItems.length === 1 ? t.gameLower : t.gamesLower}
+            </small>
+            {updated}
+            {/* As on a tier list: the owner's own folders. */}
+            {isOwner &&
+              (list.folders ?? []).map((folder) => (
+                <Link
+                  key={folder.id}
+                  className="list-detail-folder"
+                  href={`/${lang}/lists/${owner.username}?folder=${folder.public_id}`}
+                >
+                  <FolderClosed size={12} aria-hidden />
+                  {folder.name}
+                </Link>
+              ))}
+          </div>
+          <div className="list-detail-social">
+            <LikeButton
+              contentType="list"
+              contentId={list.id}
+              count={Number(likeState?.like_count ?? 0)}
+              liked={Boolean(likeState?.liked_by_viewer)}
+              canLike={Boolean(user)}
+              lang={lang}
+            />
+            <ShareButton
+              className="content-share-action"
+              title={list.name}
+              text={tri(
+                lang,
+                `Bingo por @${owner?.username} no uloggd`,
+                `Bingo by @${owner?.username} on uloggd`,
+                `Bingo de @${owner?.username} en uloggd`,
+              )}
+              label={t.share}
+              copiedLabel={t.linkCopied}
+              lang={lang}
+            />
+            {/* The card as one picture, with this reader's own marks, for
+                every reader of the page. */}
+            <BingoDownload
+              listId={list.id}
+              name={list.name}
+              author={author}
+              lang={lang}
+            />
+            {user && !canEdit && (
+              <ListReport
+                listId={list.id}
+                ownerUsername={owner.username}
+                lang={lang}
+              />
+            )}
+            <StaffRemove
+              kind="LIST"
+              id={list.id}
+              lang={lang}
+              authorId={list.profile_id}
+              afterRemove={`/${lang}/u/${owner.username}`}
+            />
+          </div>
+          {isOwner && list.draft && (
+            <ListDraftPublish listId={list.id} lang={lang} />
+          )}
+          {canEdit && (
+            <div className="list-detail-owner-workspace">
+              <ListViewMode href={listHref} lang={lang} />
+              <WhenListEditing>
+                {isOwner ? (
+                  <ListOwnerControls
+                    list={list}
+                    lang={lang}
+                    returnHref={`/${lang}/lists/${owner?.username}`}
+                    extra={
+                      <ListCollaboratorsControl
+                        listId={list.id}
+                        ownerUsername={owner.username}
+                        initial={collaborators}
+                        lang={lang}
+                      />
+                    }
+                  />
+                ) : (
+                  <LeaveSharedList
+                    listId={list.id}
+                    viewerId={user!.id}
+                    returnHref={`/${lang}/lists/${owner?.username}`}
+                    lang={lang}
+                  />
+                )}
+              </WhenListEditing>
+            </div>
+          )}
+        </header>
+        <Suspense
+          fallback={
+            <BingoSkeleton signedIn={Boolean(user)} editing={isEditing} />
+          }
+        >
+          <BingoBody
+            list={list}
+            items={cardItems}
+            coverOwner={
+              context.custom_cover_scope === "EVERYONE"
+                ? list.profile_id
+                : user?.id
+            }
+            covers={context.covers ?? []}
+            viewerMarks={response.viewer_marks ?? []}
+            viewerStates={response.viewer_states ?? []}
+            canEdit={canEdit}
+            isOwner={isOwner}
+            editing={isEditing}
+            signedIn={Boolean(user)}
+            lang={lang}
+          />
+        </Suspense>
+        <ContentComments
+          contentType="list"
+          variant="bingo"
           contentId={list.id}
           ownerId={list.profile_id}
           viewerId={user?.id ?? null}

@@ -209,8 +209,8 @@ test("a list's page draws the description and the notes as rich text, and plain 
     page.match(
       /<RichText\s+text=\{list\.description\}\s+dialect="caption"\s+lang=\{lang\}\s+className=\{descriptionClass\}/g,
     )?.length,
-    2,
-    "the collection's header and the tierlist's",
+    3,
+    "the collection's header, the tierlist's and the bingo card's",
   );
   // The metadata, the structured data and the notes' tooltips.
   assert.match(

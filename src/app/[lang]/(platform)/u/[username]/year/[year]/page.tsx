@@ -751,9 +751,9 @@ export default async function YearWrappedPage({ params }: Props) {
                   <p>
                     {tri(
                       lang,
-                      "Coleções e tierlists que começaram neste ano.",
-                      "Collections and tier lists that started this year.",
-                      "Colecciones y tierlists que empezaron este año.",
+                      "Coleções, tierlists e bingos que começaram neste ano.",
+                      "Collections, tier lists, and bingo cards that started this year.",
+                      "Colecciones, tierlists y bingos que empezaron este año.",
                     )}
                   </p>
                   <ol className="year-made">
@@ -764,13 +764,22 @@ export default async function YearWrappedPage({ params }: Props) {
                           <small>
                             {[
                               list.kind === "TIERLIST"
-                                ? tri(lang, "Tierlist", "Tier list", "Tierlist")
-                                : tri(
-                                    lang,
-                                    "Coleção",
-                                    "Collection",
-                                    "Colección",
-                                  ),
+                                ? list.tier_shape === "PYRAMID"
+                                  ? tri(lang, "Pirâmide", "Pyramid", "Pirámide")
+                                  : tri(
+                                      lang,
+                                      "Tierlist",
+                                      "Tier list",
+                                      "Tierlist",
+                                    )
+                                : list.kind === "BINGO"
+                                  ? "Bingo"
+                                  : tri(
+                                      lang,
+                                      "Coleção",
+                                      "Collection",
+                                      "Colección",
+                                    ),
                               plural(
                                 list.items,
                                 t.gameLower,

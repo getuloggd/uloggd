@@ -31,6 +31,7 @@ const MODES = new Set<NonNullable<ListFilters["mode"]>>([
   "RANKED",
   "COLLECTION",
   "TIERLIST",
+  "BINGO",
 ]);
 const SORTS = new Set<ListSort>(["recent", "oldest", "name", "size", "likes"]);
 

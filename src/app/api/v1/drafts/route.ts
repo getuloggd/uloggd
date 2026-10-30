@@ -12,6 +12,7 @@ import {
   type DraftKind,
   type DraftSummary,
 } from "@/features/drafts/drafts";
+import type { TierShape } from "@/features/lists/lists-types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,20 +43,22 @@ export const GET = apiRoute({
         Omit<DraftSummary, "game"> & {
           igdb_id: number | null;
           game_slug: string | null;
+          list_tier_shape: TierShape | null;
           matching: number;
         }
       >(
         `with every as (
            select d.kind, d.id::text, d.public_id, d.title, d.updated_at,
-                  d.igdb_id, d.game_slug, null::text as list_kind, d.image_url
+                  d.igdb_id, d.game_slug, null::text as list_kind,
+                  null::text as list_tier_shape, d.image_url
              from public.drafts d where d.profile_id = $1
            union all
            select 'list', l.id::text, l.public_id, l.name, l.updated_at,
-                  null, null, l.kind, null
+                  null, null, l.kind, l.tier_shape, null
              from public.game_lists l where l.profile_id = $1 and l.draft
            union all
            select 'award', a.id::text, a.public_id, a.name, a.updated_at,
-                  null, null, null, null
+                  null, null, null, null, null
              from public.game_awards a where a.profile_id = $1 and a.status = 'DRAFT'
          )
          select *, count(*) over()::integer as matching from every
@@ -83,13 +86,18 @@ export const GET = apiRoute({
     ];
     const games = ids.length ? await getGamesByIds(ids) : [];
     const byId = new Map(games.map((game) => [game.id, game]));
-    const data: DraftSummary[] = rows.map((row) => ({
+    // A list draft says what it will be: its kind (COLLECTION, TIERLIST or
+    // BINGO) and, for a tier list, its shape (ROWS or PYRAMID).
+    const data: (DraftSummary & {
+      list_tier_shape: TierShape | null;
+    })[] = rows.map((row) => ({
       kind: row.kind,
       id: row.id,
       public_id: row.public_id,
       title: row.title,
       updated_at: row.updated_at,
       list_kind: row.list_kind ?? null,
+      list_tier_shape: row.list_tier_shape ?? null,
       image_url: row.image_url ?? null,
       game:
         row.igdb_id && row.game_slug

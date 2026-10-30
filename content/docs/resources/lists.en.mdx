@@ -1,11 +1,13 @@
 ---
 title: Lists
 icon: ListChecks
-description: Collections and rankings, and the games in them.
+description: Collections, rankings, tier lists and bingo cards, and the games in them.
 full: true
 ---
 
 A list is reachable by its id or its public id. The response carries `owned`, so a client knows whether it may write before it tries.
+
+A list is one of three kinds, fixed when it is made. A `COLLECTION` holds its games in `items`, ranked or not. A `TIERLIST` holds them on a board of rows, read at `/api/v1/lists/{id}/tiers`; with `tier_shape` `PYRAMID` the board is a pyramid of exactly five rows, the k-th from the top holding at most k games. A `BINGO` card holds up to 24 games in 25 cells read row by row, the centre one (12) FREE, and every reader marks their own card: the marks come back as `viewer_marks` and are replaced with `PUT /api/v1/lists/{id}/marks`. Treat a `kind` you do not know as a list you cannot draw.
 
 A list's `description` and an item's `note` are Markdown, limited to what a caption has: bold, italic, `~~strikethrough~~` (two tildes on each side; a single one stays text), inline code, fenced code blocks, bullet and numbered lists, and `@mentions`. Everything else, `||spoilers||` and HTML included, is shown as literal text. A description holds up to 500 characters and a note up to 300, counted as code points once the spaces and line breaks at either end are trimmed, and stored trimmed that way; an empty text takes either away.
 

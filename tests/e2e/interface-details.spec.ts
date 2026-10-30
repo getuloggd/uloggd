@@ -15,9 +15,20 @@ test("list metadata and session width retain their layout, and no level shows", 
   const owner = await createAccount("layout");
   try {
     await signIn(context, owner);
-    for (const kind of ["COLLECTION", "TIERLIST"]) {
+    // Each kind of list draws its own header: a collection, a tier list, a
+    // pyramid (a tier list of another shape) and a bingo card.
+    for (const [kind, shape] of [
+      ["COLLECTION", "ROWS"],
+      ["TIERLIST", "ROWS"],
+      ["TIERLIST", "PYRAMID"],
+      ["BINGO", "ROWS"],
+    ]) {
       const response = await context.request.post("/api/v1/lists", {
-        data: { name: `No description ${kind}`, kind },
+        data: {
+          name: `No description ${kind} ${shape}`,
+          kind,
+          tier_shape: shape,
+        },
       });
       expect(response.status(), await response.text()).toBe(201);
       const list = (await response.json()).data;

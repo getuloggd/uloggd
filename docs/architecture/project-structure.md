@@ -58,7 +58,7 @@ content/docs/          Fumadocs source, unchanged
 public/                Public asset URLs, unchanged
 ```
 
-Only folders with actual responsibilities and files are created. Feature names follow the product, including auth, age, activity, arcade, awards, catalog, comments, connections, cookies, drafts, games, home, imports, install, journal, legal, library, lists, moderation, notifications, play, privacy, profile, reviews, screenshots, search, series, settings, stats, tierlists and wallet. Developer documentation has its own `docs` feature.
+Only folders with actual responsibilities and files are created. Feature names follow the product, including auth, age, activity, arcade, awards, bingo, catalog, comments, connections, cookies, drafts, games, home, imports, install, journal, legal, library, lists, moderation, notifications, play, privacy, profile, reviews, screenshots, search, series, settings, stats, tierlists and wallet. Developer documentation has its own `docs` feature.
 
 ## Dependency rules
 

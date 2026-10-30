@@ -1,3 +1,4 @@
+import type { ListKind, TierShape } from "@/features/lists/lists-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
@@ -51,8 +52,10 @@ export type DraftSummary = {
     name: string | null;
     coverUrl: string | null;
   } | null;
-  /** Tierlist or collection, for a list draft. */
-  list_kind?: "COLLECTION" | "TIERLIST" | null;
+  /** Collection, tierlist or bingo card, for a list draft. */
+  list_kind?: ListKind | null;
+  /** PYRAMID on a tierlist draft laid out as one; null off list drafts. */
+  list_tier_shape?: TierShape | null;
   /** A shot draft's picture, as stored. */
   image_url?: string | null;
 };

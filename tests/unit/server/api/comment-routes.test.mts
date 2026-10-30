@@ -273,7 +273,7 @@ test("the item says what it is: a clip, a spoiler shot, a tier list, an award", 
   assert.equal(conversation(list).target.thumbnail_url, null);
   assert.match(
     call(list, "with item as")!.sql,
-    /case when item\.kind = 'TIERLIST' then 'tierlist' else 'collection' end as variant/,
+    /case item\.kind when 'TIERLIST' then 'tierlist' when 'BINGO' then 'bingo' else 'collection' end as variant/,
   );
   const award = conversation(await answer("award")).target;
   assert.equal(award.path, "awards/Item2Pub3k");

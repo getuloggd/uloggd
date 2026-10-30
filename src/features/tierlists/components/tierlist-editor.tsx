@@ -1,6 +1,6 @@
 "use client";
 
-import { api, settle } from "@/shared/api/api-client";
+import { api, ApiError, settle } from "@/shared/api/api-client";
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -38,22 +38,38 @@ import {
   TIER_LABEL_MAX,
 } from "@/features/tierlists/tier-color";
 import {
+  pyramidBoardClass,
+  pyramidCoverClass,
+  pyramidCoverImageClass,
+  pyramidEmptyClass,
+  pyramidLabelClass,
+  pyramidPlacesClass,
+  pyramidRowClass,
   tierColorStyle,
   tierGamesClass,
   tierLabelClass,
   tierNameClass,
   tierRowClass,
 } from "@/features/tierlists/tier-board-classes";
+import {
+  isPyramid,
+  placeInPyramid,
+  pyramidCapacity,
+  pyramidDrop,
+  settlePyramid,
+  tierCapacities,
+} from "@/features/tierlists/pyramid";
 import type {
   TierlistData,
   TierlistGame,
   TierlistTier,
 } from "@/features/tierlists/tierlists";
+import type { TierShape } from "@/features/lists/lists-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { eyebrowClass } from "@/components/ui/eyebrow";
 import { Tooltip } from "@/components/ui/tooltip";
 import { iconButtonClass } from "@/components/ui/button";
-import { TierCount } from "./tierlist-board";
+import { PyramidCount, TierCount } from "./tierlist-board";
 import { queueListSave } from "@/features/lists/list-saves";
 
 // "pool" or "tier:<id>", the zone a game currently sits in.
@@ -83,6 +99,41 @@ const editToolsClass =
   "col-start-2 flex items-center justify-end gap-0.5 px-1.5 pb-1.5 sm:col-start-3 sm:flex-col sm:justify-center sm:border-l sm:border-line sm:p-1.5 lg:flex-row";
 const editToolClass = iconButtonClass({ size: "sm" });
 
+/**
+ * The small button at the top of a tier's colour block: the grip that moves
+ * the tier, and on a pyramid, whose rows stay where they are, the pencil
+ * that edits its name and colour.
+ */
+const labelToolClass =
+  "grid size-6 place-items-center rounded-6 text-current opacity-75 transition-opacity duration-(--motion-quick) hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright focus-visible:outline-solid pointer-coarse:size-8";
+
+/**
+ * A pyramid's places while it is edited (`tier-board-classes.ts`): its
+ * covers are held and dragged as the board's are, the one being dragged
+ * faded where it was; while a game is over the row, the cover it will go
+ * before is ringed in the accent, the empty place it will fill is lit, and
+ * the row's last game, when the row is full, fades, since it will go down
+ * to the row below.
+ */
+const editPyramidPlacesClass = cn(
+  pyramidPlacesClass,
+  "rounded-8 transition-colors duration-(--motion-quick) data-active:bg-brand-wash",
+);
+const editPyramidCoverClass = cn(
+  pyramidCoverClass,
+  "cursor-grab touch-none select-none [-webkit-touch-callout:none] transition-opacity duration-(--motion-quick)",
+  "data-[dragging=true]:opacity-30 data-pushed:opacity-45",
+  "data-drop-before:outline-2 data-drop-before:outline-offset-2 data-drop-before:outline-brand data-drop-before:outline-solid",
+);
+const editPyramidImageClass = cn(
+  pyramidCoverImageClass,
+  "pointer-events-none select-none [-webkit-touch-callout:none]",
+);
+const editPyramidEmptyClass = cn(
+  pyramidEmptyClass,
+  "transition-colors duration-(--motion-quick) data-target:border-solid data-target:border-brand data-target:bg-brand-wash",
+);
+
 type Drag =
   | { kind: "game"; igdbId: number; zone: string }
   | { kind: "tier"; tierId: string }
@@ -92,18 +143,59 @@ function newId() {
   return crypto.randomUUID();
 }
 
+/**
+ * A pyramid's zones as its placement (`pyramid.ts`), settled to the rows'
+ * capacities, or with a game put where it was dropped, and back as zones.
+ * Every game stays somewhere: what a full row pushes past the bottom goes
+ * back to the pool.
+ */
+function withPyramid(
+  zones: Record<string, number[]>,
+  tiers: TierlistTier[],
+  capacities: (number | null)[],
+  move?: { igdbId: number; to: string; index: number },
+) {
+  const keys = tiers.map((tier) => tierZone(tier.id));
+  const placement = {
+    rows: keys.map((key) => zones[key] ?? []),
+    pool: zones[POOL] ?? [],
+  };
+  const placed = move
+    ? placeInPyramid(
+        placement,
+        move.igdbId,
+        move.to === POOL ? "pool" : keys.indexOf(move.to),
+        move.index,
+        capacities,
+      )
+    : settlePyramid(placement, capacities);
+  const next: Record<string, number[]> = { ...zones, [POOL]: placed.pool };
+  keys.forEach((key, index) => {
+    next[key] = placed.rows[index];
+  });
+  return next;
+}
+
 export function TierlistEditor({
   listId,
   initial,
+  shape,
   lang,
 }: {
   listId: string;
   initial: TierlistData;
+  /**
+   * A pyramid keeps its five rows where they are, each holding as many
+   * games as its place (`pyramid.ts`): nothing adds, removes, moves or
+   * sorts a row, and its name and colour stay the author's to change.
+   */
+  shape?: TierShape;
   lang: UiLang;
 }) {
   const t = uiText(lang);
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
+  const pyramid = isPyramid(shape);
 
   // Every game the board knows about, tiered or pooled, keyed by igdb id.
   const [extraGames, setExtraGames] = useState<TierlistGame[]>([]);
@@ -117,6 +209,9 @@ export function TierlistEditor({
   }, [initial, extraGames]);
 
   const [tiers, setTiers] = useState<TierlistTier[]>(initial.tiers);
+  // A pyramid's rows never change places, so their capacities are fixed
+  // from the start, in the order the board was read in.
+  const [capacities] = useState(() => tierCapacities(initial.tiers, shape));
   // Ordered igdb ids per zone. Built once from the reconciled initial data.
   const [zones, setZones] = useState<Record<string, number[]>>(() => {
     const next: Record<string, number[]> = { [POOL]: [] };
@@ -124,7 +219,10 @@ export function TierlistEditor({
     for (const item of initial.items)
       (next[tierZone(item.tierId)] ??= []).push(item.igdbId);
     next[POOL] = initial.pool.map((game) => game.igdbId);
-    return next;
+    // The database never keeps a pyramid's row over its places, but the
+    // editor starts from what it was handed settled all the same, so it
+    // can never send one.
+    return pyramid ? withPyramid(next, initial.tiers, capacities) : next;
   });
 
   const [drag, setDrag] = useState<Drag>(null);
@@ -245,8 +343,10 @@ export function TierlistEditor({
       ?.closest<HTMLElement>("[data-zone]");
     if (!zoneEl) return null;
     const zone = zoneEl.dataset.zone!;
+    // A pyramid's empty places (`data-slot`) count as places after its
+    // covers, so a game let go over one lands at the end of the row.
     const covers = [
-      ...zoneEl.querySelectorAll<HTMLElement>("[data-cover]"),
+      ...zoneEl.querySelectorAll<HTMLElement>("[data-cover], [data-slot]"),
     ].filter((cover) => cover.dataset.dragging !== "true");
     if (!covers.length) return { zone, index: 0 };
     // Nearest cover centre wins, then before/after by pointer x, robust when
@@ -352,6 +452,15 @@ export function TierlistEditor({
   }
 
   function moveGame(igdbId: number, from: string, to: string, index: number) {
+    if (pyramid) {
+      // Into a full row the game takes its place and pushes the row's last
+      // one down, row after row, past the bottom back to the pool.
+      setZones((current) =>
+        withPyramid(current, tiers, capacities, { igdbId, to, index }),
+      );
+      markDirty();
+      return;
+    }
     setZones((current) => {
       const next = { ...current };
       const source = next[from].filter((id) => id !== igdbId);
@@ -507,13 +616,31 @@ export function TierlistEditor({
     if (saveError) {
       if (queuedVersion.current === sending) queuedVersion.current = -1;
       if (!mounted.current) return;
+      // A pyramid the database refused (`list-refusals.ts`) is said as
+      // what was wrong with it; nothing of it was written.
+      const refusal =
+        saveError instanceof ApiError ? saveError.extra.reason : null;
       setError(
-        tri(
-          lang,
-          "Não foi possível salvar a tierlist.",
-          "Could not save the tierlist.",
-          "No se pudo guardar la tierlist.",
-        ),
+        refusal === "pyramid_row_full"
+          ? tri(
+              lang,
+              "Não foi possível salvar a pirâmide: uma fileira passou do número de lugares.",
+              "Could not save the pyramid: a row went over its number of places.",
+              "No se pudo guardar la pirámide: una fila superó su número de lugares.",
+            )
+          : refusal === "pyramid_rows"
+            ? tri(
+                lang,
+                "Não foi possível salvar a pirâmide: ela tem sempre cinco fileiras.",
+                "Could not save the pyramid: it always has five rows.",
+                "No se pudo guardar la pirámide: siempre tiene cinco filas.",
+              )
+            : tri(
+                lang,
+                "Não foi possível salvar a tierlist.",
+                "Could not save the tierlist.",
+                "No se pudo guardar la tierlist.",
+              ),
       );
       setSaving(false);
       return;
@@ -644,12 +771,19 @@ export function TierlistEditor({
     >
       <div className="tierlist-editor-bar">
         <p>
-          {tri(
-            lang,
-            "Arraste os jogos para as tiers",
-            "Drag games into the tiers",
-            "Arrastra los juegos a las tiers",
-          )}
+          {pyramid
+            ? tri(
+                lang,
+                "Arraste os jogos para a pirâmide. Numa fileira cheia, o último desce para a de baixo.",
+                "Drag games into the pyramid. In a full row, the last one moves down to the next.",
+                "Arrastra los juegos a la pirámide. En una fila llena, el último baja a la siguiente.",
+              )
+            : tri(
+                lang,
+                "Arraste os jogos para as tiers",
+                "Drag games into the tiers",
+                "Arrastra los juegos a las tiers",
+              )}
         </p>
         <span
           className="tierlist-save-state"
@@ -693,146 +827,284 @@ export function TierlistEditor({
         </p>
       )}
 
-      <div className="tierlist-rows">
-        {tiers.map((tier) => {
-          const zone = tierZone(tier.id);
-          const ids = zones[zone] ?? [];
-          const isDropZone = drag?.kind === "game" && dropTarget?.zone === zone;
-          return (
-            <div
-              className={editRowClass}
-              style={tierColorStyle(tier.color)}
-              key={tier.id}
-              data-tier-row={tier.id}
-              data-dragging={
-                (drag?.kind === "tier" && drag.tierId === tier.id) || undefined
-              }
-            >
-              <div className={cn(tierLabelClass, "row-span-2 sm:row-span-1")}>
-                <button
-                  type="button"
-                  data-ui
-                  className="grid size-6 cursor-grab touch-none place-items-center rounded-6 text-current opacity-75 transition-opacity duration-(--motion-quick) hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright focus-visible:outline-solid pointer-coarse:size-8"
-                  aria-label={tri(
-                    lang,
-                    "Mover tier",
-                    "Move tier",
-                    "Mover tier",
-                  )}
-                  onPointerDown={(event) => startTierDrag(event, tier.id)}
-                  onContextMenu={(event) => event.preventDefault()}
-                >
-                  <GripVertical size={14} aria-hidden />
-                </button>
-                <Tooltip label={tier.label}>
-                  <span className={tierNameClass(tier.label)} data-tier-name>
-                    {tier.label}
-                  </span>
-                </Tooltip>
-                <TierCount count={ids.length} lang={lang} />
-              </div>
+      {pyramid ? (
+        // The pyramid as the board draws it (`PyramidBoard`), its places
+        // the drop targets: the whole row takes a game, its colour block
+        // included, since the top rows are narrow. The pencil edits the
+        // row's name and colour; there is no grip, sort or delete, and no
+        // "Nova tier", since the five rows are the pyramid.
+        <div className={pyramidBoardClass} data-pyramid>
+          {tiers.map((tier, row) => {
+            const zone = tierZone(tier.id);
+            const ids = zones[zone] ?? [];
+            const capacity = capacities[row] ?? pyramidCapacity(row);
+            const held = drag?.kind === "game" ? drag.igdbId : null;
+            const isDropZone = held !== null && dropTarget?.zone === zone;
+            const others = ids.filter((id) => id !== held);
+            const drop =
+              isDropZone && dropTarget
+                ? pyramidDrop(others.length, capacity, dropTarget.index)
+                : null;
+            const empty = Math.max(0, capacity - ids.length);
+            return (
               <div
-                className={editGamesClass}
+                className={pyramidRowClass}
+                style={tierColorStyle(tier.color)}
+                key={tier.id}
+                data-tier-row={tier.id}
+                data-capacity={capacity}
                 data-zone={zone}
-                data-active={isDropZone || undefined}
               >
-                {ids.map((igdbId, index) => {
-                  const game = gamesById.get(igdbId);
-                  if (!game) return null;
-                  const showBefore = isDropZone && dropTarget?.index === index;
-                  return (
-                    // Wraps the existing span rather than the image, so the
-                    // pointer handlers that drive the drag stay on the element
-                    // that already had them and are merged, not replaced.
-                    <Tooltip key={igdbId} label={game.name}>
-                      <span
-                        className="tierlist-cover tierlist-cover-drag"
-                        data-cover={igdbId}
-                        data-dragging={
-                          drag?.kind === "game" && drag.igdbId === igdbId
-                            ? "true"
-                            : undefined
-                        }
-                        data-drop-before={showBefore || undefined}
-                        data-context-kind="tierlist-item"
-                        data-context-title={game.name}
-                        onPointerDown={(event) =>
-                          startGameDrag(event, igdbId, zone)
-                        }
-                        onContextMenu={(event) => event.preventDefault()}
-                      >
-                        <button
-                          type="button"
-                          className="sr-only"
-                          data-context-action="delete"
-                          tabIndex={-1}
-                          aria-label={tri(
-                            lang,
-                            "Remover da tierlist",
-                            "Remove from the tierlist",
-                            "Quitar de la tierlist",
-                          )}
-                          onClick={() => unrank(igdbId)}
-                        />
-                        <SafeImage
-                          src={game.coverUrl}
-                          fallbackSrc={game.fallbackUrl}
-                          alt={game.name}
-                          width={84}
-                          height={112}
-                          unoptimized
-                          draggable={false}
-                        />
-                      </span>
-                    </Tooltip>
-                  );
-                })}
-                {isDropZone && dropTarget?.index === ids.length && (
-                  <span className="tierlist-drop-tail" aria-hidden />
-                )}
-              </div>
-              <div className={editToolsClass}>
-                <TierSortMenu tierId={tier.id} onSort={sortTier} lang={lang} />
-                <button
-                  type="button"
-                  data-ui
-                  className={editToolClass}
-                  aria-label={tri(
-                    lang,
-                    "Editar tier",
-                    "Edit tier",
-                    "Editar tier",
-                  )}
-                  onClick={() => setEditingTier(tier)}
+                <div className={pyramidLabelClass}>
+                  <button
+                    type="button"
+                    data-ui
+                    className={labelToolClass}
+                    aria-label={tri(
+                      lang,
+                      "Editar tier",
+                      "Edit tier",
+                      "Editar tier",
+                    )}
+                    onClick={() => setEditingTier(tier)}
+                  >
+                    <Pencil size={13} aria-hidden />
+                  </button>
+                  <Tooltip label={tier.label}>
+                    <span className={tierNameClass(tier.label)} data-tier-name>
+                      {tier.label}
+                    </span>
+                  </Tooltip>
+                  <PyramidCount
+                    count={ids.length}
+                    capacity={capacity}
+                    lang={lang}
+                  />
+                </div>
+                <div
+                  className={editPyramidPlacesClass}
+                  data-active={isDropZone || undefined}
                 >
-                  <Pencil size={13} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  data-ui
-                  className={cn(
-                    editToolClass,
-                    "hover:not-disabled:text-danger",
-                  )}
-                  aria-label={tri(
-                    lang,
-                    "Excluir tier",
-                    "Delete tier",
-                    "Eliminar tier",
-                  )}
-                  onClick={() => deleteTier(tier.id)}
-                  disabled={tiers.length <= 1}
-                >
-                  <Trash2 size={13} aria-hidden />
-                </button>
+                  {ids.map((igdbId) => {
+                    const game = gamesById.get(igdbId);
+                    if (!game) return null;
+                    // Its place among the row's other games, the count a
+                    // drop is measured in.
+                    const place = others.indexOf(igdbId);
+                    return (
+                      <Tooltip key={igdbId} label={game.name}>
+                        <span
+                          className={editPyramidCoverClass}
+                          data-cover={igdbId}
+                          data-dragging={held === igdbId ? "true" : undefined}
+                          data-drop-before={
+                            (drop && place >= 0 && drop.place === place) ||
+                            undefined
+                          }
+                          data-pushed={
+                            (drop?.pushes && place === others.length - 1) ||
+                            undefined
+                          }
+                          data-context-kind="tierlist-item"
+                          data-context-title={game.name}
+                          onPointerDown={(event) =>
+                            startGameDrag(event, igdbId, zone)
+                          }
+                          onContextMenu={(event) => event.preventDefault()}
+                        >
+                          <button
+                            type="button"
+                            className="sr-only"
+                            data-context-action="delete"
+                            tabIndex={-1}
+                            aria-label={tri(
+                              lang,
+                              "Remover da tierlist",
+                              "Remove from the tierlist",
+                              "Quitar de la tierlist",
+                            )}
+                            onClick={() => unrank(igdbId)}
+                          />
+                          <SafeImage
+                            src={game.coverUrl}
+                            fallbackSrc={game.fallbackUrl}
+                            alt={game.name}
+                            width={84}
+                            height={112}
+                            unoptimized
+                            draggable={false}
+                            className={editPyramidImageClass}
+                          />
+                        </span>
+                      </Tooltip>
+                    );
+                  })}
+                  {Array.from({ length: empty }, (_, place) => (
+                    <span
+                      className={editPyramidEmptyClass}
+                      key={place}
+                      data-slot
+                      data-target={
+                        (place === 0 && drop?.place === others.length) ||
+                        undefined
+                      }
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-          );
-        })}
-        <button type="button" className="tierlist-add-tier" onClick={addTier}>
-          <Plus size={14} /> {tri(lang, "Nova tier", "New tier", "Nueva tier")}
-        </button>
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="tierlist-rows">
+          {tiers.map((tier) => {
+            const zone = tierZone(tier.id);
+            const ids = zones[zone] ?? [];
+            const isDropZone =
+              drag?.kind === "game" && dropTarget?.zone === zone;
+            return (
+              <div
+                className={editRowClass}
+                style={tierColorStyle(tier.color)}
+                key={tier.id}
+                data-tier-row={tier.id}
+                data-dragging={
+                  (drag?.kind === "tier" && drag.tierId === tier.id) ||
+                  undefined
+                }
+              >
+                <div className={cn(tierLabelClass, "row-span-2 sm:row-span-1")}>
+                  <button
+                    type="button"
+                    data-ui
+                    className={cn(labelToolClass, "cursor-grab touch-none")}
+                    aria-label={tri(
+                      lang,
+                      "Mover tier",
+                      "Move tier",
+                      "Mover tier",
+                    )}
+                    onPointerDown={(event) => startTierDrag(event, tier.id)}
+                    onContextMenu={(event) => event.preventDefault()}
+                  >
+                    <GripVertical size={14} aria-hidden />
+                  </button>
+                  <Tooltip label={tier.label}>
+                    <span className={tierNameClass(tier.label)} data-tier-name>
+                      {tier.label}
+                    </span>
+                  </Tooltip>
+                  <TierCount count={ids.length} lang={lang} />
+                </div>
+                <div
+                  className={editGamesClass}
+                  data-zone={zone}
+                  data-active={isDropZone || undefined}
+                >
+                  {ids.map((igdbId, index) => {
+                    const game = gamesById.get(igdbId);
+                    if (!game) return null;
+                    const showBefore =
+                      isDropZone && dropTarget?.index === index;
+                    return (
+                      // Wraps the existing span rather than the image, so the
+                      // pointer handlers that drive the drag stay on the element
+                      // that already had them and are merged, not replaced.
+                      <Tooltip key={igdbId} label={game.name}>
+                        <span
+                          className="tierlist-cover tierlist-cover-drag"
+                          data-cover={igdbId}
+                          data-dragging={
+                            drag?.kind === "game" && drag.igdbId === igdbId
+                              ? "true"
+                              : undefined
+                          }
+                          data-drop-before={showBefore || undefined}
+                          data-context-kind="tierlist-item"
+                          data-context-title={game.name}
+                          onPointerDown={(event) =>
+                            startGameDrag(event, igdbId, zone)
+                          }
+                          onContextMenu={(event) => event.preventDefault()}
+                        >
+                          <button
+                            type="button"
+                            className="sr-only"
+                            data-context-action="delete"
+                            tabIndex={-1}
+                            aria-label={tri(
+                              lang,
+                              "Remover da tierlist",
+                              "Remove from the tierlist",
+                              "Quitar de la tierlist",
+                            )}
+                            onClick={() => unrank(igdbId)}
+                          />
+                          <SafeImage
+                            src={game.coverUrl}
+                            fallbackSrc={game.fallbackUrl}
+                            alt={game.name}
+                            width={84}
+                            height={112}
+                            unoptimized
+                            draggable={false}
+                          />
+                        </span>
+                      </Tooltip>
+                    );
+                  })}
+                  {isDropZone && dropTarget?.index === ids.length && (
+                    <span className="tierlist-drop-tail" aria-hidden />
+                  )}
+                </div>
+                <div className={editToolsClass}>
+                  <TierSortMenu
+                    tierId={tier.id}
+                    onSort={sortTier}
+                    lang={lang}
+                  />
+                  <button
+                    type="button"
+                    data-ui
+                    className={editToolClass}
+                    aria-label={tri(
+                      lang,
+                      "Editar tier",
+                      "Edit tier",
+                      "Editar tier",
+                    )}
+                    onClick={() => setEditingTier(tier)}
+                  >
+                    <Pencil size={13} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    data-ui
+                    className={cn(
+                      editToolClass,
+                      "hover:not-disabled:text-danger",
+                    )}
+                    aria-label={tri(
+                      lang,
+                      "Excluir tier",
+                      "Delete tier",
+                      "Eliminar tier",
+                    )}
+                    onClick={() => deleteTier(tier.id)}
+                    disabled={tiers.length <= 1}
+                  >
+                    <Trash2 size={13} aria-hidden />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          <button type="button" className="tierlist-add-tier" onClick={addTier}>
+            <Plus size={14} />{" "}
+            {tri(lang, "Nova tier", "New tier", "Nueva tier")}
+          </button>
+        </div>
+      )}
 
       <div className="tierlist-pool">
         <header>

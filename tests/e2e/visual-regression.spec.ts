@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test";
 import {
   canSignIn,
   createAccount,
@@ -41,6 +46,10 @@ const VIEWPORTS = [
 type State = {
   account: TestAccount;
   review: string;
+  /**
+   * A collection and a tier list; a state saved since the pyramid and the
+   * bingo card also has those, third and fourth.
+   */
   lists: string[];
   shot: string;
   /** Added with the Galeria's clips; a state saved before has none yet. */
@@ -48,6 +57,45 @@ type State = {
   journey: string;
   award: string;
 };
+
+/**
+ * A pyramid full to its base: k games in the k-th row from the top, 15 from
+ * the catalogue, which a board keeps since 0142.
+ */
+async function fillPyramid(
+  request: APIRequestContext,
+  baseURL: string,
+  listId: string,
+) {
+  const read = await request.get(`${baseURL}/api/v1/lists/${listId}/tiers`);
+  expect(read.ok(), await read.text()).toBe(true);
+  const tiers = (
+    (await read.json()).data.tiers as {
+      id: string;
+      label: string;
+      color: string;
+      position: number;
+    }[]
+  )
+    .map(({ id, label, color, position }) => ({ id, label, color, position }))
+    .sort((a, b) => a.position - b.position);
+  let game = 0;
+  const items = tiers.flatMap((tier, row) =>
+    Array.from({ length: row + 1 }, (_, position) => {
+      game += 1;
+      return {
+        tier_id: tier.id,
+        igdb_id: 900_000 + game,
+        game_slug: `e2e-game-${game}`,
+        position,
+      };
+    }),
+  );
+  const saved = await request.put(`${baseURL}/api/v1/lists/${listId}/tiers`, {
+    data: { tiers, items },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+}
 
 async function seed(baseURL: string, page: Page): Promise<State> {
   const account = await createAccount("visual");
@@ -102,10 +150,22 @@ async function seed(baseURL: string, page: Page): Promise<State> {
     },
   });
   expect(review.ok(), await review.text()).toBe(true);
+  // A collection, a tier list, a pyramid (a tier list of another shape,
+  // full to its base) and a bingo card, which takes each game into its
+  // first free cell.
   const lists: string[] = [];
-  for (const kind of ["COLLECTION", "TIERLIST"]) {
+  for (const [kind, shape] of [
+    ["COLLECTION", "ROWS"],
+    ["TIERLIST", "ROWS"],
+    ["TIERLIST", "PYRAMID"],
+    ["BINGO", "ROWS"],
+  ]) {
     const made = await request.post(`${baseURL}/api/v1/lists`, {
-      data: { name: `Lista ${kind} de comparação`, kind },
+      data: {
+        name: `Lista ${shape === "PYRAMID" ? shape : kind} de comparação`,
+        kind,
+        tier_shape: shape,
+      },
     });
     expect(made.ok(), await made.text()).toBe(true);
     const list = (await made.json()).data;
@@ -113,6 +173,7 @@ async function seed(baseURL: string, page: Page): Promise<State> {
       await request.post(`${baseURL}/api/v1/lists/${list.id}/items`, {
         data: { igdb_id: 900000 + game, game_slug: `e2e-game-${game}` },
       });
+    if (shape === "PYRAMID") await fillPyramid(request, baseURL, list.id);
     lists.push(list.public_id);
   }
   const award = await request.post(`${baseURL}/api/v1/awards`, {
@@ -209,6 +270,14 @@ test.describe("visual regression", () => {
       ["lists", `/pt-BR/lists/${u}`],
       ["list", `/pt-BR/lists/${state.lists[0]}`],
       ["tierlist", `/pt-BR/lists/${state.lists[1]}`],
+      // Seeded since the pyramid and the bingo card; a baseline taken
+      // before them is left as it was rather than given new lists.
+      ...(state.lists.length >= 4
+        ? ([
+            ["pyramid", `/pt-BR/lists/${state.lists[2]}`],
+            ["bingo", `/pt-BR/lists/${state.lists[3]}`],
+          ] as Array<[string, string]>)
+        : []),
       ["review", `/pt-BR/review/${state.review}`],
       ["reviews", `/pt-BR/reviews/${u}`],
       ["shot", `/pt-BR/shot/${state.shot}`],

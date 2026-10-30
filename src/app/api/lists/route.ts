@@ -14,7 +14,7 @@ const querySchema = z.object({
   offset: z.coerce.number().int().min(0).max(2_000).optional(),
   q: z.string().trim().max(60).optional(),
   visibility: z.enum(["ALL", "PUBLIC", "FOLLOWERS", "PRIVATE"]).optional(),
-  mode: z.enum(["ALL", "RANKED", "COLLECTION", "TIERLIST"]).optional(),
+  mode: z.enum(["ALL", "RANKED", "COLLECTION", "TIERLIST", "BINGO"]).optional(),
   sort: z.enum(["recent", "oldest", "name", "size", "likes"]).optional(),
   folder: z
     .union([z.literal("NONE"), z.string().regex(/^[0-9A-Za-z]{8,24}$/)])

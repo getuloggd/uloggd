@@ -2,6 +2,7 @@ import {
   Clapperboard,
   EyeOff,
   Gamepad2,
+  Grid3x3,
   Images,
   Layers3,
   LayoutGrid,
@@ -67,7 +68,11 @@ export function commentContextEyebrow(target: CommentTarget, lang: UiLang) {
         ? tri(lang, `Shot de ${game}`, `Shot of ${game}`, `Shot de ${game}`)
         : t.shot;
     case "list":
-      return target.variant === "tierlist" ? "Tier list" : t.list;
+      return target.variant === "tierlist"
+        ? "Tier list"
+        : target.variant === "bingo"
+          ? "Bingo"
+          : t.list;
     case "award":
       return tri(lang, "Premiação", "Awards", "Premiación");
     case "profile":
@@ -148,7 +153,15 @@ function ContextPicture({ target }: { target: CommentTarget }) {
     }
     case "list":
       return (
-        <IconTile icon={target.variant === "tierlist" ? LayoutGrid : Layers3} />
+        <IconTile
+          icon={
+            target.variant === "tierlist"
+              ? LayoutGrid
+              : target.variant === "bingo"
+                ? Grid3x3
+                : Layers3
+          }
+        />
       );
     case "award":
       return <IconTile icon={Trophy} />;

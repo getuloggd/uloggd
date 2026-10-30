@@ -219,8 +219,11 @@ test("showcase overlays and card list actions share the intended surfaces", asyn
   assert.match(listReader, /exists.*game_list_items/s);
   // A tier list keeps its games on its board, so the picker never offers
   // one: a row written there was invisible and marked the game "already in
-  // it" for good.
-  assert.match(listReader, /l\.kind <> 'TIERLIST'/);
+  // it" for good. A bingo card holds its games as list items, each in a
+  // cell, so it is offered (0142), and says it is a card.
+  assert.match(listReader, /l\.kind in \('COLLECTION', 'BINGO'\)/);
+  assert.doesNotMatch(listReader, /'TIERLIST'/);
+  assert.match(listReader, /row\.kind === "BINGO" \? "BINGO"/);
   // The order, not the numbers. What this dialog needs is a backdrop above
   // the page and a panel above the backdrop; pinning 1100 made the test fail
   // when the ladder was renumbered, which is a change it has no opinion

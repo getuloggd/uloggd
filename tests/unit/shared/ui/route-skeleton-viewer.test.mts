@@ -65,11 +65,11 @@ test("a list waits in its header's own rows, with the reader's progress for some
     assert.match(html, /class="list-detail-social"/);
     assert.match(html, /class="list-detail-loading-body"/);
   }
-  // The same title the page draws for both kinds of list, line for line,
-  // first in its header with no margin over it, so it opens at the page
-  // column's top as every page title does (`listDetailPageClass`; a 9px
-  // margin over `.social-page`'s 32px top put a list's title 21px lower
-  // than Settings' at 1440px).
+  // The same title the page draws for every kind of list (a collection, a
+  // tier list, a bingo card), line for line, first in its header with no
+  // margin over it, so it opens at the page column's top as every page
+  // title does (`listDetailPageClass`; a 9px margin over `.social-page`'s
+  // 32px top put a list's title 21px lower than Settings' at 1440px).
   const title = "<h1 className={pageHeadingClass}>";
   assert.ok(
     (
@@ -79,7 +79,7 @@ test("a list waits in its header's own rows, with the reader's progress for some
   assert.equal(
     (await read("src/app/[lang]/(platform)/lists/[id]/page.tsx")).split(title)
       .length - 1,
-    2,
+    3,
   );
   // The progress panel in ListPlayedStats' own frame, only when signed in.
   const stats = await read(
@@ -99,13 +99,13 @@ test("a list waits in its header's own rows, with the reader's progress for some
 
 test("collections and rankings can be reported from their page, as tier lists can", async () => {
   const page = await read("src/app/[lang]/(platform)/lists/[id]/page.tsx");
-  // Both branches, under the same condition: signed in, and not one of the
-  // people who edit the list.
+  // Every branch (a tier list, a bingo card, a collection), under the same
+  // condition: signed in, and not one of the people who edit the list.
   const reports = [
     ...page.matchAll(/\{user && !canEdit && \(\s*<ListReport\b/g),
   ];
-  assert.equal(reports.length, 2);
-  assert.equal(count(page, /<ListReport\b/g), 2);
+  assert.equal(reports.length, 3);
+  assert.equal(count(page, /<ListReport\b/g), 3);
   const collection = page.indexOf('list.kind === "TIERLIST"');
   assert.ok(
     reports.some(

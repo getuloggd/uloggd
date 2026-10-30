@@ -1,11 +1,13 @@
 ---
 title: Listas
 icon: ListChecks
-description: Colecciones y rankings, y los juegos que contienen.
+description: Colecciones, rankings, tierlists y cartones de bingo, y los juegos que contienen.
 full: true
 ---
 
 Una lista es alcanzable por su id o su id público. La respuesta trae `owned`, para que el cliente sepa si puede escribir antes de intentarlo.
+
+Una lista es de uno de tres tipos, fijado cuando se crea. Una `COLLECTION` guarda sus juegos en `items`, clasificados o no. Una `TIERLIST` los guarda en un tablero de filas, que se lee en `/api/v1/lists/{id}/tiers`; con `tier_shape` `PYRAMID` el tablero es una pirámide de exactamente cinco filas, la k-ésima desde arriba con como máximo k juegos. Un cartón `BINGO` guarda hasta 24 juegos en 25 casillas leídas fila por fila, la del centro (12) LIBRE, y cada persona que lo lee marca su propio cartón: las marcas vuelven en `viewer_marks` y se reemplazan con `PUT /api/v1/lists/{id}/marks`. Trata un `kind` que no conoces como una lista que no sabes dibujar.
 
 La `description` de una lista y el `note` de un elemento son Markdown, solo con lo que tiene una leyenda: negrita, cursiva, `~~tachado~~` (dos virgulillas a cada lado; una sola queda como texto), código en línea, bloques de código delimitados, listas con viñetas y numeradas, y `@menciones`. Todo lo demás, `||spoilers||` y HTML incluidos, se muestra como texto literal. Una descripción tiene hasta 500 caracteres y una nota hasta 300, contados como puntos de código después de quitar los espacios y saltos de línea de los extremos, y se guardan así recortadas; un texto vacío quita una u otra.
 

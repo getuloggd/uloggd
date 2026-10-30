@@ -78,8 +78,8 @@ The scopes a key may hold, as the database's `api_keys_scopes_known` and
 | `reviews.write`     | create, edit and delete own reviews                              |
 | `journal.read`      | diary entries and journeys                                       |
 | `journal.write`     | log, edit and delete sessions                                    |
-| `lists.read`        | lists and tierlists, and their items                             |
-| `lists.write`       | create lists, add and reorder items                              |
+| `lists.read`        | lists, tier lists and bingo cards, and their items               |
+| `lists.write`       | create lists, add and place items, one's own bingo marks         |
 | `screenshots.read`  | own and public shots and clips (the Galeria)                     |
 | `screenshots.write` | upload and delete                                                |
 | `social.read`       | followers, following, blocks                                     |
@@ -208,9 +208,12 @@ Beside `code` and `message`, an error may carry optional members, each only
 where it applies:
 
 - `reason`: a finer word to act on, on Arcade refusals (the vocabulary of
-  `arcade-contract.md` section 1) and some account ones, such as
-  `reauthentication_required` and `mfa_required`. A client that does not know
-  one acts on the `code`.
+  `arcade-contract.md` section 1), some account ones, such as
+  `reauthentication_required` and `mfa_required`, and a pyramid's or a bingo
+  card's (`pyramid_rows`, `pyramid_row_full`, `card_full`, `cell_taken`,
+  `invalid_cell`, `not_a_card`, `not_on_card`, read from the database's
+  words by `src/features/lists/server/api/list-refusals.ts`). A client that
+  does not know one acts on the `code`.
 - `field`: the input refused, with `invalid_request`.
 - `detail`: a finer cause, such as `too_large` on a `media_invalid`.
 - `retry_after`: seconds to wait, with `rate_limited`, which the existing
@@ -288,6 +291,63 @@ a reader silently for no gain. The website stops showing them; it may still
 read `standing` where its arithmetic needs it (the wallet's progress towards
 the next draw), but nothing reaches the screen as a level. `profile.read` no
 longer lists the level among what it covers, though it still returns it.
+
+### New values in an existing set
+
+A new value of a documented set (a list's `kind`, a comment target's
+`variant`, an error's `reason`) is additive, like a new field: the
+developers' versioning page says so and tells clients to treat a value they
+do not know as something they cannot draw. A value never changes meaning, and
+one that exists is not removed in v1. The first was `kind` `BINGO`
+(2026-10-30, below).
+
+## Lists, pyramids and bingo cards
+
+Migration 0142 (`docs/architecture/database.md`, "Lists, tier lists,
+pyramids and bingo cards") added two shapes; the contract follows from it.
+
+- **A pyramid is a tier list.** `kind` stays `TIERLIST` and every list answer
+  gains `tier_shape`, `ROWS` or `PYRAMID` (`tierShape` in the camelCase
+  previews and board). So the search's and profile's tier list filters, the
+  share card, moderation and an older client all read a pyramid as the tier
+  list it is. `POST /lists` takes `tier_shape`, only with `kind` `TIERLIST`,
+  and passes `PYRAMID` to `create_game_list` as its kind, which is how the
+  function knows it (its signature stayed, so the build before kept
+  working). `GET /lists/{id}/tiers` answers `tierShape` and each row's
+  `capacity` (k for the k-th row by position then id, as `save_tierlist`
+  counts; null on rows). The capacity is derived, never sent: the database
+  enforces it on every save, and the route only gives its refusal a `reason`.
+- **A bingo card is a new kind.** `BINGO` items are ordinary list items with
+  a `cell` (0 to 24, never the FREE 12), so the item routes carry it: `POST
+/lists/{id}/items` takes an optional `cell` (`add_game_to_bingo`, otherwise
+  `add_game_to_list`, which fills the first free cell) and `PATCH
+/lists/{id}/items/{item_id}` a `cell` (`place_bingo_cell`, the owner's,
+  swapping with the game there). No one-screen endpoint was added for
+  placing games.
+- **Marks are the reader's.** `GET /lists/{id}` answers `viewer_marks`, the
+  reader's own marked item ids, read only when there is an identity and the
+  list is a card: a visitor's role has no grant on `list_bingo_marks` at all,
+  so the read would fail rather than come back empty. `PUT
+/lists/{id}/marks` (`lists.write`, write bucket) replaces them whole
+  through `set_bingo_marks`, which runs as the caller, so its read policies
+  are the check. Visitors mark in the browser only; nothing is sent.
+- **Every kind is itself.** The previews, the add-to-list picker and the
+  comment target's `variant` used to call anything but a tier list a
+  collection. Now a card is `BINGO` (`variant` `bingo`), its preview carries
+  `bingoCells` (the 25 cells' covers, null where empty and always at 12),
+  and a pyramid's preview keeps its five rows, empty ones included. The
+  picker offers cards (the first free cell; `card_full` when full).
+- **Search.** `kind` on `GET /search/lists` takes several kinds joined by
+  commas, so the site's Lists tab is collections and cards in one read
+  (`COLLECTION,BINGO`) while a single kind keeps its meaning; the `lists`
+  count follows that tab, and `tierlists` counts pyramids. The profile's
+  `mode` gained `BINGO`.
+- **What stays camelCase.** `GET /lists/{id}/tiers` was camelCase before
+  v1's convention settled; its new fields follow the answer they are in
+  (`tierShape`, `capacity`, `fromCatalog`), since one answer in two cases is
+  worse than one answer unlike its neighbours. `fromCatalog` is only in an
+  editor's read (`pool=1`): it says a game is in no editor's library, which
+  is the editors' business.
 
 ## Comments
 

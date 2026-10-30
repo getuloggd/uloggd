@@ -139,6 +139,8 @@ export function ListsBlock({
               visibility: list.visibility,
               ranked: list.ranked,
               kind: list.kind,
+              tierShape: list.tierShape,
+              bingoCells: list.bingoCells,
               count: list.count,
             }}
             covers={list.covers}

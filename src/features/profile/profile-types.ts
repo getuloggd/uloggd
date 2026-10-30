@@ -129,6 +129,8 @@ export type ProfileYear = {
       public_id: string;
       name: string;
       kind: string;
+      /** A tier list's shape; a replica on the build before 0142 leaves it out. */
+      tier_shape?: "ROWS" | "PYRAMID";
       items: number;
       created_at: string;
     }[];

@@ -1,6 +1,6 @@
 import { expect, test, type APIResponse } from "@playwright/test";
 import bcrypt from "bcrypt";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createPublisher, signInVerified } from "./fixtures/arcade";
 import {
@@ -2301,6 +2301,7 @@ test.describe("api v1", () => {
     expect(made.status(), await made.text()).toBe(201);
     const list = (await made.json()).data;
     expect(list.kind).toBe("TIERLIST");
+    expect(list.tier_shape).toBe("ROWS");
     // A tierlist made by inserting the row alone would have no tiers; the
     // function that creates it seeds five.
     expect(list.ranked).toBe(false);
@@ -2360,6 +2361,333 @@ test.describe("api v1", () => {
       data: { tiers: [], items: [] },
     });
     expect(refused.status()).toBe(400);
+  });
+
+  test("a pyramid holds k games in its k-th row, and says why it refuses", async ({
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await account("apipyr");
+    const key = await issueApiKey(owner, ["lists.read", "lists.write"]);
+    const headers = bearer(key.token);
+
+    // Only a tier list has a shape.
+    const wrong = await request.post("/api/v1/lists", {
+      headers,
+      data: { name: "Not a pyramid", kind: "BINGO", tier_shape: "PYRAMID" },
+    });
+    expect(wrong.status()).toBe(400);
+    expect((await wrong.json()).error.field).toBe("tier_shape");
+
+    const made = await request.post("/api/v1/lists", {
+      headers,
+      data: {
+        name: "Pyramid " + owner.username,
+        kind: "TIERLIST",
+        tier_shape: "PYRAMID",
+      },
+    });
+    expect(made.status(), await made.text()).toBe(201);
+    const list = (await made.json()).data;
+    expect(list.kind).toBe("TIERLIST");
+    expect(list.tier_shape).toBe("PYRAMID");
+
+    // Born with five rows, each saying how many games it holds.
+    const born = await request.get(`/api/v1/lists/${list.id}/tiers`, {
+      headers,
+    });
+    expect(born.status(), await born.text()).toBe(200);
+    const board = (await born.json()).data;
+    expect(board.tierShape).toBe("PYRAMID");
+    expect(
+      (board.tiers as { capacity: number }[]).map((tier) => tier.capacity),
+    ).toEqual([1, 2, 3, 4, 5]);
+    const tiers = (
+      board.tiers as {
+        id: string;
+        label: string;
+        color: string;
+        position: number;
+      }[]
+    ).map(({ id, label, color, position }) => ({ id, label, color, position }));
+    const into = (tier: string, games: number[]) =>
+      games.map((game, position) => ({
+        tier_id: tier,
+        igdb_id: 900_000 + game,
+        game_slug: `e2e-game-${game}`,
+        position,
+      }));
+    const save = (data: unknown) =>
+      request.put(`/api/v1/lists/${list.id}/tiers`, { headers, data });
+
+    // Games from the catalogue, in nobody's library: kept as picks (0142).
+    const fits = await save({
+      tiers,
+      items: [...into(tiers[0].id, [41]), ...into(tiers[1].id, [42, 43])],
+    });
+    expect(fits.status(), await fits.text()).toBe(200);
+
+    const crowded = await save({ tiers, items: into(tiers[0].id, [41, 42]) });
+    expect(crowded.status()).toBe(400);
+    expect((await crowded.json()).error.reason).toBe("pyramid_row_full");
+    const sixth = await save({
+      tiers: [
+        ...tiers,
+        { id: randomUUID(), label: "E", color: "#8b949e", position: 5 },
+      ],
+      items: [],
+    });
+    expect(sixth.status()).toBe(400);
+    expect((await sixth.json()).error.reason).toBe("pyramid_rows");
+
+    // A refused save leaves the board as it was.
+    const kept = (
+      await (
+        await request.get(`/api/v1/lists/${list.id}/tiers`, { headers })
+      ).json()
+    ).data;
+    expect(
+      (kept.items as { igdbId: number }[])
+        .map((item) => item.igdbId)
+        .sort((a, b) => a - b),
+    ).toEqual([900_041, 900_042, 900_043]);
+
+    // Every list answer says the shape.
+    const detail = await request.get(`/api/v1/lists/${list.public_id}`, {
+      headers,
+    });
+    expect((await detail.json()).data.tier_shape).toBe("PYRAMID");
+    const mine = (
+      await (await request.get("/api/v1/lists", { headers })).json()
+    ).data as { id: string; tier_shape: string }[];
+    expect(mine.find((one) => one.id === list.id)?.tier_shape).toBe("PYRAMID");
+    const found = await request.get(
+      `/api/v1/search/lists?kind=TIERLIST&q=${encodeURIComponent("Pyramid " + owner.username)}`,
+    );
+    expect(found.status(), await found.text()).toBe(200);
+    const [preview] = (await found.json()).data;
+    expect(preview.tierShape).toBe("PYRAMID");
+    // Its miniature is the whole pyramid, the empty rows included.
+    expect(preview.tierRows).toHaveLength(5);
+  });
+
+  test("a bingo card holds 24 games in its cells, and every reader marks their own", async ({
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await account("apibingo");
+    const friend = await account("apibingof");
+    const reader = await account("apibingor");
+    const scopes = ["lists.read", "lists.write"];
+    const keyFor = async (person: TestAccount) => ({
+      headers: bearer((await issueApiKey(person, scopes)).token),
+    });
+    const ownerKey = await keyFor(owner);
+    const friendKey = await keyFor(friend);
+    const readerKey = await keyFor(reader);
+
+    const made = await request.post("/api/v1/lists", {
+      ...ownerKey,
+      data: { name: "Bingo " + owner.username, kind: "BINGO" },
+    });
+    expect(made.status(), await made.text()).toBe(201);
+    const card = (await made.json()).data;
+    expect(card.kind).toBe("BINGO");
+    expect(card.tier_shape).toBe("ROWS");
+    // A card has cells, not a board.
+    expect(
+      (await request.get(`/api/v1/lists/${card.id}/tiers`, ownerKey)).status(),
+    ).toBe(404);
+
+    const add = (
+      key: { headers: Record<string, string> },
+      game: number,
+      cell?: number,
+    ) =>
+      request.post(`/api/v1/lists/${card.id}/items`, {
+        ...key,
+        data: {
+          igdb_id: 900_000 + game,
+          game_slug: `e2e-game-${game}`,
+          ...(cell === undefined ? {} : { cell }),
+        },
+      });
+
+    // Into the cell chosen, or the first free one.
+    const chosen = await add(ownerKey, 1, 7);
+    expect(chosen.status(), await chosen.text()).toBe(201);
+    const first = (await chosen.json()).data;
+    expect(first.cell).toBe(7);
+    const next = await add(ownerKey, 2);
+    expect(next.status(), await next.text()).toBe(201);
+    expect((await next.json()).data.cell).toBe(0);
+    const centre = await add(ownerKey, 3, 12);
+    expect(centre.status()).toBe(400);
+    expect((await centre.json()).error.reason).toBe("invalid_cell");
+    const taken = await add(ownerKey, 3, 7);
+    expect(taken.status()).toBe(409);
+    expect((await taken.json()).error.reason).toBe("cell_taken");
+
+    // A collaborator adds; only the owner moves games between cells.
+    const invited = await request.post(
+      `/api/v1/lists/${card.id}/collaborators`,
+      { ...ownerKey, data: { username: friend.username } },
+    );
+    expect(invited.status(), await invited.text()).toBe(201);
+    const theirs = await add(friendKey, 4, 20);
+    expect(theirs.status(), await theirs.text()).toBe(201);
+    const their = (await theirs.json()).data;
+    const refused = await request.patch(
+      `/api/v1/lists/${card.id}/items/${their.id}`,
+      { ...friendKey, data: { cell: 1 } },
+    );
+    expect(refused.status()).toBe(403);
+    // Onto a taken cell, the two swap.
+    const swapped = await request.patch(
+      `/api/v1/lists/${card.id}/items/${their.id}`,
+      { ...ownerKey, data: { cell: 7 } },
+    );
+    expect(swapped.status(), await swapped.text()).toBe(200);
+    expect((await swapped.json()).data.cell).toBe(7);
+    const after = (
+      await (
+        await request.get(`/api/v1/lists/${card.public_id}`, ownerKey)
+      ).json()
+    ).data as { items: { id: string; igdb_id: number; cell: number }[] };
+    // In cell order.
+    expect(after.items.map((item) => [item.igdb_id, item.cell])).toEqual([
+      [900_002, 0],
+      [900_004, 7],
+      [900_001, 20],
+    ]);
+
+    // Up to 24 games; the 25th is refused with a reason.
+    for (let game = 5; game <= 25; game += 1) {
+      const filled = await add(ownerKey, game);
+      expect(filled.status(), await filled.text()).toBe(201);
+    }
+    const full = await add(ownerKey, 26);
+    expect(full.status()).toBe(400);
+    expect((await full.json()).error.reason).toBe("card_full");
+
+    // Every reader marks their own card, and sees only their own marks.
+    const before = await (
+      await request.get(`/api/v1/lists/${card.public_id}`, readerKey)
+    ).json();
+    expect(before.viewer_marks).toEqual([]);
+    const ids = (before.data.items as { id: string }[]).map((item) => item.id);
+    expect(ids).toHaveLength(24);
+    const marks = `/api/v1/lists/${card.id}/marks`;
+    const marked = await request.put(marks, {
+      ...readerKey,
+      data: { item_ids: [ids[5], ids[0], ids[2]] },
+    });
+    expect(marked.status(), await marked.text()).toBe(200);
+    // Answered in cell order, which is the order the card reads in.
+    expect((await marked.json()).data.item_ids).toEqual([
+      ids[0],
+      ids[2],
+      ids[5],
+    ]);
+    expect(
+      (
+        await (
+          await request.get(`/api/v1/lists/${card.public_id}`, readerKey)
+        ).json()
+      ).viewer_marks,
+    ).toEqual([ids[0], ids[2], ids[5]]);
+    // Nobody else sees them, the card's owner included, and a visitor has
+    // none to see and nothing to send them with.
+    expect(
+      (
+        await (
+          await request.get(`/api/v1/lists/${card.public_id}`, ownerKey)
+        ).json()
+      ).viewer_marks,
+    ).toEqual([]);
+    expect(
+      (await (await request.get(`/api/v1/lists/${card.public_id}`)).json())
+        .viewer_marks,
+    ).toEqual([]);
+    expect(
+      (await request.put(marks, { data: { item_ids: [] } })).status(),
+    ).toBe(401);
+
+    // A mark is on a game: it follows the game the owner moves.
+    const moved = await request.patch(
+      `/api/v1/lists/${card.id}/items/${ids[0]}`,
+      { ...ownerKey, data: { cell: 24 } },
+    );
+    expect(moved.status(), await moved.text()).toBe(200);
+    const followed = (
+      await (
+        await request.get(`/api/v1/lists/${card.public_id}`, readerKey)
+      ).json()
+    ).viewer_marks as string[];
+    expect([...followed].sort()).toEqual([ids[0], ids[2], ids[5]].sort());
+
+    const stranger = await request.put(marks, {
+      ...readerKey,
+      data: { item_ids: [randomUUID()] },
+    });
+    expect(stranger.status()).toBe(400);
+    expect((await stranger.json()).error.reason).toBe("not_on_card");
+    const shelf = await request.post("/api/v1/lists", {
+      ...ownerKey,
+      data: { name: "Just a shelf" },
+    });
+    const notACard = await request.put(
+      `/api/v1/lists/${(await shelf.json()).data.id}/marks`,
+      { ...readerKey, data: { item_ids: [] } },
+    );
+    expect(notACard.status()).toBe(400);
+    expect((await notACard.json()).error.reason).toBe("not_a_card");
+    const readOnly = await issueApiKey(reader, ["lists.read"]);
+    expect(
+      (
+        await request.put(marks, {
+          headers: bearer(readOnly.token),
+          data: { item_ids: [] },
+        })
+      ).status(),
+    ).toBe(403);
+    const cleared = await request.put(marks, {
+      ...readerKey,
+      data: { item_ids: [] },
+    });
+    expect((await cleared.json()).data.item_ids).toEqual([]);
+
+    // The previews draw the card, and the filters find it as itself.
+    const found = await request.get(
+      `/api/v1/search/lists?kind=COLLECTION,BINGO&q=${encodeURIComponent("Bingo " + owner.username)}`,
+    );
+    expect(found.status(), await found.text()).toBe(200);
+    const [preview] = (await found.json()).data;
+    expect(preview.kind).toBe("BINGO");
+    expect(preview.bingoCells).toHaveLength(25);
+    expect(preview.bingoCells[12]).toBeNull();
+    expect(
+      (preview.bingoCells as unknown[]).filter((cell) => cell !== null),
+    ).toHaveLength(24);
+    const profile = await request.get(
+      `/api/v1/profiles/${owner.username}/lists?mode=BINGO`,
+    );
+    expect(profile.status(), await profile.text()).toBe(200);
+    expect(
+      ((await profile.json()).data as { id: string }[]).map((one) => one.id),
+    ).toEqual([card.id]);
+
+    // A card the reader can no longer see cannot be marked.
+    const hidden = await request.patch(`/api/v1/lists/${card.id}`, {
+      ...ownerKey,
+      data: { visibility: "PRIVATE" },
+    });
+    expect(hidden.status(), await hidden.text()).toBe(200);
+    expect(
+      (
+        await request.put(marks, { ...readerKey, data: { item_ids: [] } })
+      ).status(),
+    ).toBe(404);
   });
 
   test("the wallet answers, and a claim does not pay twice", async ({

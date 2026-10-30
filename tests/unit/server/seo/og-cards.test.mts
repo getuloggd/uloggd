@@ -111,7 +111,7 @@ test("no card names its kind over its title, and no fact went with it", async ()
       /<Facts items=\{\[count \? plural\(count, lang, \.\.\.GAMES\)/g,
     )?.length,
     2,
-    "a list or a tier list lost its count",
+    "a list or a board lost its count",
   );
 });
 
@@ -345,6 +345,66 @@ test("a tierlist unfurls as a tierlist", async () => {
   );
   assert.match(card, /coverStrip\(row\.covers\.slice\(0, 6\)/);
   assert.match(card, /src=\{strips\[index\]!\.image\}/);
+});
+
+test("a pyramid unfurls as a pyramid, and a bingo card as its card", async () => {
+  // Both came with migration 0142. A build that does not know them draws a
+  // pyramid as a tier list of its first four rows and a card as a collection
+  // of its first six covers, so each kind's layout is branched on here.
+  const route = await readFile(
+    path.join(
+      process.cwd(),
+      "src/app/[lang]/(platform)/lists/[id]/opengraph-image.tsx",
+    ),
+    "utf8",
+  );
+  // A pyramid is a tier list (kind TIERLIST) with its shape, read from the
+  // list's own answer; its rows are the board's first five.
+  assert.match(route, /tier && list\.tier_shape === "PYRAMID"/);
+  assert.match(route, /pyramidCard\(/);
+  assert.match(route, /tier\.tiers\.slice\(0, PYRAMID_ROWS\)/);
+  // A card's games where they sit, by cell, never by position.
+  assert.match(route, /list\.kind === "BINGO"/);
+  assert.match(route, /cells\[item\.cell!\] =/);
+  assert.match(route, /bingoCard\(/);
+  // Nobody's marks: the card is one picture for every reader, read without
+  // a session, and each reader's marks are theirs alone (0142).
+  assert.doesNotMatch(route, /viewer_marks|list_bingo_marks|marked/);
+
+  const card = await readFile(
+    path.join(process.cwd(), "src/server/seo/og-content-cards.tsx"),
+    "utf8",
+  );
+  const body = (name: string) => {
+    const from = card.slice(card.indexOf(`export async function ${name}(`));
+    return from.slice(0, from.indexOf("\n}\n"));
+  };
+  const pyramid = body("pyramidCard");
+  // The k-th row holds k games, as save_tierlist counts them, each row's
+  // covers one picture; an empty row asks for none.
+  assert.match(pyramid, /row\.covers\.slice\(0, index \+ 1\)/);
+  assert.match(
+    pyramid,
+    /row\.length \? coverStrip\(row, tile, 1\) : Promise\.resolve\(null\)/,
+  );
+  assert.match(pyramid, /tierColor\(row\.color\)/);
+  const bingo = body("bingoCard");
+  // One picture per row of five cells, an empty cell keeping its place; a
+  // row with no game asks for none, and the centre is never fetched.
+  assert.match(
+    bingo,
+    /row\.some\(Boolean\) \? coverStrip\(row, tile, 1\) : Promise\.resolve\(null\)/,
+  );
+  assert.match(bingo, /cell === BINGO_FREE_CELL \? null :/);
+  assert.match(bingo, /tri\(lang, "Livre", "Free", "Libre"\)/);
+  assert.match(bingo, /<Brand /);
+  // The three boards share the head: name, words, count, author.
+  for (const name of ["tierlistCard", "pyramidCard", "bingoCard"])
+    assert.match(
+      body(name),
+      /return boardCard\(\{ lang, name, body, count, art, person, avatar \}\);/,
+      name,
+    );
 });
 
 test("share-card images are detected from bytes instead of filename", async () => {

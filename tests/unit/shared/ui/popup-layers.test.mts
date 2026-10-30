@@ -254,6 +254,8 @@ test("a layer drawn with React's createPortal holds no popup it would cover", as
     "src/features/profile/studio/studio-workspace.tsx": "drag",
     // A tier list's drag ghost.
     "src/features/tierlists/components/tierlist-editor.tsx": "drag",
+    // A bingo card's drag ghost: the cover under the owner's mouse.
+    "src/features/bingo/components/bingo-editor.tsx": "drag",
   };
   const found: string[] = [];
   for (const file of await filesUnder("src", /\.tsx?$/)) {

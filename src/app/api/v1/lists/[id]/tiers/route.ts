@@ -1,4 +1,6 @@
 import { getTierlist } from "@/features/tierlists/server/api/tierlist-read";
+import { listRefusal } from "@/features/lists/server/api/list-refusals";
+import type { TierShape } from "@/features/lists/lists-types";
 import { jsonBody } from "@/server/api/body";
 import { LIST_ID, segmentBefore } from "@/server/api/path";
 import { ApiFailure, apiRoute } from "@/server/api/route";
@@ -13,10 +15,15 @@ export const dynamic = "force-dynamic";
  * a row and its contents separately would leave a moment where a game is in a
  * tier nobody defined, and the database writes both in one statement for
  * exactly that reason.
+ *
+ * A pyramid's rules are save_tierlist's too (five rows, the k-th holding at
+ * most k games), and a save that breaks them changes nothing; its refusal
+ * carries a `reason` the editor can put in its own words.
  */
 export const PUT = apiRoute({
   scope: "lists.write",
   bucket: "write",
+  refusal: listRefusal,
   handle: async ({ request, db }) => {
     const listRef = segmentBefore(request, 1, "list id", LIST_ID);
     const body = await jsonBody(request);
@@ -54,8 +61,13 @@ export const GET = apiRoute({
   handle: async ({ request, identity, db }) =>
     db(async (client) => {
       const id = segmentBefore(request, 1, "list id", LIST_ID);
-      const { rows } = await client.query(
-        "select id,profile_id,kind from public.game_lists where id::text=$1 or public_id=$1 limit 1",
+      const { rows } = await client.query<{
+        id: string;
+        profile_id: string;
+        kind: string;
+        tier_shape: TierShape;
+      }>(
+        "select id,profile_id,kind,tier_shape from public.game_lists where id::text=$1 or public_id=$1 limit 1",
         [id],
       );
       const list = rows[0];
@@ -79,7 +91,7 @@ export const GET = apiRoute({
           client,
           list.id,
           canEdit ? identity!.profileId : list.profile_id,
-          { includePool: canEdit },
+          { includePool: canEdit, shape: list.tier_shape },
         ),
       };
     }),

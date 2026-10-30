@@ -33,7 +33,7 @@ function lead(
   contentType: "list" | "review" | "screenshot" | "diary" | "award",
   lang: UiLang,
   media?: ScreenshotKind,
-  variant?: "tierlist",
+  variant?: "tierlist" | "bingo",
 ) {
   switch (contentType) {
     case "list":
@@ -44,12 +44,19 @@ function lead(
             "Talk about this tier list. Replies stay in the same conversation.",
             "Habla sobre esta tier list. Las respuestas quedan en la misma conversación.",
           )
-        : tri(
-            lang,
-            "Converse sobre esta lista. Respostas ficam na mesma conversa.",
-            "Talk about this list. Replies stay in the same conversation.",
-            "Habla sobre esta lista. Las respuestas quedan en la misma conversación.",
-          );
+        : variant === "bingo"
+          ? tri(
+              lang,
+              "Converse sobre este bingo. Respostas ficam na mesma conversa.",
+              "Talk about this bingo card. Replies stay in the same conversation.",
+              "Habla sobre este bingo. Las respuestas quedan en la misma conversación.",
+            )
+          : tri(
+              lang,
+              "Converse sobre esta lista. Respostas ficam na mesma conversa.",
+              "Talk about this list. Replies stay in the same conversation.",
+              "Habla sobre esta lista. Las respuestas quedan en la misma conversación.",
+            );
     case "review":
       return tri(
         lang,
@@ -117,8 +124,8 @@ export function ContentComments({
    * clip's page says so, and without it the thread is a shot's.
    */
   media?: ScreenshotKind;
-  /** A tier list is a list whose thread says "tier list". */
-  variant?: "tierlist";
+  /** A tier list or a bingo card is a list whose thread says which. */
+  variant?: "tierlist" | "bingo";
   /** The page's own room above the section (the awards' 28px). */
   className?: string;
   lang: UiLang;

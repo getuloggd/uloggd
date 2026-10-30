@@ -26,8 +26,10 @@ Junto a `code` y `message`, un rechazo puede traer:
 - `reason`: una palabra para actuar, más precisa que el `code`, en los
   rechazos de Arcade, en algunos de la cuenta, como
   `reauthentication_required` y `mfa_required`, en el diario, como
-  `before_release`, y en el contacto, como `fields_invalid` y `busy`. Un
-  cliente que encuentra uno que no conoce actúa según el `code`.
+  `before_release`, en el contacto, como `fields_invalid` y `busy`, y en las
+  pirámides y los cartones de bingo, como `pyramid_row_full`, `card_full` y
+  `cell_taken`. Un cliente que encuentra uno que no conoce actúa según el
+  `code`.
 - `field`: el campo rechazado, con `invalid_request`.
 - `detail`: una causa más fina, como `too_large` en un `media_invalid`.
 - `retry_after`: cuántos segundos esperar, con `rate_limited`.

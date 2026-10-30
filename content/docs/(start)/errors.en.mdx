@@ -25,9 +25,10 @@ Beside `code` and `message`, a refusal can carry:
 
 - `reason`: a word to act on, finer than the `code`, on Arcade refusals, on
   some account ones, such as `reauthentication_required` and
-  `mfa_required`, in the journal, such as `before_release`, and on the
-  contact form, such as `fields_invalid` and `busy`. A client that meets one
-  it does not know acts on the `code`.
+  `mfa_required`, in the journal, such as `before_release`, on the contact
+  form, such as `fields_invalid` and `busy`, and on pyramids and bingo cards,
+  such as `pyramid_row_full`, `card_full` and `cell_taken`. A client that
+  meets one it does not know acts on the `code`.
 - `field`: the field refused, with `invalid_request`.
 - `detail`: a finer cause, such as `too_large` on a `media_invalid`.
 - `retry_after`: how many seconds to wait, with `rate_limited`.

@@ -27,7 +27,7 @@ export const GET = apiRoute({
 
     return await db(async (client) => {
       const { rows: lists } = await client.query<ListRecord>(
-        `select l.id,l.public_id,l.profile_id,l.name,l.description,l.visibility,l.ranked,l.kind,l.comments_scope,l.draft,l.created_at,l.updated_at,
+        `select l.id,l.public_id,l.profile_id,l.name,l.description,l.visibility,l.ranked,l.kind,l.tier_shape,l.comments_scope,l.draft,l.created_at,l.updated_at,
           coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'public_id',f.public_id,'name',f.name) order by f.position asc, f.created_at asc)
              from public.list_folder_items i
              join public.list_folders f on f.id = i.folder_id
@@ -50,8 +50,8 @@ export const GET = apiRoute({
       // Credit on an item only means something on a shared list.
       const shared = collaborators.length > 0;
       const { rows: items } = await client.query(
-        `select i.id, i.igdb_id, i.game_slug, i.position, i.note, i.mark_mode,
-                i.mark_color, i.created_at,
+        `select i.id, i.igdb_id, i.game_slug, i.position, i.cell, i.note,
+                i.mark_mode, i.mark_color, i.created_at,
                 case when $2 and p.id is not null
                   then json_build_object('username', p.username, 'display_name', p.display_name, 'avatar_url', p.avatar_url)
                 end as added_by,
@@ -63,7 +63,9 @@ export const GET = apiRoute({
            -- with no recorded author is the owner's pick.
            left join public.profiles p on p.id = coalesce(i.added_by, $3::uuid)
           where i.list_id = $1
-          order by i.position asc, i.id asc
+          -- A card in its cells' order; nothing else has a cell, so every
+          -- other list keeps its own order.
+          order by i.cell asc nulls last, i.position asc, i.id asc
           `,
         [list.id, shared, list.profile_id, identity?.profileId ?? null],
       );
@@ -95,11 +97,29 @@ export const GET = apiRoute({
           items.map((item) => item.igdb_id),
         ],
       );
+      // The reader's own marks on a card, read under their own policy, which
+      // shows each account its rows and nobody else's. Only asked with an
+      // identity: a visitor has no grant on the table at all, and marks in
+      // the browser are the browser's.
+      const marks =
+        list.kind === "BINGO" && identity?.profileId
+          ? (
+              await client.query<{ item_id: string }>(
+                `select m.item_id
+                   from public.list_bingo_marks m
+                   join public.game_list_items i on i.id = m.item_id
+                  where i.list_id = $1
+                  order by i.cell asc`,
+                [list.id],
+              )
+            ).rows.map((row) => row.item_id)
+          : [];
       return {
         data: { ...list, owned, items, collaborators, can_edit: canEdit },
         context: { ...context, covers: extra[0].covers },
         live_ids: extra[0].live_ids,
         viewer_states: extra[0].viewer_states,
+        viewer_marks: marks,
       };
     });
   },
@@ -198,7 +218,8 @@ export const PATCH = apiRoute({
 
       const { rows } = await client.query(
         `select l.id, l.public_id, l.name, l.description, l.visibility,
-                l.ranked, l.kind, l.comments_scope, l.draft, l.updated_at,
+                l.ranked, l.kind, l.tier_shape, l.comments_scope, l.draft,
+                l.updated_at,
                 coalesce((select jsonb_agg(jsonb_build_object(
                     'id', f.id, 'public_id', f.public_id, 'name', f.name)
                     order by f.position asc, f.created_at asc)

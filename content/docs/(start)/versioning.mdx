@@ -10,6 +10,13 @@ A versão está no caminho: `/api/v1/...`.
 opcional novo, uma rota nova, um escopo novo. Escreva clientes que ignoram
 campos que não conhecem, porque campos novos vão aparecer.
 
+**Um valor novo num conjunto que já existe também é aditivo.** Um `kind` novo
+de lista (BINGO se juntou a COLLECTION e TIERLIST em 30 de outubro de 2026),
+um `variant` novo, um `reason` novo num erro. Trate um valor que você não
+conhece como algo que não sabe desenhar: uma lista de um `kind` desconhecido
+ainda pode ser nomeada e ter um link, mas não ser desenhada como quadro ou
+cartela. Um valor nunca muda de significado, e um que existe não sai da v1.
+
 **Qualquer coisa que remova um campo ou mude o significado dele espera a v2.** As
 duas rodariam lado a lado enquanto a v1 é descontinuada, com um cabeçalho
 `Deprecation` e uma data de encerramento anunciada antes de qualquer uma das

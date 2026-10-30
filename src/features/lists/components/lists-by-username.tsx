@@ -25,6 +25,7 @@ const MODES = new Set<NonNullable<ListFilters["mode"]>>([
   "RANKED",
   "COLLECTION",
   "TIERLIST",
+  "BINGO",
 ]);
 const SORTS = new Set<ListSort>(["recent", "oldest", "name", "size", "likes"]);
 
@@ -117,9 +118,9 @@ export async function ListsByUsername({
         }}
         description={tri(
           lang,
-          `Coleções, rankings e tierlists publicados por @${profile.username}.`,
-          `Collections, rankings, and tier lists published by @${profile.username}.`,
-          `Colecciones, rankings y tierlists publicados por @${profile.username}.`,
+          `Coleções, rankings, tierlists e bingos publicados por @${profile.username}.`,
+          `Collections, rankings, tier lists, and bingo cards published by @${profile.username}.`,
+          `Colecciones, rankings, tierlists y bingos publicados por @${profile.username}.`,
         )}
         stats={[
           { icon: <Layers3 size={14} />, label: t.lists, value: result.total },

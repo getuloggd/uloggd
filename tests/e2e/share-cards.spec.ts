@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { CARD_IMAGE_ID } from "@/server/seo/card-design";
+import {
+  canSignIn,
+  createAccount,
+  destroyAccount,
+  issueApiKey,
+  type TestAccount,
+} from "./fixtures/account";
 
 /**
  * The pictures that appear when somebody pastes a link.
@@ -223,4 +231,132 @@ test("a card's old address answers 404", async ({ request }) => {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), `${path} still answers`).toBe(404);
   }
+});
+
+test.describe("a board's card", () => {
+  test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
+  // Two lists made through the API, two pages and three cards drawn.
+  test.setTimeout(90_000);
+
+  const accounts: TestAccount[] = [];
+  test.afterAll(async () => {
+    for (const account of accounts) await destroyAccount(account);
+    accounts.length = 0;
+  });
+
+  test("a pyramid and a bingo card each advertise a card of their own", async ({
+    page,
+    request,
+  }, testInfo) => {
+    // The card is one picture at every width: one run is enough.
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const owner = await createAccount("ogboard");
+    accounts.push(owner);
+    const key = await issueApiKey(owner, ["lists.read", "lists.write"]);
+    const headers = { Authorization: `Bearer ${key.token}` };
+    const game = (id: number) => ({
+      igdb_id: 900_000 + id,
+      game_slug: `e2e-game-${id}`,
+    });
+
+    // A pyramid of three games: one in its top row, two in the second.
+    const madePyramid = await request.post("/api/v1/lists", {
+      headers,
+      data: {
+        name: "Pirâmide " + owner.username,
+        kind: "TIERLIST",
+        tier_shape: "PYRAMID",
+      },
+    });
+    expect(madePyramid.status(), await madePyramid.text()).toBe(201);
+    const pyramid = (await madePyramid.json()).data;
+    const board = await request.get(`/api/v1/lists/${pyramid.id}/tiers`, {
+      headers,
+    });
+    expect(board.status(), await board.text()).toBe(200);
+    const tiers = (
+      (await board.json()).data.tiers as {
+        id: string;
+        label: string;
+        color: string;
+        position: number;
+      }[]
+    ).map(({ id, label, color, position }) => ({ id, label, color, position }));
+    const saved = await request.put(`/api/v1/lists/${pyramid.id}/tiers`, {
+      headers,
+      data: {
+        tiers,
+        items: [
+          { tier_id: tiers[0].id, ...game(1), position: 0 },
+          { tier_id: tiers[1].id, ...game(2), position: 0 },
+          { tier_id: tiers[1].id, ...game(3), position: 1 },
+        ],
+      },
+    });
+    expect(saved.status(), await saved.text()).toBe(200);
+
+    // A bingo card with games in a corner, beside the centre and in the
+    // last cell.
+    const madeCard = await request.post("/api/v1/lists", {
+      headers,
+      data: { name: "Bingo " + owner.username, kind: "BINGO" },
+    });
+    expect(madeCard.status(), await madeCard.text()).toBe(201);
+    const card = (await madeCard.json()).data;
+    for (const [id, cell] of [
+      [1, 0],
+      [2, 11],
+      [3, 24],
+    ]) {
+      const added = await request.post(`/api/v1/lists/${card.id}/items`, {
+        headers,
+        data: { ...game(id), cell },
+      });
+      expect(added.status(), await added.text()).toBe(201);
+    }
+
+    const advertised = async (publicId: string) => {
+      await page.goto(`/pt-BR/lists/${publicId}`);
+      const declared = await page
+        .locator('meta[property="og:image"]')
+        .first()
+        .getAttribute("content");
+      expect(declared, `list ${publicId} declares no og:image`).toBeTruthy();
+      const target = new URL(declared!).pathname;
+      expect(target.split("/").at(-1)).toBe(CARD_IMAGE_ID);
+      return target;
+    };
+    const targets = [
+      await advertised(pyramid.public_id),
+      await advertised(card.public_id),
+    ];
+
+    // The plain card, which a list nobody can read draws: the same address
+    // with an id that names no list. Every plain card of a language is the
+    // same picture, so a board's card that is not it was drawn from the
+    // list. Polled, since a draw past its 3 s deadline answers the plain
+    // card for a minute and its own card follows.
+    const plainTarget = targets[0].replace(
+      `/lists/${pyramid.public_id}/`,
+      `/lists/${randomUUID()}/`,
+    );
+    const plain = await request.get(plainTarget);
+    expect(plain.status()).toBe(200);
+    const plainBytes = await plain.body();
+    for (const target of targets) {
+      await expect
+        .poll(
+          async () => {
+            const response = await request.get(target);
+            if (response.status() !== 200) return `status ${response.status()}`;
+            const body = await response.body();
+            if (!body.subarray(0, 3).equals(JPEG_SIGNATURE))
+              return "not a JPEG";
+            return body.equals(plainBytes) ? "the plain card" : "its own card";
+          },
+          { message: `${target} stayed the plain card`, timeout: 15_000 },
+        )
+        .toBe("its own card");
+    }
+  });
 });
