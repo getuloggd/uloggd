@@ -22,9 +22,14 @@ const ENTRY = "00000000-0000-4000-8000-0000000000e1";
 /** E2E Game 61 came out on 2025-06-15 UTC, so 2025-06-14 is its first day. */
 const JUNE_15 = Date.UTC(2025, 5, 15) / 1000;
 const now = new Date();
-/** E2E Game 60 comes out a year from today: never out yet. */
+/**
+ * E2E Game 60 comes out a year from today: never out yet. At noon UTC, so
+ * the catalogue knows it as a day: midnight on a month's last day is how
+ * IGDB writes a date known only to the month (`releaseFloor`), and on the
+ * 31st this read as the 1st and failed.
+ */
 const NEXT_YEAR =
-  Date.UTC(now.getUTCFullYear() + 1, now.getUTCMonth(), now.getUTCDate()) /
+  Date.UTC(now.getUTCFullYear() + 1, now.getUTCMonth(), now.getUTCDate(), 12) /
   1000;
 const CATALOGUE = [
   { id: 900_061, slug: "e2e-game-61", releaseTimestamp: JUNE_15 },
