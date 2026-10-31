@@ -93,6 +93,78 @@ test("a list is made as one of four formats, the pyramid as a tier list of its s
   assert.match(form, /<Grid3x3 size=\{17\}/);
 });
 
+test("the tierlist's card never ends on a letter alone", async () => {
+  const form = await source("features/lists/components/create-list-form.tsx");
+  // Two by two at 1440 the card's words have 147px, and the Portuguese
+  // broke as "Arraste os jogos da / biblioteca para tiers de S a / D.":
+  // the range is joined by no-break spaces in every language, so the line
+  // breaker takes it as one word wherever the card is, and the Portuguese
+  // lost its "os" to fit two lines there.
+  for (const words of [
+    "Arraste jogos da biblioteca para tiers de S\\u00a0a\\u00a0D.",
+    "Drag your library games into tiers from S\\u00a0to\\u00a0D.",
+    "Arrastra los juegos de la biblioteca a tiers de S\\u00a0a\\u00a0D.",
+  ])
+    assert.ok(form.includes(words), `the form lost "${words}"`);
+  assert.doesNotMatch(form, /\bS (?:a|to) D\b/);
+});
+
+test("a draft's count is never cut: its pill steps aside for it, as the word of who sees a list does", () => {
+  const render = (draft: boolean, count = 5) =>
+    renderToStaticMarkup(
+      createElement(ListPreviewCard, {
+        list: {
+          id: `list-draft-${draft}`,
+          name: "Bingo rascunho",
+          description: null,
+          visibility: "PRIVATE" as const,
+          kind: "BINGO" as const,
+          bingoCells: Array(25).fill(null),
+          count,
+          draft,
+        },
+        covers: [],
+        lang: "pt-BR" as const,
+      }),
+    );
+  const classesOf = (html: string, pattern: RegExp) =>
+    (pattern.exec(html)?.[1] ?? "").split(" ");
+  // Two to a row on a 390px phone the card is 175px, and a draft's count
+  // was cut to "5." beside "Rascunho": it never shrinks now.
+  const count = classesOf(render(true), /<span class="([^"]*)">5 jogos</);
+  assert.ok(count.includes("flex-none"), "the draft's count can shrink");
+  assert.ok(!count.some((name) => /truncate|min-w-0/.test(name)));
+  // A published list's line may also hold the report flag and the staff's
+  // shield, and a whole count ran under the heart on the home's narrow
+  // cards: it is cut there, as it was.
+  const published = classesOf(render(false), /<span class="([^"]*)">5 jogos</);
+  assert.ok(published.includes("min-w-0") && published.includes("truncate"));
+  assert.ok(!published.includes("flex-none"));
+  // One game is "1 jogo", not "1 jogos".
+  assert.match(render(false, 1), />1 jogo</);
+  const html = render(true);
+  // The pill whole from 224px, its word for screen readers under it...
+  const pill = classesOf(
+    html,
+    /<span class="([^"]*\baward-preview-draft\b[^"]*)">Rascunho<\/span>/,
+  );
+  assert.ok(pill.includes("flex-none"));
+  assert.ok(pill.includes("@max-[14rem]/facts:sr-only"));
+  // ...and the drafts' mark in its place from 168px to 224px, under which
+  // the count stands alone, as it does beside a published list's mark.
+  const mark = classesOf(
+    html,
+    /Rascunho<\/span><svg[^>]*class="([^"]*lucide-file-pen[^"]*)"/,
+  );
+  for (const name of [
+    "hidden",
+    "flex-none",
+    "@min-[10.5rem]/facts:@max-[14rem]/facts:block",
+  ])
+    assert.ok(mark.includes(name), `the draft's mark lost ${name}`);
+  assert.match(render(false), /@max-\[10\.5rem\]\/facts:sr-only/);
+});
+
 test("the settings offer the ranking switch to a collection only", async () => {
   const controls = await source(
     "features/lists/components/list-owner-controls.tsx",

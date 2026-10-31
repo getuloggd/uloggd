@@ -3,7 +3,11 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BoardDownload } from "@/features/lists/components/board-download";
+import {
+  BoardDownload,
+  boardPreviewImageClass,
+  boardPreviewWellClass,
+} from "@/features/lists/components/board-download";
 import {
   BINGO_FREE,
   BINGO_LINES,
@@ -432,4 +436,42 @@ test("Baixar sits in the tier list's action row after the share, in its look, in
     /&&|\?/,
   );
   assert.equal(page.split("<TierlistDownload").length - 1, 1);
+});
+
+test("the dialog's well is one height whatever it holds, the picture contained in it", async () => {
+  const well = boardPreviewWellClass.split(" ");
+  // A height of its own, not a floor the picture grows past: from the
+  // spinner's 240px to the drawn picture the centred dialog grew 286px and
+  // moved "Baixar imagem" 143px at 1440x900.
+  assert.ok(well.includes("h-[min(56dvh,34rem)]"));
+  assert.ok(!well.some((name) => /^(?:min|max)-h-/.test(name)));
+  assert.ok(well.includes("flex-none"));
+  // One track, the box inside the padding, with everything centred in it.
+  for (const name of [
+    "grid",
+    "grid-cols-1",
+    "grid-rows-1",
+    "place-items-center",
+  ])
+    assert.ok(well.includes(name), `the well lost ${name}`);
+  // The picture is held to the well, never to the window: a picture with
+  // a height of its own would size the well again.
+  const image = boardPreviewImageClass.split(" ");
+  for (const name of ["h-auto", "w-auto", "max-h-full", "max-w-full"])
+    assert.ok(image.includes(name), `the picture lost ${name}`);
+  assert.ok(!image.some((name) => /vh|rem|px|\[/.test(name)));
+  // The spinner, the picture and the error are all in that one well.
+  const source = await readFile(
+    "src/features/lists/components/board-download.tsx",
+    "utf8",
+  );
+  assert.equal(source.split("className={boardPreviewWellClass}").length, 2);
+  // Up to the well's own end: nothing in it is a `div`, so the first one
+  // closed after it opens is the well.
+  const start = source.indexOf("className={boardPreviewWellClass}");
+  const inside = source.slice(start, source.indexOf("</div>", start));
+  assert.match(inside, /className=\{boardPreviewImageClass\}/);
+  assert.match(inside, /<LoadError/);
+  assert.match(inside, /<LoaderCircle/);
+  assert.doesNotMatch(inside, /min-h-|max-h-\[/);
 });

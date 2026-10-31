@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Visibility } from "@/features/privacy/visibility";
 import { ReportAction } from "@/features/moderation/components/report-action";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
-import { LayoutGrid, Pyramid } from "lucide-react";
+import { FilePen, LayoutGrid, Pyramid } from "lucide-react";
 import type { ReactNode } from "react";
 import { withEmoji } from "@/shared/text/emoji";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -470,7 +470,8 @@ export function ListPreviewCard({
             1101px to 1330px, wrapped them to two lines (three on the
             narrowest), a line their placeholders could not know about, so
             the page moved 10.5px when the cards arrived. The word of who
-            sees it gives way first, down to its mark, then the count.
+            sees it gives way first, down to its mark, then the count; a
+            draft's count is never cut.
             After the pair, the review card's order: the report flag for a
             signed-in reader who is not the owner, then the staff's shield,
             icons at the card's size, each deciding for itself whether to
@@ -521,9 +522,31 @@ export function ListPreviewCard({
         className="@container/facts"
       >
         {list.draft ? (
-          <span className={cn("award-preview-draft flex-none", cardFactClass)}>
-            {tri(lang, "Rascunho", "Draft", "Borrador")}
-          </span>
+          // A draft's pill, an award's, gives way as the word of who sees
+          // a list does, by the card's width: whole from 224px (the pill,
+          // a count of four figures and the pair, which is all a draft's
+          // owner gets on its line); under that its word is left to screen
+          // readers and the drafts' mark stands in for it (`FilePen` at
+          // the facts' 11px, the account menu's "Rascunhos" and an award
+          // page's draft pill), and under 168px the count stands alone, as
+          // it does on a published list. The pill used to stay whole and
+          // cut the count: "5." beside "Rascunho" in a 175px card, two to
+          // a row on a 390px phone.
+          <>
+            <span
+              className={cn(
+                "award-preview-draft flex-none @max-[14rem]/facts:sr-only",
+                cardFactClass,
+              )}
+            >
+              {tri(lang, "Rascunho", "Draft", "Borrador")}
+            </span>
+            <FilePen
+              size={11}
+              aria-hidden
+              className="hidden flex-none self-center @min-[10.5rem]/facts:@max-[14rem]/facts:block"
+            />
+          </>
         ) : (
           // By the card's width rather than by what fits, so the line
           // never cuts a word: the mark and its word from 240px (the
@@ -544,8 +567,17 @@ export function ListPreviewCard({
             </span>
           </span>
         )}
-        <span className="min-w-0 truncate">
-          {list.count} {t.gamesLower}
+        {/* A draft's count is whole, never cut, and its pill gives way
+            instead: only its owner sees a draft, so its line never has the
+            report flag or the staff's shield. A published list's count may
+            share its line with both (56px), and whole it ran under the
+            heart on the home's narrow cards, so there it is cut as before. */}
+        <span
+          className={
+            list.draft ? "flex-none whitespace-nowrap" : "min-w-0 truncate"
+          }
+        >
+          {list.count} {list.count === 1 ? t.gameLower : t.gamesLower}
         </span>
       </CardFacts>
       {/* Two lines at most, as the card's placeholder draws them: the

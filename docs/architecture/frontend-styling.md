@@ -523,7 +523,11 @@ they took a second line under some cards and not others, which their
 placeholders could not know. A list or an award chooses what to show by
 the card's width (`@container/facts`), never cutting a word: a list shows
 the mark and the word of who sees it from 240px, the mark alone from
-168px, and the count alone below that; an award shows the mark and its
+168px, and the count alone below that; a draft shows its pill from
+224px, the drafts' mark from 168px and the count alone below that, and
+its count is never cut (a published list's is cut with an ellipsis,
+since its line may also hold the report flag and the staff's shield);
+an award shows the mark and its
 word from 280px, the mark from 232px, the year from 200px, and the
 categories always. What is hidden stays for screen readers. A shot's or a
 clip's facts give way by truncation instead: the time first with an
@@ -960,6 +964,43 @@ since a 3:4 cover in rows that short was 13px wide and left two thirds of
 the frame bare. The card hands it its frame (`listPreviewFrameClass`),
 since the card imports it.
 
+An empty pyramid says so as a pyramid (2026-10-31; it said "Tierlist
+vazia" under a chip reading "Pirâmide"): "Pirâmide vazia", "Nenhum jogo
+na pirâmide ainda." ("Empty pyramid", "Pirámide vacía") with the chip's
+`Pyramid` icon, from `TierlistEmpty`, which draws a board of rows'
+"Tierlist vazia" too. The board's placeholder follows what the page
+already knows before the board is read. The header's count
+(`live_ids`, the games on the board, not the pool) says whether there are
+any, so a board of either shape with none, read rather than edited, waits
+as that empty state: the whole board stood in for it, and the comments
+under an empty pyramid jumped 406px up at 1440px when it arrived. Opened
+to be edited (`?edit=1`, as every new board is from the create form), the
+placeholder is the editor's frame, as the bingo card's is
+(`TierlistSkeleton editing`, also what the board shows while the editor
+reads the pool): the bar over the board, the rows as the editor draws
+them, and the pool. Its parts come from the editor's own strings in
+`tier-board-classes.ts`: `tierEditRowClass`, `tierEditToolsClass`,
+`tierEditLabelClass`, `tierLabelToolSizeClass`, and the legacy
+`editor.css` names of the bar and the pool (`tierEditorBarClass`,
+`tierSaveStateClass`, `tierPoolClass`, `tierPoolGamesClass`), named once
+so a move to utilities changes the editor and its placeholder together.
+The bar draws the hint's second line while its content box (the bar
+less 30px of padding and border, which its container query measures) is
+under 30.6rem, where a pyramid's hint in Portuguese (477.3px of text and
+the 12px gap before the save state) takes two; the English and Spanish
+hints fit one line from 465px and 454px, so between those and 490px the
+placeholder draws a line the editor does not. A board of rows' hint is
+one line at any width. A pyramid's colour blocks hold the pencil, the
+name and the count unseen, so its rows are the editor's 100px at 390px
+rather than the places' 89px (108px under a finger). A board of rows has
+its tools and "Nova tier", its rows without covers when the count says
+none. The pool has its header and one line of covers. That line is a
+guess: the pool's real height is the owner's library's, which the page
+cannot know before it is read, so a longer pool still pushes the comments
+down when the editor arrives (117px at 1440px and 208px at 390px for a
+13-game pool). The placeholder never carries `.tierlist-editor`, which
+the specs wait for as the editor's arrival.
+
 **A bingo card** (2026-10-30; the owner: a 5x5 card of games, every reader
 marking their own). A list of kind BINGO has a page branch of its own (the
 list's header, a `Grid3x3` chip reading "Bingo", the action row with
@@ -970,7 +1011,11 @@ bingo") and a feature of its own, `features/bingo`. The card is drawn from
 Suspense fallback, the row over the card and 25 `skeleton-block` cells in
 the same frame; on a card opened to be edited, as every new one is from
 the create form, the editor's hint panel over it and the "Adicionar jogos"
-row under it instead, so the card does not move when the editor arrives):
+row under it instead, so the card does not move when the editor arrives;
+and on a card the list's items say holds no games, read rather than
+edited, the empty state the card will draw, `BingoEmpty`, "Bingo vazio",
+where the whole card stood in for it and the comments jumped 545px up at
+1440px):
 a panel at the cards' 12px, centred and never wider than
 580px, holding five columns of cells at a cover's 3:4 (about 107 by 143px
 on a desktop, 68 by 91px on a 390px phone). The free centre is the
@@ -980,8 +1025,15 @@ own card: each game is a `Toggle` (`aria-pressed`, named by the game and
 its row and column), a mark being the accent over the cover with a check in
 a disc that settles in as the press lands, and every cell of a completed
 row, column or diagonal, the centre with it, is edged in gold inside the
-cell (`inset-ring-gold` on a layer over the cover, which would paint over
-the cell's own shadow). Over the card, "12/24 marcados", "BINGO!" in a
+cell (`inset-ring-gold-edge` on a layer over the cover, which would paint
+over the cell's own shadow). The edge has a token of its own,
+`--achievement-gold-edge` (`gold-edge`), since it is not text
+(2026-10-31): the dark themes give it the text gold itself, and light,
+whose text gold is darkened to #775e17 for 4.5:1 and read as bronze
+around a cover under a mark's blue, gives it #b08a1e, 3.23:1 on the white
+panel between the cells, over the 3:1 a graphic needs
+(`colour-contrast.test.mts`). "BINGO!" is text on the page's surface and
+keeps the text gold. Over the card, "12/24 marcados", "BINGO!" in a
 gold pill once a line is complete and how many past one; a signed-in
 reader has "Marcar os que joguei" (the games on the card they played, as
 the list's played count reads their library: completed, on hold or
@@ -1008,7 +1060,10 @@ game on the card shown as "Na cartela"). A game is chosen by pressing it,
 pressed again or Esc to let it go; chosen, "Remover" and "Cancelar" take
 the place of "Adicionar jogos" under the card, and the bar over it says
 what a press does now, in three lines kept on a phone and two wider so the
-card never moves when the words change. Only the owner moves games, by
+card never moves when the words change. On a full card, where there is no
+empty cell and "Adicionar jogos" is off, it says the card is full and what
+is left (`bingoEditorHint`): the owner moves or removes a game, a
+collaborator removes one they added, or is told none of them is theirs. Only the owner moves games, by
 pressing a game and then another cell (onto a game the two swap) or by
 dragging with a mouse or a pen; a finger does not drag, since over a card
 that is most of a phone's screen a drag would fight the page's scroll. A
@@ -1020,10 +1075,11 @@ screen with the reader's marks (`bingo-snapshot.ts`): the card hands it
 what it shows as it changes, since the header goes out before the card and
 the marks change faster than they are saved. A list card's miniature
 (`ListPreviewBingo`, `features/lists/components/list-preview-bingo.tsx`)
-is the card's five columns across the frame, the free centre in its
-middle and the card cut above and below by the frame; its cells are
-square, since at 5:2 a frame holds two rows of squares and showed one row
-and slivers of 3:4 cells. `[data-bingo-board]`, `[data-bingo-cell]`,
+is the whole card in the frame, five columns across its width and five
+rows down its height, each cover cropped to its place as the pyramid's
+are, and the free centre's mark sized by its cell; square cells centred
+in the frame hid the first and last rows, so a card with its first three
+games looked empty. `[data-bingo-board]`, `[data-bingo-cell]`,
 `[data-bingo-free]`, `[data-bingo-editor]`, `[data-bingo-marking]`,
 `[data-bingo-count]` and `[data-bingo-win]` are the specs' hooks; no
 stylesheet names them.
@@ -1037,8 +1093,10 @@ classes so the two stand alike. On a phone its word is left to screen
 readers: beside the like, the share and a signed-in reader's report it
 filled a 390px phone's row to within a few pixels and put it on two lines
 at 375px, which the route's one-line placeholder does not draw. It opens a dialog on the skin
-(`lg`) that draws the picture and shows it on the inset well, at most
-56% of the window tall so the buttons stay in sight, with "Baixar imagem"
+(`lg`) that draws the picture and shows it on the inset well, one height
+whatever it holds (56% of the window, 34rem at most), the picture
+contained and centred in it, so the dialog keeps its size when the
+picture arrives, with "Baixar imagem"
 (primary; a `Blob` link with `download`, revoked after 30s, as the
 account export does) and, where the device can share a file
 (`navigator.canShare({ files })`), "Enviar"; a spinner while it draws and

@@ -169,6 +169,11 @@
   --brand-blurple-wash: rgb(88 101 242 / 13%);
   --control-hover-border: var(--brand-blurple-bright);
   --achievement-gold: #d3b55b;
+  /* The gold as an edge drawn over pictures, a bingo card's completed line
+     over its covers and the marks' accent: the text's gold in the dark
+     themes, where it already reads as gold over both. Light declares its
+     own, since its text gold is darkened to bronze. */
+  --achievement-gold-edge: var(--achievement-gold);
   --safe-green: #73c69a;
   --safe-blue: #74a8e8;
   --warning-text: #d6aa58;
@@ -299,6 +304,7 @@
   --color-brand-tonal: var(--tonal-brand-text);
   --color-danger: var(--danger-text);
   --color-gold: var(--achievement-gold);
+  --color-gold-edge: var(--achievement-gold-edge);
   --color-success: var(--safe-green);
   --color-info: var(--safe-blue);
   --color-warning: var(--warning-text);
@@ -438,6 +444,10 @@
   --brand-blurple-wash: rgb(88 101 242 / 11%);
   --control-hover-border: var(--brand-blurple-bright);
   --achievement-gold: #775e17;
+  /* That text gold (lightness 28%) reads as bronze around a cover under the
+     marks' blue. An edge is not text: this one is 3.23:1 on the white panel
+     it borders, over the 3:1 a graphic needs, at 40% lightness. */
+  --achievement-gold-edge: #b08a1e;
   /* Darkened from #2f7450, which was 4.33 on --console-hover, the second
      defect the widened contrast test found on the day it was widened. */
   --safe-green: #2a6f4b;

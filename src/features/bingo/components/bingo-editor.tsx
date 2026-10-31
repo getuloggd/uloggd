@@ -63,6 +63,79 @@ function cellAt(x: number, y: number) {
 }
 
 /**
+ * What the bar over the card says a press does now. On a full card there is
+ * no empty square to press and "Adicionar jogos" is off, so it says the
+ * card is full and what is left to do: the owner moves or removes a game, a
+ * collaborator removes one they added, or learns that none is theirs. The
+ * bar keeps its lines whatever this says (`bingoEditorHintClass`).
+ */
+export function bingoEditorHint({
+  chosenName,
+  isOwner,
+  full,
+  ownGames,
+  lang,
+}: {
+  /** The game chosen, when one is. */
+  chosenName: string | null;
+  isOwner: boolean;
+  /** All 24 cells hold a game. */
+  full: boolean;
+  /** The reader added at least one of the games on the card. */
+  ownGames: boolean;
+  lang: UiLang;
+}) {
+  if (chosenName !== null)
+    return isOwner
+      ? tri(
+          lang,
+          `Toque em outra casa para mover ${chosenName}.`,
+          `Tap another square to move ${chosenName}.`,
+          `Toca otra casilla para mover ${chosenName}.`,
+        )
+      : tri(
+          lang,
+          `${chosenName} selecionado.`,
+          `${chosenName} selected.`,
+          `${chosenName} seleccionado.`,
+        );
+  if (full)
+    return isOwner
+      ? tri(
+          lang,
+          "A cartela está cheia. Toque num jogo para trocá-lo de lugar ou removê-lo.",
+          "The card is full. Tap a game to move or remove it.",
+          "El cartón está lleno. Toca un juego para cambiarlo de lugar o quitarlo.",
+        )
+      : ownGames
+        ? tri(
+            lang,
+            "A cartela está cheia. Toque num jogo seu para removê-lo.",
+            "The card is full. Tap one of yours to remove it.",
+            "El cartón está lleno. Toca uno tuyo para quitarlo.",
+          )
+        : tri(
+            lang,
+            "A cartela está cheia, e nenhum dos jogos nela é seu.",
+            "The card is full, and none of its games are yours.",
+            "El cartón está lleno y ninguno de sus juegos es tuyo.",
+          );
+  return isOwner
+    ? tri(
+        lang,
+        "Toque numa casa vazia para adicionar um jogo, ou num jogo para trocá-lo de lugar.",
+        "Tap an empty square to add a game, or a game to move it.",
+        "Toca una casilla vacía para añadir un juego, o un juego para cambiarlo de lugar.",
+      )
+    : tri(
+        lang,
+        "Toque numa casa vazia para adicionar um jogo, ou num jogo seu para removê-lo.",
+        "Tap an empty square to add a game, or one of yours to remove it.",
+        "Toca una casilla vacía para añadir un juego, o uno tuyo para quitarlo.",
+      );
+}
+
+/**
  * A bingo card being made, for its owner and the people they invited: the
  * card as readers see it, with every empty cell a way to add a game and
  * every game a way to change it. Each change is written at once, queued
@@ -380,35 +453,15 @@ export function BingoEditor({
   }
 
   const dragged = drag ? cells[drag.from] : null;
-  const hint = error
-    ? error
-    : chosenGame && chosen !== null
-      ? isOwner
-        ? tri(
-            lang,
-            `Toque em outra casa para mover ${chosenGame.name}.`,
-            `Tap another square to move ${chosenGame.name}.`,
-            `Toca otra casilla para mover ${chosenGame.name}.`,
-          )
-        : tri(
-            lang,
-            `${chosenGame.name} selecionado.`,
-            `${chosenGame.name} selected.`,
-            `${chosenGame.name} seleccionado.`,
-          )
-      : isOwner
-        ? tri(
-            lang,
-            "Toque numa casa vazia para adicionar um jogo, ou num jogo para trocá-lo de lugar.",
-            "Tap an empty square to add a game, or a game to move it.",
-            "Toca una casilla vacía para añadir un juego, o un juego para cambiarlo de lugar.",
-          )
-        : tri(
-            lang,
-            "Toque numa casa vazia para adicionar um jogo, ou num jogo seu para removê-lo.",
-            "Tap an empty square to add a game, or one of yours to remove it.",
-            "Toca una casilla vacía para añadir un juego, o uno tuyo para quitarlo.",
-          );
+  const hint =
+    error ||
+    bingoEditorHint({
+      chosenName: chosenGame && chosen !== null ? chosenGame.name : null,
+      isOwner,
+      full,
+      ownGames: cells.some((game) => game?.mine),
+      lang,
+    });
 
   return (
     <div

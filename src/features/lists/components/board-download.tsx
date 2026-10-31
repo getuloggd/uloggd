@@ -54,6 +54,35 @@ function canShareFiles() {
 
 type Drawn = { url: string; file: File; width: number; height: number };
 
+/**
+ * The inset well the picture is shown on: one height whatever it holds,
+ * the spinner, the picture or the error, so the dialog keeps its size when
+ * the picture arrives. Centred on a desktop, the dialog grew from the
+ * spinner's 240px to the picture's and "Baixar imagem" jumped 143px down
+ * at 1440x900. The height is what the drawn picture was held to, 56% of
+ * the window and 34rem at most, the well's padding inside it, so the
+ * dialog stays in a 1280x720 window with a title on two lines (about 670
+ * of its 688px) and a phone's sheet under its top with "Enviar" too
+ * (about 800 of 824px at 390x844). Its one track is the box inside the
+ * padding, which the picture's `max-h-full` and `max-w-full` are measured
+ * against. It does not give way when the window is short: the dialog
+ * scrolls, as it did.
+ */
+export const boardPreviewWellClass =
+  "grid h-[min(56dvh,34rem)] min-w-0 flex-none grid-cols-1 grid-rows-1 place-items-center rounded-12 border border-line bg-inset p-2.5";
+
+/**
+ * The picture in the well, contained and centred: as wide as the well when
+ * it is wider than the well is (a tier list of two tiers at about 2.5:1 is
+ * 578 by 231px on a desktop, the most the dialog has), as tall when it is
+ * taller (a bingo card, 366 by 482px at 1440x900), never cropped and never
+ * stretched. Edged in the well's own line: the picture's near-black is
+ * the dark well's, and a wide picture with room above and below it read
+ * as floating in a dark panel.
+ */
+export const boardPreviewImageClass =
+  "block h-auto max-h-full w-auto max-w-full rounded-8 outline outline-line";
+
 type State =
   | { kind: "idle" }
   | { kind: "drawing" }
@@ -218,10 +247,10 @@ export function BoardDownload({
               <X size={18} aria-hidden />
             </Dialog.Close>
           </header>
-          {/* The picture on the inset well, as tall as the window allows
-              with the buttons still in sight under it. */}
+          {/* The picture, the spinner or the error, centred in one well of
+              one height, so nothing under it moves when the picture comes. */}
           <div
-            className="grid min-h-60 min-w-0 place-items-center rounded-12 border border-line bg-inset p-2.5"
+            className={boardPreviewWellClass}
             aria-busy={state.kind === "drawing" || undefined}
           >
             {ready ? (
@@ -231,7 +260,7 @@ export function BoardDownload({
                 width={ready.width}
                 height={ready.height}
                 unoptimized
-                className="block h-auto max-h-[min(56dvh,34rem)] w-auto max-w-full rounded-8"
+                className={boardPreviewImageClass}
               />
             ) : state.kind === "failed" ? (
               <LoadError

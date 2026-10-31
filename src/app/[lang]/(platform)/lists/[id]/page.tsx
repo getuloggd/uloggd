@@ -24,7 +24,10 @@ import { RecordView } from "@/features/games/components/record-view";
 import { ShareButton } from "@/components/shared/share-button";
 import { TierlistDownload } from "@/features/lists/components/board-download";
 import { bingoCellsFrom } from "@/features/bingo/bingo-lines";
-import { BingoSkeleton } from "@/features/bingo/components/bingo-board";
+import {
+  BingoEmpty,
+  BingoSkeleton,
+} from "@/features/bingo/components/bingo-board";
 import { BingoDownload } from "@/features/bingo/components/bingo-download";
 import { BingoModes } from "@/features/bingo/components/bingo-modes";
 import { ListAddGame } from "@/features/lists/components/list-add-game";
@@ -64,7 +67,10 @@ import { ListPlayedStats } from "@/features/lists/components/list-played-stats";
 import { listDetailPageClass } from "@/features/lists/list-detail-classes";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { RichText } from "@/components/shared/rich-text/rich-text";
-import { TierlistSkeleton } from "@/features/tierlists/components/tierlist-board";
+import {
+  TierlistEmpty,
+  TierlistSkeleton,
+} from "@/features/tierlists/components/tierlist-board";
 import { getGamesForRows } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { ContentComments } from "@/features/comments/components/content-comments";
@@ -785,7 +791,23 @@ export default async function ListPage({ params, searchParams }: Props) {
             </div>
           )}
         </header>
-        <Suspense fallback={<TierlistSkeleton shape={list.tier_shape} />}>
+        {/* The board's placeholder: the editor's frame when the page opens
+            to be edited, and, when the header's count (the games on the
+            board, not the pool) says there are none, the empty state the
+            board will draw in its place, so nothing under it moves. */}
+        <Suspense
+          fallback={
+            isEditing || rankedCount ? (
+              <TierlistSkeleton
+                shape={list.tier_shape}
+                editing={isEditing}
+                empty={!rankedCount}
+              />
+            ) : (
+              <TierlistEmpty shape={list.tier_shape} lang={lang} />
+            )
+          }
+        >
           <TierlistBody
             listId={list.id}
             ownerId={list.profile_id}
@@ -938,9 +960,15 @@ export default async function ListPage({ params, searchParams }: Props) {
             </div>
           )}
         </header>
+        {/* As on a tier list: a card without games waits as the empty
+            state it will draw, unless it opens to be edited. */}
         <Suspense
           fallback={
-            <BingoSkeleton signedIn={Boolean(user)} editing={isEditing} />
+            isEditing || cardItems.length ? (
+              <BingoSkeleton signedIn={Boolean(user)} editing={isEditing} />
+            ) : (
+              <BingoEmpty lang={lang} />
+            )
           }
         >
           <BingoBody

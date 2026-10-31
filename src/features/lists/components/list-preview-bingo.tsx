@@ -4,21 +4,24 @@ import { SafeImage } from "@/features/media/components/safe-image";
 import { cn } from "@/shared/utils/utils";
 
 /**
- * A bingo card in a list card's frame: its five columns across the frame's
- * whole width, the free centre (the uloggd mark on the accent's wash) in
- * the frame's middle, and the card cut above and below by the frame, so
- * the middle row shows whole between halves of the rows over and under it.
- * The cells are square here, where the board's are a cover's 3:4: at 5:2 a
- * frame holds two rows of squares, which shows the card as a grid going on
- * past its edges, where 3:4 cells showed one row and slivers, a strip of
- * covers more than a card.
+ * A bingo card in a list card's frame: the whole card, its five columns
+ * across the frame's width and its five rows down its height, the free
+ * centre (the uloggd mark on the accent's wash) in the middle.
  *
  * It fills the frame, as the owner asked of the miniatures (2026-10-20,
- * "claramente tem espaço para preencher mais"): about 50px a cell in a
- * 266px card and 30px in a phone's two to a row. A cell without a game is
- * the raised fill, as a blank in a collection's fan is; a card with no
- * games at all still draws its grid and its centre, which is what says
- * "bingo" before any game does.
+ * "claramente tem espaço para preencher mais"), and every cell is in it: a
+ * place is a fifth of the frame each way, about 50 by 18px in a 266px card
+ * and 31 by 17px in a phone's two to a row, so each cover fills its place
+ * and is cropped to it, as the pyramid's are. Square cells centred in the
+ * frame made a card up to two and a half frames tall: the first and last
+ * rows fell outside it, and a card with its first three games, which is
+ * where "Adicionar jogos" puts them, looked like an empty one. The mark is
+ * sized by its cell (a size container, three quarters of its height), so it
+ * stays inside it at any card's width.
+ *
+ * A cell without a game is the raised fill, as a blank in a collection's
+ * fan is; a card with no games at all still draws its grid and its centre,
+ * which is what says "bingo" before any game does.
  *
  * `cells` are the preview's (`ListPreview.bingoCells`, 25 in order, the
  * centre null); an answer without them draws an empty card. `className` is
@@ -43,52 +46,50 @@ export function ListPreviewBingo({
     <span
       className={cn(
         className,
-        "relative block bg-inset",
+        "grid grid-cols-5 grid-rows-5 gap-0.5 bg-inset p-1",
         draft && "opacity-72",
       )}
       aria-hidden
       data-bingo-preview
     >
-      <span className="absolute inset-x-1 top-1/2 grid -translate-y-1/2 grid-cols-5 gap-0.5">
-        {Array.from({ length: BINGO_CELLS }, (_, index) => {
-          if (index === BINGO_FREE_CELL)
-            return (
-              <span
-                key={index}
-                className="grid aspect-square min-w-0 place-items-center rounded-4 border border-brand/30 bg-brand-wash"
-              >
-                <Image
-                  className="block aspect-square h-auto w-1/2 rounded-[22%] object-cover"
-                  src="/logo-mark.webp"
-                  alt=""
-                  width={48}
-                  height={48}
-                />
-              </span>
-            );
-          const cover = cells[index];
-          return cover ? (
+      {Array.from({ length: BINGO_CELLS }, (_, index) => {
+        if (index === BINGO_FREE_CELL)
+          return (
             <span
               key={index}
-              className="relative aspect-square min-w-0 overflow-hidden rounded-4 bg-raised"
+              className="grid min-h-0 min-w-0 place-items-center rounded-4 border border-brand/30 bg-brand-wash [container-type:size]"
             >
-              <SafeImage
-                src={cover.url}
-                fallbackSrc={cover.fallbackUrl}
+              <Image
+                className="block size-[min(75cqh,75cqw)] rounded-[22%] object-cover"
+                src="/logo-mark.webp"
                 alt=""
-                fill
-                sizes="64px"
-                className="object-cover"
+                width={48}
+                height={48}
               />
             </span>
-          ) : (
-            <span
-              key={index}
-              className="list-preview-blank aspect-square min-w-0 rounded-4 border border-edge bg-raised"
-            />
           );
-        })}
-      </span>
+        const cover = cells[index];
+        return cover ? (
+          <span
+            key={index}
+            className="relative min-h-0 min-w-0 overflow-hidden rounded-4 bg-raised"
+          >
+            <SafeImage
+              src={cover.url}
+              fallbackSrc={cover.fallbackUrl}
+              alt=""
+              fill
+              sizes="64px"
+              className="object-cover"
+            />
+          </span>
+        ) : (
+          <span
+            key={index}
+            className="list-preview-blank min-h-0 min-w-0 rounded-4 border border-edge bg-raised"
+          />
+        );
+      })}
     </span>
   );
 }

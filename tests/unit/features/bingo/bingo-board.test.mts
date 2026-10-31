@@ -16,12 +16,15 @@ import {
   bingoEditorBarClass,
   bingoEditorHintClass,
   bingoGridClass,
+  bingoLineRingClass,
   bingoMarkingBarClass,
 } from "@/features/bingo/bingo-classes";
 import {
   BingoBoard,
+  BingoEmpty,
   BingoSkeleton,
 } from "@/features/bingo/components/bingo-board";
+import { bingoEditorHint } from "@/features/bingo/components/bingo-editor";
 import { ListPreviewBingo } from "@/features/lists/components/list-preview-bingo";
 import { listPreviewFrameClass } from "@/features/lists/components/list-preview-card";
 
@@ -162,36 +165,82 @@ test("opened to be edited, the placeholder is the editor's frame: the hint's pan
   );
 });
 
-test("a list card draws the card: the grid across its frame, the centre's mark in the middle", () => {
+test("a list card draws the whole card: five columns across its frame, five rows down it, the centre's mark in the middle", () => {
   const preview = (
     previewCells: Parameters<typeof ListPreviewBingo>[0]["cells"],
+    draft = false,
   ) =>
     renderToStaticMarkup(
       createElement(ListPreviewBingo, {
         cells: previewCells,
         className: listPreviewFrameClass,
+        draft,
       }),
     );
+  const game = (index: number) => ({
+    url: `/api/e2e/cover/${index}`,
+    fallbackUrl: "",
+    name: "",
+  });
   const full = preview(
     Array.from({ length: 25 }, (_, index) =>
-      index === 12
-        ? null
-        : { url: `/api/e2e/cover/${index}`, fallbackUrl: "", name: "" },
+      index === 12 ? null : game(index),
     ),
   );
-  assert.ok(full.includes(listPreviewFrameClass.split(" ")[0]));
-  // 25 square cells (the mark in the centre is square too, at half its
-  // cell), and one mark.
-  const cellsIn = (html: string) => count(html, /aspect-square min-w-0/g);
+  const classesOf = (html: string) =>
+    [...html.matchAll(/class="([^"]*)"/g)].map((match) => match[1]);
+  // The frame is the card's grid: five columns across its width and five
+  // rows sharing its height, so every row is inside it. A grid of square
+  // cells centred in the 5:2 frame was up to two and a half frames tall
+  // and showed the middle row and slivers: the first row, where "Adicionar
+  // jogos" puts the first games, fell outside it, and a card with three
+  // games looked empty.
+  const [frame, ...inside] = classesOf(full);
+  const frameClasses = frame.split(" ");
+  for (const name of [
+    ...listPreviewFrameClass.split(" ").filter((name) => name !== "p-1.25"),
+    "grid",
+    "grid-cols-5",
+    "grid-rows-5",
+  ])
+    assert.ok(frameClasses.includes(name), `the frame lost ${name}`);
+  // No cell takes its height from its width or sits off the grid's tracks.
+  for (const classes of inside)
+    assert.doesNotMatch(
+      classes,
+      /(?:^|\s)(?:aspect-\S+|absolute|-?translate-y-\S+|top-\S+|inset-\S+)(?:\s|$)/,
+    );
+  // 25 cells, each held to its track, and one mark, sized by its cell.
+  const cellsIn = (html: string) =>
+    classesOf(html).filter((classes) => /\bmin-h-0 min-w-0\b/.test(classes));
   const marks = (html: string) => count(html, /<img[^>]*logo-mark\.webp/g);
-  assert.equal(cellsIn(full), 25);
+  assert.equal(cellsIn(full).length, 25);
   assert.equal(marks(full), 1);
+  assert.match(full, /<img[^>]*class="[^"]*size-\[min\(75cqh,75cqw\)\]/);
   assert.equal(count(full, /list-preview-blank/g), 0);
+  // Every cover fills its place and is cropped to it.
+  assert.equal(count(full, /<img[^>]*class="[^"]*object-cover/g), 25);
+  // The first games are in the first row, drawn.
+  const three = preview([game(0), game(1), game(2)]);
+  assert.deepEqual(
+    cellsIn(three)
+      .slice(0, 5)
+      .map((classes) => classes.split(" ")[0]),
+    [
+      "relative",
+      "relative",
+      "relative",
+      "list-preview-blank",
+      "list-preview-blank",
+    ],
+  );
   // An answer without cells still draws the card's shape.
   const empty = preview([]);
-  assert.equal(cellsIn(empty), 25);
+  assert.equal(cellsIn(empty).length, 25);
   assert.equal(count(empty, /list-preview-blank/g), 24);
   assert.equal(marks(empty), 1);
+  // A draft is the same card, dimmed.
+  assert.match(classesOf(preview([], true))[0], /\bopacity-72\b/);
 });
 
 test("the list page draws a bingo card as its own kind", async () => {
@@ -209,11 +258,15 @@ test("the list page draws a bingo card as its own kind", async () => {
   const report = branch.indexOf("<ListReport");
   assert.ok(share > 0 && share < download && download < report);
   // The editor's frame when the card opens to be edited, as every new one
-  // does from the create form.
+  // does from the create form; the card's frame when the list holds games;
+  // and the empty state the card will draw when it holds none, which the
+  // whole card used to stand in for, 545px that the comments then jumped
+  // up at 1440px.
   assert.match(
     branch,
-    /<Suspense\s+fallback=\{\s*<BingoSkeleton signedIn=\{Boolean\(user\)\} editing=\{isEditing\} \/>\s*\}\s*>/,
+    /<Suspense\s+fallback=\{\s*isEditing \|\| cardItems\.length \? \(\s*<BingoSkeleton signedIn=\{Boolean\(user\)\} editing=\{isEditing\} \/>\s*\) : \(\s*<BingoEmpty lang=\{lang\} \/>\s*\)\s*\}\s*>/,
   );
+  assert.match(branch, /items=\{cardItems\}/);
   assert.match(branch, /variant="bingo"/);
   assert.match(branch, /viewerMarks=\{response\.viewer_marks \?\? \[\]\}/);
   // The owner's settings and collaborators, and a collaborator's way out.
@@ -257,4 +310,99 @@ test("the bingo feature writes its words in three languages and no em dash", asy
     // translations: a lone `lang === "pt-BR"` choice would leave one out.
     assert.doesNotMatch(source, /lang === "pt-BR"/, file);
   }
+});
+
+test("a card without games says so, in three languages, as the page's placeholder does", () => {
+  for (const [lang, title, lead] of [
+    ["pt-BR", "Bingo vazio", "Nenhum jogo na cartela ainda."],
+    ["en", "Empty bingo", "No games on the card yet."],
+    ["es", "Bingo vacío", "Ningún juego en el cartón todavía."],
+  ] as const) {
+    const html = renderToStaticMarkup(createElement(BingoEmpty, { lang }));
+    assert.ok(html.includes(`>${title}<`), title);
+    assert.ok(html.includes(`>${lead}<`), lead);
+    assert.match(html, /lucide-grid3x3/);
+  }
+});
+
+test("on a full card the editor's bar says it is full and what is left to do", () => {
+  const hint = (
+    isOwner: boolean,
+    full: boolean,
+    ownGames = true,
+    lang: "pt-BR" | "en" | "es" = "pt-BR",
+  ) => bingoEditorHint({ chosenName: null, isOwner, full, ownGames, lang });
+  // Not full: a press on an empty square adds a game.
+  assert.match(hint(true, false), /^Toque numa casa vazia/);
+  assert.match(hint(false, false), /^Toque numa casa vazia/);
+  // Full, with "Adicionar jogos" off and no empty square: the owner moves
+  // or removes a game, a collaborator removes one they added, or learns
+  // that none is theirs. Never an empty square to tap.
+  assert.deepEqual(
+    (["pt-BR", "en", "es"] as const).map((lang) =>
+      hint(true, true, true, lang),
+    ),
+    [
+      "A cartela está cheia. Toque num jogo para trocá-lo de lugar ou removê-lo.",
+      "The card is full. Tap a game to move or remove it.",
+      "El cartón está lleno. Toca un juego para cambiarlo de lugar o quitarlo.",
+    ],
+  );
+  assert.deepEqual(
+    (["pt-BR", "en", "es"] as const).map((lang) =>
+      hint(false, true, true, lang),
+    ),
+    [
+      "A cartela está cheia. Toque num jogo seu para removê-lo.",
+      "The card is full. Tap one of yours to remove it.",
+      "El cartón está lleno. Toca uno tuyo para quitarlo.",
+    ],
+  );
+  assert.deepEqual(
+    (["pt-BR", "en", "es"] as const).map((lang) =>
+      hint(false, true, false, lang),
+    ),
+    [
+      "A cartela está cheia, e nenhum dos jogos nela é seu.",
+      "The card is full, and none of its games are yours.",
+      "El cartón está lleno y ninguno de sus juegos es tuyo.",
+    ],
+  );
+  // A chosen game still says what a press does with it.
+  assert.equal(
+    bingoEditorHint({
+      chosenName: "E2E Game 3",
+      isOwner: true,
+      full: true,
+      ownGames: true,
+      lang: "pt-BR",
+    }),
+    "Toque em outra casa para mover E2E Game 3.",
+  );
+});
+
+test("the editor's bar keeps its room and reads the hint and the full card from the card", async () => {
+  const editor = await read("src/features/bingo/components/bingo-editor.tsx");
+  // The words change; the bar's three lines on a phone and two wider stay,
+  // so the card under it does not move when the card fills.
+  assert.match(editor, /bingoEditorHintClass,\s+"m-0 line-clamp-3/);
+  assert.match(editor, /const full = count >= BINGO_GAMES;/);
+  assert.match(
+    editor,
+    /error \|\|\s+bingoEditorHint\(\{[\s\S]*?full,\s+ownGames: cells\.some\(\(game\) => game\?\.mine\),/,
+  );
+});
+
+test("a completed line's edge is the gold made for edges, not the text's", async () => {
+  assert.match(bingoLineRingClass, /(?:^|\s)inset-ring-gold-edge(?:\s|$)/);
+  assert.doesNotMatch(bingoLineRingClass, /inset-ring-gold(?:\s|$)/);
+  // One token, the dark themes' gold itself, light's its own
+  // (`colour-contrast.test.mts` holds its contrast).
+  const tokens = await read("src/styles/tokens.css");
+  assert.match(tokens, /--achievement-gold-edge: var\(--achievement-gold\);/);
+  assert.match(tokens, /--achievement-gold-edge: #[0-9a-f]{6};/);
+  assert.match(tokens, /--color-gold-edge: var\(--achievement-gold-edge\);/);
+  // "BINGO!" is text, on the page's own surface, and keeps the text gold.
+  const marking = await read("src/features/bingo/components/bingo-marking.tsx");
+  assert.match(marking, /text-gold"/);
 });

@@ -72,9 +72,21 @@ export const tierRowClass = cn(
   tierTintClass,
 );
 
+/** The block's layout, the name over the count, centred, without its colour. */
+const tierLabelLayoutClass =
+  "flex min-w-0 flex-col items-center justify-center gap-1.5 px-0.5 py-2 text-center sm:px-2 lg:px-2.5";
+
 /** The block in the tier's colour: the name over the count, centred. */
-export const tierLabelClass =
-  "flex min-w-0 flex-col items-center justify-center gap-1.5 bg-(--tier) px-0.5 py-2 text-center text-(--tier-ink) sm:px-2 lg:px-2.5";
+export const tierLabelClass = cn(
+  tierLabelLayoutClass,
+  "bg-(--tier) text-(--tier-ink)",
+);
+
+/**
+ * The size of the small button at the top of the block in the editor (the
+ * grip that moves a tier, a pyramid's pencil): 24px, 32px under a finger.
+ */
+export const tierLabelToolSizeClass = "size-6 pointer-coarse:size-8";
 
 /** The covers, wrapping; an empty tier keeps one cover's height. */
 export const tierGamesClass =
@@ -84,6 +96,41 @@ export const tierGamesClass =
 export const tierCoverClass =
   "block flex-none overflow-hidden rounded-5 bg-raised";
 export const tierCoverImageClass = "block h-28 w-21 object-cover";
+
+/**
+ * A tier in the editor (`TierlistEditor`) and its placeholder: the board's
+ * row with its tools after the games, a column at the end from 621px and on
+ * a phone a strip under the covers, so the label keeps the board's width
+ * and the covers their three to a row.
+ */
+export const tierEditRowClass = cn(
+  tierRowClass,
+  "sm:grid-cols-[var(--tier-label)_minmax(0,1fr)_auto]",
+);
+/** The colour block's place in an edited row: beside the tools' strip too. */
+export const tierEditLabelClass = "row-span-2 sm:row-span-1";
+
+/**
+ * The tools of a tier in the editor (sort, edit, delete, each a small icon
+ * button): stacked from 621px to 1023px, so the covers keep five to a line
+ * at 768px.
+ */
+export const tierEditToolsClass =
+  "col-start-2 flex items-center justify-end gap-0.5 px-1.5 pb-1.5 sm:col-start-3 sm:flex-col sm:justify-center sm:border-l sm:border-line sm:p-1.5 lg:flex-row";
+
+/**
+ * The editor's frame around the board, still drawn by the legacy
+ * `features/tierlists/styles/editor.css`: the bar over the board (what a
+ * drag does and the save state, 28px tall even while it says nothing) and
+ * the pool under it, the header over the games not ranked yet. Named here
+ * so the editor and its placeholder read one set of strings, and a move to
+ * utilities changes both. Not `.tierlist-editor`, the editor's root, which
+ * the specs wait for, so the placeholder must not carry it.
+ */
+export const tierEditorBarClass = "tierlist-editor-bar";
+export const tierSaveStateClass = "tierlist-save-state";
+export const tierPoolClass = "tierlist-pool";
+export const tierPoolGamesClass = "tierlist-pool-games";
 
 /**
  * A pyramid (2026-10-30): five rows, the k-th from the top holding k games,
@@ -116,6 +163,15 @@ export const pyramidRowClass = cn(
 export const pyramidLabelClass = cn(tierLabelClass, pyramidPlaceWidth);
 /** The block's room in the placeholder, without its colour's fill. */
 export const pyramidLabelSpaceClass = cn("block", pyramidPlaceWidth);
+/**
+ * The block's room in the editor's placeholder, laid out as the block, for
+ * what it holds there: on a phone the pencil, the name and the count stand
+ * taller than a row's places (100px against 89px at 390px).
+ */
+export const pyramidLabelRoomClass = cn(
+  tierLabelLayoutClass,
+  pyramidPlaceWidth,
+);
 
 /** The row's places, side by side; they wrap only if a row ever held more. */
 export const pyramidPlacesClass =

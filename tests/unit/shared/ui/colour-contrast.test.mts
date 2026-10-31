@@ -294,3 +294,42 @@ test("text in a dark-toned part reads over a darkened picture in every theme", a
   assert.ok(luminance(white) > luminance(dim));
   assert.ok(luminance(dim) > luminance(muted));
 });
+
+test("the gold edging a completed bingo line reads as gold and holds 3:1 on its panel, in every theme", async () => {
+  // Not text, so 3:1 (a graphic, WCAG 1.4.11) against the card's panel,
+  // which shows between the cells it edges. Light's text gold is darkened
+  // to bronze for 4.5:1, and as the edge it read as brown around a cover
+  // under a mark's blue, so light gives the edge a gold of its own, lighter
+  // than that text gold; the dark rule names the text gold itself, which
+  // dark, gray and onyx keep.
+  const css = await readProjectCss(
+    path.join(process.cwd(), "src/styles/globals.css"),
+  );
+  const dark = css.indexOf("color-scheme: dark");
+  assert.match(
+    css.slice(dark, css.indexOf("\n}", dark)),
+    /--achievement-gold-edge:\s*var\(--achievement-gold\);/,
+  );
+  const light = css.indexOf("color-scheme: light");
+  const own = /--achievement-gold-edge:\s*(#[0-9a-fA-F]{6})/.exec(
+    css.slice(light, css.indexOf("\n}", light)),
+  );
+  assert.ok(own, "light declares the edge's own gold as a plain hex colour");
+  const failures: string[] = [];
+  for (const theme of themesOf(css)) {
+    const gold = theme.value("achievement-gold");
+    const edge = theme.name === "light" ? own[1].toLowerCase() : gold;
+    const panel = theme.value("console-panel");
+    const ratio = contrast(edge, panel);
+    if (ratio < 3)
+      failures.push(
+        `${theme.name}: --achievement-gold-edge ${edge} on --console-panel ${panel} is ${ratio.toFixed(2)}:1, needs 3:1`,
+      );
+  }
+  assert.deepEqual(failures, [], `\n  ${failures.join("\n  ")}`);
+  const lightTheme = themesOf(css).find((theme) => theme.name === "light")!;
+  assert.ok(
+    luminance(own[1]) > luminance(lightTheme.value("achievement-gold")),
+    "light's edge is lighter than its bronze text gold",
+  );
+});

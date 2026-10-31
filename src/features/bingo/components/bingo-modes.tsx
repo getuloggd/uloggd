@@ -1,9 +1,7 @@
 "use client";
 
-import { Grid3x3 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { EmptyState } from "@/components/shared/empty-state";
 import {
   bingoGameCount,
   bingoItemIds,
@@ -11,6 +9,7 @@ import {
   type BingoCells,
 } from "@/features/bingo/bingo-lines";
 import { forgetBingo, publishBingo } from "@/features/bingo/bingo-snapshot";
+import { BingoEmpty } from "@/features/bingo/components/bingo-board";
 import { BingoEditor } from "@/features/bingo/components/bingo-editor";
 import { BingoMarking } from "@/features/bingo/components/bingo-marking";
 import { useBingoMarks } from "@/features/bingo/use-bingo-marks";
@@ -19,7 +18,7 @@ import {
   listPlayedSummary,
   type ListViewerState,
 } from "@/features/lists/components/list-played-stats";
-import { tri, type UiLang } from "@/shared/i18n/ui-text";
+import type { UiLang } from "@/shared/i18n/ui-text";
 
 /**
  * A bingo card, as the card a reader marks or, for its owner and the people
@@ -126,19 +125,9 @@ export function BingoModes({
       />
     );
 
-  if (!bingoGameCount(cells))
-    return (
-      <EmptyState
-        icon={Grid3x3}
-        title={tri(lang, "Bingo vazio", "Empty bingo", "Bingo vacío")}
-        lead={tri(
-          lang,
-          "Nenhum jogo na cartela ainda.",
-          "No games on the card yet.",
-          "Ningún juego en el cartón todavía.",
-        )}
-      />
-    );
+  // The page's placeholder for a card without games is this same state,
+  // so nothing moves when the card arrives.
+  if (!bingoGameCount(cells)) return <BingoEmpty lang={lang} />;
 
   return (
     <BingoMarking

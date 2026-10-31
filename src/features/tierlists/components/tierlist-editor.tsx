@@ -46,10 +46,17 @@ import {
   pyramidPlacesClass,
   pyramidRowClass,
   tierColorStyle,
+  tierEditorBarClass,
+  tierEditLabelClass,
+  tierEditRowClass,
+  tierEditToolsClass,
   tierGamesClass,
   tierLabelClass,
+  tierLabelToolSizeClass,
   tierNameClass,
-  tierRowClass,
+  tierPoolClass,
+  tierPoolGamesClass,
+  tierSaveStateClass,
 } from "@/features/tierlists/tier-board-classes";
 import {
   isPyramid,
@@ -77,15 +84,13 @@ const POOL = "pool";
 const tierZone = (id: string) => `tier:${id}`;
 
 /**
- * A tier being edited is the board's row (`tier-board-classes.ts`) with its
- * tools after the games: a column at the end from 621px, and on a phone a
- * strip under the covers, so the label keeps the board's width and the
- * covers their three to a row. The tier being dragged reads as lifted, not
- * faded away, while the rows reflow live around it.
+ * A tier being edited is the board's row with its tools after the games
+ * (`tierEditRowClass`, which its placeholder draws too). The tier being
+ * dragged reads as lifted, not faded away, while the rows reflow live
+ * around it.
  */
 const editRowClass = cn(
-  tierRowClass,
-  "sm:grid-cols-[var(--tier-label)_minmax(0,1fr)_auto]",
+  tierEditRowClass,
   "transition-[box-shadow,opacity] duration-(--motion-quick)",
   "data-dragging:relative data-dragging:z-2 data-dragging:opacity-90 data-dragging:outline-2 data-dragging:outline-offset-2 data-dragging:outline-brand data-dragging:outline-solid",
 );
@@ -94,9 +99,6 @@ const editGamesClass = cn(
   tierGamesClass,
   "transition-colors duration-(--motion-quick) data-active:bg-brand-wash data-active:outline-1 data-active:-outline-offset-1 data-active:outline-brand data-active:outline-solid",
 );
-/** Stacked from 621px to 1023px, so the covers keep five to a line at 768px. */
-const editToolsClass =
-  "col-start-2 flex items-center justify-end gap-0.5 px-1.5 pb-1.5 sm:col-start-3 sm:flex-col sm:justify-center sm:border-l sm:border-line sm:p-1.5 lg:flex-row";
 const editToolClass = iconButtonClass({ size: "sm" });
 
 /**
@@ -104,8 +106,10 @@ const editToolClass = iconButtonClass({ size: "sm" });
  * the tier, and on a pyramid, whose rows stay where they are, the pencil
  * that edits its name and colour.
  */
-const labelToolClass =
-  "grid size-6 place-items-center rounded-6 text-current opacity-75 transition-opacity duration-(--motion-quick) hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright focus-visible:outline-solid pointer-coarse:size-8";
+const labelToolClass = cn(
+  "grid place-items-center rounded-6 text-current opacity-75 transition-opacity duration-(--motion-quick) hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright focus-visible:outline-solid",
+  tierLabelToolSizeClass,
+);
 
 /**
  * A pyramid's places while it is edited (`tier-board-classes.ts`): its
@@ -769,7 +773,7 @@ export function TierlistEditor({
       }}
       onPointerCancel={stopDrag}
     >
-      <div className="tierlist-editor-bar">
+      <div className={tierEditorBarClass}>
         <p>
           {pyramid
             ? tri(
@@ -786,7 +790,7 @@ export function TierlistEditor({
               )}
         </p>
         <span
-          className="tierlist-save-state"
+          className={tierSaveStateClass}
           role="status"
           data-state={
             error
@@ -973,7 +977,7 @@ export function TierlistEditor({
                   undefined
                 }
               >
-                <div className={cn(tierLabelClass, "row-span-2 sm:row-span-1")}>
+                <div className={cn(tierLabelClass, tierEditLabelClass)}>
                   <button
                     type="button"
                     data-ui
@@ -1057,7 +1061,7 @@ export function TierlistEditor({
                     <span className="tierlist-drop-tail" aria-hidden />
                   )}
                 </div>
-                <div className={editToolsClass}>
+                <div className={tierEditToolsClass}>
                   <TierSortMenu
                     tierId={tier.id}
                     onSort={sortTier}
@@ -1106,7 +1110,7 @@ export function TierlistEditor({
         </div>
       )}
 
-      <div className="tierlist-pool">
+      <div className={tierPoolClass}>
         <header>
           <div>
             <Layers3 size={14} aria-hidden />
@@ -1146,7 +1150,7 @@ export function TierlistEditor({
           </label>
         </header>
         <div
-          className="tierlist-pool-games"
+          className={tierPoolGamesClass}
           data-zone={POOL}
           data-active={
             (drag?.kind === "game" && dropTarget?.zone === POOL) || undefined
@@ -1227,7 +1231,7 @@ export function TierlistEditor({
                 ? t.searching
                 : tri(lang, "Do catálogo", "From the catalog", "Del catálogo")}
             </p>
-            <div className="tierlist-pool-games">
+            <div className={tierPoolGamesClass}>
               {catalogMatches.map((game) => (
                 <Tooltip key={game.igdbId} label={game.name}>
                   <button

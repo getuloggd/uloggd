@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { isListSaving, whenListSaved } from "@/features/lists/list-saves";
-import { LayoutGrid } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
 import { useApi } from "@/shared/hooks/use-api";
 import { LoadError } from "@/components/ui/load-error";
 import { useListEditing } from "@/features/lists/components/list-mode";
-import { TierlistBoard, TierlistSkeleton } from "./tierlist-board";
+import {
+  TierlistBoard,
+  TierlistEmpty,
+  TierlistSkeleton,
+} from "./tierlist-board";
 import { TierlistEditor } from "./tierlist-editor";
 import type { TierlistResponse } from "@/features/activity/content-types";
+import type { UiLang } from "@/shared/i18n/ui-text";
 
 type TierlistData = TierlistResponse["data"];
-import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
 /**
  * Where the board asks for its tiers on a visit: `visit` makes each visit
@@ -32,8 +34,8 @@ export function boardTiersPath(listId: string, visit: number, saved: boolean) {
  * useListEditing), and this answers it with what it has:
  *
  * - the editor also needs the games that are not on the board yet (the pool),
- *   so opening it asks for the tiers with the pool, and shows the board's
- *   skeleton only until that arrives;
+ *   so opening it asks for the tiers with the pool, and shows the editor's
+ *   placeholder (`TierlistSkeleton editing`) only until that arrives;
  * - going back shows the board again at once, dimmed, while it is asked for
  *   afresh, so whatever was saved in the editor is what it ends up showing.
  *
@@ -106,7 +108,14 @@ export function TierlistModes({
     if (editor.error != null)
       return <LoadError lang={lang} onRetry={editor.reload} />;
     const data = usesInitialEditor ? initial : editor.payload?.data;
-    if (!data) return <TierlistSkeleton shape={initial.tierShape} />;
+    if (!data)
+      return (
+        <TierlistSkeleton
+          shape={initial.tierShape}
+          editing
+          empty={!initial.items.length}
+        />
+      );
     return (
       <TierlistEditor
         key={visits.edit}
@@ -126,18 +135,7 @@ export function TierlistModes({
     return <LoadError lang={lang} onRetry={board.reload} />;
   const refreshing = visits.view > 0 && (board.loading || board.stale);
   if (!data.items.length && !refreshing && board.error == null)
-    return (
-      <EmptyState
-        icon={LayoutGrid}
-        title={tri(lang, "Tierlist vazia", "Empty tierlist", "Tierlist vacía")}
-        lead={tri(
-          lang,
-          "Nenhum jogo classificado ainda.",
-          "No games ranked yet.",
-          "Ningún juego clasificado todavía.",
-        )}
-      />
-    );
+    return <TierlistEmpty shape={shape} lang={lang} />;
   return (
     <>
       {board.error != null && <LoadError lang={lang} onRetry={board.reload} />}

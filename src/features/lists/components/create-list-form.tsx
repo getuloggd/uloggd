@@ -311,11 +311,17 @@ export function CreateListForm({
                     Tierlist
                   </strong>
                   <small className="text-11 leading-normal text-muted">
+                    {/* The range is one word to the line breaker (no-break
+                        spaces), so no line is a letter alone: two by two,
+                        where a card's words have 147px, the Portuguese
+                        ended on a line reading "D.". Without "os" it takes
+                        two lines there, as the pyramid's and the bingo
+                        card's do. */}
                     {tri(
                       lang,
-                      "Arraste os jogos da biblioteca para tiers de S a D.",
-                      "Drag your library games into tiers from S to D.",
-                      "Arrastra los juegos de la biblioteca a tiers de S a D.",
+                      "Arraste jogos da biblioteca para tiers de S\u00a0a\u00a0D.",
+                      "Drag your library games into tiers from S\u00a0to\u00a0D.",
+                      "Arrastra los juegos de la biblioteca a tiers de S\u00a0a\u00a0D.",
                     )}
                   </small>
                 </span>

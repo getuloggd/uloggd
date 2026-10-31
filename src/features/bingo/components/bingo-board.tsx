@@ -1,5 +1,6 @@
-import { Check } from "lucide-react";
+import { Check, Grid3x3 } from "lucide-react";
 import Image from "next/image";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip } from "@/components/ui/tooltip";
 import { BINGO_CELLS, BINGO_FREE_CELL } from "@/features/lists/lists-types";
@@ -206,6 +207,26 @@ function BingoStamp() {
         <Check className="size-4 sm:size-5.5" strokeWidth={3} />
       </span>
     </>
+  );
+}
+
+/**
+ * What a card without games says to its readers, in place of the card. The
+ * page draws it as the card's placeholder too when the list says it holds
+ * no games, so nothing moves when the card arrives.
+ */
+export function BingoEmpty({ lang }: { lang: UiLang }) {
+  return (
+    <EmptyState
+      icon={Grid3x3}
+      title={tri(lang, "Bingo vazio", "Empty bingo", "Bingo vacío")}
+      lead={tri(
+        lang,
+        "Nenhum jogo na cartela ainda.",
+        "No games on the card yet.",
+        "Ningún juego en el cartón todavía.",
+      )}
+    />
   );
 }
 

@@ -51,10 +51,12 @@ export const bingoFreeWordClass =
  * than an outline, so cells side by side keep their gap; drawn on a layer
  * of its own because a cover would paint over the cell's own shadow. It is
  * `inset-ring`, never `ring-inset`, which an `inset` colour token turns
- * into the well's colour.
+ * into the well's colour. Its gold is the edge's (`gold-edge`), not the
+ * text's: light darkens the text's to bronze, which around a cover under
+ * a mark's blue read as brown.
  */
 export const bingoLineRingClass =
-  "pointer-events-none absolute inset-0 rounded-6 inset-ring-2 inset-ring-gold sm:inset-ring-3";
+  "pointer-events-none absolute inset-0 rounded-6 inset-ring-2 inset-ring-gold-edge sm:inset-ring-3";
 
 /**
  * The row over the card (the reader's count and what they can do, or the
