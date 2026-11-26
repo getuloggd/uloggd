@@ -426,6 +426,10 @@ export const gameLists = pgTable("game_lists", {
   tierShape: text("tier_shape")
     .default(sql`'ROWS'::text`)
     .notNull(),
+  // 0143: the list this one was duplicated from, null for any other list
+  // and once the original is deleted. Credit it only through a read of the
+  // original as the reader, which hides one they may not see.
+  duplicatedFrom: uuid("duplicated_from"),
 });
 
 export const journeys = pgTable("journeys", {

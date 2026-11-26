@@ -223,7 +223,7 @@ them never enters a shared cache. `tests/db/viewer-game-sets.test.mts` runs the
 reader as the owner, a stranger and a follower who may read the library, a
 moderator, a blocked and a suspended account, and an anonymous reader.
 
-## Lists, tier lists, pyramids and bingo cards
+## Lists, tier lists, pyramids, bingo cards and copies
 
 `game_lists.kind` is COLLECTION, TIERLIST or BINGO (`game_lists_kind_check`),
 and a ranked list is a collection with `ranked`. `tier_shape` is ROWS, or
@@ -313,10 +313,56 @@ health names `public.set_bingo_marks(uuid,uuid[])` in `PRODUCT_SCHEMA`
 (`src/server/health/health-probes.ts`), so a replica on that build against a
 database without 0142 answers down and the rolling deploy stops there.
 
+**Duplicating.** `duplicate_game_list(source_list, copy_name)` (0143) copies
+any list the caller can read into a new list of theirs, born a private draft
+(`draft`, PRIVATE), and returns it; they publish it with
+`set_game_list_draft`. The name is `copy_name` trimmed and cut to 100
+characters (the interface sends "<name> (cópia)" in the reader's language),
+or the original's when that is empty. Copied: the description, kind, shape,
+`ranked` on a collection, a collection's or card's games (position, note,
+mark, cell; `added_by` is the caller), a board's rows (label, colour, order,
+renumbered 0, 1, 2... in the original's order so that new row ids never
+reorder a pyramid) and the games the board shows (`tierlist_live_ids`, so a
+game the board stores but no longer shows stays behind). The board is
+written through `save_tierlist`, which makes every game outside the new
+owner's library a catalogue pick, so the copy keeps it through later saves.
+Not copied: likes, comments, views, collaborators, folders, readers' bingo
+marks, `comments_scope`. It is `SECURITY INVOKER`, like `set_bingo_marks`:
+the original, its games and its board are read under the caller's own
+policies, and the copy is written under the owner's write policies and
+through `save_tierlist`, so "can read" is the list read policy itself and the
+copy meets every rule a hand-made list meets. Somebody else's draft is
+refused even to a collaborator who can read it, and it, a list the caller
+cannot read and a missing one are the same P0002 `list not found`. A visitor
+has no grant (42501); a suspended account or a session owing its second
+factor is refused by `require_mfa_for_mutation` (42501); every copy claims
+the `list` limit that `rate_limit_game_lists` applies to every new list (10
+an hour, 53400 with the retry in HINT), so duplicating is no way around it.
+Nothing limits per game, so a 1000-game board copies in one call; a board
+beyond `save_tierlist`'s limits (only one saved before 0142) is refused 22023.
+
+`game_lists.duplicated_from` names the original, null for every other list,
+and goes null when the original is deleted (`ON DELETE SET NULL`, indexed for
+that lookup). The owner's write policies would let anyone write it, so
+`game_lists_origin_guard` (`private.guard_list_origin`, `SECURITY INVOKER`)
+accepts it only when a list is made, naming a list its maker can read and
+not somebody else's draft (P0002 otherwise), and afterwards only its removal
+(22023). Credit the original ("Baseada na lista de @fulano") by reading it as
+the reader, never through a definer or the raw id: a join on
+`duplicated_from` under the request role finds nothing when the original is
+private, followers-only, blocked or by a suspended author for that reader,
+and the credit is left out; a copy of one's own list (same `profile_id`)
+shows none. The export carries the column with the rest of the list.
+
+0143 goes before the build that duplicates (`public.duplicate_game_list(uuid,text)`
+is in `PRODUCT_SCHEMA`); the build before it ignores the column, and a copy
+is an ordinary private draft there.
+
 `tests/db/tierlist-shapes.test.mts`, `bingo-marks.test.mts`,
-`list-integrity.test.mts` and `list-collaborators.test.mts` cover every rule
-and refusal above as the owner, a collaborator, a follower, a stranger, a
-visitor, a blocked and a suspended account.
+`list-integrity.test.mts`, `list-collaborators.test.mts` and
+`duplicate-list.test.mts` cover every rule and refusal above as the owner, a
+collaborator, a follower, a stranger, a visitor, a blocked and a suspended
+account.
 
 ## Profile layouts
 
