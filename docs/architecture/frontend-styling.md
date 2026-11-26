@@ -1130,6 +1130,34 @@ drawn at twice the points, or less when that passes 16 million pixels
 (`exportScale`), the most iOS Safari draws, so a board of a thousand games
 still comes out.
 
+**Duplicating a list** (2026-11-26; the owner: "adiciona a feature de ter
+como duplicar lista no uloggd"). Every list's like and share row ends in a
+"..." (`ListMoreActions`, `features/lists/components/list-more-actions.tsx`,
+"Mais ações"), on all four kinds and for every reader, the owner
+included, once per page. It holds "Duplicar" ("Duplicate", "Duplicar") and,
+for somebody signed in who does not edit the list, "Denunciar lista": the
+report button that stood in the row moved in here, as a shot's, a clip's,
+a comment's and a profile's secondary actions sit behind the same dots.
+The row had no room for a fourth button: a three-figure like count,
+"Compartilhar", "Baixar" as its icon and "Denunciar" took 345.6px of the
+348px a 360px phone has; the square trigger (32px, the like's height,
+corners and `border-edge`, no larger touch size so the row stays level
+with the like and its placeholder) takes about 64px less than the report
+did, so a reader's row is shorter than before and the owner's gains the
+one control. The route's placeholder draws like, share and the square for
+every reader (`ListDetailSkeleton`). "Duplicar" opens a small confirmation
+(`sm`, the block dialog's model) saying the copy is a private draft of
+the reader's own, because each press makes a list; it posts the name as
+"<nome> (cópia)" in the reader's language, cut by characters to 100
+(`listCopyName`), keeps its button busy until the copy's editor
+(`?edit=1`) takes over, and says a refusal inside the dialog
+(`listDuplicateFailure`: the hourly list limit with the wait, a list gone
+or no longer visible, anything else). Signed out it is a link to sign in
+and back, as the like is. A copy of somebody else's list shows "Baseada
+na lista de @fulano" under its author (`ListOriginLine`, 12px dim, the
+author's handle in white, one truncating line), linking the original,
+only while the API says the reader can still see it.
+
 **The wallet** (2026-10-21; the owner: "melhorar a pagina da carteira
 tambem /wallet e MUITO importante"). `/wallet/[username]` is utilities: the
 body's frames are class strings in `features/wallet/wallet-classes.ts`,

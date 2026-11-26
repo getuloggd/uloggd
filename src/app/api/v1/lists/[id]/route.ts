@@ -26,13 +26,26 @@ export const GET = apiRoute({
       throw new ApiFailure("invalid_request", "That is not a list id.");
 
     return await db(async (client) => {
+      // A copy credits the list it was made from (duplicated_from) only as
+      // its reader may see that list: the original is read here under the
+      // reader's own policies, so one deleted, or one this reader can no
+      // longer see (made private, behind a block), is no credit at all
+      // rather than a name and a link to a page that refuses them. An
+      // original that is a draft again credits nobody, even to its
+      // collaborators who can still read it, as duplicate_game_list refuses
+      // somebody else's draft as a source. A copy of one's own list credits
+      // nobody.
       const { rows: lists } = await client.query<ListRecord>(
         `select l.id,l.public_id,l.profile_id,l.name,l.description,l.visibility,l.ranked,l.kind,l.tier_shape,l.comments_scope,l.draft,l.created_at,l.updated_at,
           coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'public_id',f.public_id,'name',f.name) order by f.position asc, f.created_at asc)
              from public.list_folder_items i
              join public.list_folders f on f.id = i.folder_id
             where i.list_id = l.id), '[]'::jsonb) as folders,
-          json_build_object('username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,'verified',p.verified,'content_comment_scope',p.content_comment_scope) as profiles
+          json_build_object('username',p.username,'display_name',p.display_name,'avatar_url',p.avatar_url,'verified',p.verified,'content_comment_scope',p.content_comment_scope) as profiles,
+          (select json_build_object('public_id',o.public_id,'name',o.name,'owner',json_build_object('username',op.username,'display_name',op.display_name))
+             from public.game_lists o
+             join public.profiles op on op.id = o.profile_id
+            where o.id = l.duplicated_from and o.profile_id <> l.profile_id and not o.draft) as duplicated_from
           from public.game_lists l join public.profiles p on p.id=l.profile_id where l.id::text=$1 or l.public_id=$1 limit 1`,
         [id],
       );

@@ -251,12 +251,12 @@ test("the list page draws a bingo card as its own kind", async () => {
     start,
     page.indexOf("const items = [...(list.items"),
   );
-  // Its chip, its download between share and report, its placeholder.
+  // Its chip, its download between share and the more menu, its placeholder.
   assert.match(branch, /<Grid3x3 size=\{13\} aria-hidden \/> Bingo/);
   const share = branch.indexOf("<ShareButton");
   const download = branch.indexOf("<BingoDownload");
-  const report = branch.indexOf("<ListReport");
-  assert.ok(share > 0 && share < download && download < report);
+  const more = branch.indexOf("<ListMoreActions");
+  assert.ok(share > 0 && share < download && download < more);
   // The editor's frame when the card opens to be edited, as every new one
   // does from the create form; the card's frame when the list holds games;
   // and the empty state the card will draw when it holds none, which the

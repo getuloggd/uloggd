@@ -102,7 +102,8 @@ type State =
  * "Baixar" took the row to 359px of the 366px a 390px phone has (the
  * Spanish to 365px, and a like count of three figures past it), and onto
  * two lines at 375px, which the route's placeholder (one line, drawn
- * before the kind of list is known) does not draw.
+ * before the kind of list is known) does not draw. (The report has since
+ * moved into the row's "...", `ListMoreActions`, with "Duplicar".)
  *
  * Opening it draws the picture, in the browser, from what `load` reads
  * (each kind of list brings its own), and shows it, with "Baixar imagem"

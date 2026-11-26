@@ -153,6 +153,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // Pyramids and bingo cards: every list read asks for the `tier_shape`,
   // `cell` and `from_catalog` columns created in the same file.
   { migration: "0142", function: "public.set_bingo_marks(uuid,uuid[])" },
+  // Duplicating a list: the copy's `duplicated_from` column, read with the
+  // rest of a list, comes from the same file.
+  { migration: "0143", function: "public.duplicate_game_list(uuid,text)" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

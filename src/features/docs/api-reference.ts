@@ -2423,6 +2423,28 @@ export const RESOURCES: Resource[] = [
         ],
       },
       {
+        method: "POST",
+        path: "/api/v1/lists/{id}/duplicate",
+        scope: "lists.write",
+        bucket: "write",
+        summary: [
+          "Duplica uma lista que quem chama pode ver: a própria, uma em que colabora ou a lista visível de outra pessoa, usada como modelo. Aceita o id ou o id público. A cópia nasce como rascunho privado de quem chama (draft true, visibility PRIVATE), e é publicada com PATCH /api/v1/lists/{id} e draft false. Responde 201 com a nova lista, no mesmo formato de POST /api/v1/lists. Vêm junto a descrição, kind, tier_shape, ranked, os jogos com ordem, notas, destaques e casas, e o quadro de uma tierlist ou pirâmide: as faixas e os jogos que ele mostra, e um jogo fora da biblioteca de quem chama fica como escolha do catálogo. Não vêm curtidas, comentários, visualizações, colaboradores, pastas, as marcas de quem lê uma cartela, capas personalizadas nem comments_scope. Uma lista que quem chama não pode ver, o rascunho de outra pessoa (mesmo para um colaborador) e uma lista que não existe são o mesmo 404 not_found. Duplicar conta no limite de listas novas da conta, 10 por hora, e depois é 429 rate_limited com retry_after; uma conta suspensa recebe 403 forbidden. Uma chave precisa de lists.read além de lists.write, porque a resposta mostra o que o original diz; sem ela é 403 insufficient_scope.",
+          "Duplicates a list the caller can see: their own, one they collaborate on, or somebody else's visible list, used as a template. Accepts the id or the public id. The copy is born a private draft of the caller's (draft true, visibility PRIVATE), and is published with PATCH /api/v1/lists/{id} and draft false. Answers 201 with the new list, in the same shape as POST /api/v1/lists. Copied: the description, kind, tier_shape, ranked, the games with their order, notes, marks and cells, and a tier list's or pyramid's board: its rows and the games it shows, where a game outside the caller's library stays as a catalog pick. Not copied: likes, comments, views, collaborators, folders, card readers' marks, custom covers and comments_scope. A list the caller may not see, somebody else's draft (even to a collaborator) and a list that does not exist are the same 404 not_found. Duplicating counts towards the account's limit on new lists, 10 an hour, then 429 rate_limited with retry_after; a suspended account gets 403 forbidden. A key needs lists.read as well as lists.write, since the answer shows what the original says; without it the answer is 403 insufficient_scope.",
+          "Duplica una lista que quien llama puede ver: la propia, una en la que colabora o la lista visible de otra persona, usada como plantilla. Acepta el id o el id público. La copia nace como borrador privado de quien llama (draft true, visibility PRIVATE), y se publica con PATCH /api/v1/lists/{id} y draft false. Responde 201 con la nueva lista, en el mismo formato que POST /api/v1/lists. Se copian la descripción, kind, tier_shape, ranked, los juegos con su orden, notas, destacados y casillas, y el tablero de una tierlist o pirámide: sus filas y los juegos que muestra, y un juego fuera de la biblioteca de quien llama queda como elección del catálogo. No se copian me gusta, comentarios, visitas, colaboradores, carpetas, las marcas de quien lee un cartón, portadas personalizadas ni comments_scope. Una lista que quien llama no puede ver, el borrador de otra persona (incluso para un colaborador) y una lista que no existe son el mismo 404 not_found. Duplicar cuenta en el límite de listas nuevas de la cuenta, 10 por hora, y después es 429 rate_limited con retry_after; una cuenta suspendida recibe 403 forbidden. Una clave necesita lists.read además de lists.write, porque la respuesta muestra lo que dice el original; sin ella es 403 insufficient_scope.",
+        ],
+        body: [
+          {
+            name: "name",
+            type: "string",
+            note: [
+              "O nome da cópia. Até 100 caracteres sem os espaços das pontas; um maior é cortado em 100, e não recusado, para que o nome original mais uma palavra, como (cópia), sempre sirva. Sem ele, ou vazio, a cópia tem o nome do original. Mais de 1000 caracteres é 400 invalid_request.",
+              "The copy's name. Up to 100 characters once the spaces at either end are trimmed; a longer one is cut to 100 rather than refused, so the original's name plus a word, such as (copy), always fits. Without it, or empty, the copy takes the original's name. More than 1000 characters is 400 invalid_request.",
+              "El nombre de la copia. Hasta 100 caracteres sin los espacios de los extremos; uno más largo se corta en 100, y no se rechaza, para que el nombre original más una palabra, como (copia), siempre quepa. Sin él, o vacío, la copia toma el nombre del original. Más de 1000 caracteres es 400 invalid_request.",
+            ],
+          },
+        ],
+      },
+      {
         method: "GET",
         path: "/api/v1/lists/{id}",
         scope: "lists.read",
@@ -2440,6 +2462,11 @@ export const RESOURCES: Resource[] = [
             "Los juegos de una tierlist están en el tablero, en GET /api/v1/lists/{id}/tiers, y no en items. Cada elemento trae cell: su casilla en un cartón de bingo, o null en cualquier otra lista; en un cartón, los elementos vienen en el orden de las casillas. viewer_marks son los ids de los elementos que quien lee marcó en su propio cartón, en el orden de las casillas: vacío para un visitante y en cualquier otra lista. Las marcas de cada persona solo las ve ella, el dueño del cartón incluido.",
           ],
           BINGO_CELLS,
+          [
+            "duplicated_from é a lista da qual esta é uma cópia (POST /api/v1/lists/{id}/duplicate): { public_id, name, owner: { username, display_name } }. É null numa lista feita de outro jeito, quando o original foi apagado ou quem lê não pode mais vê-lo, e quando o original é do mesmo dono da cópia.",
+            "duplicated_from is the list this one is a copy of (POST /api/v1/lists/{id}/duplicate): { public_id, name, owner: { username, display_name } }. It is null on a list made any other way, when the original was deleted or the reader can no longer see it, and when the copy's owner also owns the original.",
+            "duplicated_from es la lista de la que esta es una copia (POST /api/v1/lists/{id}/duplicate): { public_id, name, owner: { username, display_name } }. Es null en una lista hecha de otra forma, cuando el original se borró o quien lee ya no puede verlo, y cuando el original es del mismo dueño de la copia.",
+          ],
         ),
       },
       {

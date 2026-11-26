@@ -60,7 +60,8 @@ import {
 import { ListCollaboratorsLine } from "@/features/lists/components/list-collaborators-line";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ListViewMode } from "@/features/lists/components/list-view-mode";
-import { ListReport } from "@/features/lists/components/list-report";
+import { ListMoreActions } from "@/features/lists/components/list-more-actions";
+import { ListOriginLine } from "@/features/lists/components/list-origin-line";
 import { ListsByUsername } from "@/features/lists/components/lists-by-username";
 import { ListDraftPublish } from "@/features/lists/components/list-draft-publish";
 import { ListPlayedStats } from "@/features/lists/components/list-played-stats";
@@ -664,6 +665,7 @@ export default async function ListPage({ params, searchParams }: Props) {
         <header className="list-detail-header">
           <h1 className={pageHeadingClass}>{list.name}</h1>
           <ListAuthor owner={owner} lang={lang} ownerId={list.profile_id} />
+          <ListOriginLine origin={list.duplicated_from} lang={lang} />
           <ListCollaboratorsLine
             people={collaborators}
             owner={owner ?? null}
@@ -743,13 +745,19 @@ export default async function ListPage({ params, searchParams }: Props) {
               shape={list.tier_shape === "PYRAMID" ? "pyramid" : "rows"}
               lang={lang}
             />
-            {user && !canEdit && (
-              <ListReport
-                listId={list.id}
-                ownerUsername={owner.username}
-                lang={lang}
-              />
-            )}
+            {/* Duplicar for every reader, the owner included, and the
+                report for anybody signed in who cannot edit it, behind one
+                "..." (the row had no room for a fourth button on a
+                phone). */}
+            <ListMoreActions
+              listId={list.id}
+              name={list.name}
+              ownerUsername={owner.username}
+              signedIn={Boolean(user)}
+              canDuplicate={isOwner || !list.draft}
+              canReport={Boolean(user) && !canEdit}
+              lang={lang}
+            />
             <StaffRemove
               kind="LIST"
               id={list.id}
@@ -847,6 +855,7 @@ export default async function ListPage({ params, searchParams }: Props) {
         <header className="list-detail-header">
           <h1 className={pageHeadingClass}>{list.name}</h1>
           <ListAuthor owner={owner} lang={lang} ownerId={list.profile_id} />
+          <ListOriginLine origin={list.duplicated_from} lang={lang} />
           <ListCollaboratorsLine
             people={collaborators}
             owner={owner ?? null}
@@ -912,13 +921,15 @@ export default async function ListPage({ params, searchParams }: Props) {
               author={author}
               lang={lang}
             />
-            {user && !canEdit && (
-              <ListReport
-                listId={list.id}
-                ownerUsername={owner.username}
-                lang={lang}
-              />
-            )}
+            <ListMoreActions
+              listId={list.id}
+              name={list.name}
+              ownerUsername={owner.username}
+              signedIn={Boolean(user)}
+              canDuplicate={isOwner || !list.draft}
+              canReport={Boolean(user) && !canEdit}
+              lang={lang}
+            />
             <StaffRemove
               kind="LIST"
               id={list.id}
@@ -1015,6 +1026,7 @@ export default async function ListPage({ params, searchParams }: Props) {
       <header className="list-detail-header">
         <h1 className={pageHeadingClass}>{list.name}</h1>
         <ListAuthor owner={owner} lang={lang} ownerId={list.profile_id} />
+        <ListOriginLine origin={list.duplicated_from} lang={lang} />
         <ListCollaboratorsLine
           people={collaborators}
           owner={owner ?? null}
@@ -1092,16 +1104,18 @@ export default async function ListPage({ params, searchParams }: Props) {
             copiedLabel={t.linkCopied}
             lang={lang}
           />
-          {/* As on a tier list: anybody signed in who cannot edit it. A
-              collection or a ranking had no way to be reported from its
-              page at all. */}
-          {user && !canEdit && (
-            <ListReport
-              listId={list.id}
-              ownerUsername={owner.username}
-              lang={lang}
-            />
-          )}
+          {/* As on a tier list: Duplicar for every reader, and the report
+              for anybody signed in who cannot edit it. A collection or a
+              ranking had no way to be reported from its page at all. */}
+          <ListMoreActions
+            listId={list.id}
+            name={list.name}
+            ownerUsername={owner.username}
+            signedIn={Boolean(user)}
+            canDuplicate={isOwner || !list.draft}
+            canReport={Boolean(user) && !canEdit}
+            lang={lang}
+          />
           <StaffRemove
             kind="LIST"
             id={list.id}

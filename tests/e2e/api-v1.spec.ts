@@ -2690,6 +2690,190 @@ test.describe("api v1", () => {
     ).toBe(404);
   });
 
+  test("a list anyone can read is duplicated into a private draft, crediting somebody else's original", async ({
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile"));
+    const author = await account("apidupa");
+    const copier = await account("apidupc");
+    const authorKey = {
+      headers: bearer(
+        (await issueApiKey(author, ["lists.read", "lists.write"])).token,
+      ),
+    };
+    const copierKey = {
+      headers: bearer(
+        (await issueApiKey(copier, ["lists.read", "lists.write"])).token,
+      ),
+    };
+
+    // The author's public pyramid, with games from the catalogue on its
+    // board, and a private collection nobody else may read.
+    const made = await request.post("/api/v1/lists", {
+      ...authorKey,
+      data: {
+        name: "Template " + author.username,
+        description: "Rank them",
+        kind: "TIERLIST",
+        tier_shape: "PYRAMID",
+      },
+    });
+    expect(made.status(), await made.text()).toBe(201);
+    const pyramid = (await made.json()).data;
+    const board = (
+      await (
+        await request.get(`/api/v1/lists/${pyramid.id}/tiers`, authorKey)
+      ).json()
+    ).data as {
+      tiers: { id: string; label: string; color: string; position: number }[];
+    };
+    const tiers = board.tiers.map(({ id, label, color, position }) => ({
+      id,
+      label,
+      color,
+      position,
+    }));
+    const placed = await request.put(`/api/v1/lists/${pyramid.id}/tiers`, {
+      ...authorKey,
+      data: {
+        tiers,
+        items: [
+          {
+            tier_id: tiers[0].id,
+            igdb_id: 900_051,
+            game_slug: "e2e-game-51",
+            position: 0,
+          },
+          {
+            tier_id: tiers[1].id,
+            igdb_id: 900_052,
+            game_slug: "e2e-game-52",
+            position: 0,
+          },
+        ],
+      },
+    });
+    expect(placed.status(), await placed.text()).toBe(200);
+    const secret = (
+      await (
+        await request.post("/api/v1/lists", {
+          ...authorKey,
+          data: { name: "Secret", visibility: "PRIVATE" },
+        })
+      ).json()
+    ).data;
+
+    // A key without lists.write, and nobody at all, are refused.
+    const readOnly = await issueApiKey(copier, ["lists.read"]);
+    const unscoped = await request.post(
+      `/api/v1/lists/${pyramid.id}/duplicate`,
+      { headers: bearer(readOnly.token), data: { name: "No" } },
+    );
+    expect(unscoped.status()).toBe(403);
+    expect((await unscoped.json()).error.code).toBe("insufficient_scope");
+    expect(
+      (
+        await request.post(`/api/v1/lists/${pyramid.id}/duplicate`, {
+          data: { name: "No" },
+        })
+      ).status(),
+    ).toBe(401);
+
+    // Somebody else's visible list, by its public id, as a template.
+    const copied = await request.post(
+      `/api/v1/lists/${pyramid.public_id}/duplicate`,
+      { ...copierKey, data: { name: `${pyramid.name} (copy)` } },
+    );
+    expect(copied.status(), await copied.text()).toBe(201);
+    const copy = (await copied.json()).data;
+    // The shape POST /api/v1/lists answers, and a private draft of the
+    // copier's.
+    expect(Object.keys(copy).sort()).toEqual(
+      [
+        "comments_scope",
+        "created_at",
+        "description",
+        "draft",
+        "id",
+        "kind",
+        "name",
+        "public_id",
+        "ranked",
+        "tier_shape",
+        "visibility",
+      ].sort(),
+    );
+    expect(copy.id).not.toBe(pyramid.id);
+    expect(copy.name).toBe(`${pyramid.name} (copy)`);
+    expect(copy.description).toBe("Rank them");
+    expect(copy.kind).toBe("TIERLIST");
+    expect(copy.tier_shape).toBe("PYRAMID");
+    expect(copy.draft).toBe(true);
+    expect(copy.visibility).toBe("PRIVATE");
+
+    // Its board came with it, the games in nobody's library included.
+    const copiedBoard = (
+      await (
+        await request.get(`/api/v1/lists/${copy.id}/tiers`, copierKey)
+      ).json()
+    ).data as { tierShape: string; items: { igdbId: number }[] };
+    expect(copiedBoard.tierShape).toBe("PYRAMID");
+    expect(
+      copiedBoard.items.map((item) => item.igdbId).sort((a, b) => a - b),
+    ).toEqual([900_051, 900_052]);
+
+    // The copy credits the original to its owner, and is the copier's.
+    const read = (
+      await (
+        await request.get(`/api/v1/lists/${copy.public_id}`, copierKey)
+      ).json()
+    ).data;
+    expect(read.owned).toBe(true);
+    const credit = read.duplicated_from;
+    expect(credit.public_id).toBe(pyramid.public_id);
+    expect(credit.name).toBe(pyramid.name);
+    expect(credit.owner.username).toBe(author.username);
+    expect(Object.keys(credit.owner).sort()).toEqual([
+      "display_name",
+      "username",
+    ]);
+
+    // A list the copier may not read is not there at all.
+    const hidden = await request.post(`/api/v1/lists/${secret.id}/duplicate`, {
+      ...copierKey,
+      data: {},
+    });
+    expect(hidden.status()).toBe(404);
+    expect((await hidden.json()).error.code).toBe("not_found");
+
+    // A copy of one's own list credits nobody; with no name it keeps the
+    // original's.
+    const own = await request.post(`/api/v1/lists/${secret.id}/duplicate`, {
+      ...authorKey,
+    });
+    expect(own.status(), await own.text()).toBe(201);
+    const ownCopy = (await own.json()).data;
+    expect(ownCopy.name).toBe("Secret");
+    expect(ownCopy.kind).toBe("COLLECTION");
+    expect(
+      (
+        await (
+          await request.get(`/api/v1/lists/${ownCopy.id}`, authorKey)
+        ).json()
+      ).data.duplicated_from,
+    ).toBeNull();
+
+    // Once the original is gone, so is the credit; the copy stays.
+    const removed = await request.delete(
+      `/api/v1/lists/${pyramid.id}`,
+      authorKey,
+    );
+    expect(removed.status()).toBe(200);
+    const orphan = await request.get(`/api/v1/lists/${copy.id}`, copierKey);
+    expect(orphan.status()).toBe(200);
+    expect((await orphan.json()).data.duplicated_from).toBeNull();
+  });
+
   test("the wallet answers, and a claim does not pay twice", async ({
     request,
   }, testInfo) => {

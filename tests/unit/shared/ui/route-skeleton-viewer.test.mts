@@ -14,7 +14,8 @@ import { GameRouteSkeleton } from "@/app/[lang]/(platform)/game/[slug]/loading.t
  * A route's loading state knows the address and nothing else, and three
  * pages differ for somebody signed in: the game (the log actions, the status
  * panel and the copies), a profile (a fourth button in its header) and a
- * list (the reader's progress over it, and a report button). Drawn for one
+ * list (the reader's progress over it; its report is in the "..." every
+ * reader gets since 2026-11-26). Drawn for one
  * reader only, they were 60 to 120px off the page for the other, measured in
  * the browser by navigating with the page's request held.
  */
@@ -90,27 +91,33 @@ test("a list waits in its header's own rows, with the reader's progress for some
   assert.ok(stats.includes(`className="${frame}"`), "the panel's frame moved");
   assert.ok(reader.includes(`class="${frame}"`));
   assert.ok(!visitor.includes(frame));
-  // Like and share for everybody; the report button for a signed-in reader.
+  // Like, share and the "..." for everybody: the report moved into that
+  // menu with Duplicar (2026-11-26), so a signed-in reader's row is no
+  // longer a button longer than a visitor's.
   const social = (html: string) =>
     html.slice(html.indexOf('class="list-detail-social"')).split("</div>")[0];
-  assert.equal(count(social(visitor), /skeleton-block/g), 2);
+  assert.equal(count(social(visitor), /skeleton-block/g), 3);
   assert.equal(count(social(reader), /skeleton-block/g), 3);
+  assert.match(social(visitor), /skeleton-block size-8 rounded-8/);
 });
 
 test("collections and rankings can be reported from their page, as tier lists can", async () => {
   const page = await read("src/app/[lang]/(platform)/lists/[id]/page.tsx");
-  // Every branch (a tier list, a bingo card, a collection), under the same
-  // condition: signed in, and not one of the people who edit the list.
-  const reports = [
-    ...page.matchAll(/\{user && !canEdit && \(\s*<ListReport\b/g),
+  // Every branch (a tier list, a bingo card, a collection) draws the more
+  // menu for every reader, and offers the report in it under the same
+  // condition as before: signed in, and not one of the people who edit the
+  // list. Duplicating is offered on anything but somebody else's draft.
+  const menus = [
+    ...page.matchAll(
+      /<ListMoreActions\s+listId=\{list\.id\}\s+name=\{list\.name\}\s+ownerUsername=\{owner\.username\}\s+signedIn=\{Boolean\(user\)\}\s+canDuplicate=\{isOwner \|\| !list\.draft\}\s+canReport=\{Boolean\(user\) && !canEdit\}/g,
+    ),
   ];
-  assert.equal(reports.length, 3);
-  assert.equal(count(page, /<ListReport\b/g), 3);
+  assert.equal(menus.length, 3);
+  assert.equal(count(page, /<ListMoreActions\b/g), 3);
+  assert.doesNotMatch(page, /<ListReport\b/);
   const collection = page.indexOf('list.kind === "TIERLIST"');
   assert.ok(
-    reports.some(
-      (match) => match.index! > page.indexOf("isRanked", collection),
-    ),
+    menus.some((match) => match.index! > page.indexOf("isRanked", collection)),
     "the collection branch reports too",
   );
 });

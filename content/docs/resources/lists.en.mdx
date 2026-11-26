@@ -11,4 +11,6 @@ A list is one of three kinds, fixed when it is made. A `COLLECTION` holds its ga
 
 A list's `description` and an item's `note` are Markdown, limited to what a caption has: bold, italic, `~~strikethrough~~` (two tildes on each side; a single one stays text), inline code, fenced code blocks, bullet and numbered lists, and `@mentions`. Everything else, `||spoilers||` and HTML included, is shown as literal text. A description holds up to 500 characters and a note up to 300, counted as code points once the spaces and line breaks at either end are trimmed, and stored trimmed that way; an empty text takes either away.
 
+Any list you can see can be duplicated with `POST /api/v1/lists/{id}/duplicate`, yours and other people's, to use someone else's tier list as a template (a key needs both `lists.read` and `lists.write`). The copy is born a private draft of yours, with the original's games, board or cells, and nothing social: likes, comments, collaborators and folders stay with the original. A copy of somebody else's list carries `duplicated_from` (`public_id`, `name` and the `owner`) while the copy's reader can still see the original, and `null` after that.
+
 <Resource slug="lists" />

@@ -165,6 +165,19 @@ export type ListRecord = Pick<
   collaborators?: ListCollaborator[];
   /** Whether the viewer may change the games: the owner or a collaborator. */
   can_edit?: boolean;
+  /**
+   * The list this one is a copy of, read as the viewer: null when it was
+   * made any other way, when the original is gone or the viewer may not see
+   * it, and when the copy's owner owns the original too. Optional because a
+   * replica running the build before it answers without it.
+   */
+  duplicated_from?: ListOrigin | null;
+};
+/** The original a duplicated list credits (`GET /api/v1/lists/{id}`). */
+export type ListOrigin = {
+  public_id: string;
+  name: string;
+  owner: { username: string; display_name: string | null };
 };
 export type ListCollaborator = {
   profile_id: string;

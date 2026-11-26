@@ -18,8 +18,11 @@ import { listDetailPageClass } from "@/features/lists/list-detail-classes";
  *
  * `signedIn` draws what a signed-in reader gets on somebody else's list: the
  * progress panel (with its row of shelves, the common case for somebody with
- * a library) and the report button. The route can tell who is signed in but
- * not whose list it is, so the owner's own controls are left to the page.
+ * a library). The report is in the "..." every reader gets, so the social
+ * row is the same for both. The route can tell who is signed in but not
+ * whose list it is, so the owner's own controls are left to the page, and
+ * so is the line crediting the list a copy came from, which only a copy
+ * has.
  */
 export function ListDetailSkeleton({
   signedIn = false,
@@ -61,10 +64,14 @@ export function ListDetailSkeleton({
             </div>
           </div>
         )}
+        {/* The like, the share and the "..." every reader gets
+            (`ListMoreActions`, 32px square), on one line. "Baixar" is a
+            tier list's and a bingo card's alone, so it is left to the
+            page, as the kind is. */}
         <div className="list-detail-social">
           <span className="skeleton-block h-8 w-14 rounded-8" />
           <span className="skeleton-block h-8 w-28 rounded-8" />
-          {signedIn && <span className="skeleton-block h-8 w-23.5 rounded-8" />}
+          <span className="skeleton-block size-8 rounded-8" />
         </div>
       </header>
       <div className="list-detail-loading-body" aria-hidden="true" />

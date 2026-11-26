@@ -349,6 +349,35 @@ pyramids and bingo cards") added two shapes; the contract follows from it.
   editor's read (`pool=1`): it says a game is in no editor's library, which
   is the editors' business.
 
+### Duplicating a list
+
+Migration 0143 (`duplicate_game_list`, `game_lists.duplicated_from`) lets a
+signed-in person copy any list they can read, somebody else's included, as a
+template.
+
+- **One write, as the caller.** `POST /lists/{id}/duplicate` (`lists.write`,
+  write bucket, 201) finds the list by either id as the caller and calls
+  `duplicate_game_list`, which is `SECURITY INVOKER`: the read policies decide
+  what may be copied and the write rules (the hourly list limit, a suspended
+  account, the second factor) what may be made, so the route checks nothing
+  itself. Somebody else's draft, an unreadable list and a missing one are
+  the same 404. It answers the new list in `POST /lists`'s shape, so a
+  client that makes lists already reads the copy; it is a private draft,
+  published with the usual `PATCH`. A key needs `lists.read` besides
+  `lists.write`: the answer carries the original's description and kind,
+  and a 201 against a 404 says whether a list exists, so a key that may not
+  read a list may not copy it.
+- **The name is cut, not refused.** A client names the copy after the
+  original plus a word ("(copy)"), which can run past 100 characters through
+  no fault of its own, so the route cuts it to 100 code points as the
+  database does; an empty name is the original's.
+- **The credit is read as the reader.** `GET /lists/{id}` answers
+  `duplicated_from` (`public_id`, `name`, `owner`) by reading the original
+  under the reader's own policies, in the same statement as the list: a
+  deleted original (the foreign key nulls it), one the reader can no longer
+  see, and one owned by the copy's owner all answer null. It is optional in
+  `ListResponse`, since a replica on the build before answers without it.
+
 ## Comments
 
 Replies under a post and replies on a profile's wall are two tables

@@ -58,6 +58,7 @@ import {
   ConsoleHeaderSkeleton,
   consoleHeaderClass,
 } from "@/features/moderation/components/console-skeletons.tsx";
+import { listMoreTriggerClass } from "@/features/lists/components/list-more-actions.tsx";
 
 /**
  * Skeletons that landed a few pixels off their page, found by measuring the
@@ -1250,28 +1251,36 @@ test("an edition's address waits in the edition, from outside /awards too", asyn
   );
 });
 
-test("the report button sits level with like and share", async () => {
+test("the list's more menu sits level with like and share", async () => {
   const css = await globals();
-  const [report] = blocks(css, ".list-report-trigger");
   // The like is utilities in its component now (reaction-classes.ts): at a
-  // post's size 32px tall (min-h-8), 10px in (px-2.5), edged in the card
-  // edge (border-edge, `--surface-border`), as the report button is.
+  // post's size 32px tall (min-h-8), edged in the card edge (border-edge,
+  // `--surface-border`) with 8px corners, as the "..." beside it is. The
+  // report button that stood there, the same 32px, is in that menu since
+  // 2026-11-26.
   assert.deepEqual(blocks(css, ".content-like"), []);
   const like = tokens(reactionClass({ size: "post", kind: "like" }));
-  assert.ok(like.includes("min-h-8"), like.join(" "));
-  assert.ok(like.includes("px-2.5"), like.join(" "));
-  assert.ok(like.includes("border-edge"), like.join(" "));
-  assert.equal(px(report, "min-height"), 32);
-  assert.match(report, /padding: 0 10px;/);
-  assert.match(report, /border: 1px solid var\(--surface-border\);/);
+  for (const utility of ["min-h-8", "px-2.5", "border-edge", "rounded-8"])
+    assert.ok(like.includes(utility), like.join(" "));
+  const more = tokens(listMoreTriggerClass);
+  for (const utility of ["size-8", "border", "border-edge", "rounded-8"])
+    assert.ok(more.includes(utility), more.join(" "));
+  // No touch size of its own: 40px on a phone would make the row taller
+  // than the like and share and than its placeholder.
+  assert.ok(!more.some((name) => name.startsWith("pointer-coarse:")));
   assert.match(
     await read("src/styles/tokens.css"),
     /--color-edge: var\(--surface-border\);/,
   );
-  assert.match(
-    await read("src/features/lists/components/list-detail-skeleton.tsx"),
-    /\{signedIn && <span className="skeleton-block h-8 w-23\.5 rounded-8" \/>\}/,
+  // The placeholder draws it for every reader, at its size.
+  const skeleton = await read(
+    "src/features/lists/components/list-detail-skeleton.tsx",
   );
+  assert.match(
+    skeleton,
+    /<span className="skeleton-block size-8 rounded-8" \/>/,
+  );
+  assert.doesNotMatch(skeleton, /w-23\.5/);
 });
 
 test("a copied link keeps its green edge under the pointer", async () => {

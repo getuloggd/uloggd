@@ -428,8 +428,9 @@ test("Baixar sits in the tier list's action row after the share, in its look, in
   );
   const share = branch.indexOf("<ShareButton");
   const download = branch.indexOf("<TierlistDownload");
-  const report = branch.indexOf("<ListReport");
-  assert.ok(share > 0 && share < download && download < report);
+  // Then the "..." with Duplicar and the report (2026-11-26).
+  const more = branch.indexOf("<ListMoreActions");
+  assert.ok(share > 0 && share < download && download < more);
   // Every reader's: not under a condition of its own.
   assert.doesNotMatch(
     branch.slice(branch.lastIndexOf("\n", download), download),

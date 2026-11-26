@@ -11,4 +11,6 @@ Una lista es de uno de tres tipos, fijado cuando se crea. Una `COLLECTION` guard
 
 La `description` de una lista y el `note` de un elemento son Markdown, solo con lo que tiene una leyenda: negrita, cursiva, `~~tachado~~` (dos virgulillas a cada lado; una sola queda como texto), código en línea, bloques de código delimitados, listas con viñetas y numeradas, y `@menciones`. Todo lo demás, `||spoilers||` y HTML incluidos, se muestra como texto literal. Una descripción tiene hasta 500 caracteres y una nota hasta 300, contados como puntos de código después de quitar los espacios y saltos de línea de los extremos, y se guardan así recortadas; un texto vacío quita una u otra.
 
+Cualquier lista que puedes ver se puede duplicar con `POST /api/v1/lists/{id}/duplicate`, las tuyas y las de otras personas, para usar la tierlist de otra persona como plantilla (una clave necesita `lists.read` y `lists.write`). La copia nace como borrador privado tuyo, con los juegos, el tablero o las casillas del original, y nada social: me gusta, comentarios, colaboradores y carpetas se quedan en el original. Una copia de la lista de otra persona trae `duplicated_from` (`public_id`, `name` y el `owner`) mientras quien lee la copia todavía pueda ver el original, y `null` después.
+
 <Resource slug="lists" />
