@@ -984,31 +984,45 @@ carries it as `uloggd.passkey_verified`; an API key never does.
 ## Retired: Arcade
 
 The Arcade, browser games hosted by their developers and framed by uloggd,
-was retired by the owner on 2026-12-01 and its code removed. What its
-migrations created stays in the database, inert and unused by the app since
-that day, until the owner decides whether to drop it: the `arcade_*` tables
-in `public` and `private`, their functions, triggers, policies and grants
-(0127 to 0132), the `ARCADE_APP` report kind, the `ARCADE_*` moderation
-actions and the `arcade_*` notification kinds (0128), and 0125's `SCAM`
-report reason, which only ever applied to `ARCADE_APP`. The passkey flag
-above came with it and is not Arcade's: it stays in use. The app calls none
-of these functions, and the shared readers (notifications, reports, the
-moderation queue, its cases and an account's content) ignore Arcade rows.
-The queue's totals still count an open `ARCADE_APP` case, since
-`moderation_cases` counts before the reader drops it. The audit log keeps
-the `ARCADE_*` lines, as a record should, under one label for a retired
-feature.
+was retired by the owner on 2026-12-01 and its code removed. 0145 dropped
+what its migrations had created, for good: the 27 `arcade_*` tables in
+`public` and `private` with their rows, indexes, sequence, policies and
+grants, its 227 functions (0127 to 0132), its triggers, the two on shared
+tables included (`developer_apps_arcade_guard`, which refused
+`remove_from_arcade_first`, and `profile_moderation_state_arcade`), and
+the reports index that kept one open `ARCADE_APP` report per reporter. The
+passkey flag above came with it and is not Arcade's: it stays in use.
 
-Three triggers still fire from shared tables. `developer_apps_arcade_guard`,
-before a developer app is deleted, refuses `remove_from_arcade_first` while
-the app has an Arcade game that is not removed, and on an account's deletion
-removes the game and deletes its grants instead.
-`profile_moderation_state_arcade` writes Arcade rows on a site ban, and the
-trigger on `arcade_grants` queues data events that nobody delivers. Nothing
-prunes those rows any more, since the worker that ran `prune_arcade` is gone.
-`export_account_data` still includes an account's Arcade rows. A migration
-that drops the objects has to replace those functions and triggers in the
-same release.
+The rows it had left in shared tables went with it: its notices (the
+`arcade_*` kinds, and their push outbox rows), its reports (`ARCADE_APP`),
+its rate-limit marks (`arcade_*` actions in `private.rate_events`) and its
+audit lines, meaning every `ARCADE_*` action, every line written about a
+game and every decision on one of its reports. The audit log is staff
+history, but these lines describe games and reports that no longer exist,
+and `action` is text under a CHECK, not an enum, so nothing had to stay for
+them. The store's images were deleted row by row before their table went,
+so each key was queued for cleanup like any deleted image, and the worker
+removes the files nothing else points at. The CHECKs on `notifications`
+and `moderation_actions` no longer accept Arcade's kinds and actions (NOT
+VALID, as before), and the shared functions that knew Arcade were replaced
+without it: `media_is_referenced`, `export_account_data`,
+`notification_preference_enabled`, `moderation_reason_weight`, the case
+readers and `moderation_account_content`.
+
+`SCAM`, 0125's report reason, is out of `public."ReportReason"` too. Only
+Arcade's reports used it, and PostgreSQL cannot drop an enum value, so 0145
+made the type again with the other eleven values in their order and moved
+`reports.reason`, its only column, to it. `moderation_reports`, which names
+the type in its body, was altered without a change so that every session
+compiles it again. A later migration that changes the reasons reads them
+from 0145's `CREATE TYPE`, as `report-reasons.test.mts` does.
+
+0145 runs only once every replica serves a build without Arcade's code: a
+build from before 17b5e2e7 calls the dropped functions, and its replica
+health lists 0129 to 0132's, so it reports itself down after a restart, and
+no rollback goes back past 0145. The order of that release is in
+[local CI and deploy](../operations/local-ci-and-deploy.md), "Dropping the
+Arcade". Tests: `tests/db/arcade-dropped.test.mts`.
 
 ## Contact messages
 

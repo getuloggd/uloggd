@@ -11,8 +11,7 @@ import { getTableName, type Table } from "drizzle-orm";
  *
  * The actor in every row is a moderator with a name and an avatar, which is
  * what a moderation row carries today: system kinds must show neither. Each
- * row has its own id. One row is a notice of the retired Arcade, which the
- * table may still hold: it names a game, as the Arcade wrote them.
+ * row has its own id.
  *
  * Where a push lands is the real `resolvePushTarget`, so the payload's `url`
  * is the one a phone would open. Its database answers every profile lookup
@@ -33,7 +32,6 @@ const MODERATOR = {
     "avatars/00000000-0000-4000-8000-0000000000aa/00000000-0000-4000-8000-0000000000bb.webp",
 };
 
-const GAME = "66666666-6666-4666-8666-666666666666";
 /** The recipient's clip that the gallery's notices are about. */
 const CLIP = {
   id: "77777777-7777-4777-8777-777777777777",
@@ -93,9 +91,7 @@ mock.module("@/server/db/pool", {
                       recipient_id: RECIPIENT.id,
                       actor_id: "33333333-3333-4333-8333-333333333333",
                       kind,
-                      target_id: kind.startsWith("arcade_")
-                        ? GAME
-                        : (target ?? TARGETS[kind] ?? null),
+                      target_id: target ?? TARGETS[kind] ?? null,
                       target_title: null,
                     },
                     recipient: { locale: "en" },
@@ -230,8 +226,6 @@ for (const next of [
   "moderation_warning",
   "moderation_review_removed",
   "moderation_suspended",
-  // A retired Arcade notice still in the table.
-  "arcade_app_hidden",
   // The gallery's, about a clip.
   "screenshot_like",
   "screenshot_comment",
@@ -260,7 +254,6 @@ console.log(
     avatar: getMediaUrl(MODERATOR.avatar_url),
     moderator: MODERATOR,
     recipient: RECIPIENT.username,
-    game: GAME,
     clip: CLIP.public_id,
     comments: {
       clip: COMMENTS.clip.public_id,

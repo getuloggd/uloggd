@@ -186,7 +186,7 @@ answer` instead: that is a connection to look at, not a migration to run.
 The product database has the same stop. `checks.databaseSchema` says
 whether it has one object of every product migration the build needs
 (`PRODUCT_SCHEMA` in the same file: a function by its signature, or a table,
-that the migration creates and the build calls; today 0129 to 0132), asked
+that the migration creates and the build calls; today 0133 to 0143), asked
 as `uloggd_backend` through the API pool. When it is `false` the replica is
 `down` and the deploy prints `waiting: down: the database lacks a migration
 this build needs (db:apply)`; running `db:apply` (the same script as
@@ -204,6 +204,46 @@ listed object replaces its entry. Without an entry, a build shipped before
 its migration passes the first replica and reaches every replica.
 `tests/db/replica-health.test.mts` checks each entry against its migration
 file, and that the probe answers true on the local test database.
+
+### Dropping the Arcade (0144, then 0145)
+
+When the owner asked for the Arcade's tables to be dropped (2026-12-02),
+production ran 54dbfd30, a build from before the Arcade's code was removed
+(17b5e2e7): it calls Arcade's functions and lists 0129 to 0132's in
+`PRODUCT_SCHEMA`. 0144 (the gallery's folders) has to be in place before
+the build that reads it, and 0145 (which drops the Arcade) can only run once
+no replica serves that older build. `db:migrate` applies every pending file
+of `db/migrations` in one run and cannot stop at a number, so the release
+goes in four steps, with 0145 kept out of `main` until the third:
+
+1. On `main` without 0145 (558e1c97, or a later commit that does not have
+   the file; the change that adds it waits on a local branch),
+   `npm run db:migrate`. It prints `0144_gallery_folders.sql: applied`, and
+   no other file applied.
+2. `npm run deploy:local` of that commit, and wait until
+   `replicas.mjs status` shows every replica on it. That build has no
+   Arcade code, and its readers leave out the Arcade rows still in the
+   tables.
+3. Merge the branch with 0145 into `main` (its new migration file LF again,
+   as the `db-migration` skill says), then `npm run db:migrate`: it prints
+   `0145_drop_arcade.sql: applied`. The build from step 2 calls nothing 0145
+   drops and keeps working. 0145 takes `profiles`, `developer_apps`,
+   `reports`, `notifications` and two more tables together, 100 ms at a
+   time; if it stops with `lock_not_available` (a long statement such as
+   `db:backup`'s `pg_dump` holding one of them), it changed nothing: run it
+   again.
+4. `npm run deploy:local` of the merged commit, whose code no longer leaves
+   Arcade rows out.
+
+The health check enforces neither half: no `PRODUCT_SCHEMA` entry names
+0144, so a build shipped before it passes the first replica, and an entry
+can only prove that an object exists, not that one is gone. Deploying the
+change with 0145 straight after step 1 leaves a window, until step 3, in
+which the Arcade's leftover notices, cases and reports reach the inbox and
+the moderation console unfiltered; running 0145 before step 2 breaks the
+Arcade routes of the build in production and takes each of its replicas
+down at its next restart. After step 3 a rollback can go back to step 2's
+build, never past it.
 
 `scripts/deploy/verify-runtime.mts` (packaged as
 `src/server/runtime/verify-runtime.mjs`) checks the migrations a build cannot

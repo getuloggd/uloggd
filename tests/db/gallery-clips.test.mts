@@ -1412,6 +1412,10 @@ test("0136 is safe to run twice", { skip }, async () =>
           order by 1`,
       );
     const before = await shape();
+    // Two of the functions 0136 replaced read tables that 0145 dropped; the
+    // bodies were checked when 0136 was applied, and here they are created
+    // again without being checked.
+    await tx.query("set local check_function_bodies = off");
     const sql = await readFile(MIGRATION, "utf8");
     await tx.query(sql);
     await tx.query(sql);
@@ -1460,7 +1464,7 @@ test(
       } = await step.query<{ pid: number }>("select pg_backend_pid() as pid");
       await step.query("begin");
       await step.query(
-        "select set_config('lock_timeout', '8s', true), set_config('statement_timeout', '60s', true)",
+        "select set_config('lock_timeout', '8s', true), set_config('statement_timeout', '60s', true), set_config('check_function_bodies', 'off', true)",
       );
       await step.query(await readFile(MIGRATION, "utf8"));
       assert.deepEqual(await strongLocks(watch, pid), [
@@ -1468,10 +1472,11 @@ test(
         "media_migrations AccessExclusiveLock",
         "screenshots AccessExclusiveLock",
       ]);
-      // Elsewhere only what validating the replaced SQL functions takes:
-      // ACCESS SHARE on what they read, and ROW EXCLUSIVE on the backfill's
-      // job table, which the claim writes (as every claim does). Neither
-      // waits for anything but DDL, so profiles and the rest stay writable.
+      // Elsewhere nothing but ACCESS SHARE, so profiles and the rest stay
+      // writable. Applied, 0136 also took ROW EXCLUSIVE on the backfill's
+      // job table, from checking the claim's body (which writes it); the
+      // bodies are not checked here (see the test above), so that one is
+      // not taken.
       const { rows } = await watch.query<{ lock: string }>(
         `select distinct n.nspname || '.' || c.relname || ' ' || l.mode as lock
            from pg_locks l
@@ -1485,7 +1490,7 @@ test(
       );
       assert.deepEqual(
         rows.map((row) => row.lock),
-        ["private.screenshot_thumbnail_jobs RowExclusiveLock"],
+        [],
       );
     } finally {
       await step.query("rollback").catch(() => {});

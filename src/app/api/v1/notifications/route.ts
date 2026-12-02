@@ -220,8 +220,6 @@ const QUERY = `
       on parent_award.id = post_comment.content_id
      and post_comment.content_type = 'award'
    where notification.recipient_id = $1
-     -- The retired Arcade's notices (isRetiredNotificationKind).
-     and notification.kind not like 'arcade\\_%'
    order by notification.created_at desc
    limit $2`;
 

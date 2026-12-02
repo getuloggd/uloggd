@@ -201,16 +201,6 @@ const SYSTEM = new Set<PushKind>([
 ]);
 
 /**
- * Kinds the database still accepts but nothing shows any more: the notices
- * of Arcade, retired on 2026-12-01, whose rows stay in the table until the
- * owner decides to drop them. The inbox leaves them out, and a push queued
- * for one completes without being sent.
- */
-export function isRetiredNotificationKind(kind: string) {
-  return kind.startsWith("arcade_");
-}
-
-/**
  * Whether a kind is a system notice: no actor's name in its sentence, and
  * no actor's avatar beside it in the inbox or on a push.
  */

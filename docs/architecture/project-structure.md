@@ -57,7 +57,7 @@ public/                Public asset URLs, unchanged
 
 Only folders with actual responsibilities and files are created. Feature names follow the product, including auth, age, activity, awards, bingo, catalog, comments, connections, cookies, drafts, games, home, imports, install, journal, legal, library, lists, moderation, notifications, play, privacy, profile, reviews, screenshots, search, series, settings, stats, tierlists and wallet. Developer documentation has its own `docs` feature.
 
-Arcade, the browser game platform with its SDK in `packages/arcade-sdk`, the player routes and the developer portal's tab, was retired by the owner on 2026-12-01 and its code removed. Its tables, functions and rows stay in the database, inert, until the owner decides whether to drop them (`database.md`, "Retired: Arcade"). The app no longer reads or writes them, and shared readers (notifications, reports, moderation) ignore Arcade rows.
+Arcade, the browser game platform with its SDK in `packages/arcade-sdk`, the player routes and the developer portal's tab, was retired by the owner on 2026-12-01 and its code removed. Migration 0145 dropped its tables, functions and rows for good (`database.md`, "Retired: Arcade").
 
 ## Dependency rules
 

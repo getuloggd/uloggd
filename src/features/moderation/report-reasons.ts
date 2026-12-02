@@ -99,8 +99,7 @@ export function reportReasonOptions(codes: readonly string[], lang: UiLang) {
 /**
  * The reasons the site's own posts, comments and accounts can be reported
  * for, in the order the console lists them: every value of the database's
- * `ReportReason` but SCAM, which no surface offers.
- * Each has a rule of its own in the community guidelines.
+ * `ReportReason`. Each has a rule of its own in the community guidelines.
  */
 export const REPORT_REASONS = [
   "CHILD_SAFETY",
