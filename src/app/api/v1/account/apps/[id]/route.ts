@@ -67,33 +67,10 @@ export const PATCH = apiRoute({
   },
 });
 
-/**
- * Arcade was retired on 2026-12-01, and its rows stay in the database,
- * inert. An app that still owns a game that was never removed from it cannot
- * be deleted: the trigger `developer_apps_arcade_guard` (0127) raises
- * `remove_from_arcade_first` at 42501, so the evidence the game keeps is not
- * shed with the app. Only the team can remove it now; this says the refusal
- * as the conflict it is, with the reason the portal turns into words.
- */
-function arcadeFirst(error: unknown) {
-  const { code, message } = (error ?? {}) as {
-    code?: unknown;
-    message?: unknown;
-  };
-  return code === "42501" && message === "remove_from_arcade_first"
-    ? new ApiFailure(
-        "conflict",
-        "This app still owns a game from the retired Arcade; contact uloggd to remove it first.",
-        { reason: "remove_from_arcade_first" },
-      )
-    : null;
-}
-
 /** The app and every key it holds: they stop working on the next request. */
 export const DELETE = apiRoute({
   sessionOnly: true,
   bucket: "write",
-  refusal: arcadeFirst,
   handle: async ({ request, db }) => {
     const id = lastSegment(request, "app id", UUID);
     const deleted = await db((client) => deleteApp(client, id));

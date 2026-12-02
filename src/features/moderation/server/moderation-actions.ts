@@ -407,10 +407,7 @@ function runOne(
     if (asked.do === "record") return result.rows[0]?.value ?? null;
     if (asked.do === "content")
       return nameWrittenGames(
-        (result.rows.map((row) => row.value) as ModerationWritten[]).filter(
-          // The retired Arcade's games (0128) are no longer content to act on.
-          (row) => (row.kind as string) !== "ARCADE_APP",
-        ),
+        result.rows.map((row) => row.value) as ModerationWritten[],
       );
     if (asked.do === "search") return result.rows.map((row) => row.value);
     // A removal or a spoiler mark says what it did: the function's boolean,

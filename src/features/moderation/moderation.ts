@@ -333,15 +333,6 @@ export function moderationActionLabel(value: string, lang: UiLang) {
         "Eliminó una lista",
       );
     default:
-      // The staff decisions of the retired Arcade (0128) stay in the log;
-      // they are named for what they are now.
-      if (value.startsWith("ARCADE_"))
-        return tri(
-          lang,
-          "Decisão sobre um recurso descontinuado",
-          "Decision on a retired feature",
-          "Decisión sobre una función retirada",
-        );
       return value.replaceAll("_", " ").toLowerCase();
   }
 }

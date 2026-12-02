@@ -6,12 +6,7 @@ import {
 } from "@/server/db/owned-database";
 import { deliverPush, type PushDevice } from "@/integrations/web-push/delivery";
 import { pushTopic } from "@/integrations/web-push/topic";
-import {
-  isPushKind,
-  isRetiredNotificationKind,
-  isSystemPushKind,
-  pushMessage,
-} from "../push-copy";
+import { isPushKind, isSystemPushKind, pushMessage } from "../push-copy";
 import { notificationTitle } from "../notification-title";
 import {
   pushRecipientUsername,
@@ -62,8 +57,7 @@ export async function dispatchClaimedPush(
   const data = row?.delivery;
   if (!data) return 409;
   const notification = data.notification;
-  if (!isPushKind(notification.kind))
-    return isRetiredNotificationKind(notification.kind) ? 204 : 503;
+  if (!isPushKind(notification.kind)) return 503;
   if (!data.subscriptions.length) return 204;
   const lang: UiLang =
     data.recipient.locale === "en" || data.recipient.locale === "es"

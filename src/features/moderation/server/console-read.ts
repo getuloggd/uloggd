@@ -141,12 +141,6 @@ const count = (value: unknown) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-/**
- * The retired Arcade's games (0128). Their cases and reports stay in the
- * database, but no view decides them any more, so the readers leave them out.
- */
-const RETIRED_CONTENT_TYPE = "ARCADE_APP";
-
 /** A case as the database wrote it, with numbers as numbers and media as addresses. */
 function caseOf(raw: Record<string, unknown>): ModerationCase {
   const value = resolveMediaValues(raw) as ModerationCase & {
@@ -231,7 +225,7 @@ async function casePage(db: Database, state: QueueState) {
         value: Record<string, unknown>;
         total_count: unknown;
       }>(
-        sql`select to_jsonb(c) as value, c.total_count from public.moderation_cases(case_status=>${caseStatusParam(state)}::text,report_reason=>${state.reason}::text,target_kind=>${state.kind}::text,sort=>${effectiveSort(state)}::text,search=>${search}::text,page_limit=>${MODERATION_CASE_PAGE_SIZE},page_offset=>${(page - 1) * MODERATION_CASE_PAGE_SIZE}) c where c.content_type is distinct from ${RETIRED_CONTENT_TYPE}`,
+        sql`select to_jsonb(c) as value, c.total_count from public.moderation_cases(case_status=>${caseStatusParam(state)}::text,report_reason=>${state.reason}::text,target_kind=>${state.kind}::text,sort=>${effectiveSort(state)}::text,search=>${search}::text,page_limit=>${MODERATION_CASE_PAGE_SIZE},page_offset=>${(page - 1) * MODERATION_CASE_PAGE_SIZE}) c`,
       )
     ).rows;
   // A search the database refuses (22023: too short or too long by its own
@@ -320,9 +314,7 @@ async function caseOfReport(db: Database, report: string) {
       sql`select r.id, r.content_type::text as content_type, r.content_id, r.target_profile_id from public.moderation_reports(report_status=>${"ALL"}::text,page_limit=>${1},page_offset=>${0},report_ids=>${sql.param([report])}::uuid[]) r`,
     )
   ).rows[0];
-  return row && row.content_type !== RETIRED_CONTENT_TYPE
-    ? caseKeyFor(row)
-    : null;
+  return row ? caseKeyFor(row) : null;
 }
 
 /** A case and everything its view draws, or null when no such case exists. */
@@ -336,11 +328,6 @@ export function readCaseDetail(owner: AuthUser, key: string) {
       )
     ).rows[0]?.value;
     if (!value || typeof value !== "object" || !value.case) return null;
-    if (
-      (value.case as { content_type?: unknown }).content_type ===
-      RETIRED_CONTENT_TYPE
-    )
-      return null;
     const resolved = resolveMediaValues(value) as Record<string, unknown>;
     const detail: ModerationCaseDetail = {
       case: caseOf(value.case as Record<string, unknown>),
@@ -364,15 +351,13 @@ export function readCaseDetail(owner: AuthUser, key: string) {
       author_other_cases: Array.isArray(resolved.author_other_cases)
         ? (
             resolved.author_other_cases as ModerationCaseDetail["author_other_cases"]
-          )
-            .filter((one) => one.content_type !== RETIRED_CONTENT_TYPE)
-            .map((one) => ({
-              ...one,
-              content_type: one.content_type ?? null,
-              priority_level: priorityLevel(one.priority_level),
-              open_count: count(one.open_count),
-              reasons: Array.isArray(one.reasons) ? one.reasons : [],
-            }))
+          ).map((one) => ({
+            ...one,
+            content_type: one.content_type ?? null,
+            priority_level: priorityLevel(one.priority_level),
+            open_count: count(one.open_count),
+            reasons: Array.isArray(one.reasons) ? one.reasons : [],
+          }))
         : [],
     };
     await nameGames([detail.case.target]);

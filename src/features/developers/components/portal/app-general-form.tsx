@@ -31,26 +31,14 @@ import {
 } from "./portal-ui";
 
 /**
- * Why deleting an app did not go through, as the dialog says it.
- *
- * Arcade was retired on 2026-12-01 and its rows stay in the database: an app
- * that still owns a game there is refused (`remove_from_arcade_first`) until
- * the team removes the game, so that refusal gets its own words and the way
- * to ask for it. The others are named by what they
- * are (the session ended, the app is gone, too many tries, the server
- * failed), and the two the words cannot explain carry the answer's code,
- * status and reason, so the next report says what refused instead of only
- * that something did.
+ * Why deleting an app did not go through, as the dialog says it. A refusal
+ * is named by what it is (the session ended, the app is gone, too many
+ * tries, the server failed), and the two the words cannot explain carry the
+ * answer's code, status and reason, so the next report says what refused
+ * instead of only that something did.
  */
 export type AppDeleteRefusal = {
-  kind:
-    | "arcade"
-    | "session"
-    | "missing"
-    | "busy"
-    | "server"
-    | "refused"
-    | "network";
+  kind: "session" | "missing" | "busy" | "server" | "refused" | "network";
   /** The answer's code, status and reason, for the code line. */
   said: string | null;
   retryAfter: number | null;
@@ -68,17 +56,15 @@ export function appDeleteRefusal(reason: unknown): AppDeleteRefusal {
     .join(" · ");
   const wait = Number(reason.extra.retry_after);
   const kind: AppDeleteRefusal["kind"] =
-    extra === "remove_from_arcade_first"
-      ? "arcade"
-      : reason.status === 401
-        ? "session"
-        : reason.status === 404
-          ? "missing"
-          : reason.code === "rate_limited" || reason.status === 429
-            ? "busy"
-            : reason.status >= 500
-              ? "server"
-              : "refused";
+    reason.status === 401
+      ? "session"
+      : reason.status === 404
+        ? "missing"
+        : reason.code === "rate_limited" || reason.status === 429
+          ? "busy"
+          : reason.status >= 500
+            ? "server"
+            : "refused";
   return {
     kind,
     said,
@@ -120,18 +106,7 @@ export function AppDeleteRefusalNote({
   const here = `/${lang}/developers/applications/${appId}`;
   return (
     <p className={formError} role="alert" data-delete-refusal={refusal.kind}>
-      {refusal.kind === "arcade" ? (
-        <>
-          {t(
-            "Este aplicativo ainda tem um jogo do Arcade, que foi descontinuado. Nossa equipe precisa remover o jogo antes que o aplicativo possa ser excluído.",
-            "This app still has a game from Arcade, which has been retired. Our team has to remove the game before the app can be deleted.",
-            "Esta aplicación todavía tiene un juego de Arcade, que fue retirado. Nuestro equipo tiene que quitar el juego antes de que se pueda eliminar la aplicación.",
-          )}{" "}
-          <Link className={link} href={`/${lang}/contact`} data-ui>
-            {t("Fale com a gente", "Contact us", "Contáctanos")}
-          </Link>
-        </>
-      ) : refusal.kind === "session" ? (
+      {refusal.kind === "session" ? (
         <>
           {t(
             "Sua sessão terminou. Entre de novo para excluir o aplicativo.",

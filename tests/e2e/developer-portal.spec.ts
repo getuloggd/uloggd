@@ -1,10 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { randomBytes } from "node:crypto";
 import {
   canSignIn,
   createAccount,
   destroyAccount,
-  fixtureQuery,
   signIn,
   type TestAccount,
 } from "./fixtures/account";
@@ -163,10 +161,9 @@ test.describe("developer portal", () => {
 /**
  * The apps grid and the app's page, for an account with more than one app:
  * the size the reader chose kept on this browser, a long name that never
- * widens the page, and the switcher. One of the apps still owns a game from
- * the retired Arcade, a row left in the database, so deleting it is refused
- * with the way to ask the team. Then a read of the apps that fails, said as
- * a failure with a retry.
+ * widens the page, and the switcher. A deletion that is refused keeps the
+ * app and says why, with the way out, and the same dialog then deletes it.
+ * Then a read of the apps that fails, said as a failure with a retry.
  */
 test.describe("developer portal apps", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
@@ -178,7 +175,7 @@ test.describe("developer portal apps", () => {
     accounts.length = 0;
   });
 
-  test("the grid keeps its size, and an app with a game left on Arcade is not deleted", async ({
+  test("the grid keeps its size, and a refused deletion keeps the app", async ({
     page,
     context,
   }) => {
@@ -191,14 +188,6 @@ test.describe("developer portal apps", () => {
     });
     expect(made.status()).toBe(201);
     const { data: app } = await made.json();
-    // Arcade was retired on 2026-12-01 and its rows stay in the database: a
-    // game its developer never removed, as an account from before then has.
-    await fixtureQuery(
-      account,
-      `insert into public.arcade_apps(id, profile_id, developer_app_id, slug)
-       values (gen_random_uuid(), $1, $2, $3)`,
-      [account.id, app.id, `portal-${randomBytes(3).toString("hex")}`],
-    );
 
     // A second app with a long name, for the width check below.
     const long = await page.request.post("/api/v1/account/apps", {
@@ -249,28 +238,48 @@ test.describe("developer portal apps", () => {
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Deleting it is refused while the game is left on Arcade: only the
-    // team can remove it now, and the dialog says how to ask.
+    // A refused deletion keeps the app, and the dialog says why with the
+    // way out: the session ended, so it offers to sign in again and come
+    // back here.
+    const here = `/pt-BR/developers/applications/${app.id}`;
+    await page.route(`**/api/v1/account/apps/${app.id}`, (route) =>
+      route.request().method() === "DELETE"
+        ? route.fulfill({
+            status: 401,
+            contentType: "application/json",
+            body: JSON.stringify({
+              error: {
+                code: "unauthorized",
+                message: "This request carries no identity.",
+              },
+            }),
+          })
+        : route.continue(),
+    );
     await page.getByRole("button", { name: "Excluir", exact: true }).click();
     const confirm = page.getByRole("dialog");
     await confirm.getByRole("textbox").fill("Neon Portal");
-    await confirm.getByRole("button", { name: "Excluir para sempre" }).click();
+    const forGood = confirm.getByRole("button", {
+      name: "Excluir para sempre",
+    });
+    await forGood.click();
     await expect(confirm.getByRole("alert")).toContainText(
-      "Nossa equipe precisa remover o jogo antes que o aplicativo possa ser excluído.",
+      "Sua sessão terminou. Entre de novo para excluir o aplicativo.",
     );
     await expect(
-      confirm.getByRole("link", { name: "Fale com a gente" }),
-    ).toHaveAttribute("href", "/pt-BR/contact");
-    await expect(page).toHaveURL(
-      new RegExp(`/pt-BR/developers/applications/${app.id}$`),
-    );
+      confirm.getByRole("link", { name: "Entrar de novo" }),
+    ).toHaveAttribute("href", `/pt-BR/login?next=${encodeURIComponent(here)}`);
+    await expect(page).toHaveURL(new RegExp(`${here}$`));
+    const kept = await page.request.get(`/api/v1/account/apps/${app.id}`);
+    expect(kept.status()).toBe(200);
 
-    // The API says it as the conflict it is.
-    const refused = await page.request.delete(`/api/v1/account/apps/${app.id}`);
-    expect(refused.status()).toBe(409);
-    expect((await refused.json()).error.reason).toBe(
-      "remove_from_arcade_first",
-    );
+    // Once nothing refuses it, the same dialog deletes it, and the API no
+    // longer has it.
+    await page.unroute(`**/api/v1/account/apps/${app.id}`);
+    await forGood.click();
+    await expect(page).toHaveURL(/\/pt-BR\/developers\/applications$/);
+    const gone = await page.request.get(`/api/v1/account/apps/${app.id}`);
+    expect(gone.status()).toBe(404);
   });
 
   test("a failed read of the apps is said as a failure, with a retry", async ({

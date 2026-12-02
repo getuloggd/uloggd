@@ -30,7 +30,6 @@ type Observed = {
   avatar: string;
   moderator: { username: string; display_name: string };
   recipient: string;
-  game: string;
   clip: string;
   comments: { clip: string; post: string; wall: string };
   /** Every table each notice read, by the notice's id. */
@@ -100,15 +99,6 @@ test("moderation notices carry no actor and the site's icon", async () => {
     "moderation_suspended",
   ])
     assertAnonymous(observed, kind);
-});
-
-test("a retired Arcade notice still in the table completes without a push", async () => {
-  const observed = await probe();
-  assert.equal(observed.statuses.arcade_app_hidden, 204);
-  assert.deepEqual(
-    observed.sent.filter((entry) => entry.kind.startsWith("arcade_")),
-    [],
-  );
 });
 
 test("a notice is replaced only by a retry of itself", async () => {

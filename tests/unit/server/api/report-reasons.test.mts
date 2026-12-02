@@ -11,17 +11,16 @@ const read = (file: string) => readFile(new URL(file, root), "utf8");
  * together. SPOILER reached the enum in a migration while the route still
  * refused it as "not one of" the reasons; this keeps the three equal.
  *
- * SCAM stays in the enum, unused: only the retired Arcade took it, and its
- * database objects are kept without a migration (docs/architecture/database.md).
+ * The enum is the baseline's, then each migration's in order: one that
+ * makes the type again (0145, which took SCAM out) replaces the set, and an
+ * ADD VALUE adds to it.
  */
-const RETIRED = new Set(["SCAM"]);
+const CREATED = /CREATE TYPE public\."ReportReason" AS ENUM \(([\s\S]*?)\);/;
 
 async function databaseReasons() {
-  const reasons = new Set<string>();
+  let reasons = new Set<string>();
   const baseline = await read("db/baseline/0200_postgresql_baseline.sql");
-  const created = baseline.match(
-    /CREATE TYPE public\."ReportReason" AS ENUM \(([\s\S]*?)\);/,
-  )?.[1];
+  const created = baseline.match(CREATED)?.[1];
   assert.ok(created, "the baseline creates ReportReason");
   for (const [, value] of created.matchAll(/'([A-Z_]+)'/g)) reasons.add(value);
   const migrations = (await readdir(new URL("db/migrations/", root)))
@@ -29,12 +28,14 @@ async function databaseReasons() {
     .sort();
   for (const name of migrations) {
     const sql = await read(`db/migrations/${name}`);
+    const remade = sql.match(CREATED)?.[1];
+    if (remade)
+      reasons = new Set([...remade.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]));
     for (const [, value] of sql.matchAll(
       /ALTER TYPE public\."ReportReason" ADD VALUE(?: IF NOT EXISTS)? '([A-Z_]+)'/g,
     ))
       reasons.add(value);
   }
-  for (const value of RETIRED) reasons.delete(value);
   return reasons;
 }
 
