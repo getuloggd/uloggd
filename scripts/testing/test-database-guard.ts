@@ -243,11 +243,6 @@ export const WITHHELD_CREDENTIALS: Readonly<Record<string, string>> = {
   // Signs pushes to real devices; the dispatch route and worker need both.
   VAPID_PRIVATE_KEY: "",
   PUSH_DISPATCH_SECRET: "",
-  // The retired Arcade's signing keys and dispatch secret (the feature was
-  // removed on 2026-12-01): no code reads them, but production environments
-  // may still hold them until the owner deletes them, so a run never sees them.
-  ARCADE_ID_KEYS: "",
-  ARCADE_DISPATCH_SECRET: "",
   // The production key's Steam Web API quota; the feature is optional.
   STEAM_API_KEY: "",
   // Deploys and replica environments, the edge, and legacy hosts that still

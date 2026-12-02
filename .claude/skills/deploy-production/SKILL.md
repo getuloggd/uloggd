@@ -62,6 +62,7 @@ read-only replica checks, the first replica alone until its search reports
 
 ## If it fails
 
+- `turbopack-externals: ENOENT ... lstat 'C:\c\Users...'` right after the build: the shell that started the deploy sets `MSYS_NO_PATHCONV=1` or `MSYS2_ARG_CONV_EXCL=*` (some agent shells do), so Git Bash hands node a `/c/Users/...` path unconverted. Nothing was uploaded; run it again as `env -u MSYS_NO_PATHCONV -u MSYS2_ARG_CONV_EXCL npm run deploy:local -- ...`.
 - Before upload (checks, build, packaging): production is untouched. Read the
   failing step's own error, fix the cause, and run again.
 - `turbopack-externals:` in the packaging or the deploy-tree check: the

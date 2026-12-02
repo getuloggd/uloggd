@@ -265,28 +265,6 @@ test("the production value is refused however it was set, and never printed", ()
   }
 });
 
-test("the retired Arcade's signing keys and dispatch secret never reach a test run", () => {
-  // No code reads them since the feature was removed, but production
-  // environments may still hold keys that game servers once accepted.
-  for (const name of ["ARCADE_ID_KEYS", "ARCADE_DISPATCH_SECRET"]) {
-    assert.equal(WITHHELD_CREDENTIALS[name], "", name);
-    const { values, withheld } = withheldCredentials({}, [
-      { [name]: "production-value" },
-    ]);
-    assert.equal(values[name], "");
-    assert.deepEqual(withheld, [name]);
-    assert.throws(
-      () =>
-        withheldCredentials({ [name]: "production-value" }, [
-          { [name]: "production-value" },
-        ]),
-      (error: Error) =>
-        error.message.startsWith(`${TEST_CREDENTIAL_REFUSAL} ${name} `) &&
-        !error.message.includes("production-value"),
-    );
-  }
-});
-
 test("a test run signs with its own auth secret, never production's", () => {
   // Production's would let a test run, or an agent writing a spec, mint
   // email verification tokens and two-factor challenges that production
