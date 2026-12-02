@@ -8,6 +8,7 @@ import {
   EyeOff,
   GripVertical,
   Plus,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import {
@@ -1068,6 +1069,15 @@ function BlockToolbar({
       )}
       className="pointer-events-auto flex flex-none items-center gap-0.5 rounded-9 border border-control bg-overlay p-0.5 shadow-[0_4px_14px_var(--shadow-soft)] pointer-coarse:gap-0"
     >
+      {/* Below lg the properties are a sheet behind the toolbar's button:
+          the selected block opens its own, where a finger already is. */}
+      <IconButton
+        label={tri(lang, `Editar ${label}`, `Edit ${label}`, `Editar ${label}`)}
+        onClick={() => actions.showProperties()}
+        className={cn(button, "lg:hidden")}
+      >
+        <SlidersHorizontal size={15} aria-hidden />
+      </IconButton>
       <IconButton
         label={tri(lang, "Mover para cima", "Move up", "Mover arriba")}
         onClick={() => actions.stepBlock(block.id, -1)}

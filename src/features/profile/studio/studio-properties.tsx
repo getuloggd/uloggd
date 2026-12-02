@@ -1,6 +1,16 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CloudUpload,
+  Copy,
+  GripVertical,
+  MousePointerClick,
+  Plus,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { eyebrowClass } from "@/components/ui/eyebrow";
@@ -666,6 +676,81 @@ function PageProperties({
           }
         />
       </section>
+      <EditingGuide lang={lang} />
     </div>
+  );
+}
+
+/**
+ * How the editor works, said once where an owner lands with nothing
+ * selected: adding, editing, moving and removing a block, and when visitors
+ * see any of it. Each step names the control it uses, as it is labelled.
+ */
+const GUIDE: { icon: LucideIcon; text: readonly [string, string, string] }[] = [
+  {
+    icon: Plus,
+    text: [
+      "Em Adicionar, escolha um bloco: ele entra depois do bloco selecionado.",
+      "In Add, pick a block: it goes in after the selected block.",
+      "En Añadir, elige un bloque: entra después del bloque seleccionado.",
+    ],
+  },
+  {
+    icon: MousePointerClick,
+    text: [
+      "Toque ou clique num bloco para editar o conteúdo, a aparência e onde ele aparece.",
+      "Tap or click a block to edit its content, its look and where it shows.",
+      "Toca o haz clic en un bloque para editar su contenido, su apariencia y dónde aparece.",
+    ],
+  },
+  {
+    icon: GripVertical,
+    text: [
+      "Arraste pela alça, ou use as setas na barra do bloco, para mudá-lo de lugar.",
+      "Drag it by its handle, or use the arrows on the block's bar, to move it.",
+      "Arrástralo por su asa, o usa las flechas de la barra del bloque, para moverlo.",
+    ],
+  },
+  {
+    icon: Trash2,
+    text: [
+      "Na mesma barra, oculte ou remova o bloco. Desfazer traz de volta.",
+      "On the same bar, hide or remove the block. Undo brings it back.",
+      "En la misma barra, oculta o quita el bloque. Deshacer lo recupera.",
+    ],
+  },
+  {
+    icon: CloudUpload,
+    text: [
+      "Tudo fica salvo como rascunho. Os visitantes só veem depois de Publicar.",
+      "Everything is kept as a draft. Visitors only see it once you Publish.",
+      "Todo queda guardado como borrador. Los visitantes solo lo ven al Publicar.",
+    ],
+  },
+];
+
+function EditingGuide({ lang }: { lang: UiLang }) {
+  const index = langIndex(lang);
+  return (
+    <section className={panelGroupClass}>
+      <h3 className={panelHeadingClass}>
+        {tri(lang, "Como editar", "How to edit", "Cómo editar")}
+      </h3>
+      <ol className="flex flex-col gap-2.5">
+        {GUIDE.map(({ icon: Icon, text }) => (
+          <li key={text[0]} className="flex items-start gap-2.5">
+            <span
+              aria-hidden
+              className="grid size-6 flex-none place-items-center rounded-6 border border-line bg-inset text-dim"
+            >
+              <Icon size={13} />
+            </span>
+            <span className="min-w-0 pt-0.5 text-11 leading-normal text-dim">
+              {text[index]}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

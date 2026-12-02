@@ -1,8 +1,15 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { ProfileBlock } from "@/features/profile/layout/layout-blocks";
 import { uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { BlockTitle, titleOr } from "./blocks/block-parts";
 import { activityTitle, reviewsTitle } from "./blocks/feed-blocks";
+import {
+  ChartNote,
+  genresTitle,
+  heatmapPeriod,
+  heatmapTitle,
+} from "./blocks/chart-blocks";
+import { heatmapFrameClass, heatmapGridClass } from "./blocks/heatmap-classes";
 import { GAMES_GRID, SHELF_FIT, gamesTitle } from "./blocks/games-block";
 import { cn } from "@/shared/utils/utils";
 import { CoverCardSkeleton } from "@/components/shared/cover-card-skeleton";
@@ -193,6 +200,67 @@ export function BlockSkeleton({
         </Busy>
       );
     }
+    // The map's grid, a square per day of the weeks the window spans, and
+    // the line of its caption and legend under it.
+    case "heatmap": {
+      const weeks = Math.ceil((block.config.days + 3) / 7);
+      return (
+        <Busy>
+          {lang ? (
+            <BlockTitle
+              title={heatmapTitle(block.config, lang)}
+              action={
+                <ChartNote>{heatmapPeriod(block.config.days, lang)}</ChartNote>
+              }
+            />
+          ) : (
+            <Title title={(l) => heatmapTitle(block.config, l)} />
+          )}
+          <div
+            style={{ "--weeks": weeks } as CSSProperties}
+            className={heatmapFrameClass}
+            aria-hidden
+          >
+            <div className={heatmapGridClass}>
+              {Array.from({ length: 7 }, (_, index) => (
+                <span key={`day${index}`} className="w-2.5 pr-1.5" />
+              ))}
+              {Array.from({ length: weeks * 7 }, (_, index) => (
+                <span
+                  key={index}
+                  className="skeleton-block aspect-square min-w-0 rounded-[3px]"
+                />
+              ))}
+            </div>
+            <span className="flex h-4 items-center justify-between gap-4">
+              <span className="skeleton-block h-2.5 w-32 rounded-4" />
+              <span className="skeleton-block h-2.5 w-24 rounded-4" />
+            </span>
+          </div>
+        </Busy>
+      );
+    }
+    // The radar's drawing and the list of names beside it.
+    case "genres":
+      return (
+        <Busy>
+          <Title lang={lang} title={(l) => genresTitle(block.config, l)} />
+          <div
+            className="grid min-w-0 items-center gap-4 @lg/block:grid-cols-[minmax(0,1fr)_minmax(0,13rem)]"
+            aria-hidden
+          >
+            <span className="skeleton-block mx-auto block aspect-[320/236] w-full max-w-88 rounded-12" />
+            <span className="flex min-w-0 flex-col gap-1.5">
+              {Array.from({ length: block.config.count }, (_, index) => (
+                <span key={index} className="flex flex-col gap-1">
+                  <span className="skeleton-block h-3 w-2/3 rounded-4" />
+                  <span className="skeleton-block h-1 w-full rounded-full" />
+                </span>
+              ))}
+            </span>
+          </div>
+        </Busy>
+      );
     case "image":
       return (
         <span

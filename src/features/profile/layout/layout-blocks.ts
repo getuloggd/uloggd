@@ -46,6 +46,7 @@ type Tri = readonly [pt: string, en: string, es: string];
 export const BLOCK_CATEGORIES = [
   "identity",
   "games",
+  "charts",
   "community",
   "presentation",
 ] as const;
@@ -56,6 +57,9 @@ export const CATEGORY_NAMES: Record<BlockCategory, Tri> = {
   // Not "Jogos": its first block is named that, and the title over it said
   // the word twice (owner, 2026-10-26).
   games: ["Biblioteca", "Library", "Biblioteca"],
+  // What the profile's numbers look like drawn: the activity map and the
+  // genre chart (2026-12-01). The counts stay under "Identidade", above.
+  charts: ["Gráficos", "Charts", "Gráficos"],
   community: ["Comunidade", "Community", "Comunidad"],
   presentation: ["Apresentação", "Presentation", "Presentación"],
 };
@@ -131,6 +135,16 @@ export const GAME_SOURCES = [
   "liked",
   "selected",
 ] as const;
+
+/** The windows the activity map can cover, in days. */
+export const HEATMAP_PERIODS = [30, 90, 180, 365] as const;
+export type HeatmapPeriod = (typeof HEATMAP_PERIODS)[number];
+
+/**
+ * How many genres the genre chart draws. Three is the fewest that make a
+ * shape; past eight the labels around it no longer fit a column.
+ */
+export const GENRE_LIMIT = { min: 3, max: 8 } as const;
 
 function unique<T extends z.ZodType>(item: T, min: number, max: number) {
   return z
@@ -210,6 +224,14 @@ export const blockConfigs = {
     caption: line(LAYOUT_LIMITS.caption),
   }),
   comments: z.strictObject({ title }),
+  heatmap: z.strictObject({
+    title,
+    days: z.literal(HEATMAP_PERIODS),
+  }),
+  genres: z.strictObject({
+    title,
+    count: z.number().int().min(GENRE_LIMIT.min).max(GENRE_LIMIT.max),
+  }),
   text: z.strictObject({
     title,
     /** Markdown, rendered through the showcase's sanitizer. */
@@ -458,6 +480,34 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
     defaults: () => ({ title: "" }),
     style: plain,
   },
+  heatmap: {
+    type: "heatmap",
+    category: "charts",
+    name: ["Mapa de atividade", "Activity map", "Mapa de actividad"],
+    description: [
+      "Cada dia dos últimos meses, mais forte nos dias em que você jogou, avaliou ou postou mais.",
+      "Each day of the last months, stronger on the days you played, reviewed or posted most.",
+      "Cada día de los últimos meses, más intenso en los días en que jugaste, reseñaste o publicaste más.",
+    ],
+    max: 1,
+    required: false,
+    defaults: () => ({ title: "", days: 90 }),
+    style: framed,
+  },
+  genres: {
+    type: "genres",
+    category: "charts",
+    name: ["Principais gêneros", "Top genres", "Géneros principales"],
+    description: [
+      "Um gráfico de radar com os gêneros dos jogos que você mais jogou.",
+      "A radar chart of the genres of the games you played most.",
+      "Un gráfico de radar con los géneros de los juegos que más jugaste.",
+    ],
+    max: 1,
+    required: false,
+    defaults: () => ({ title: "", count: 6 }),
+    style: framed,
+  },
   text: {
     type: "text",
     category: "presentation",
@@ -541,6 +591,8 @@ export const blockSchema = z.discriminatedUnion("type", [
   blockShape("screenshots"),
   blockShape("image"),
   blockShape("comments"),
+  blockShape("heatmap"),
+  blockShape("genres"),
   blockShape("text"),
   blockShape("heading"),
   blockShape("divider"),

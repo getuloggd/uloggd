@@ -91,10 +91,22 @@ function SegmentedSkeleton({
 }
 
 /** A row of the palette, or its templates card: the icon, the name, two lines of what it is. */
-function PaletteRowSkeleton({ name }: { name: string }) {
+function PaletteRowSkeleton({
+  name,
+  thumb = false,
+}: {
+  name: string;
+  /** A block's row, whose picture is wider than the templates card's icon. */
+  thumb?: boolean;
+}) {
   return (
     <>
-      <span className="skeleton-block size-9 rounded-8" />
+      <span
+        className={cn(
+          "skeleton-block rounded-8",
+          thumb ? "h-10 w-14" : "size-9",
+        )}
+      />
       <span className="flex min-w-0 flex-col gap-0.5">
         <Line text="text-12" bar={cn("h-3", name)} />
         <span className="flex flex-col text-11 leading-normal">
@@ -131,6 +143,12 @@ function InsertPanelSkeleton() {
           <SegmentedSkeleton options={2} />
         </span>
         <span className="skeleton-block mx-3 mt-3 block h-9.5 flex-none rounded-8 pointer-coarse:h-11" />
+        {/* The line saying how a block is added, two lines at the panel's
+            width. */}
+        <span className="mx-4 mt-2 flex flex-none flex-col text-11 leading-normal">
+          <Line text="" bar="h-2.5 w-full" />
+          <Line text="" bar="h-2.5 w-2/3" />
+        </span>
         <span className="mx-3 mt-3 grid flex-none grid-cols-[36px_minmax(0,1fr)] items-center gap-3 rounded-10 border border-dashed border-line-strong p-2">
           <PaletteRowSkeleton name="w-36" />
         </span>
@@ -148,9 +166,9 @@ function InsertPanelSkeleton() {
             ).map((type) => (
               <span
                 key={type}
-                className="grid grid-cols-[36px_minmax(0,1fr)] items-start gap-3 rounded-10 border border-transparent p-2"
+                className="grid grid-cols-[56px_minmax(0,1fr)] items-start gap-3 rounded-10 border border-transparent p-2"
               >
-                <PaletteRowSkeleton name="w-24" />
+                <PaletteRowSkeleton name="w-24" thumb />
               </span>
             ))}
           </span>
@@ -194,6 +212,21 @@ function PropertiesPanelSkeleton() {
             </span>
           </span>
           <SegmentedSkeleton label="w-28" options={3} />
+        </span>
+        {/* "Como editar", its heading and its five steps. */}
+        <span className={panelGroupClass}>
+          <Line text="text-14" bar="h-3.5 w-24" />
+          <span className="flex flex-col gap-2.5">
+            {Array.from({ length: 5 }, (_, index) => (
+              <span key={index} className="flex items-start gap-2.5">
+                <span className="skeleton-block size-6 flex-none rounded-6" />
+                <span className="flex min-w-0 flex-1 flex-col pt-0.5 text-11 leading-normal">
+                  <Line text="" bar="h-2.5 w-full" />
+                  <Line text="" bar="h-2.5 w-1/2" />
+                </span>
+              </span>
+            ))}
+          </span>
         </span>
       </span>
     </>

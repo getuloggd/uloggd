@@ -443,6 +443,20 @@ export function emptyBlockText(lang: UiLang, block: ProfileBlock): string {
             "Pick an image of yours, a shot or a game's cover in the block's properties.",
             "Elige una imagen tuya, un shot o la portada de un juego en las propiedades del bloque.",
           );
+    case "heatmap":
+      return tri(
+        lang,
+        "Seus dias aparecem aqui quando houver sessões, avaliações ou shots no período.",
+        "Your days show here once there are sessions, reviews or shots in the period.",
+        "Tus días aparecen aquí cuando haya sesiones, reseñas o shots en el período.",
+      );
+    case "genres":
+      return tri(
+        lang,
+        "Os gêneros aparecem aqui quando a sua biblioteca tiver jogos que você jogou.",
+        "The genres show here once your library has games you played.",
+        "Los géneros aparecen aquí cuando tu biblioteca tenga juegos que jugaste.",
+      );
     case "text":
       return tri(
         lang,

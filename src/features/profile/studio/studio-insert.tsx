@@ -23,6 +23,7 @@ import {
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { BLOCK_ICONS } from "./block-icons";
+import { BlockThumb } from "./block-thumbs";
 import { searchBlockTypes } from "./studio-blocks";
 import { IconButton, Segmented } from "./studio-controls";
 import { MediaLibraryPanel, type Picked } from "./studio-media-library";
@@ -232,6 +233,23 @@ function BlockPalette({
           className={cn(inputClass, "pl-9")}
         />
       </div>
+      {!searching && (
+        <p className="mx-4 mt-2 text-11 leading-normal text-muted">
+          {startDrag
+            ? tri(
+                lang,
+                "Clique para adicionar depois do bloco selecionado, ou arraste até o lugar certo na tela.",
+                "Click to add after the selected block, or drag it to the right place on the canvas.",
+                "Haz clic para añadir después del bloque seleccionado, o arrástralo al lugar justo en el lienzo.",
+              )
+            : tri(
+                lang,
+                "Toque para adicionar depois do bloco selecionado. Depois, use as setas do bloco para mudá-lo de lugar.",
+                "Tap to add after the selected block. Then use the block's arrows to move it.",
+                "Toca para añadir después del bloque seleccionado. Luego usa las flechas del bloque para moverlo.",
+              )}
+        </p>
+      )}
       {onTemplates && !searching && (
         <button
           type="button"
@@ -334,20 +352,20 @@ function BlockPalette({
                     else onInsert(type);
                   }}
                   className={cn(
-                    "group/insert grid w-full cursor-pointer grid-cols-[36px_minmax(0,1fr)] items-start gap-3 rounded-10 border border-transparent p-2 text-left transition-colors duration-(--motion-quick) hover:border-line hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright",
+                    "group/insert grid w-full cursor-pointer grid-cols-[56px_minmax(0,1fr)] items-start gap-3 rounded-10 border border-transparent p-2 text-left transition-colors duration-(--motion-quick) hover:border-line hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-bright",
                     startDrag && !refusal && "lg:cursor-grab",
                     refusal &&
                       "cursor-not-allowed opacity-60 hover:bg-transparent",
                   )}
                 >
-                  <span
-                    aria-hidden
-                    className="grid size-9 place-items-center rounded-8 border border-line bg-inset text-dim group-hover/insert:text-fg"
-                  >
-                    <Icon size={17} />
-                  </span>
+                  <BlockThumb type={type} />
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <Icon
+                        size={13}
+                        aria-hidden
+                        className="flex-none text-dim group-hover/insert:text-fg"
+                      />
                       <span className="truncate text-12 font-semibold text-fg">
                         {definition.name[index]}
                       </span>

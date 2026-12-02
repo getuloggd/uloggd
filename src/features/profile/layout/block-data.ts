@@ -214,6 +214,80 @@ export type GalleryBlockItem = ScreenshotPreview & {
   comment_count: number;
 };
 
+/** `/profiles/{username}/stats/days`: only the days with something in them. */
+export type ActivityDaysAnswer = {
+  /** The window's first and last day (today), as YYYY-MM-DD. */
+  from: string;
+  to: string;
+  days: { day: string; sessions: number; reviews: number; shots: number }[];
+};
+
+/** `/profiles/{username}/stats/genres`, most games first. */
+export type TopGenresAnswer = {
+  genres: { name: string; games: number; minutes: number }[];
+  /** Games counted, what each genre's share is out of. */
+  games: number;
+};
+
+/** One day of the activity map, the empty ones included. */
+export type HeatmapDay = {
+  /** YYYY-MM-DD. */
+  day: string;
+  count: number;
+  sessions: number;
+  reviews: number;
+  shots: number;
+};
+
+export type HeatmapBlockData = {
+  /** Every day of the window, oldest first. */
+  days: HeatmapDay[];
+  /** Everything counted, and on how many days. */
+  total: number;
+  active: number;
+  /** The busiest day's count, what the shades are relative to. */
+  max: number;
+};
+
+export type GenresBlockData = TopGenresAnswer;
+
+const DAY_MS = 86_400_000;
+
+/** A YYYY-MM-DD date as a UTC midnight, for counting whole days. */
+export function dayTime(day: string) {
+  return Date.parse(`${day}T00:00:00Z`);
+}
+
+/**
+ * The window the answer covers, one entry per day with zeros where nothing
+ * happened, so the map can draw every day without knowing the calendar.
+ */
+export function heatmapDays(answer: ActivityDaysAnswer): HeatmapBlockData {
+  const byDay = new Map(answer.days.map((row) => [row.day, row]));
+  const days: HeatmapDay[] = [];
+  const last = dayTime(answer.to);
+  for (let time = dayTime(answer.from); time <= last; time += DAY_MS) {
+    const day = new Date(time).toISOString().slice(0, 10);
+    const row = byDay.get(day);
+    const sessions = row?.sessions ?? 0;
+    const reviews = row?.reviews ?? 0;
+    const shots = row?.shots ?? 0;
+    days.push({
+      day,
+      count: sessions + reviews + shots,
+      sessions,
+      reviews,
+      shots,
+    });
+  }
+  return {
+    days,
+    total: days.reduce((sum, one) => sum + one.count, 0),
+    active: days.filter((one) => one.count > 0).length,
+    max: Math.max(0, ...days.map((one) => one.count)),
+  };
+}
+
 /** What each type's view receives once its data has been shaped. */
 export type BlockDataMap = {
   identity: true;
@@ -228,6 +302,8 @@ export type BlockDataMap = {
   screenshots: GalleryBlockItem[];
   image: ResolvedImage;
   comments: true;
+  heatmap: HeatmapBlockData;
+  genres: GenresBlockData;
   text: string;
   heading: string;
   divider: true;
@@ -587,6 +663,40 @@ export const BLOCK_DATA: { [T in BlockType]: BlockLoader<T> } = {
         liked_by_viewer: Boolean(likes.get(shot.id)?.liked_by_viewer),
         comment_count: comments.get(shot.id) ?? 0,
       }));
+    },
+  },
+  // Both read their aggregates through the stats' own routes, as the
+  // caller, so a block shows a visitor exactly what the stats page would.
+  heatmap: {
+    requests: (block, bundle) => ({
+      days: {
+        path: `${profilePath(bundle)}/stats/days?days=${block.config.days}`,
+        base: "v1",
+      },
+    }),
+    shape: (_block, answers) => {
+      const answer = (answers.days as { data?: ActivityDaysAnswer } | null)
+        ?.data;
+      if (!answer?.from || !answer.to) return null;
+      const data = heatmapDays(answer);
+      return data.total > 0 ? data : null;
+    },
+  },
+  genres: {
+    requests: (block, bundle) => ({
+      genres: {
+        path: `${profilePath(bundle)}/stats/genres?limit=${block.config.count}`,
+        base: "v1",
+      },
+    }),
+    shape: (block, answers) => {
+      const answer = (answers.genres as { data?: TopGenresAnswer } | null)
+        ?.data;
+      if (!answer?.genres?.length) return null;
+      return {
+        genres: answer.genres.slice(0, block.config.count),
+        games: answer.games,
+      };
     },
   },
   image: {

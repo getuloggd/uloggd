@@ -22,6 +22,7 @@ import type { ComponentType } from "react";
 import { FullEditor } from "@/components/shared/rich-text/lazy-full-editor";
 import {
   GAME_SOURCES,
+  HEATMAP_PERIODS,
   METRICS,
   SHORTCUTS,
   blockConfigs,
@@ -629,6 +630,74 @@ function ImageForm({
   );
 }
 
+const PERIOD_NAMES: Record<(typeof HEATMAP_PERIODS)[number], Tri> = {
+  30: ["30 dias", "30 days", "30 días"],
+  90: ["90 dias", "90 days", "90 días"],
+  180: ["6 meses", "6 months", "6 meses"],
+  365: ["1 ano", "1 year", "1 año"],
+};
+
+function HeatmapForm(props: FormProps<"heatmap">) {
+  const { block, lang, update } = props;
+  return (
+    <>
+      <TitleField
+        {...props}
+        placeholder={tri(
+          lang,
+          "Mapa de atividade",
+          "Activity map",
+          "Mapa de actividad",
+        )}
+      />
+      <Segmented
+        label={tri(lang, "Período", "Period", "Período")}
+        value={String(block.config.days)}
+        options={HEATMAP_PERIODS.map((days) => ({
+          value: String(days),
+          label: pick(lang, PERIOD_NAMES[days]),
+        }))}
+        onChange={(value) => {
+          const days = HEATMAP_PERIODS.find((one) => String(one) === value);
+          if (days) update({ days });
+        }}
+        hint={tri(
+          lang,
+          "Cada dia conta as sessões de jogo, as avaliações e os shots que você publicou nele.",
+          "Each day counts the play sessions, reviews and shots you posted on it.",
+          "Cada día cuenta las sesiones de juego, las reseñas y los shots que publicaste en él.",
+        )}
+      />
+    </>
+  );
+}
+
+function GenresForm(props: FormProps<"genres">) {
+  const { lang } = props;
+  return (
+    <>
+      <TitleField
+        {...props}
+        placeholder={tri(
+          lang,
+          "Principais gêneros",
+          "Top genres",
+          "Géneros principales",
+        )}
+      />
+      <CountStepper {...props} label={uiText(lang).genres} />
+      <p className="text-11 leading-normal text-muted">
+        {tri(
+          lang,
+          "Os gêneros vêm do catálogo dos jogos que você jogou na sua biblioteca: os que não estão no backlog nem na lista de desejos, ou que têm sessões.",
+          "The genres come from the catalogue entries of the games you played in your library: the ones not in the backlog or the wishlist, or that have sessions.",
+          "Los géneros vienen del catálogo de los juegos que jugaste en tu biblioteca: los que no están en el backlog ni en la lista de deseos, o que tienen sesiones.",
+        )}
+      </p>
+    </>
+  );
+}
+
 function CommentsForm(props: FormProps<"comments">) {
   return <TitleField {...props} />;
 }
@@ -842,6 +911,8 @@ export const BLOCK_FORMS: { [T in BlockType]: ComponentType<FormProps<T>> } = {
   screenshots: ScreenshotsForm,
   image: ImageForm,
   comments: CommentsForm,
+  heatmap: HeatmapForm,
+  genres: GenresForm,
   text: TextForm,
   heading: HeadingForm,
   divider: DividerForm,

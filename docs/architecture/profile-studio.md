@@ -215,6 +215,8 @@ to the registry is a compile error until it can be drawn and edited.
 | `screenshots` | 3   | the Galeria's latest shots and clips, spoilers hidden      |
 | `image`       | 8   | a layout media, one of the owner's shots or a cover        |
 | `comments`    | 1   | the comment wall                                           |
+| `heatmap`     | 1   | activity per day, 30/90/180/365 days (`stats/days`)        |
+| `genres`      | 1   | genres of the games played, 3 to 8 (`stats/genres`)        |
 | `text`        | 8   | the owner's Markdown, through the showcase's sanitizer     |
 | `heading`     | 12  | plain text                                                 |
 | `divider`     | 12  | none                                                       |
@@ -222,6 +224,48 @@ to the registry is a compile error until it can be drawn and edited.
 
 Every block reads real data through the same reads and permissions as the
 page it summarises; a block whose data is empty draws nothing for visitors.
+
+### The charts
+
+The activity map (`heatmap`) and the genre chart (`genres`) sit in the
+palette's "Gráficos" category (added 2026-12-01; the counts, `stats`, stay
+under "Identidade" as the owner decided). Both draw an aggregate the
+database computes in one statement, read as the visitor through the tables'
+own row-level policies, as `/profiles/{username}/stats` does, so a private
+session or a closed library counts nothing for a stranger. The readers are
+`readActivityDays` and `readTopGenres` in
+`server/api/profile-insights.ts`, behind
+`GET /api/v1/profiles/{username}/stats/days?days=` and
+`GET /api/v1/profiles/{username}/stats/genres?limit=`.
+
+- **Activity** is what the profile's activity stream shows: play sessions on
+  the day they were played (`diary_entries.played_on`; a session still
+  running, `open_since`, is not one yet), reviews and shots (not removed by
+  moderation) on the day they were posted, counted in `America/Sao_Paulo`.
+  A status change is not counted: a library row keeps only when it last
+  changed, so it has no day per change. The answer holds only the days with
+  something; `heatmapDays` (`block-data.ts`) fills the window with zeros.
+  The map is a column per week from Monday, rows labelled by weekday in the
+  reader's language, five shades of the accent relative to the busiest day,
+  and a "Menos ... Mais" legend; pointing at a day says what it held in the
+  line under the map, and the grid is one image for assistive technology,
+  named by the window's total. The map and that line share one frame as wide
+  as the block up to a 2.5rem week column, centred beyond it
+  (`heatmap-classes.ts`), so a wide block grows the squares instead of
+  leaving most of itself empty.
+- **Genres** are the catalogue's full genre lists (`getGameFactsByIds`, one
+  read, not the card's first two) of the library games the profile played:
+  not in the backlog or the wishlist, or with sessions, at most 500, most
+  played first. A game counts once in each of its genres, most games first
+  and minutes between equals. The radar's axes are out of the top genre's
+  count, drawn in SVG with the accent (`fill-brand-bright`), with each
+  genre's short name around it (the catalogue's abbreviation, "RPG") and the
+  whole names and counts in a list beside it; under three genres there is no
+  shape and the list stands alone. The catalogue names genres in English, from
+  IGDB's small fixed set; `genre-names.ts` writes them in the reader's
+  language, and a genre it does not know keeps the catalogue's name.
+
+Neither needed a migration: both read existing tables and the catalogue.
 
 ### Adding a block type
 
@@ -510,7 +554,18 @@ the end of the layout). Never while typing, with a menu open, or in the
 preview.
 
 The palette has two tabs. "Blocos" holds the blocks, by category, with a
-search and, while the layout is still the default, the templates.
+search and, while the layout is still the default, the templates. Each
+block's row has a small drawing of what it looks like on a profile
+(`block-thumbs.tsx`, in the theme's colours, never a picture) beside its
+name, icon and description, and a line under the search says how a block
+is added: a click (or a drag on the desktop) puts it after the selected
+block; on a phone, a tap, and then the block's arrows move it.
+
+With nothing selected, the properties end with "Como editar": adding,
+editing, moving, removing or hiding a block, and that visitors see nothing
+until Publish. Below lg the selected block's bar also has an edit button
+that opens its properties sheet, where the finger already is, besides the
+toolbar's "Propriedades".
 "Imagens" is the media library inline: picking there adds an image block
 where a click on the palette puts one. Everything else that takes an image
 (an image block, a section or block background) opens the one image picker
