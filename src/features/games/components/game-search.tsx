@@ -1,7 +1,11 @@
 "use client";
 import { tabCountClass } from "@/components/ui/tabs";
-import { statusPillClass } from "@/components/ui/status-pill";
 import { getMediaUrl } from "@/features/media/media-url";
+import {
+  GameResult,
+  gameResultRowClass,
+} from "@/features/catalog/components/game-result";
+import { readGameResultDetails } from "@/features/catalog/game-result-details";
 
 import {
   api,
@@ -21,6 +25,7 @@ import {
   Clock3,
   LoaderCircle,
   Search,
+  SearchX,
   SlidersHorizontal,
   Trash2,
   X,
@@ -189,26 +194,6 @@ export function navigableOptions(
   ];
 }
 
-/**
- * The line under a result: the year and the first platform as people say it,
- * with how many more ("1993 · SNES +2"), never the whole list of platforms.
- */
-export function searchResultMeta(game: GameSearchResult) {
-  const platform = game.platformLabel
-    ? `${game.platformLabel}${game.platformMore ? ` +${game.platformMore}` : ""}`
-    : null;
-  return [game.releaseYear, platform].filter(Boolean).join(" · ");
-}
-
-/**
- * Whether a result says its kind ("DLC", "Expansão") in a badge beside it.
- * A plain game needs no word; and with no year and no platform the line
- * under the name is already the kind, so a badge would say it twice.
- */
-export function searchResultKindBadge(game: GameSearchResult) {
-  return game.kind !== "game" && searchResultMeta(game) !== "";
-}
-
 const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -258,6 +243,36 @@ export function highlightMatch(name: string, query: string) {
   return parts;
 }
 
+/** A group's name over its rows, in normal case, staying at the top. */
+const groupLabelClass =
+  "sticky top-0 z-1 flex min-h-9 items-center justify-between gap-2 px-2 pt-2 pb-1 text-11 font-semibold text-muted";
+
+/** What the panel says instead of rows: loading, nothing found, a hint. */
+const messageClass =
+  "flex min-h-28 items-center justify-center gap-2 px-6 py-6 text-center text-12 text-pretty text-muted";
+
+/** A row of the panel: the shared result row, dimmed while the next loads. */
+const optionClass = gameResultRowClass(
+  "[[data-loading]_&]:opacity-55 pointer-coarse:min-h-16",
+);
+
+function SpawndBadge({ lang }: { lang: UiLang }) {
+  return (
+    <span
+      className="search-result-spawnd flex-none"
+      aria-label={tri(
+        lang,
+        "Jogável no spawnd",
+        "Playable on spawnd",
+        "Jugable en spawnd",
+      )}
+    >
+      <SpawndLogo compact />
+      <span className="max-sm:sr-only">{uiText(lang).playable}</span>
+    </span>
+  );
+}
+
 function ResultList({
   dictionary: d,
   results,
@@ -268,6 +283,7 @@ function ResultList({
   onActiveIndex,
   listId,
   lang,
+  mobile,
   onSelect,
   onNavigate,
   recent,
@@ -285,6 +301,7 @@ function ResultList({
   onActiveIndex: (index: number) => void;
   listId: string;
   lang: UiLang;
+  mobile: boolean;
   onSelect?: (game: GameSearchResult) => void;
   onNavigate?: () => void;
   recent: GameSearchResult[];
@@ -294,17 +311,22 @@ function ResultList({
   onClearRecent: () => void | Promise<void>;
 }) {
   const t = uiText(lang);
+  // The label's fill is the surface under it, so rows scroll under it unseen.
+  const label = cn(
+    groupLabelClass,
+    mobile ? "bg-canvas" : "bg-(--overlay-panel-sticky)",
+  );
   if (status === "loading" && !results.length && !people.length) {
     return (
-      <div className="search-message" role="status">
-        <LoaderCircle className="spin" size={17} />
+      <div className={messageClass} role="status">
+        <LoaderCircle className="spin" size={17} aria-hidden />
         {d.search.loading}
       </div>
     );
   }
   if (status === "error")
     return (
-      <div className="search-message search-message-error" role="alert">
+      <div className={cn(messageClass, "text-danger")} role="alert">
         {d.search.error}
       </div>
     );
@@ -312,41 +334,46 @@ function ResultList({
   // list anything, so an empty panel here means "still loading", not "empty".
   if (query.trim().length < 2 && recentLoading && !recent.length)
     return (
-      <div className="search-message">
-        <LoaderCircle className="spin" size={17} />
+      <div className={messageClass}>
+        <LoaderCircle className="spin" size={17} aria-hidden />
         {d.search.loading}
       </div>
     );
   if (query.trim().length < 2 && recentError && !recent.length)
     return (
-      <LoadError
-        lang={lang}
-        what={tri(
-          lang,
-          "o histórico de jogos",
-          "the game history",
-          "el historial de juegos",
-        )}
-        onRetry={onRetryRecent}
-      />
+      <div className="p-2">
+        <LoadError
+          lang={lang}
+          what={tri(
+            lang,
+            "o histórico de jogos",
+            "the game history",
+            "el historial de juegos",
+          )}
+          onRetry={onRetryRecent}
+        />
+      </div>
     );
   if (query.trim().length < 2)
     return recent.length ? (
-      <div className="search-results search-recent-results">
+      <div>
         {recentError && (
-          <LoadError
-            lang={lang}
-            what={tri(
-              lang,
-              "o histórico de jogos",
-              "the game history",
-              "el historial de juegos",
-            )}
-            onRetry={onRetryRecent}
-          />
+          <div className="p-2">
+            <LoadError
+              lang={lang}
+              what={tri(
+                lang,
+                "o histórico de jogos",
+                "the game history",
+                "el historial de juegos",
+              )}
+              onRetry={onRetryRecent}
+            />
+          </div>
         )}
-        <div className="search-results-label">
-          <span>
+        <div className={label}>
+          <span className="inline-flex items-center gap-1.5">
+            <Clock3 size={13} aria-hidden />
             {tri(
               lang,
               "Vistos recentemente",
@@ -354,8 +381,13 @@ function ResultList({
               "Vistos recientemente",
             )}
           </span>
-          <button type="button" onClick={() => void onClearRecent()}>
-            <Trash2 size={12} />
+          <button
+            type="button"
+            data-ui
+            className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-6 px-1.5 text-11 font-semibold text-muted transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright pointer-coarse:min-h-9"
+            onClick={() => void onClearRecent()}
+          >
+            <Trash2 size={12} aria-hidden />
             {t.clear}
           </button>
         </div>
@@ -368,6 +400,7 @@ function ResultList({
             "Recent games",
             "Juegos recientes",
           )}
+          className="flex flex-col gap-0.5"
         >
           {recent.map((game, index) => (
             <Link
@@ -375,52 +408,39 @@ function ResultList({
               key={game.id}
               id={`${listId}-${index}`}
               role="option"
+              data-ui
               aria-selected={activeIndex === index}
               onMouseEnter={() => onActiveIndex(index)}
               href={`/${lang}/game/${game.slug}`}
-              className="search-result"
+              className={optionClass}
               onClick={() => onSelect?.(game)}
             >
-              <span className="search-result-cover">
-                <Image src={game.coverUrl} alt="" fill sizes="44px" />
-              </span>
-              <span className="search-result-copy">
-                <strong>
-                  <span className="search-result-name">{game.name}</span>
-                </strong>
-                <small>
-                  {searchResultMeta(game) || d.search.kind[game.kind]}
-                </small>
-              </span>
-              <span className="search-result-badges">
-                {game.spawndAvailable && (
-                  <span
-                    className="search-result-spawnd"
-                    aria-label={tri(
-                      lang,
-                      "Jogável no spawnd",
-                      "Playable on spawnd",
-                      "Jugable en spawnd",
-                    )}
-                  >
-                    <SpawndLogo compact />
-                    <span>{t.playable}</span>
-                  </span>
+              <GameResult
+                name={game.name}
+                coverUrl={game.coverUrl}
+                fallbackUrl={
+                  (game as { fallbackCoverUrl?: string }).fallbackCoverUrl
+                }
+                details={readGameResultDetails(
+                  game as unknown as Record<string, unknown>,
                 )}
-                {!game.spawndAvailable && (
-                  <Clock3 size={14} className="search-recent-icon" />
-                )}
-              </span>
+                lang={lang}
+              />
+              {game.spawndAvailable && <SpawndBadge lang={lang} />}
             </Link>
           ))}
         </div>
       </div>
     ) : (
-      <div className="search-message">{d.search.start}</div>
+      <div className={cn(messageClass, "flex-col")}>
+        <Search size={18} aria-hidden className="text-dim" />
+        {d.search.start}
+      </div>
     );
   if (status === "ready" && results.length === 0 && people.length === 0)
     return (
-      <div className="search-message" role="status">
+      <div className={cn(messageClass, "flex-col")} role="status">
+        <SearchX size={18} aria-hidden className="text-dim" />
         {d.search.empty}
       </div>
     );
@@ -439,8 +459,8 @@ function ResultList({
       data-loading={status === "loading" || undefined}
     >
       {results.length > 0 && (
-        <div className="search-results-label" aria-hidden="true">
-          <span>{d.search.results}</span>
+        <div className={label} aria-hidden="true">
+          <span>{t.games}</span>
           {status === "loading" ? (
             <LoaderCircle className="spin" size={12} />
           ) : (
@@ -448,7 +468,11 @@ function ResultList({
           )}
         </div>
       )}
-      <div role="group" aria-label={d.search.results}>
+      <div
+        role="group"
+        aria-label={d.search.results}
+        className="flex flex-col gap-0.5"
+      >
         {results.map((game, index) => (
           <Link
             prefetch={false}
@@ -456,55 +480,40 @@ function ResultList({
             id={`${listId}-${index}`}
             href={`/${lang}/game/${game.slug}`}
             role="option"
+            data-ui
             aria-selected={activeIndex === index}
             aria-label={d.search.openGame.replace("{game}", game.name)}
             onMouseEnter={() => onActiveIndex(index)}
-            className="search-result"
+            className={optionClass}
             onClick={() => onSelect?.(game)}
           >
-            <span className="search-result-cover">
-              <Image src={game.coverUrl} alt="" fill sizes="44px" />
-            </span>
-            <span className="search-result-copy">
-              <strong>
-                <span className="search-result-name">
-                  {highlightMatch(game.name, query)}
-                </span>
-              </strong>
-              <small>
-                {searchResultMeta(game) || d.search.kind[game.kind]}
-              </small>
-            </span>
-            <span className="search-result-badges">
-              {game.spawndAvailable && (
-                <span
-                  className="search-result-spawnd"
-                  aria-label={tri(
-                    lang,
-                    "Jogável no spawnd",
-                    "Playable on spawnd",
-                    "Jugable en spawnd",
-                  )}
-                >
-                  <SpawndLogo compact />
-                  <span>{t.playable}</span>
-                </span>
+            <GameResult
+              name={game.name}
+              highlighted={highlightMatch(game.name, query)}
+              coverUrl={game.coverUrl}
+              fallbackUrl={
+                (game as { fallbackCoverUrl?: string }).fallbackCoverUrl
+              }
+              details={readGameResultDetails(
+                game as unknown as Record<string, unknown>,
               )}
-              {searchResultKindBadge(game) && (
-                <span className={statusPillClass()}>
-                  {d.search.kind[game.kind]}
-                </span>
-              )}
-            </span>
+              lang={lang}
+            />
+            {game.spawndAvailable && <SpawndBadge lang={lang} />}
           </Link>
         ))}
       </div>
       {people.length > 0 && (
         <>
-          <div className="search-results-label" aria-hidden="true">
+          <div className={cn(label, "mt-1")} aria-hidden="true">
             <span>{peopleLabel}</span>
+            <span className={tabCountClass()}>{people.length}</span>
           </div>
-          <div role="group" aria-label={peopleLabel}>
+          <div
+            role="group"
+            aria-label={peopleLabel}
+            className="flex flex-col gap-0.5"
+          >
             {people.map((person, offset) => {
               const index = results.length + offset;
               return (
@@ -513,33 +522,39 @@ function ResultList({
                   key={person.id}
                   id={`${listId}-${index}`}
                   role="option"
+                  data-ui
                   aria-selected={activeIndex === index}
                   onMouseEnter={() => onActiveIndex(index)}
                   href={`/${lang}/u/${person.username}`}
-                  className="search-result"
+                  className={optionClass}
                   onClick={onNavigate}
                 >
-                  <span className="search-result-cover search-result-avatar">
+                  <span className="relative grid size-10 flex-none place-items-center overflow-hidden rounded-full bg-inset text-13 font-semibold text-muted">
                     {person.avatarUrl ? (
                       <Image
                         src={getMediaUrl(person.avatarUrl)}
                         alt=""
                         fill
-                        sizes="44px"
+                        sizes="40px"
                         unoptimized
+                        className="object-cover"
                       />
                     ) : (
                       avatarInitial(person)
                     )}
                   </span>
-                  <span className="search-result-copy">
-                    <strong>
-                      {person.displayName || `@${person.username}`}
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <strong className="flex min-w-0 items-center gap-1.5 text-13 font-semibold text-fg">
+                      <span className="min-w-0 truncate">
+                        {person.displayName || `@${person.username}`}
+                      </span>
                       {/* A mark, not the button: the whole row is one link
                           acting as a listbox option, and it closes on click. */}
                       {person.verified && <VerifiedNameMark />}
                     </strong>
-                    <small>@{person.username}</small>
+                    <span className="min-w-0 truncate text-11 text-dim">
+                      @{person.username}
+                    </span>
                   </span>
                 </Link>
               );
@@ -768,111 +783,187 @@ function SearchSurface({
     ],
   );
 
+  const advancedHref = `/${lang}/search${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`;
+  const advancedLabel = tri(
+    lang,
+    "Abrir busca avançada",
+    "Open advanced search",
+    "Abrir búsqueda avanzada",
+  );
+  const closeAfterNavigation = () => {
+    setExpanded(false);
+    onSelect?.();
+  };
+  const list = (
+    <ResultList
+      dictionary={d}
+      results={results}
+      people={people}
+      status={status}
+      query={query}
+      activeIndex={activeIndex}
+      onActiveIndex={setActiveIndex}
+      listId={listId}
+      lang={lang}
+      mobile={mobile}
+      recent={recent}
+      recentLoading={recentLoading}
+      recentError={recentError}
+      onRetryRecent={() => {
+        setRecentLoading(true);
+        setRecentAttempt((attempt) => attempt + 1);
+      }}
+      onClearRecent={clearRecent}
+      onSelect={(game) => {
+        remember(game);
+        closeAfterNavigation();
+      }}
+      onNavigate={closeAfterNavigation}
+    />
+  );
+
   return (
     <div
       ref={containerRef}
-      className={mobile ? "mobile-search-surface" : "desktop-search-surface"}
+      className={
+        mobile ? "flex min-h-0 flex-1 flex-col" : "desktop-search-surface"
+      }
     >
-      <label className="catalog-search-field">
-        <Search size={18} />
-        <input
-          ref={inputRef}
-          value={query}
-          onChange={(event) => {
-            setActiveIndex(-1);
-            setQuery(event.target.value);
-            setExpanded(true);
-          }}
-          onFocus={() => setExpanded(true)}
-          onKeyDown={handleKeyDown}
-          placeholder={d.search.placeholder}
-          aria-label={d.search.label}
-          role="combobox"
-          aria-autocomplete="list"
-          aria-controls={listId}
-          aria-expanded={expanded}
-          // Results can shrink while a row is active, so this points at an
-          // option only while that option still exists. A dangling reference
-          // makes a screen reader announce nothing at all.
-          aria-activedescendant={
-            activeIndex >= 0 && activeIndex < optionCount
-              ? `${listId}-${activeIndex}`
-              : undefined
-          }
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => {
-              setActiveIndex(-1);
-              setQuery("");
-              inputRef.current?.focus();
-            }}
-            aria-label={d.search.clear}
-          >
-            <X size={16} />
-          </button>
+      <div
+        className={cn(
+          "flex items-center gap-2",
+          mobile && "flex-none border-b border-line px-3 py-2.5",
         )}
-        {!mobile && <kbd>/</kbd>}
-      </label>
-      {(mobile || expanded) && (
-        <div
-          className={
-            mobile ? "mobile-search-results" : "desktop-search-dropdown"
-          }
+      >
+        <label
+          className={cn(
+            "flex min-w-0 flex-1 cursor-text items-center gap-2 rounded-10 border border-field bg-(--field-fill) pr-1 pl-3 text-muted transition-colors duration-(--motion-quick)",
+            "hover:not-focus-within:border-field-hover focus-within:border-brand-bright",
+            "has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-brand-bright",
+            mobile ? "h-12" : "h-10",
+          )}
         >
-          <ResultList
-            dictionary={d}
-            results={results}
-            people={people}
-            status={status}
-            query={query}
-            activeIndex={activeIndex}
-            onActiveIndex={setActiveIndex}
-            listId={listId}
-            lang={lang}
-            recent={recent}
-            recentLoading={recentLoading}
-            recentError={recentError}
-            onRetryRecent={() => {
-              setRecentLoading(true);
-              setRecentAttempt((attempt) => attempt + 1);
+          <Search size={mobile ? 18 : 16} aria-hidden className="flex-none" />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(event) => {
+              setActiveIndex(-1);
+              setQuery(event.target.value);
+              setExpanded(true);
             }}
-            onClearRecent={clearRecent}
-            onSelect={(game) => {
-              remember(game);
-              setExpanded(false);
-              onSelect?.();
-            }}
-            onNavigate={() => {
-              setExpanded(false);
-              onSelect?.();
-            }}
+            onFocus={() => setExpanded(true)}
+            onKeyDown={handleKeyDown}
+            placeholder={d.search.placeholder}
+            aria-label={d.search.label}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls={listId}
+            aria-expanded={expanded}
+            enterKeyHint="search"
+            autoComplete="off"
+            // Results can shrink while a row is active, so this points at an
+            // option only while that option still exists. A dangling reference
+            // makes a screen reader announce nothing at all.
+            aria-activedescendant={
+              activeIndex >= 0 && activeIndex < optionCount
+                ? `${listId}-${activeIndex}`
+                : undefined
+            }
+            className={cn(
+              "h-full min-w-0 flex-1 border-0 bg-transparent text-fg outline-none placeholder:text-muted",
+              // 16px on a phone, or iOS zooms the page into the field.
+              mobile ? "text-16" : "text-13",
+            )}
           />
-          <Link
-            className="advanced-search-link"
-            href={`/${lang}/search${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`}
-            onClick={() => {
-              setExpanded(false);
-              onSelect?.();
-            }}
+          {query ? (
+            <button
+              type="button"
+              data-ui
+              onClick={() => {
+                setActiveIndex(-1);
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+              aria-label={d.search.clear}
+              className="grid size-8 flex-none cursor-pointer place-items-center rounded-8 text-muted transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright pointer-coarse:size-10"
+            >
+              <X size={16} aria-hidden />
+            </button>
+          ) : (
+            !mobile && (
+              <kbd className="mr-1 grid h-6 min-w-6 flex-none place-items-center rounded-6 border border-line bg-raised px-1.5 font-sans text-11 font-medium text-muted">
+                /
+              </kbd>
+            )
+          )}
+        </label>
+        {mobile && (
+          <Dialog.Close
+            data-ui
+            aria-label={d.search.close}
+            className="grid size-11 flex-none cursor-pointer place-items-center rounded-10 text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
           >
-            <SlidersHorizontal size={14} />
-            <span>
-              {tri(
-                lang,
-                "Abrir busca avançada",
-                "Open advanced search",
-                "Abrir búsqueda avanzada",
-              )}
-            </span>
-            <ChevronRight size={14} />
+            <X size={20} aria-hidden />
+          </Dialog.Close>
+        )}
+      </div>
+      {mobile ? (
+        <>
+          <div className="mobile-search-results min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+            {list}
+          </div>
+          <Link
+            data-ui
+            href={advancedHref}
+            onClick={closeAfterNavigation}
+            className="flex min-h-13 flex-none items-center gap-2.5 border-t border-line px-4 text-13 font-semibold text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright"
+          >
+            <SlidersHorizontal size={16} aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{advancedLabel}</span>
+            <ChevronRight size={16} aria-hidden className="text-muted" />
           </Link>
-        </div>
+        </>
+      ) : (
+        expanded && (
+          <div className="desktop-search-dropdown absolute top-[calc(100%+8px)] left-0 z-2 flex max-h-[min(560px,calc(100dvh-88px))] w-full min-w-[min(460px,calc(100vw-32px))] flex-col overflow-hidden rounded-12 border border-control bg-(--overlay-panel) shadow-[0_20px_54px_var(--overlay-shadow)] transition-[opacity,translate] duration-(--motion-quick) ease-(--ease-out) starting:-translate-y-1 starting:opacity-0">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5 [scrollbar-width:thin]">
+              {list}
+            </div>
+            <div className="flex flex-none items-center justify-between gap-3 border-t border-line px-1.5 py-1.5">
+              <Link
+                data-ui
+                href={advancedHref}
+                onClick={closeAfterNavigation}
+                className="inline-flex min-h-8 items-center gap-2 rounded-8 px-2 text-12 font-semibold text-dim transition-colors duration-(--motion-quick) hover:bg-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright"
+              >
+                <SlidersHorizontal size={14} aria-hidden />
+                {advancedLabel}
+                <ChevronRight size={14} aria-hidden className="text-muted" />
+              </Link>
+              <span
+                aria-hidden
+                className="hidden items-center gap-1.5 pr-1.5 text-11 text-muted lg:inline-flex"
+              >
+                <kbd className={keyClass}>↑</kbd>
+                <kbd className={keyClass}>↓</kbd>
+                {tri(lang, "navegar", "move", "moverse")}
+                <kbd className={cn(keyClass, "ml-1.5")}>Enter</kbd>
+                {tri(lang, "abrir", "open", "abrir")}
+                <kbd className={cn(keyClass, "ml-1.5")}>Esc</kbd>
+                {tri(lang, "fechar", "close", "cerrar")}
+              </span>
+            </div>
+          </div>
+        )
       )}
     </div>
   );
 }
+
+/** A key named in the dropdown's footer. */
+const keyClass =
+  "grid h-5 min-w-5 place-items-center rounded-4 border border-line bg-raised px-1 font-sans text-10 font-medium text-dim";
 
 export function DesktopGameSearch({
   dictionary,
@@ -895,6 +986,14 @@ export function DesktopGameSearch({
   );
 }
 
+/**
+ * The header search on a phone: a button that opens the search over the
+ * whole screen, the field at its top beside the close button, recently
+ * viewed or the results filling the rest, and the advanced search at its
+ * foot. It was a sheet with a title and a line of description over a
+ * boxed field; the field is what the sheet is for, so it comes first and
+ * takes the keyboard at once.
+ */
 export function MobileGameSearch({
   dictionary: d,
   lang,
@@ -922,17 +1021,12 @@ export function MobileGameSearch({
           className={cn("search-modal-backdrop", rootVeilClass("search"))}
         />
         <Dialog.Content className="mobile-search-modal">
-          <header className="mobile-search-heading">
-            <div>
-              <Dialog.Title>{d.search.mobileTitle}</Dialog.Title>
-              <Dialog.Description>
-                {d.search.mobileDescription}
-              </Dialog.Description>
-            </div>
-            <Dialog.Close aria-label={d.search.close}>
-              <X size={20} />
-            </Dialog.Close>
-          </header>
+          <Dialog.Title className="sr-only">
+            {d.search.mobileTitle}
+          </Dialog.Title>
+          <Dialog.Description className="sr-only">
+            {d.search.mobileDescription}
+          </Dialog.Description>
           <SearchSurface
             dictionary={d}
             lang={lang}

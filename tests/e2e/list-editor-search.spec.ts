@@ -43,12 +43,15 @@ test.describe("catalogue search in list editors", () => {
       await page
         .getByRole("button", { name: "Adicionar jogos", exact: true })
         .click();
-    const input = page.getByRole("textbox", {
-      name:
-        kind === "COLLECTION"
-          ? "Buscar jogos para adicionar"
-          : "Buscar jogos na biblioteca e no catálogo",
-    });
+    const input = page.getByRole(
+      kind === "COLLECTION" ? "searchbox" : "textbox",
+      {
+        name:
+          kind === "COLLECTION"
+            ? "Buscar jogos para adicionar"
+            : "Buscar jogos na biblioteca e no catálogo",
+      },
+    );
     await expect(input).toBeVisible();
     return input;
   }
@@ -73,11 +76,8 @@ test.describe("catalogue search in list editors", () => {
         } else await answer(route);
       });
       const input = await open(page, kind);
-      const choices = page.locator(
-        kind === "COLLECTION"
-          ? ".list-add-game-row"
-          : ".tierlist-pool-catalog .tierlist-cover-add",
-      );
+      // The catalogue's rows, in the add dialog or under the tier list's pool.
+      const choices = page.locator('[data-game-row][data-from="catalog"]');
       await input.fill("first");
       await expect(choices).toHaveCount(1);
       await expect(choices.locator("img")).toHaveAttribute(
@@ -132,6 +132,13 @@ test.describe("catalogue search in list editors", () => {
       answer(route, [game(1, null), game(2, 100), game(3, -100)]),
     );
     const input = await open(page, "TIERLIST");
+    // The cookie notice sits over the bottom of the page, where a catalogue
+    // row scrolled into view lands: the click hit the notice, the retries
+    // scrolled the board out of view and the drag dropped above it.
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
     await input.fill("E2E");
     for (const number of [1, 2, 3]) {
       await page

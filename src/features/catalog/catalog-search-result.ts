@@ -1,4 +1,8 @@
 import type { TierlistGame } from "@/features/tierlists/tierlists";
+import {
+  readGameResultDetails,
+  type GameResultDetails,
+} from "./game-result-details";
 
 /** Retain catalogue metadata when a result becomes an editable list item. */
 export function catalogSearchResults(payload: unknown): TierlistGame[] {
@@ -43,4 +47,34 @@ export function catalogSearchResults(payload: unknown): TierlistGame[] {
       },
     ];
   });
+}
+
+/**
+ * What tells each result apart (year, platforms, type, the game it is a
+ * version of, developer), by igdb id, beside the items above rather than in
+ * them, so a game added to a list or a tier carries nothing the save does not
+ * send.
+ */
+export function catalogSearchDetails(
+  payload: unknown,
+): Map<number, GameResultDetails> {
+  const rows =
+    payload && typeof payload === "object" && "results" in payload
+      ? payload.results
+      : null;
+  if (!Array.isArray(rows)) return new Map();
+  return new Map(
+    rows.flatMap((row: unknown) =>
+      row &&
+      typeof row === "object" &&
+      typeof (row as { id?: unknown }).id === "number"
+        ? [
+            [
+              (row as { id: number }).id,
+              readGameResultDetails(row as Record<string, unknown>),
+            ] as const,
+          ]
+        : [],
+    ),
+  );
 }

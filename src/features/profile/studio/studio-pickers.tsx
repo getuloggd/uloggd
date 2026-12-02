@@ -1,13 +1,22 @@
 "use client";
 
-import { Check, Plus, Search, X, type LucideIcon } from "lucide-react";
-import Image from "next/image";
+import { Plus, Search, SearchX, X, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import { LoadError } from "@/components/ui/load-error";
 import * as Select from "@/components/ui/select";
 import { selectTriggerClass } from "@/components/ui/field";
 import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
+import {
+  GameResultSkeleton,
+  GameRowButton,
+} from "@/features/catalog/components/game-result";
+import {
+  GamePickerBody,
+  GamePickerNote,
+  GamePickerSearch,
+  useGamePickerKeys,
+} from "@/features/catalog/components/game-picker-frame";
 import {
   LAYOUT_LIMITS,
   type ImageSource,
@@ -30,7 +39,6 @@ import {
   dialogClass,
   fieldLabelClass,
   iconButtonClass,
-  inputClass,
   overlayClass,
 } from "./studio-ui";
 
@@ -61,6 +69,8 @@ export function GamePicker({
   const [query, setQuery] = useState("");
   const [known, setKnown] = useState<Record<string, GameInfo>>({});
   const search = useCatalogSearch(query, open);
+  const { fieldRef, listRef, onFieldKeyDown, onListKeyDown } =
+    useGamePickerKeys();
   const full = slugs.length >= LAYOUT_LIMITS.games;
 
   function toggle(slug: string, info: GameInfo) {
@@ -129,7 +139,7 @@ export function GamePicker({
           <Dialog.Content
             className={cn(
               dialogClass,
-              "max-h-[min(640px,calc(100dvh-24px))] gap-3",
+              "max-h-[min(640px,calc(100dvh-24px))] gap-3 max-sm:h-[calc(100dvh-24px)]",
             )}
           >
             <header className="flex items-center justify-between gap-3">
@@ -152,78 +162,58 @@ export function GamePicker({
                 `Busca en el catálogo y toca para añadir o quitar. Hasta ${LAYOUT_LIMITS.games} juegos.`,
               )}
             </Dialog.Description>
-            <label className="relative flex items-center">
-              <Search
-                size={15}
-                aria-hidden
-                className="pointer-events-none absolute left-3 text-muted"
-              />
-              <input
-                type="search"
-                className={cn(inputClass, "pl-9")}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={uiText(lang).search}
-                aria-label={tri(
-                  lang,
-                  "Buscar jogos",
-                  "Search games",
-                  "Buscar juegos",
-                )}
-              />
-            </label>
-            <div
-              className="-mx-1 min-h-40 flex-1 overflow-y-auto overscroll-contain px-1"
-              aria-busy={search.loading || undefined}
+            <GamePickerSearch
+              value={query}
+              onChange={setQuery}
+              lang={lang}
+              ref={fieldRef}
+              onKeyDown={onFieldKeyDown}
+              placeholder={uiText(lang).search}
+              label={tri(lang, "Buscar jogos", "Search games", "Buscar juegos")}
+              className="border-0 p-0 sm:p-0"
+            />
+            <GamePickerBody
+              listRef={listRef}
+              onKeyDown={onListKeyDown}
+              busy={search.loading}
+              className="-mx-1 min-h-40 px-1 pt-0 pb-0 sm:px-1 sm:pb-0"
             >
               {query.trim().length < 2 ? (
-                <p className="py-6 text-center text-12 text-muted">
+                <GamePickerNote icon={<Search size={18} />}>
                   {tri(
                     lang,
                     "Digite pelo menos duas letras.",
                     "Type at least two letters.",
                     "Escribe al menos dos letras.",
                   )}
-                </p>
+                </GamePickerNote>
               ) : search.error ? (
-                <p className="py-6 text-center text-12 text-muted">
-                  {uiText(lang).couldNotLoad}{" "}
-                  <button
-                    type="button"
-                    data-ui
-                    onClick={search.reload}
-                    className="cursor-pointer font-semibold text-brand-bright underline"
-                  >
-                    {uiText(lang).tryAgain}
-                  </button>
-                </p>
+                <div className="py-2">
+                  <LoadError lang={lang} onRetry={search.reload} />
+                </div>
               ) : search.loading ? (
-                <ul className="flex flex-col gap-1" aria-hidden>
-                  {Array.from({ length: 5 }, (_, index) => (
-                    <li key={index} className="flex items-center gap-3 p-1.5">
-                      <span className="skeleton-block h-13 w-10 rounded-5" />
-                      <span className="skeleton-block h-3.5 w-40" />
-                    </li>
-                  ))}
-                </ul>
+                <GameResultSkeleton rows={5} />
               ) : search.results.length === 0 ? (
-                <p className="py-6 text-center text-12 text-muted">
+                <GamePickerNote icon={<SearchX size={18} />} status>
                   {tri(
                     lang,
                     "Nenhum jogo encontrado.",
                     "No games found.",
                     "No se encontraron juegos.",
                   )}
-                </p>
+                </GamePickerNote>
               ) : (
-                <ul className="flex flex-col gap-1">
+                <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                   {search.results.map((game) => {
                     const picked = slugs.includes(game.slug);
                     return (
                       <li key={game.igdbId}>
-                        <button
-                          type="button"
-                          data-ui
+                        <GameRowButton
+                          name={game.name}
+                          coverUrl={game.coverUrl}
+                          fallbackUrl={game.fallbackUrl}
+                          details={search.details.get(game.igdbId)}
+                          lang={lang}
                           aria-pressed={picked}
                           disabled={!picked && full}
                           onClick={() =>
@@ -232,37 +222,15 @@ export function GamePicker({
                               cover: game.coverUrl || null,
                             })
                           }
-                          className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-9 p-1.5 text-left transition-colors duration-(--motion-quick) hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-brand-wash"
-                        >
-                          {game.coverUrl ? (
-                            <Image
-                              src={game.coverUrl}
-                              alt=""
-                              width={40}
-                              height={53}
-                              unoptimized
-                              className="h-13 w-10 flex-none rounded-5 object-cover"
-                            />
-                          ) : (
-                            <span className="h-13 w-10 flex-none rounded-5 bg-raised" />
-                          )}
-                          <span className="min-w-0 flex-1 truncate text-13 text-fg">
-                            {game.name}
-                          </span>
-                          {picked && (
-                            <Check
-                              size={16}
-                              aria-hidden
-                              className="mr-1 flex-none text-brand-bright"
-                            />
-                          )}
-                        </button>
+                          className="disabled:opacity-50 aria-pressed:bg-brand-wash"
+                          state={picked ? "picked" : "pick"}
+                        />
                       </li>
                     );
                   })}
                 </ul>
               )}
-            </div>
+            </GamePickerBody>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

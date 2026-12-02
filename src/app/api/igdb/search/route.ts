@@ -1,6 +1,10 @@
 import type { NextRequest } from "next/server";
 import { resolveGameCover } from "@/features/games/game-cover";
-import { getGamesByIds, searchGames } from "@/integrations/igdb/igdb";
+import {
+  getGamesByIds,
+  searchGames,
+  type GameSearchResult,
+} from "@/integrations/igdb/igdb";
 import { getAuthUser } from "@/server/auth/session";
 import {
   searchCatalogPeople,
@@ -8,28 +12,8 @@ import {
 } from "@/features/catalog/server/catalog-personalization";
 import { spawndAvailability } from "@/integrations/spawnd/spawnd";
 import { platformAbbreviations } from "@/features/catalog/server/local-catalog-readers";
-import { shortPlatform } from "@/features/games/game-company";
-
-/**
- * The platform a result line names: the one from the oldest console
- * generation, usually where the game first came out (NES for Mega Man, not
- * the 3DS re-release IGDB happens to list first), as IGDB abbreviates it, or
- * its name without the parenthetical.
- */
-function firstPlatform(
-  names: string[],
-  known: Map<string, { short: string | null; generation: number | null }>,
-) {
-  if (!names.length) return null;
-  const oldest = names
-    .map((name, index) => ({ name, index, info: known.get(name) }))
-    .toSorted(
-      (a, b) =>
-        (a.info?.generation ?? 99) - (b.info?.generation ?? 99) ||
-        a.index - b.index,
-    )[0];
-  return oldest.info?.short ?? shortPlatform(oldest.name) ?? null;
-}
+import { namesOf } from "@/features/catalog/server/catalog-readers";
+import { platformsByAge } from "@/features/catalog/game-result-details";
 
 export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("q")?.trim() ?? "";
@@ -61,7 +45,20 @@ export async function GET(request: NextRequest) {
     const [results, user, people] = await Promise.all([
       ids.length
         ? getGamesByIds(ids).then((games) =>
-            games.map((game) => ({ ...game, kind: "game" as const })),
+            games.map((game): GameSearchResult => ({
+              id: game.id,
+              name: game.name,
+              slug: game.slug,
+              coverUrl: game.coverUrl,
+              releaseYear: game.releaseYear,
+              releaseTimestamp: game.releaseTimestamp,
+              platforms: game.platforms,
+              kind: "game",
+              steamAppId: game.steamAppId,
+              type: game.type,
+              baseGameId: null,
+              developer: game.developers[0] ?? null,
+            })),
           )
         : searchGames(query),
       getAuthUser(),
@@ -80,19 +77,39 @@ export async function GET(request: NextRequest) {
       (savedGames ?? []).map((game) => [game.igdb_id, game.custom_cover_url]),
     );
     // One registry read for the whole list. steamAppId is the second key: a
-    // third of spawnd's catalogue has no IGDB id.
-    const [playable, abbreviations] = await Promise.all([
+    // third of spawnd's catalogue has no IGDB id. The name of the game an
+    // edition, port or DLC belongs to is one small read for the whole list,
+    // and a search without it still answers.
+    const baseIds = [
+      ...new Set(
+        results
+          .map((game) => game.baseGameId)
+          .filter((id): id is number => typeof id === "number"),
+      ),
+    ];
+    const [playable, abbreviations, baseNames] = await Promise.all([
       spawndAvailability(results),
       platformAbbreviations(),
+      baseIds.length
+        ? namesOf(baseIds).catch(() => new Map<number, string>())
+        : new Map<number, string>(),
     ]);
-    const personalizedResults = results.map((game) => ({
-      ...game,
-      coverUrl: resolveGameCover(game.coverUrl, covers.get(game.id)),
-      fallbackCoverUrl: game.coverUrl,
-      spawndAvailable: playable.has(game.id),
-      platformLabel: firstPlatform(game.platforms, abbreviations),
-      platformMore: Math.max(0, game.platforms.length - 1),
-    }));
+    const personalizedResults = results.map((game) => {
+      const platformShort = platformsByAge(game.platforms, abbreviations);
+      return {
+        ...game,
+        coverUrl: resolveGameCover(game.coverUrl, covers.get(game.id)),
+        fallbackCoverUrl: game.coverUrl,
+        spawndAvailable: playable.has(game.id),
+        platformLabel: platformShort[0] ?? null,
+        platformMore: Math.max(0, game.platforms.length - 1),
+        platformShort,
+        parent:
+          game.baseGameId != null
+            ? (baseNames.get(game.baseGameId) ?? null)
+            : null,
+      };
+    });
     return Response.json(
       {
         results: personalizedResults,

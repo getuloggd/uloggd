@@ -4,16 +4,28 @@ import * as Dialog from "@/components/ui/dialog";
 import { dialogBackdropClass } from "@/components/ui/dialog-skin";
 import { EditorDialogHeader } from "@/components/shared/editor-dialog";
 import { editorDialogClass } from "@/components/shared/editor-dialog-class";
-import { eyebrowClass } from "@/components/ui/eyebrow";
-import { SafeImage } from "@/features/media/components/safe-image";
 import { LoadError } from "@/components/ui/load-error";
 import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
-import { LoaderCircle, Plus, Search, X } from "lucide-react";
+import { readGameResultDetails } from "@/features/catalog/game-result-details";
+import {
+  GameResultSkeleton,
+  GameRowButton,
+} from "@/features/catalog/components/game-result";
+import {
+  GamePickerBody,
+  GamePickerNote,
+  GamePickerSearch,
+  GamePickerSection,
+  gamePickerHeightClass,
+  useGamePickerKeys,
+} from "@/features/catalog/components/game-picker-frame";
+import { Plus, Search, SearchX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { api } from "@/shared/api/api-client";
 import { useApi } from "@/shared/hooks/use-api";
 import { useMemo, useState } from "react";
 import type { LibraryGame } from "@/features/library/server/library-pool";
+import type { TierlistGame } from "@/features/tierlists/tierlists";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
@@ -21,16 +33,11 @@ import { cn } from "@/shared/utils/utils";
  * Adds games to a collection or ranking.
  *
  * Opening the dialog loads the library once, then filters it in memory.
- * Typing also searches the catalogue for games outside that library.
+ * Typing also searches the catalogue for games outside that library. Both
+ * are drawn as the shared result rows (`GameRowButton`), the catalogue's
+ * with what tells same-named entries apart; pressing a row adds it, and the
+ * row then says the game is in the list.
  */
-type CatalogGame = {
-  igdbId: number;
-  slug: string;
-  name: string;
-  coverUrl: string;
-  fallbackUrl: string;
-};
-
 export function ListAddGame({
   listId,
   inListIds,
@@ -61,6 +68,8 @@ export function ListAddGame({
   const [error, setError] = useState(false);
   const catalogSearch = useCatalogSearch(query, open);
   const { results: catalog, loading: searching } = catalogSearch;
+  const { fieldRef, listRef, onFieldKeyDown, onListKeyDown } =
+    useGamePickerKeys();
 
   const matches = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -71,15 +80,11 @@ export function ListAddGame({
   const shortTerm = query.trim().length < 2;
   const catalogMatches = useMemo(() => {
     if (shortTerm) return [];
-    const known = new Set([
-      ...pool.map((game) => game.igdbId),
-      ...inListIds,
-      ...added,
-    ]);
+    const known = new Set([...pool.map((game) => game.igdbId), ...inListIds]);
     return catalog.filter((game) => !known.has(game.igdbId));
-  }, [catalog, pool, inListIds, added, shortTerm]);
+  }, [catalog, pool, inListIds, shortTerm]);
 
-  async function add(game: CatalogGame | LibraryGame) {
+  async function add(game: TierlistGame | LibraryGame) {
     if (addingId !== null) return;
     setAddingId(game.igdbId);
     setError(false);
@@ -100,13 +105,45 @@ export function ListAddGame({
   // list held when the page drew it, and the refresh that would redraw the
   // list with the new game has not landed yet.
   const inList = new Set(added);
+  const loadingLibrary = library.loading && !library.payload;
+
+  function row(game: TierlistGame | LibraryGame, from: "library" | "catalog") {
+    const there = inList.has(game.igdbId);
+    return (
+      <li key={`${from}-${game.igdbId}`}>
+        <GameRowButton
+          data-from={from}
+          name={game.name}
+          coverUrl={game.coverUrl}
+          fallbackUrl={game.fallbackUrl}
+          details={
+            from === "catalog"
+              ? catalogSearch.details.get(game.igdbId)
+              : readGameResultDetails(game)
+          }
+          lang={lang}
+          disabled={there || addingId !== null}
+          onClick={() => void add(game)}
+          state={there ? "added" : addingId === game.igdbId ? "busy" : "add"}
+          stateLabel={
+            there
+              ? tri(lang, "Na lista", "In list", "En la lista")
+              : tri(lang, "Adicionar", "Add", "Añadir")
+          }
+        />
+      </li>
+    );
+  }
 
   return (
     <Dialog.Root
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setQuery("");
+        if (!next) {
+          setQuery("");
+          setError(false);
+        }
       }}
     >
       <Dialog.Trigger asChild>
@@ -118,45 +155,37 @@ export function ListAddGame({
       <Dialog.Portal>
         <Dialog.Overlay className={dialogBackdropClass()} />
         <Dialog.Content
-          className={editorDialogClass({ className: "list-add-game-dialog" })}
+          className={cn(
+            editorDialogClass({ className: "list-add-game-dialog" }),
+            gamePickerHeightClass,
+          )}
           aria-describedby={undefined}
         >
           <EditorDialogHeader
             title={tri(lang, "Adicionar jogos", "Add games", "Añadir juegos")}
             closeLabel={t.close}
           />
-          <div className="list-add-game">
-            <label>
-              <Search size={15} />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={tri(
-                  lang,
-                  "Buscar jogos",
-                  "Search games",
-                  "Buscar juegos",
-                )}
-                aria-label={tri(
-                  lang,
-                  "Buscar jogos para adicionar",
-                  "Search games to add",
-                  "Buscar juegos para añadir",
-                )}
-                autoFocus
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  aria-label={t.clear}
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </label>
+          <GamePickerSearch
+            value={query}
+            onChange={setQuery}
+            lang={lang}
+            ref={fieldRef}
+            onKeyDown={onFieldKeyDown}
+            label={tri(
+              lang,
+              "Buscar jogos para adicionar",
+              "Search games to add",
+              "Buscar juegos para añadir",
+            )}
+            placeholder={tri(
+              lang,
+              "Buscar na biblioteca e no catálogo",
+              "Search your library and the catalog",
+              "Buscar en la biblioteca y el catálogo",
+            )}
+          >
             {error && (
-              <p className="social-form-error" role="alert">
+              <p className="m-0 text-12 text-danger" role="alert">
                 {tri(
                   lang,
                   "Não foi possível adicionar.",
@@ -165,118 +194,83 @@ export function ListAddGame({
                 )}
               </p>
             )}
+          </GamePickerSearch>
+          <GamePickerBody
+            listRef={listRef}
+            onKeyDown={onListKeyDown}
+            busy={loadingLibrary || (!shortTerm && searching)}
+          >
             {library.error != null && (
-              <LoadError lang={lang} onRetry={library.reload} />
+              <div className="px-2 py-2">
+                <LoadError lang={lang} onRetry={library.reload} />
+              </div>
             )}
-            <div className="list-add-game-results">
-              {matches.map((game) => (
-                <GameRow
-                  key={`library-${game.igdbId}`}
-                  game={game}
-                  already={inList.has(game.igdbId)}
-                  busy={addingId}
-                  onAdd={add}
-                  lang={lang}
-                />
-              ))}
-              {catalogMatches.length > 0 && (
-                <div className={cn(eyebrowClass, "mx-0.5 my-1 first:mt-0")}>
-                  {tri(lang, "Do catálogo", "From the catalog", "Del catálogo")}
-                </div>
-              )}
-              {catalogMatches.map((game) => (
-                <GameRow
-                  key={`catalog-${game.igdbId}`}
-                  game={game}
-                  already={inList.has(game.igdbId)}
-                  busy={addingId}
-                  onAdd={add}
-                  lang={lang}
-                />
-              ))}
-              {searching && !shortTerm && (
-                <p className="list-add-game-status">
-                  <LoaderCircle className="spin" size={13} aria-hidden />
-                  {t.searching}
-                </p>
-              )}
-              {catalogSearch.error && (
-                <LoadError lang={lang} onRetry={catalogSearch.reload} />
-              )}
-              {!catalogSearch.error &&
-                library.error == null &&
-                !library.loading &&
-                (!searching || shortTerm) &&
-                !matches.length &&
-                !catalogMatches.length && (
-                  <p className="list-add-game-status">
-                    {shortTerm
-                      ? tri(
-                          lang,
-                          "Digite para buscar em todo o catálogo.",
-                          "Type to search the whole catalog.",
-                          "Escribe para buscar en todo el catálogo.",
-                        )
-                      : tri(
-                          lang,
-                          "Nenhum jogo encontrado.",
-                          "No game found.",
-                          "Ningún juego encontrado.",
-                        )}
-                  </p>
+            {loadingLibrary ? (
+              <GameResultSkeleton rows={4} />
+            ) : (
+              matches.length > 0 && (
+                <GamePickerSection
+                  label={tri(
+                    lang,
+                    "Na sua biblioteca",
+                    "In your library",
+                    "En tu biblioteca",
+                  )}
+                  count={matches.length}
+                >
+                  {matches.map((game) => row(game, "library"))}
+                </GamePickerSection>
+              )
+            )}
+            {catalogMatches.length > 0 && (
+              <GamePickerSection
+                label={tri(
+                  lang,
+                  "Do catálogo",
+                  "From the catalog",
+                  "Del catálogo",
                 )}
-            </div>
-          </div>
+                count={catalogMatches.length}
+              >
+                {catalogMatches.map((game) => row(game, "catalog"))}
+              </GamePickerSection>
+            )}
+            {searching && !shortTerm && !catalogMatches.length && (
+              <GameResultSkeleton rows={3} />
+            )}
+            {catalogSearch.error && (
+              <div className="px-2 py-2">
+                <LoadError lang={lang} onRetry={catalogSearch.reload} />
+              </div>
+            )}
+            {!catalogSearch.error &&
+              library.error == null &&
+              !loadingLibrary &&
+              (!searching || shortTerm) &&
+              !matches.length &&
+              !catalogMatches.length &&
+              (shortTerm ? (
+                <GamePickerNote icon={<Search size={18} />}>
+                  {tri(
+                    lang,
+                    "Digite para buscar em todo o catálogo.",
+                    "Type to search the whole catalog.",
+                    "Escribe para buscar en todo el catálogo.",
+                  )}
+                </GamePickerNote>
+              ) : (
+                <GamePickerNote icon={<SearchX size={18} />} status>
+                  {tri(
+                    lang,
+                    "Nenhum jogo encontrado.",
+                    "No game found.",
+                    "Ningún juego encontrado.",
+                  )}
+                </GamePickerNote>
+              ))}
+          </GamePickerBody>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
-  );
-}
-
-function GameRow({
-  game,
-  already,
-  busy,
-  onAdd,
-  lang,
-}: {
-  game: CatalogGame | LibraryGame;
-  already: boolean;
-  busy: number | null;
-  onAdd: (game: CatalogGame | LibraryGame) => void;
-  lang: UiLang;
-}) {
-  return (
-    <div className="list-add-game-row">
-      <span className="list-add-game-cover">
-        {game.coverUrl && (
-          <SafeImage
-            src={game.coverUrl}
-            fallbackSrc={game.fallbackUrl}
-            alt=""
-            fill
-            sizes="40px"
-            unoptimized
-          />
-        )}
-      </span>
-      <span className="list-add-game-copy">
-        <strong>{game.name}</strong>
-      </span>
-      <button
-        type="button"
-        disabled={already || busy !== null}
-        onClick={() => onAdd(game)}
-      >
-        {busy === game.igdbId ? (
-          <LoaderCircle className="spin" size={13} aria-hidden />
-        ) : (
-          <Plus size={13} />
-        )}
-        {already
-          ? tri(lang, "Na lista", "In list", "En la lista")
-          : tri(lang, "Adicionar", "Add", "Añadir")}
-      </button>
-    </div>
   );
 }

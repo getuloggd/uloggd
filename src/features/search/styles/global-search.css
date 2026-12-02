@@ -1,231 +1,17 @@
-/* Global catalog search */
+/* Global catalog search. The header's field, its dropdown and the phone's
+   search are utilities in `features/games/components/game-search.tsx`, the
+   rows the shared `GameResult` (`features/catalog/components/game-result.tsx`);
+   what stays here is the frame the header sizes (`.content-header
+   .desktop-search-surface` in state-overrides.css), the phone sheet the
+   modal motion rules name, and two marks. */
 .desktop-search-surface {
   position: relative;
   width: min(100%, 420px);
-}
-.catalog-search-field {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 40px;
-  padding: 0 9px 0 12px;
-  border: 1px solid var(--field-border);
-  border-radius: 8px;
-  background: var(--field-fill);
-  color: var(--screen-muted);
-  transition:
-    border-color var(--motion-quick) var(--ease-out),
-    background-color var(--motion-quick) var(--ease-out);
-}
-.catalog-search-field:focus-within {
-  border-color: var(--brand-blurple-bright);
-  background: var(--control-focus);
-  outline: 1px solid var(--brand-blurple-bright);
-  outline-offset: -2px;
-}
-.catalog-search-field input {
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--screen-white);
-  font-size: 0.75rem;
-}
-.catalog-search-field input::placeholder {
-  color: var(--screen-muted);
-}
-.catalog-search-field button,
-.catalog-search-field kbd {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--console-raised);
-  color: var(--screen-muted);
-}
-.catalog-search-field button {
-  cursor: pointer;
-}
-.catalog-search-field kbd {
-  border: 1px solid var(--surface-border);
-  font: 500 0.6875rem var(--interface-font-family);
-}
-.desktop-search-dropdown {
-  position: absolute;
-  z-index: 2;
-  top: calc(100% + 8px);
-  left: 50%;
-  width: min(480px, calc(100vw - 100px));
-  max-height: min(520px, calc(100vh - 88px));
-  overflow-y: auto;
-  /* Scrolling the list never carries on into the page behind it. */
-  overscroll-behavior: contain;
-  scrollbar-color: var(--shell-line-strong) transparent;
-  scrollbar-width: thin;
-  border: 1px solid var(--control-border);
-  border-radius: 10px;
-  background: var(--overlay-panel);
-  box-shadow: 0 20px 54px var(--overlay-shadow);
-  animation: search-surface-in var(--motion-quick) var(--ease-out);
-  transform: translateX(-50%);
-}
-/* A group's name over its results, and the "Limpar" beside the recent ones:
-   the site's small label (eyebrowClass), 11px semibold in normal case, as
-   every other label and button is. */
-.search-results-label {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 12px 8px;
-  border-bottom: 1px solid var(--shell-line);
-  background: var(--overlay-panel-sticky);
-  color: var(--screen-muted);
-  font: 600 0.6875rem var(--interface-font-family);
-}
-.search-results-label span:last-child {
-  font-variant-numeric: tabular-nums;
-}
-.search-results-label {
-  align-items: center;
-}
-.search-results-label button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--screen-muted);
-  font: inherit;
-  cursor: pointer;
-}
-.search-results-label button:hover {
-  color: var(--screen-white);
-}
-.search-recent-icon {
-  color: var(--screen-muted);
-}
-.search-result {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 11px;
-  min-height: 66px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--shell-line);
-  color: var(--screen-dim);
-  transition:
-    background-color var(--motion-instant) var(--ease-out),
-    color var(--motion-instant) var(--ease-out),
-    opacity var(--motion-quick) var(--ease-out);
-}
-.search-result:last-child {
-  border-bottom: 0;
-}
-.search-result:hover,
-.search-result[aria-selected="true"] {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-/* The row the arrow keys reached: a line at its edge says which, beside the
-   shared hover tint, so the keyboard's place reads at a glance. */
-.search-result[aria-selected="true"] {
-  box-shadow: inset 2px 0 0 var(--brand-blurple-bright);
-}
-/* The previous answer, dimmed while the next one loads. */
-.search-results[data-loading] .search-result {
-  opacity: 0.55;
 }
 /* The words typed, a little heavier; no background, no colour of its own. */
 .search-result-hit {
   color: var(--screen-white);
   font-weight: 760;
-}
-.search-result-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (prefers-reduced-motion: reduce) {
-  .search-result {
-    transition: none;
-  }
-}
-.search-result-cover {
-  position: relative;
-  width: 44px;
-  aspect-ratio: 0.75;
-  overflow: hidden;
-  border-radius: 5px;
-  background: var(--console-inset);
-  outline: 1px solid rgb(255 255 255 / 9%);
-  outline-offset: -1px;
-}
-.search-result-avatar {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  font-size: 0.75rem;
-  font-weight: 650;
-}
-.search-result-avatar img {
-  object-fit: cover;
-}
-.search-result-cover img {
-  object-fit: cover;
-}
-.search-result-avatar,
-.search-result-list-mark {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  align-self: center;
-  color: var(--screen-muted);
-  font-size: 0.9375rem;
-  font-weight: 700;
-}
-.search-result-avatar {
-  border-radius: 50%;
-}
-.search-result-list-mark {
-  border-radius: 8px;
-  background: var(--brand-blurple-wash);
-  color: var(--brand-blurple-bright);
-}
-.search-result-copy {
-  min-width: 0;
-}
-.search-result-copy strong,
-.search-result-copy small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.search-result-copy strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  font-weight: 640;
-}
-.search-result-copy small {
-  margin-top: 4px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
-.search-result-badges {
-  display: flex;
-  align-items: flex-end;
-  flex-direction: column;
-  gap: 5px;
 }
 .search-result-spawnd {
   display: inline-flex;
@@ -245,20 +31,6 @@
   width: 12px;
   height: 16px;
 }
-.search-message {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 112px;
-  padding: 24px;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-  text-align: center;
-}
-.search-message-error {
-  color: var(--danger-text);
-}
 .search-modal-backdrop {
   position: fixed;
   z-index: var(--layer-sheet-backdrop);
@@ -266,8 +38,9 @@
   background: rgb(6 5 8 / 78%);
   backdrop-filter: blur(5px);
 }
-/* These three run to the physical bottom edge now that the viewport covers the
-   system inset, so each keeps its own content clear of the gesture bar. */
+/* The phone's search covers the screen to the physical bottom edge now that
+   the viewport covers the system inset, so it keeps its own content clear of
+   the gesture bar. */
 .mobile-search-modal {
   position: fixed;
   z-index: var(--layer-sheet);
@@ -275,76 +48,12 @@
   display: flex;
   flex-direction: column;
   max-height: 100dvh;
+  padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
   overflow: hidden;
   outline: 0;
   background: var(--console-canvas);
   animation: catalog-hero-in var(--motion-enter) var(--ease-out);
-}
-.mobile-search-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 20px 18px 16px;
-  border-bottom: 1px solid var(--shell-line);
-}
-.mobile-search-heading h2 {
-  margin: 0;
-  font-size: 1.1875rem;
-  font-weight: 650;
-  letter-spacing: -0.035em;
-}
-.mobile-search-heading p {
-  margin: 4px 0 0;
-  color: var(--screen-muted);
-  font-size: 0.6875rem;
-}
-.mobile-search-heading button {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 7px;
-  background: var(--console-hover);
-}
-.mobile-search-surface {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  padding: 14px 14px 0;
-}
-.mobile-search-surface .catalog-search-field {
-  height: 48px;
-  flex: none;
-}
-.mobile-search-surface .catalog-search-field input {
-  font-size: 0.875rem;
-}
-.mobile-search-results {
-  min-height: 0;
-  flex: 1;
-  margin-top: 12px;
-  overflow-y: auto;
-  border-top: 1px solid var(--shell-line);
-}
-.mobile-search-results .search-result {
-  grid-template-columns: 48px minmax(0, 1fr) auto;
-  min-height: 72px;
-  padding: 9px 4px;
-}
-.mobile-search-results .search-result-cover {
-  width: 48px;
-}
-.mobile-search-results .search-result-copy strong {
-  font-size: 0.8125rem;
-}
-@keyframes search-surface-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -4px);
-  }
 }
 
 .featured-game {

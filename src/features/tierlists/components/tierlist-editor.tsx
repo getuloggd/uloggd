@@ -29,6 +29,11 @@ import { SafeImage } from "@/features/media/components/safe-image";
 import { LoadError } from "@/components/ui/load-error";
 import { useCatalogSearch } from "@/features/catalog/use-catalog-search";
 import {
+  GameResultSkeleton,
+  GameRowButton,
+} from "@/features/catalog/components/game-result";
+import { tabCountClass } from "@/components/ui/tabs";
+import {
   sortTierlistGames,
   type TierlistSortMode as SortMode,
 } from "@/features/tierlists/tierlist-sort";
@@ -1225,43 +1230,49 @@ export function TierlistEditor({
           <LoadError lang={lang} onRetry={catalogSearch.reload} />
         )}
         {(catalogMatches.length > 0 || (searchingCatalog && !shortQuery)) && (
-          <div className="tierlist-pool-catalog">
-            <p className={cn(eyebrowClass, "mx-0.5")}>
+          <section className="mt-3 border-t border-line pt-2">
+            <h4
+              className={cn(
+                eyebrowClass,
+                "m-0 flex items-center gap-2 px-2 pt-1 pb-1.5",
+              )}
+            >
               {searchingCatalog
                 ? t.searching
                 : tri(lang, "Do catálogo", "From the catalog", "Del catálogo")}
-            </p>
-            <div className={tierPoolGamesClass}>
-              {catalogMatches.map((game) => (
-                <Tooltip key={game.igdbId} label={game.name}>
-                  <button
-                    type="button"
-                    className="tierlist-cover tierlist-cover-add"
-                    onClick={() => addFromCatalog(game)}
-                    aria-label={tri(
-                      lang,
-                      `Adicionar ${game.name}`,
-                      `Add ${game.name}`,
-                      `Añadir ${game.name}`,
-                    )}
-                  >
-                    <SafeImage
-                      src={game.coverUrl}
-                      fallbackSrc={game.fallbackUrl}
-                      alt=""
-                      width={84}
-                      height={112}
-                      unoptimized
-                      draggable={false}
+              {!searchingCatalog && (
+                <span className={tabCountClass()}>{catalogMatches.length}</span>
+              )}
+            </h4>
+            {searchingCatalog && !catalogMatches.length ? (
+              <GameResultSkeleton rows={3} />
+            ) : (
+              // Rows rather than bare covers: a game and its port share a
+              // cover, and only the year, platforms and kind tell them apart.
+              <ul className="m-0 grid list-none gap-0.5 p-0 md:grid-cols-2">
+                {catalogMatches.map((game) => (
+                  <li key={game.igdbId} className="min-w-0">
+                    <GameRowButton
+                      data-from="catalog"
+                      name={game.name}
+                      coverUrl={game.coverUrl}
+                      fallbackUrl={game.fallbackUrl}
+                      details={catalogSearch.details.get(game.igdbId)}
+                      lang={lang}
+                      onClick={() => addFromCatalog(game)}
+                      aria-label={tri(
+                        lang,
+                        `Adicionar ${game.name}`,
+                        `Add ${game.name}`,
+                        `Añadir ${game.name}`,
+                      )}
+                      state="add"
                     />
-                    <span aria-hidden>
-                      <Plus size={14} />
-                    </span>
-                  </button>
-                </Tooltip>
-              ))}
-            </div>
-          </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         )}
       </div>
 

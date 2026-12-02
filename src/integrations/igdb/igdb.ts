@@ -128,6 +128,17 @@ export type GameSearchResult = {
   /** The second key spawnd is matched on; see `Game.steamAppId`. */
   steamAppId: number | null;
   spawndAvailable?: boolean;
+  /**
+   * What tells two results with the same name and cover apart, for the
+   * search rows (`features/catalog/game-result-details.ts`): IGDB's
+   * `game_type` id (as `Game.type`), the game a DLC belongs to or an
+   * edition or port is a version of (`parent_game`, else
+   * `version_parent`, as `baseGameOf` reads them; the search route looks
+   * its name up), and the first developer credited.
+   */
+  type?: number | null;
+  baseGameId?: number | null;
+  developer?: string | null;
 };
 
 export type Game = {
@@ -398,6 +409,9 @@ export async function searchGames(
         platforms: game.platforms,
         kind: "game" as const,
         steamAppId: game.steamAppId,
+        type: game.type,
+        baseGameId: null,
+        developer: game.developers[0] ?? null,
       }));
   }
   if (!catalogConfigured()) return [];
@@ -414,6 +428,9 @@ export async function searchGames(
       platforms: game.platforms,
       kind: searchKind(raw.game_type),
       steamAppId: game.steamAppId,
+      type: game.type,
+      baseGameId: raw.parent_game ?? raw.version_parent ?? null,
+      developer: game.developers[0] ?? null,
     };
   });
 }

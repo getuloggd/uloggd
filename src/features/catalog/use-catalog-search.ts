@@ -1,8 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { catalogSearchResults } from "./catalog-search-result";
+import {
+  catalogSearchDetails,
+  catalogSearchResults,
+} from "./catalog-search-result";
+import type { GameResultDetails } from "./game-result-details";
 import type { TierlistGame } from "@/features/tierlists/tierlists";
+
+const NO_DETAILS = new Map<number, GameResultDetails>();
 
 /** Answers belong to their query and attempt, including during the debounce. */
 export function useCatalogSearch(query: string, enabled = true) {
@@ -13,6 +19,7 @@ export function useCatalogSearch(query: string, enabled = true) {
     term: string;
     attempt: number;
     results: TierlistGame[];
+    details: Map<number, GameResultDetails>;
     error: boolean;
   } | null>(null);
 
@@ -27,10 +34,20 @@ export function useCatalogSearch(query: string, enabled = true) {
           { signal: controller.signal },
         );
         if (!response.ok) throw new Error("Catalogue search unavailable");
-        const results = catalogSearchResults(await response.json());
-        if (listening) setAnswer({ term, attempt, results, error: false });
+        const payload: unknown = await response.json();
+        const results = catalogSearchResults(payload);
+        const details = catalogSearchDetails(payload);
+        if (listening)
+          setAnswer({ term, attempt, results, details, error: false });
       } catch {
-        if (listening) setAnswer({ term, attempt, results: [], error: true });
+        if (listening)
+          setAnswer({
+            term,
+            attempt,
+            results: [],
+            details: new Map(),
+            error: true,
+          });
       }
     }, 300);
     return () => {
@@ -46,6 +63,8 @@ export function useCatalogSearch(query: string, enabled = true) {
       : null;
   return {
     results: current?.results ?? [],
+    /** What tells each result apart, by igdb id (`GameResult`'s `details`). */
+    details: current?.details ?? NO_DETAILS,
     loading: active && current === null,
     error: current?.error ?? false,
     reload: () => setAttempt((value) => value + 1),

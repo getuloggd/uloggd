@@ -2,6 +2,8 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { getGamesByIds, type Game } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
+import { platformAbbreviations } from "@/features/catalog/server/local-catalog-readers";
+import { platformsByAge } from "@/features/catalog/game-result-details";
 
 /**
  * A game from someone's library, resolved enough to draw.
@@ -17,6 +19,16 @@ export type LibraryGame = {
   coverUrl: string;
   fallbackUrl: string;
   releaseTimestamp: number | null;
+  /** The year alone, for a game IGDB dates only to the year. */
+  releaseYear: number | null;
+  /**
+   * What a picker's row prints beside the name, as `/api/igdb/search` sends
+   * it (`readGameResultDetails`): short platform names, oldest first, the
+   * IGDB game type and the developer.
+   */
+  platformShort: string[];
+  type: number | null;
+  developer: string | null;
 };
 
 /**
@@ -53,7 +65,10 @@ export async function getLibraryPool(
   ];
   if (!ids.length) return [];
 
-  const games = await getGamesByIds(ids);
+  const [games, abbreviations] = await Promise.all([
+    getGamesByIds(ids),
+    platformAbbreviations(),
+  ]);
   return games
     .flatMap((game: Game): LibraryGame[] =>
       game
@@ -65,6 +80,10 @@ export async function getLibraryPool(
               coverUrl: resolveGameCover(game.coverUrl, null),
               fallbackUrl: game.coverUrl,
               releaseTimestamp: game.releaseTimestamp,
+              releaseYear: game.releaseYear,
+              platformShort: platformsByAge(game.platforms, abbreviations),
+              type: game.type,
+              developer: game.developers[0] ?? null,
             },
           ]
         : [],
