@@ -205,12 +205,13 @@ test("the picture pans slowly across its box and back, and rests centred", async
     };
   };
 
-  // The panel's and the welcome's (`WelcomeArt` draws the fill alone).
+  // The panel's, and the fill on its own as anything but the welcome draws
+  // it (the welcome's stands still, below).
   const panel = renderToStaticMarkup(
     createElement(AccessPanel, { art, lang: "pt-BR" }),
   );
-  const welcome = renderToStaticMarkup(createElement(AccessArtFill, { art }));
-  for (const html of [panel, welcome]) {
+  const fill = renderToStaticMarkup(createElement(AccessArtFill, { art }));
+  for (const html of [panel, fill]) {
     const { classes } = picture(html);
     const loops = classes.filter((one) => one.startsWith("animate-"));
     assert.equal(loops.length, 1, classes.join(" "));
@@ -285,7 +286,7 @@ test("the picture pans slowly across its box and back, and rests centred", async
     reset,
     /@media \(prefers-reduced-motion: reduce\) \{\s*\*,[^{]*\{[^}]*animation-duration: 0\.01ms !important;[^}]*animation-iteration-count: 1 !important;/,
   );
-  for (const html of [panel, welcome])
+  for (const html of [panel, fill])
     assert.doesNotMatch(
       picture(html).tag,
       /animate-\[[^\]]*_(?:forwards|backwards|both)\b/,
@@ -302,6 +303,34 @@ test("the picture pans slowly across its box and back, and rests centred", async
     renderToStaticMarkup(createElement(AccessArtFill, { art: null })),
   ])
     assert.doesNotMatch(bare, /ambient-pan|<img [^>]*data-access-art/);
+});
+
+test("the welcome's picture stands still and covers the whole dialog", async () => {
+  // The owner (2026-12-02), of the pan in the welcome: "só deixar a imagem
+  // normal mesmo". Panned, the picture slid behind the dialog's words and
+  // left the gradient showing at one side.
+  const art = {
+    name: "Hollow Knight",
+    image: "https://images.igdb.com/igdb/image/upload/t_1080p/abc.jpg",
+    backdrop:
+      "https://images.igdb.com/igdb/image/upload/t_screenshot_med/abc.jpg",
+  };
+  const html = renderToStaticMarkup(
+    createElement(AccessArtFill, { art, still: true }),
+  );
+  const tag = /<img [^>]*data-access-art="[^>]*>/.exec(html)?.[0];
+  assert.ok(tag, "the picture is drawn, marked for the welcome's decoration");
+  const classes = /class="([^"]*)"/.exec(tag)![1].split(" ");
+  assert.ok(!classes.some((one) => one.startsWith("animate-")), tag);
+  assert.ok(!classes.some((one) => one.includes("translate")), tag);
+  for (const one of ["absolute", "inset-0", "size-full", "object-cover"])
+    assert.ok(classes.includes(one), `${one} in ${classes.join(" ")}`);
+  assert.doesNotMatch(html, /@container/);
+  const slots = await read("src/features/auth/components/access-art-slots.tsx");
+  assert.match(
+    slots,
+    /export async function WelcomeArt\(\) \{\s*return <AccessArtFill art=\{await getAccessArt\(\)\} still \/>;/,
+  );
 });
 
 const FIRST_VISIT = {

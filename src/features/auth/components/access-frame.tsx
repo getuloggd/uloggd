@@ -67,13 +67,21 @@ export function AccessBackdrop({ art }: { art: AccessArt | null }) {
  * picture covers it as before and the pan has no distance to go. The box
  * is the pan's query container (`@container`): its width is what the pan
  * measures.
+ *
+ * `still` is the welcome dialog's (`WelcomeArt`): the picture covers the
+ * dialog and stays where it is. The owner (2026-12-02), of the pan there:
+ * "só deixar a imagem normal mesmo". A dialog is looked at for a moment,
+ * and a picture sliding behind three lines and three buttons read as the
+ * dialog scrolling.
  */
 export function AccessArtFill({
   art,
   className,
+  still = false,
 }: {
   art: AccessArt | null;
   className?: string;
+  still?: boolean;
 }) {
   if (!art)
     return (
@@ -81,6 +89,24 @@ export function AccessArtFill({
         className={cn("absolute inset-0", accessGradientClass, className)}
         aria-hidden
       />
+    );
+  if (still)
+    return (
+      <span
+        className={cn("absolute inset-0 overflow-hidden", className)}
+        aria-hidden
+      >
+        <Image
+          src={art.image}
+          alt=""
+          width={1920}
+          height={1080}
+          unoptimized
+          loading="eager"
+          className="absolute inset-0 size-full max-w-none object-cover"
+          data-access-art
+        />
+      </span>
     );
   return (
     <span

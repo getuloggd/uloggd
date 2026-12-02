@@ -20,7 +20,7 @@ export async function AccessPanelArt({ lang }: { lang: UiLang }) {
   return <AccessPanel art={await getAccessArt()} lang={lang} />;
 }
 
-/** The welcome dialog's background, once the catalogue has answered. */
+/** The welcome dialog's background, still, once the catalogue has answered. */
 export async function WelcomeArt() {
-  return <AccessArtFill art={await getAccessArt()} />;
+  return <AccessArtFill art={await getAccessArt()} still />;
 }

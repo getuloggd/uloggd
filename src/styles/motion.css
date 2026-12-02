@@ -317,7 +317,8 @@ a,
 }
 
 /* The sign-in picture's pan (AccessArtFill in
-   features/auth/components/access-frame.tsx, the panel's and the welcome's):
+   features/auth/components/access-frame.tsx, the sign-in panel's; the
+   welcome dialog's picture stands still, `still`, since 2026-12-02):
    the owner's request of 2026-10-24, so that a landscape picture in a tall
    box is seen whole over time instead of by its middle alone. The picture
    is drawn at its box's height and centred in it; this moves it from
