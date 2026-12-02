@@ -98,12 +98,13 @@ export function ListCollaboratorsControl({
     return () => window.clearTimeout(timer);
   }, [query]);
 
+  const term = query.trim().replace(/^@/, "");
   const taken = new Set([
     ownerUsername.toLowerCase(),
     ...people.map((person) => person.username.toLowerCase()),
   ]);
   const shown =
-    query.trim().replace(/^@/, "").length < 2
+    term.length < 2
       ? []
       : suggestions.filter(
           (person) => !taken.has(person.username.toLowerCase()),
@@ -147,7 +148,13 @@ export function ListCollaboratorsControl({
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        onClick={() => {
+          setError(null);
+          setOpen(true);
+        }}
+      >
         <Users size={14} aria-hidden />{" "}
         {tri(lang, "Colaboradores", "Collaborators", "Colaboradores")}
         {people.length > 0 && (
@@ -197,7 +204,9 @@ export function ListCollaboratorsControl({
                   disabled={people.length >= LIMIT}
                   autoComplete="off"
                 />
-                {searching && (
+                {/* A search left behind by a box emptied before it went
+                    out never answers, so the spinner follows the box. */}
+                {searching && term.length >= 2 && (
                   <LoaderCircle className="spin" size={14} aria-hidden />
                 )}
               </label>

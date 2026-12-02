@@ -146,6 +146,9 @@ export function ListItemTools({
         data-has-note={Boolean(note) || undefined}
         onClick={() => {
           setDraft(note ?? "");
+          // A move that failed shares this flag, and its error read inside
+          // the note's dialog as a note that could not be saved.
+          setError(false);
           setNoteOpen(true);
         }}
         aria-label={tri(lang, "Editar nota", "Edit note", "Editar nota")}

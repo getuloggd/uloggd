@@ -553,7 +553,7 @@ type E2EOfficialGame = {
 
 /**
  * Two fixture games whose official site the catalogue has known for long and
- * for a few days, for the Arcade's Oficial flows under the harness
+ * for a few days, for the website readers under the harness
  * (`readGameWebsites` and `readOfficialGamesByHost` in game-websites.ts).
  * Both links were observed with their type, not assumed, and each date is
  * counted back from the moment of the read, so the ages never drift.
@@ -742,6 +742,40 @@ const E2E_AGE_RATINGS = [
   },
 ];
 
+/**
+ * E2E Game 06's supported languages, as IGDB names them (in English, with
+ * its locale and native name), for the language table and its dialog
+ * (`game-languages.spec.ts`). Portuguese and English agree with what the
+ * game's filter facts say (`e2eFacts`: a Portuguese interface and
+ * subtitles, English everywhere); every other game keeps none.
+ */
+const E2E_LANGUAGES: GameDetail["languages"] = [
+  {
+    name: "English",
+    nativeName: "English (US)",
+    locale: "en-US",
+    support: ["Interface", "Audio", "Subtitles"],
+  },
+  {
+    name: "Japanese",
+    nativeName: "日本語",
+    locale: "ja-JP",
+    support: ["Audio"],
+  },
+  {
+    name: "Portuguese (Brazil)",
+    nativeName: "Português (Brasil)",
+    locale: "pt-BR",
+    support: ["Interface", "Subtitles"],
+  },
+  {
+    name: "Spanish (Mexico)",
+    nativeName: "Español (México)",
+    locale: "es-MX",
+    support: ["Interface", "Subtitles"],
+  },
+];
+
 export function e2eGameBySlug(slug: string): GameDetail | null {
   const game = allGames.find((item) => item.slug === slug);
   if (!game) return null;
@@ -785,7 +819,7 @@ export function e2eGameBySlug(slug: string): GameDetail | null {
     },
     engines: ["E2E Engine"],
     websites: [],
-    languages: [],
+    languages: game.id === 900_006 ? E2E_LANGUAGES : [],
     related:
       game.id === 900_039 ? [{ kind: "similar", games: [allGames[1]] }] : [],
     // Game 4's rail draws the whole time-to-beat chart: three bars on one

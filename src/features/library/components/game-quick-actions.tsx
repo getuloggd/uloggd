@@ -126,7 +126,7 @@ export function GameQuickActions({
                 <StatusDot status={state?.status} />
                 {state && state.status !== "BACKLOG"
                   ? labels[state.status]
-                  : "Status"}
+                  : tri(lang, "Status", "Status", "Estado")}
                 <ChevronRight size={13} />
               </DropdownMenu.SubTrigger>
               <DropdownMenu.Portal>

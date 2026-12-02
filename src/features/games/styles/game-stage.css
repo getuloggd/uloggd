@@ -516,6 +516,16 @@ catalog modules second. */
   }
 }
 
+/* The row's chevron, which says the row opens: a narrow column of its own
+   after the three supports, so on a 390px phone the name keeps about 130px
+   beside 3 x 58px. After the rules above, which set every cell's width. */
+.game-language-table th[data-more],
+.game-language-table td[data-more] {
+  width: 24px;
+  padding-inline: 0 4px;
+  color: var(--screen-muted);
+}
+
 .game-body-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;

@@ -67,7 +67,12 @@ export function StarRating({
                     key={halfSteps}
                     type="button"
                     disabled={disabled}
-                    onMouseEnter={() => setPreview(halfSteps)}
+                    // A tap fires the hover too, and nothing ends it on a
+                    // touch screen: the stars kept the tapped value even
+                    // after a save that failed had put the old one back.
+                    onPointerEnter={(event) => {
+                      if (event.pointerType !== "touch") setPreview(halfSteps);
+                    }}
                     onClick={() => {
                       if (removesRating) setPreview(null);
                       onChange(removesRating ? null : halfSteps * 10);

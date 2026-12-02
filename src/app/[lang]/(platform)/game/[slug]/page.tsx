@@ -30,6 +30,7 @@ import {
 } from "@/features/games/components/game-media-gallery";
 import { GamePageTabs } from "@/features/games/components/game-page-tabs";
 import { GameLanguageTable } from "@/features/games/components/game-language-table";
+import { gameLanguageName } from "@/features/games/game-language-name";
 import { GameLineageRows } from "@/features/games/components/game-lineage";
 import { GameTabTrigger } from "@/features/games/components/game-tab-trigger";
 import { SpawndGamePanel } from "@/features/games/components/spawnd-game-panel";
@@ -773,7 +774,14 @@ export default async function GamePage({ params, searchParams }: Props) {
                       )}
                     </h2>
                   </header>
-                  <GameLanguageTable languages={game.languages} lang={lang} />
+                  <GameLanguageTable
+                    languages={game.languages.map((language) => ({
+                      ...language,
+                      label: gameLanguageName(language, lang),
+                    }))}
+                    gameName={game.name}
+                    lang={lang}
+                  />
                 </section>
               )}
             </div>
