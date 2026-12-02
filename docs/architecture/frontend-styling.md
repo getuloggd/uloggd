@@ -238,7 +238,7 @@ control's 10 (the search page's box, the long editor's frame).
 (`components/shared/page-sections.tsx`), 28px on a phone and 30px from 621px
 at weight 660, on lines of 32px and then 36px. A page without a banner
 (Settings, Moderação, Rascunhos, Conexões, the search page, the developer
-portal, Arcade) opens with `PageHeader`: that title, an optional lead
+portal) opens with `PageHeader`: that title, an optional lead
 (`pageLeadClass`), and optional actions at the end of the row from 621px.
 Its loading state draws `PageHeaderSkeleton`, whose lines are the title's
 and the lead's (24px). Every one of them opens at the same top, the page
@@ -266,7 +266,7 @@ The workspaces' hero (`WorkspaceHero` on the
 library, lists, reviews, gallery, wallet and awards) takes the same title,
 `heroTitleClass` being `pageHeadingClass` (the owner's decision of
 2026-10-18, "resolver tudo que tá errado e inconsistente"; it had a clamp of
-its own up to 42px, beside 30px titles on Settings and Arcade). The
+its own up to 42px, beside 30px titles on Settings). The
 profile's own hero keeps its larger name. The long-form editorial pages
 (Sobre, Segurança, Marca, Desenvolvedores, Verificação, Qirvox) keep the
 display title, `pageTitleClass`. A section inside a page is titled with `sectionTitleClass`
@@ -423,7 +423,7 @@ a dashed box at 12px with a line or two of muted text, which the console
 also uses as a class on its own paragraphs (`consoleEmptyClass` is
 `emptyStateClass({ variant: "inline" })`), as Settings does for an empty
 list in a card (`settingsEmptyClass`: no one blocked, no request, no
-passkey, no Arcade game, no game an import could validate, Twitch or Steam
+passkey, no game an import could validate, Twitch or Steam
 not connected with its button under the line), where
 it had drawn a raised row, an inset band with a lock and one without.
 
@@ -482,6 +482,26 @@ width), a tierlist's board (`ListPreviewBoard`) and an edition's winners
 (`AwardPreviewWinners`) all fill, so cards side by side keep one frame and their titles on one line.
 The 104px is a phone's: at 5:2 a card two to a row had a 67px board with
 covers of 12 by 16px.
+
+**File browser** (`components/shared/file-browser.tsx`, 2026-12-01). The
+lists and the Galeria are file managers, after Square Cloud's: the path
+(`FileBrowserPath`, "Todas as listas" or "Toda a galeria", then the open
+folder), the toolbar (`FileBrowserToolbar`: the filter, the area's selects,
+grid or list, and the owner's actions at the row's end) laid into the shelf's
+`collectionToolbarClass` panel, the folders as cards in one bordered grid
+(`FolderGrid`, `FolderCard` with up to four pictures, `FolderActionsMenu` for
+renaming, deleting and moving one earlier or later), then what the open place
+holds, as the area's cards or as rows (`browserListClass`,
+`browserRowClass`). Grid or list is remembered per area in the browser
+(`useBrowserView`, `localStorage` key `uloggd:browser-view:<area>`). A visitor
+gets the same browser, read-only. The owner files an item through "Mover para
+pasta" (`MoveToFolderMenu`: one place for a gallery item, a tick per folder
+for a list, which can sit on several) and, with a mouse, by dragging it onto
+a folder or onto the path's root (`draggableItem`). The root holds the
+folders and what is in none of them; a search or a filter there looks through
+every folder. The lists' "Nova lista" and "Nova pasta" are in the toolbar;
+the Galeria's upload stays the hero's "Publicar na galeria", beside the
+toolbar's "Nova pasta".
 
 **An edition of awards.** Its card is drawn by who won (decided
 2026-10-20; the owner found the board it drew too small for its frame, with
@@ -1257,8 +1277,8 @@ fade, and up to 1024px, where there are no tiles, a band over the words
 where a message goes and the two pages that already answer some questions
 (the safety centre and the API documentation). The footer's Contato and the
 about page's "Falar com a gente" lead here rather than to a `mailto:`; the
-other pages' addresses (safety reports, appeals, branding, the legal texts,
-the Arcade) keep theirs.
+other pages' addresses (safety reports, appeals, branding, the legal texts)
+keep theirs.
 
 ## Comment threads
 
@@ -1939,8 +1959,8 @@ close in state (`TierEditDialog`, `AccountsDialog`), and a portal drawn by a
 component of its own is rendered in its root whatever happens.
 `dialog-popup-mounted.test.mts` reads every dialog for both.
 
-On the skin (2026-10-16): Settings', the moderation console's, the portal's
-and Arcade's dialogs, sharing and a list's members, the comment wall's
+On the skin (2026-10-16): Settings', the moderation console's and the portal's
+dialogs, sharing and a list's members, the comment wall's
 notice and block question, making a list, the awards' five, and the
 editors. The editors (a review and the game's studio, a journey and its
 days, a copy, a list's settings, note, collaborators and folders, adding to
@@ -2180,11 +2200,10 @@ settings-search-index.ts`, which are both the search's targets and links
 (`?tab=security#security-sessions-title`).
 
 Page headers, empty states and avatars (2026-10-16): Settings, Rascunhos,
-Conexões, the developer portal's home, apps and app pages, the Arcade
-directory and the search page open with `PageHeader`, and their
+Conexões, the developer portal's home, apps and app pages and the search
+page open with `PageHeader`, and their
 `loading.tsx` draw `PageHeaderSkeleton` or the same lines (the portal's
-`portalTitle` and `portalLead` are `pageHeadingClass` and `pageLeadClass`,
-so `ArcadeHeading` and its skeleton follow). The portal's page area is
+`portalTitle` and `portalLead` are `pageHeadingClass` and `pageLeadClass`). The portal's page area is
 `pageColumnClass` (2026-10-18), its gutters and top the app's, and the apps
 page's "Novo aplicativo" is the page's 44px `primaryActionClass` while the
 portal's other controls stay `portalPrimary` (40px). The moderation console keeps
@@ -2197,16 +2216,14 @@ at 12px. `social-empty`, `lists-empty`, `library-empty`,
 and `awards-empty` are gone: those pages draw `EmptyState` (the page
 variant; the awards pickers' lines take the inline one through
 `emptyStateClass`), and the specs find the state by its heading. An app page
-whose app is not the reader's (the portal's and Arcade's) is `AppNotFound`
+whose app is not the reader's is `AppNotFound`
 in `app-screen.tsx`, the page variant drawn with its own h1, since its
 title is the page's. `CommentAvatar`, the list collaborators and the
 console's parties draw `Avatar`; `PartyAvatar`, `PersonAvatar`,
-`.profile-comment-avatar` and `.list-person-avatar` are gone. The Arcade
-directory's cards and the store page's panels are at 12px, the store page's
-card titles are `sectionTitleClass`, and the directory's search is the
-shared search box (44px, the field outline, the clear link and
-`SearchSubmit` inside it), as on the Galeria and the lists. So is the search
-on the 404 for an address no route has (2026-10-18), whose own
+`.profile-comment-avatar` and `.list-person-avatar` are gone. The search
+on the 404 for an address no route has (2026-10-18) is the shared search box
+(44px, the field outline, the clear link and `SearchSubmit` inside it), as on
+the Galeria and the lists; its own
 `.status-screen-search` rules, a field and a separate button that stacked
 on a phone, are gone.
 
@@ -2233,11 +2250,7 @@ away, never the loudest control; `consolePanelClass`,
 `audit-log.tsx`), and its placeholders are shared with the route's
 `loading.tsx` (`console-skeletons.tsx`, `consolePageClass`,
 `consoleFrameClass`), so the two
-cannot drift. The fourth view, `arcade` (the review queue, the published
-games and, for admins, who may publish and review), lives with its feature in
-`src/features/arcade/components/moderation/`, its controls on the same
-console classes; `console-skeletons.tsx` draws its placeholder from that
-folder's `arcade-skeletons.tsx`. From `lg` the queue is two panes as tall as the window
+cannot drift. From `lg` the queue is two panes as tall as the window
 (`lg:h-[calc(100dvh-6.75rem)]`, never under 860px since 2026-10-19, so the
 panes keep about 600px on a short window and the page scrolls instead) that
 scroll on their own, the list of cases
@@ -2372,11 +2385,9 @@ own colour, never a panel floating on a darker ground; inputs are wells
 edge to edge, so it drops the site's scrollbar gutter. The strings live in
 `features/developers/components/portal/portal-ui.ts` (`portalCard`,
 `portalTitle` and `portalLead`, which are the site's page title and lead,
-`portalSectionTitle` and the buttons), which the Arcade pages of the portal
-(`ArcadeHeading`) and their skeletons read too.
+`portalSectionTitle` and the buttons).
 Each page and its route's `loading.tsx` share one placeholder
-(`PortalHomeSkeleton`, `AppsGridSkeleton`, `AppPageSkeleton`,
-`ArcadePageSkeleton`), and the route's sidebar placeholder opens the section
+(`PortalHomeSkeleton`, `AppsGridSkeleton` and `AppPageSkeleton`), and the route's sidebar placeholder opens the section
 the real sidebar opens on a phone. The sidebar's sections remember a fold on
 this browser (localStorage); a full load draws the kept folds before
 hydration from an attribute an inline script sets on `<html>`

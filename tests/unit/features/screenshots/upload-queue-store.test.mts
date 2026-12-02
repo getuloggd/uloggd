@@ -284,7 +284,7 @@ test("the tray is the layout's, and the account menus ask before they change the
     layout,
     /<TooltipProvider>[\s\S]*<GalleryUploadTray lang=\{lang\} \/>[\s\S]*<\/TooltipProvider>/,
   );
-  for (const group of ["(platform)", "(editor)", "(player)"])
+  for (const group of ["(platform)", "(editor)"])
     assert.doesNotMatch(
       await read(`src/app/[lang]/${group}/layout.tsx`),
       /GalleryUploadTray/,

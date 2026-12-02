@@ -85,6 +85,11 @@ export type ListPreview = {
   comments: number;
   updatedAt: string;
   /**
+   * The folders it is filed in (`ListFolder.id`), on a listing of one
+   * account's own lists; absent elsewhere (search, the shared tab).
+   */
+  folderIds?: string[];
+  /**
    * Whose list it is, on listings that span more than one account: search and
    * the public directory. A listing of one person's lists leaves it out, since
    * their name is already above every card in it.
@@ -111,6 +116,31 @@ export type ListFilters = {
    */
   folder?: string;
 };
+
+/**
+ * The folder a listing of one account's own lists asks the API for, the same
+ * on the server's first page and in the browser after it: the open folder,
+ * or at the root "NONE", the lists in no folder (the root of a file manager
+ * holds its folders and what is in none of them). A search or a filter at
+ * the root looks through every folder instead (""), so a list is found
+ * wherever it is filed; the order alone does not. Shared lists are other
+ * people's, in nobody's folders here.
+ */
+export function listFolderToAsk(view: {
+  folder?: string;
+  q?: string;
+  mode?: string;
+  visibility?: string;
+  scope?: string;
+}) {
+  if (view.scope === "shared") return "";
+  if (view.folder && view.folder !== "NONE") return view.folder;
+  const narrowed =
+    Boolean(view.q) ||
+    (view.mode ?? "ALL") !== "ALL" ||
+    (view.visibility ?? "ALL") !== "ALL";
+  return narrowed ? "" : "NONE";
+}
 
 /**
  * A heading the owner put over some of their lists.

@@ -25,6 +25,12 @@ const query = z.object({
   sort: z.enum(["new", "old"]).default("new"),
   game: z.string().max(100).default(""),
   kind: z.enum(["shots", "clips"]).optional(),
+  // A folder's short id or uuid, or NONE for the items in no folder (the
+  // root). Absent: every item, wherever it is filed.
+  folder: z
+    .string()
+    .regex(/^(NONE|[0-9A-Za-z-]{8,64})$/)
+    .optional(),
 });
 /** The tab a gallery is read for, as the table names the kind. */
 const MEDIA_KIND = { shots: "image", clips: "video" } as const;
@@ -54,6 +60,16 @@ export const GET = apiRoute({
       // belong to, but they are no longer part of anybody's gallery: counted
       // here, they were tiles that opened a 404.
       const live = "profile_id = $1 and deleted_at is null";
+      // The open folder (migration 0144), or the root for NONE. It narrows
+      // everything below, the tabs' counts included: they count the place
+      // the reader is in. An id that is not one of this gallery's folders
+      // (or one the reader may not see) narrows to nothing.
+      const folder = options.folder ?? null;
+      const inPlace = (n: number) =>
+        `($${n}::text is null or ($${n} = 'NONE' and folder_id is null)
+          or folder_id = (select f.id from public.gallery_folders f
+                           where f.profile_id = $1
+                             and (f.public_id = $${n} or f.id::text = $${n})))`;
       // `kind` is the tab, shots or clips. It narrows everything the gallery
       // answers (the page, matching, its games, total and the spoiler
       // counts) except shot_count and clip_count, which count both kinds,
@@ -67,8 +83,8 @@ export const GET = apiRoute({
       // by and what a search for a game is matched against.
       const played = await client.query<Omit<ScreenshotGalleryGame, "name">>(
         `select igdb_id,game_slug,count(*)::int as count from public.screenshots
-          where ${live} and ${ofKind} group by igdb_id,game_slug`,
-        [profile.id, mediaKind],
+          where ${live} and ${ofKind} and ${inPlace(3)} group by igdb_id,game_slug`,
+        [profile.id, mediaKind, folder],
       );
       const catalogue = await getGamesForRows(played.rows);
       const names = new Map(catalogue.map((game) => [game.id, game.name]));
@@ -102,6 +118,7 @@ export const GET = apiRoute({
         pattern,
         named,
         mediaKind,
+        folder,
       ];
       // The slug read as words ("elden ring") finds a game the catalogue can
       // no longer name.
@@ -109,7 +126,8 @@ export const GET = apiRoute({
         and ($3::text is null or game_slug = $3)
         and ($4::text is null or description ilike $4 or game_slug ilike $4
           or replace(game_slug, '-', ' ') ilike $4 or igdb_id = any($5::int[]))
-        and ($6::text is null or media_kind = $6)`;
+        and ($6::text is null or media_kind = $6)
+        and ${inPlace(7)}`;
       // Only the owner is told who each capture is shown to. Anybody else
       // is shown only what is shown to them anyway.
       const own = identity?.profileId === profile.id;
@@ -122,8 +140,8 @@ export const GET = apiRoute({
             >
           >(
             `select id,public_id,igdb_id,game_slug,image_url,thumbnail_url,thumbnail_width,thumbnail_height,
-            description,contains_spoilers,sensitive,width,height,${screenshotKindColumns()},created_at${own ? ",visibility" : ""}
-          from public.screenshots where ${filter} order by created_at ${options.sort === "old" ? "asc" : "desc"},id desc limit 48 offset $7`,
+            description,contains_spoilers,sensitive,width,height,${screenshotKindColumns()},folder_id,created_at${own ? ",visibility" : ""}
+          from public.screenshots where ${filter} order by created_at ${options.sort === "old" ? "asc" : "desc"},id desc limit 48 offset $8`,
             [...values, (options.page - 1) * 48],
           ),
         () =>
@@ -138,8 +156,8 @@ export const GET = apiRoute({
           count(*) filter(where ${ofKind} and not contains_spoilers)::int as safe_count,
           count(*) filter(where ${ofKind} and contains_spoilers)::int as spoiler_count,
           count(*) filter(where media_kind = 'image')::int as shot_count,
-          count(*) filter(where media_kind = 'video')::int as clip_count from public.screenshots where ${live}`,
-            [profile.id, mediaKind],
+          count(*) filter(where media_kind = 'video')::int as clip_count from public.screenshots where ${live} and ${inPlace(3)}`,
+            [profile.id, mediaKind, folder],
           ),
         () =>
           client.query<{ count: number }>(

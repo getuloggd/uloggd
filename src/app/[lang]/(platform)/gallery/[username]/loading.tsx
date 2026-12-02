@@ -37,7 +37,7 @@ export default function Loading() {
           "workspace-page-body reviews-workspace",
         )}
       >
-        <ShotsBodySkeleton />
+        <ShotsBodySkeleton owner={owner} />
       </div>
     </main>
   );

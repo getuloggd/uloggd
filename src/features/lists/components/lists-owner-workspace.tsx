@@ -1,6 +1,5 @@
 import { Gamepad2, Globe2, Layers3 } from "lucide-react";
 import { redirect } from "next/navigation";
-import { CreateListForm } from "./create-list-form";
 import {
   WorkspaceHero,
   workspaceBodyClass,
@@ -12,6 +11,7 @@ import type { PublicProfile } from "@/features/profile/profile-types";
 import type { ProfileLists } from "@/features/lists/lists-types";
 import {
   LIST_PAGE_SIZE,
+  listFolderToAsk,
   type ListFilters,
   type ListFolder,
   type ListSort,
@@ -66,13 +66,11 @@ export async function ListsWorkspacePage({
   const sort = SORTS.has(rawSort) ? rawSort : "recent";
   const searchQuery =
     typeof query.q === "string" ? query.q.trim().slice(0, 60) : "";
-  // A folder id, or the word for the ones in none. Anything else is dropped
-  // rather than sent on, the way every other filter here is.
+  // A folder's short id. Anything else is dropped rather than sent on, the
+  // way every other filter here is; "NONE" (the unfiled chip of before) is
+  // the root now.
   const rawFolder = typeof query.folder === "string" ? query.folder : "";
-  const folder =
-    rawFolder === "NONE" || /^[0-9A-Za-z]{8,24}$/.test(rawFolder)
-      ? rawFolder
-      : "";
+  const folder = /^[0-9A-Za-z]{8,24}$/.test(rawFolder) ? rawFolder : "";
 
   const filters = new URLSearchParams({
     visibility,
@@ -81,9 +79,18 @@ export async function ListsWorkspacePage({
     q: searchQuery,
     limit: String(LIST_PAGE_SIZE),
   });
-  if (folder) filters.set("folder", folder);
   const scope = query.scope === "shared" ? "shared" : "own";
   if (scope === "shared") filters.set("scope", "shared");
+  // The open folder, or the root's own shelf (the lists in none), as the
+  // collection asks for them in the browser.
+  const asked = listFolderToAsk({
+    folder,
+    q: searchQuery,
+    mode,
+    visibility,
+    scope,
+  });
+  if (asked) filters.set("folder", asked);
   // The folders beside the lists, in one pass: they are the headings over the
   // same grid, and a second round trip for four short rows is a round trip.
   const [result, folders] = await Promise.all([
@@ -133,14 +140,13 @@ export async function ListsWorkspacePage({
             value: publicCount.count ?? 0,
           },
         ]}
-      >
-        <CreateListForm lang={lang} defaultOpen={query.create === "1"} />
-      </WorkspaceHero>
+      />
       <div className={cn(workspaceBodyClass, "workspace-page-body")}>
         {/* Not branched on "has any lists" any more: the folders are part of
             this view, and somebody with none is exactly the person who might
             want to set their shelves up first. The collection draws the empty
-            case itself. */}
+            case itself, and the owner's "Nova lista" and "Nova pasta" are in
+            its toolbar, as a file manager's actions are. */}
         <ListsCollection
           lang={lang}
           ownerId={user.id}
@@ -153,7 +159,7 @@ export async function ListsWorkspacePage({
           pageSize={LIST_PAGE_SIZE}
           filters={{ visibility, mode, sort, q: searchQuery, folder, scope }}
           folders={folders.data}
-          unfiled={folders.unfiled}
+          createOpen={query.create === "1"}
         />
       </div>
     </main>

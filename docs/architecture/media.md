@@ -138,7 +138,7 @@ answer, in memory.
 
 `@ffmpeg/core` is a 32 MB GPL build that converts at about 0.04x real time on
 one thread. Its threads need `SharedArrayBuffer`, which needs COOP and COEP on
-the page. COEP would blank the YouTube, Spawnd, Turnstile and Arcade frames and
+the page. COEP would blank the YouTube, Spawnd and Turnstile frames and
 every cross-origin image without CORP (IGDB, `media.uloggd.com`), and a header
 set on one upload page does not survive App Router's soft navigation. WebCodecs
 needs no isolation and uses the platform's encoders, so the site's CSP and

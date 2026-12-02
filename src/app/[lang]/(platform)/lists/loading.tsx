@@ -45,11 +45,33 @@ function FilterSkeleton({ className }: { className: string }) {
  * itself, the 44px search and the selects after it, in the rows the page
  * puts them in.
  */
-function ToolbarSkeleton({ children }: { children: ReactNode }) {
+function ToolbarSkeleton({
+  children,
+  browser,
+}: {
+  children: ReactNode;
+  /**
+   * The lists' file browser: grid or list (40px), and the owner's two
+   * actions (44px) at the row's end, sharing a phone's row in equal parts.
+   */
+  browser?: { actions: boolean };
+}) {
   return (
     <div className={collectionToolbarClass}>
       <span className="skeleton-block h-11 min-w-0 rounded-9 lg:min-w-60 lg:flex-[1_1_260px]" />
       <div className={collectionFiltersClass}>{children}</div>
+      {browser && (
+        <div className="flex min-w-0 items-center gap-2 lg:ml-auto">
+          <span className="skeleton-block h-10 w-19 flex-none rounded-8" />
+          {browser.actions && (
+            // "Nova pasta" (its icon alone on a phone) and "Nova lista".
+            <span className="ml-auto flex gap-2">
+              <span className="skeleton-block h-11 w-11 rounded-10 sm:w-34" />
+              <span className="skeleton-block h-11 w-31 rounded-10" />
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -57,9 +79,10 @@ function ToolbarSkeleton({ children }: { children: ReactNode }) {
 /**
  * The lists workspace, waiting, in the order `ListsCollection` draws it: the
  * own and shared tabs, the panel with the search and its pickers (kind, then
- * visibility for the owner, then order), the owner's folder chips, then the
- * cards. It drew a heading the collection does not have, then three tabs
- * above the controls, so the rows swapped places when the page arrived.
+ * visibility for the owner, then order), grid or list and the owner's "Nova
+ * pasta" and "Nova lista", then the path ("Todas as listas") with the count,
+ * then the cards. It drew a heading the collection does not have, then three
+ * tabs above the controls, so the rows swapped places when the page arrived.
  */
 export function ListsIndexSkeleton({ owner = false }: { owner?: boolean }) {
   return (
@@ -69,16 +92,14 @@ export function ListsIndexSkeleton({ owner = false }: { owner?: boolean }) {
     >
       {/* The owner's hero says "Suas listas"; anybody else's names its
           owner. */}
-      <WorkspaceHeroSkeleton
-        stats={owner ? 3 : 2}
-        action={owner}
-        named={!owner}
-      />
+      {/* No action under the owner's title: "Nova lista" is in the
+          toolbar, beside "Nova pasta". */}
+      <WorkspaceHeroSkeleton stats={owner ? 3 : 2} named={!owner} />
       <div className={cn(workspaceBodyClass, "workspace-page-body")}>
         <section className="lists-collection grid gap-5.5" aria-hidden="true">
           <div className="grid gap-3.5">
             <TabBarSkeleton count={2} />
-            <ToolbarSkeleton>
+            <ToolbarSkeleton browser={{ actions: owner }}>
               {/* "Tipo: Todos", "Visibilidade: Todos", "Ordenar:
                   Atualizadas recentes". */}
               <FilterSkeleton className="w-36" />
@@ -86,12 +107,13 @@ export function ListsIndexSkeleton({ owner = false }: { owner?: boolean }) {
               <FilterSkeleton className="w-62" />
             </ToolbarSkeleton>
           </div>
-          {owner && (
-            <div className="flex items-center gap-2.5">
-              <span className="skeleton-block h-7.5 w-16 rounded-full" />
-              <span className="skeleton-block size-7.5 rounded-full" />
-            </div>
-          )}
+          {/* The path and the count, at the path's 17px and 19px lines. */}
+          <div className="flex items-center justify-between gap-6">
+            <span className="flex h-[25.5px] items-center sm:h-[28.5px]">
+              <span className="skeleton-block h-5.5 w-36 rounded-6" />
+            </span>
+            <span className="skeleton-block h-3 w-14 rounded-4" />
+          </div>
           <ListCardsSkeleton />
         </section>
       </div>

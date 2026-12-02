@@ -8,10 +8,12 @@ import {
   withScreenshotKind,
 } from "@/features/activity/server/api/screenshot-kind";
 import {
+  clearing,
   jsonBody,
   optionalBool,
   optionalOneOf,
   optionalTrimmedText,
+  optionalUuid,
 } from "@/server/api/body";
 import { applyCommentsScope } from "@/features/comments/server/api/comments";
 import { VISIBILITIES } from "@/server/api/enums";
@@ -48,7 +50,7 @@ export const DELETE = apiRoute({
 export const PATCH = apiRoute({
   scope: "screenshots.write",
   bucket: "write",
-  handle: async ({ request, db }) => {
+  handle: async ({ request, identity, db }) => {
     const id = lastSegment(request, "screenshot id", UUID);
     const body = await jsonBody(request);
 
@@ -64,24 +66,41 @@ export const PATCH = apiRoute({
     const spoilers = optionalBool(body, "contains_spoilers");
     const sensitive = optionalBool(body, "sensitive");
     const visibility = optionalOneOf(body, "visibility", VISIBILITIES);
+    // The gallery folder (migration 0144): an id moves the item into it,
+    // null takes it back to the root. Filing is not an edit of the item, so
+    // a move alone leaves updated_at as it was.
+    const folder = optionalUuid(body, "folder_id");
+    const moving = folder !== null || clearing(body, "folder_id");
+    const editing =
+      description !== null ||
+      spoilers !== null ||
+      sensitive !== null ||
+      visibility !== null ||
+      body.comments_scope !== undefined;
 
-    if (
-      description === null &&
-      spoilers === null &&
-      sensitive === null &&
-      visibility === null &&
-      body.comments_scope === undefined
-    )
+    if (!editing && !moving)
       throw new ApiFailure(
         "invalid_request",
-        "Send at least one of description, contains_spoilers, sensitive, visibility or comments_scope.",
+        "Send at least one of description, contains_spoilers, sensitive, visibility, comments_scope or folder_id.",
       );
 
     // No definer function for this one: the website edits the row directly and
     // row level security is what decides, so this does the same rather than
     // inventing a second way in.
     const saved = await db(async (client) => {
-      await applyCommentsScope(client, "screenshot", id, body);
+      // Only a folder of the caller's own: a visitor can read somebody's
+      // folder that holds a public item, and the key would refuse it with
+      // an error that is not an answer.
+      if (folder) {
+        const { rows: owned } = await client.query(
+          `select 1 from public.gallery_folders
+            where id = $1 and profile_id = $2`,
+          [folder, identity.profileId],
+        );
+        if (!owned[0])
+          throw new ApiFailure("not_found", "No folder of yours with that id.");
+      }
+      if (editing) await applyCommentsScope(client, "screenshot", id, body);
       const { rows } = await client.query(
         `update public.screenshots
             set description = case when $6::boolean then null
@@ -89,12 +108,13 @@ export const PATCH = apiRoute({
                 contains_spoilers = coalesce($3, contains_spoilers),
                 sensitive = coalesce($4, sensitive),
                 visibility = coalesce($5::public."Visibility", visibility),
-                updated_at = now()
+                folder_id = case when $7::boolean then $8::uuid else folder_id end,
+                updated_at = case when $9::boolean then now() else updated_at end
           where id = $1 and deleted_at is null
         returning id, public_id, igdb_id, game_slug, description, image_url,
                   thumbnail_url, thumbnail_width, thumbnail_height,
                   width, height, contains_spoilers, sensitive, visibility,
-                  comments_scope, updated_at, ${screenshotKindColumns()}`,
+                  comments_scope, updated_at, folder_id, ${screenshotKindColumns()}`,
         [
           id,
           description || null,
@@ -102,6 +122,9 @@ export const PATCH = apiRoute({
           sensitive,
           visibility,
           clearDescription,
+          moving,
+          folder,
+          editing,
         ],
       );
       return rows[0] ? withScreenshotKind(rows[0]) : null;

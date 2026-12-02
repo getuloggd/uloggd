@@ -61,7 +61,43 @@ export type ScreenshotPreview = {
   duration_ms?: number | null;
   /** A clip's sound, null for a clip recorded without any. */
   audio_codec?: ClipVideo["audio_codec"];
+  /**
+   * The author's gallery folder it is filed in (`GalleryFolder.id`), or null
+   * at the gallery's root. Absent from a replica on the build before folders.
+   */
+  folder_id?: string | null;
 };
+
+/**
+ * A folder the author files their shots and clips under (migration 0144).
+ *
+ * It carries no visibility of its own: the counts and the covers are what the
+ * reader may see of what is in it, and anybody but the owner is answered only
+ * the folders holding something they may see. Covers leave out what is
+ * marked as a spoiler or sensitive, since a folder's card draws them bare.
+ */
+export type GalleryFolder = {
+  /** The row's own id, which is what an item points at. */
+  id: string;
+  /** The short id, which is what an address carries (`?folder=`). */
+  public_id: string;
+  name: string;
+  position: number;
+  created_at: string;
+  shots: number;
+  clips: number;
+  /** Up to four of its newest items' pictures, keys as the rows hold them. */
+  covers: { image_url: string; thumbnail_url: string | null }[];
+};
+
+export type GalleryFolders = {
+  data: GalleryFolder[];
+  /** What sits at the root, in no folder. */
+  unfiled: { shots: number; clips: number };
+};
+
+/** How many folders a gallery holds, as the database counts them. */
+export const GALLERY_FOLDER_LIMIT = 100;
 /**
  * One game of a gallery and how many of the gallery's captures the reader can
  * see of it. `name` is the catalogue's, or null when the catalogue no longer

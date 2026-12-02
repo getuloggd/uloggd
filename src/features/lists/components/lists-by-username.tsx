@@ -7,6 +7,7 @@ import { getPublicProfile } from "@/features/profile/server/profiles";
 import type { ListFolder, ProfileLists } from "@/features/lists/lists-types";
 import {
   LIST_PAGE_SIZE,
+  listFolderToAsk,
   type ListFilters,
   type ListSort,
 } from "@/features/lists/lists-types";
@@ -77,10 +78,7 @@ export async function ListsByUsername({
   const searchQuery =
     typeof query.q === "string" ? query.q.trim().slice(0, 60) : "";
   const rawFolder = typeof query.folder === "string" ? query.folder : "";
-  const folder =
-    rawFolder === "NONE" || /^[0-9A-Za-z]{8,24}$/.test(rawFolder)
-      ? rawFolder
-      : "";
+  const folder = /^[0-9A-Za-z]{8,24}$/.test(rawFolder) ? rawFolder : "";
 
   const filters = new URLSearchParams({
     visibility: "ALL",
@@ -89,9 +87,10 @@ export async function ListsByUsername({
     q: searchQuery,
     limit: String(LIST_PAGE_SIZE),
   });
-  if (folder) filters.set("folder", folder);
   const scope = query.scope === "shared" ? "shared" : "own";
   if (scope === "shared") filters.set("scope", "shared");
+  const asked = listFolderToAsk({ folder, q: searchQuery, mode, scope });
+  if (asked) filters.set("folder", asked);
   const [result, folders] = await Promise.all([
     serverApi.get<ProfileLists>(
       `/profiles/${encodeURIComponent(username)}/lists?${filters}`,
@@ -166,7 +165,6 @@ export async function ListsByUsername({
             grandTotal={result.total}
             pageSize={LIST_PAGE_SIZE}
             folders={folders.data}
-            unfiled={folders.unfiled}
             filters={{
               visibility: "ALL",
               mode,

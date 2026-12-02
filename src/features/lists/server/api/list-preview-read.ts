@@ -121,6 +121,7 @@ export async function readListPreviews(
       tier_shape: TierShape | null;
       draft: boolean | null;
       updated_at: string;
+      folders?: string[];
       owner: {
         id: string;
         username: string;
@@ -148,6 +149,16 @@ export async function readListPreviews(
                   from public.profiles owner where owner.id = game_lists.profile_id)`
               : "null::jsonb"
           } as owner,
+          ${
+            // The folders each of one account's own lists is filed in, read
+            // under the folders' policy, for the file browser's "Mover para
+            // pasta" and its drops (the owner's menu ticks where it is).
+            ownerId === null || options.shared
+              ? ""
+              : `(select coalesce(jsonb_agg(item.folder_id order by item.created_at), '[]'::jsonb)
+                   from public.list_folder_items item
+                  where item.list_id = game_lists.id) as folders,`
+          }
           ${size} as size
         from public.game_lists where ${filter}
       ),
@@ -304,6 +315,7 @@ export async function readListPreviews(
       likedByViewer: byLike.get(list.id)?.mine ?? false,
       comments: byComment.get(list.id) ?? 0,
       updatedAt: new Date(list.updated_at).toISOString(),
+      folderIds: list.folders,
     };
   });
   return { data, ...base };

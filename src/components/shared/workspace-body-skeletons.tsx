@@ -77,7 +77,7 @@ export function ArchiveStreamSkeleton() {
  * and its tiles are the gallery's own classes, so the columns at every width
  * and the 16:9 pictures are the ones that arrive.
  */
-export function ShotsBodySkeleton() {
+export function ShotsBodySkeleton({ owner = false }: { owner?: boolean }) {
   return (
     <div aria-busy="true" aria-hidden data-shelf-skeleton="gallery">
       <TabBarSkeleton count={2} className="mb-3.5" />
@@ -91,13 +91,21 @@ export function ShotsBodySkeleton() {
           <span className="skeleton-block h-10 flex-auto rounded-8 max-sm:basis-full md:w-40 md:flex-none" />
           <span className="skeleton-block h-10 flex-auto rounded-8 md:w-40 md:flex-none" />
         </div>
+        {/* Grid or list, then the owner's "Nova pasta" at the row's end. */}
+        <div className="flex min-w-0 items-center gap-2 lg:ml-auto">
+          <span className="skeleton-block h-10 w-19 flex-none rounded-8" />
+          {owner && (
+            <span className="skeleton-block ml-auto h-11 w-11 rounded-10 sm:w-34" />
+          )}
+        </div>
       </div>
-      <div className="mt-7 mb-3.5 flex items-end justify-between gap-6 max-sm:mt-5.5">
-        {/* As tall as the heading's line, 17px type on a phone, 19px up. */}
+      {/* The path ("Toda a galeria") and the count, at the path's 17px and
+          19px lines. */}
+      <div className="mt-7 mb-3.5 flex items-center justify-between gap-6 max-sm:mt-5.5">
         <span className="flex h-[25.5px] items-center sm:h-[28.5px]">
-          <span className="skeleton-block h-5.5 w-48 rounded-6" />
+          <span className="skeleton-block h-5.5 w-36 rounded-6" />
         </span>
-        <span className="skeleton-block hidden h-2.75 w-75 max-w-[40%] rounded-4 md:block" />
+        <span className="skeleton-block h-3 w-24 rounded-4" />
       </div>
       {/* The gallery is the page: a grid of pictures, not a stream of text.
           Twelve tiles fill two, three and four columns alike. */}

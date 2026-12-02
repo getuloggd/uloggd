@@ -325,12 +325,13 @@ test("a gallery lists every game by its catalogue name with a count, and finds a
   const games = found.calls.find((call) =>
     call.sql.startsWith("select igdb_id,game_slug,count(*)"),
   )!;
-  // Every game of the tab asked for; with no tab, of both kinds.
+  // Every game of the tab asked for; with no tab, of both kinds. And of
+  // the folder asked for (`folder`, since 0144); with none, wherever filed.
   assert.match(
     games.sql,
-    /where profile_id = \$1 and deleted_at is null and \(\$2::text is null or media_kind = \$2\) group by igdb_id,game_slug$/,
+    /where profile_id = \$1 and deleted_at is null and \(\$2::text is null or media_kind = \$2\) and \(\$3::text is null or \(\$3 = 'NONE' and folder_id is null\)[\s\S]*\(f\.public_id = \$3 or f\.id::text = \$3\)\)\) group by igdb_id,game_slug$/,
   );
-  assert.deepEqual(games.values, [owner, null]);
+  assert.deepEqual(games.values, [owner, null, null]);
 
   const page = found.calls.find((call) =>
     call.sql.startsWith("select id,public_id"),
@@ -354,7 +355,10 @@ test("a gallery lists every game by its catalogue name with a count, and finds a
   const totals = found.calls.find((call) =>
     call.sql.includes("::int as total,"),
   )!;
-  assert.match(totals.sql, /where profile_id = \$1 and deleted_at is null$/);
+  assert.match(
+    totals.sql,
+    /where profile_id = \$1 and deleted_at is null and \(\$3::text is null or [\s\S]*\)$/,
+  );
   const matching = found.calls.find((call) =>
     call.sql.startsWith("select count(*)::int as count"),
   )!;
@@ -439,21 +443,32 @@ test("a gallery tab narrows the page, its games and its totals to one kind, and 
   const games = clips.calls.find((call) =>
     call.sql.startsWith("select igdb_id,game_slug,count(*)"),
   )!;
-  assert.deepEqual(games.values, [owner, "video"]);
+  assert.deepEqual(games.values, [owner, "video", null]);
   const page = clips.calls.find((call) =>
     call.sql.startsWith("select id,public_id"),
   )!;
-  // The other filters as before, the kind beside them, the page after.
-  assert.deepEqual(page.values, [owner, false, null, null, [], "video", 48]);
+  // The other filters as before, the kind beside them, the folder (none
+  // asked for, since 0144) after it, the page last.
+  assert.deepEqual(page.values, [
+    owner,
+    false,
+    null,
+    null,
+    [],
+    "video",
+    null,
+    48,
+  ]);
   assert.match(page.sql, /and \(\$6::text is null or media_kind = \$6\)/);
+  assert.match(page.sql, /and \(\$7::text is null or \(\$7 = 'NONE'/);
   assert.match(
     page.sql,
-    /order by created_at asc,id desc limit 48 offset \$7$/,
+    /order by created_at asc,id desc limit 48 offset \$8$/,
   );
   const totals = clips.calls.find((call) =>
     call.sql.includes("::int as total,"),
   )!;
-  assert.deepEqual(totals.values, [owner, "video"]);
+  assert.deepEqual(totals.values, [owner, "video", null]);
   // total and the spoiler counts are the tab's; shot_count and clip_count
   // count both kinds, whatever the tab.
   assert.match(

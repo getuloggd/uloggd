@@ -582,8 +582,7 @@ export const notificationPreferences = pgTable("notification_preferences", {
 export const notifications = pgTable("notifications", {
   id: uuid("id").defaultRandom().primaryKey().notNull(),
   recipientId: uuid("recipient_id").notNull(),
-  // Null for a system notice (0128): Arcade and moderation kinds are from
-  // nobody.
+  // Null for a system notice (0128): moderation kinds are from nobody.
   actorId: uuid("actor_id"),
   kind: text("kind").notNull(),
   targetId: uuid("target_id"),
@@ -972,6 +971,9 @@ export const screenshots = pgTable("screenshots", {
   durationMs: integer("duration_ms"),
   videoBytes: integer("video_bytes"),
   frameRate: numeric("frame_rate", { precision: 5, scale: 2, mode: "number" }),
+  // 0144: the author's gallery folder, or null for the root. The key is
+  // (folder_id, profile_id), so only a folder of the author's own.
+  folderId: uuid("folder_id"),
 });
 
 export const tierlistItems = pgTable("tierlist_items", {

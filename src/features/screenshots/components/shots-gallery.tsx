@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Clapperboard,
+  EyeOff,
   ImageOff,
   ImagePlus,
   Images,
@@ -14,6 +15,21 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useApi } from "@/shared/hooks/use-api";
+import { api } from "@/shared/api/api-client";
+import {
+  FileBrowserPath,
+  FolderActionsMenu,
+  FolderCard,
+  FolderEmpty,
+  FolderGrid,
+  MoveToFolderMenu,
+  NewFolderButton,
+  browserListClass,
+  browserRowClass,
+  draggableItem,
+  useBrowserView,
+} from "@/components/shared/file-browser";
+import { folderOrderAfterMove } from "@/components/shared/folder-order";
 import { viewerFetch } from "@/shared/api/viewer-fetch";
 import { Pagination } from "@/components/shared/pagination";
 import { ShallowLink, shallowNavigate } from "@/components/shared/shallow-link";
@@ -50,6 +66,8 @@ import {
 } from "@/components/shared/card-caption";
 import { Reactions } from "@/components/shared/reactions";
 import type {
+  GalleryFolder,
+  GalleryFolders,
   ScreenshotGalleryAnswer,
   ScreenshotPreview,
 } from "@/features/screenshots/screenshot-types";
@@ -209,21 +227,21 @@ function ShotGone({
       )}
     >
       <Icon size={16} aria-hidden />
-      {clip
-        ? tri(
-            lang,
-            "Clip indisponível",
-            "Clip unavailable",
-            "Clip no disponible",
-          )
-        : tri(
-            lang,
-            "Imagem indisponível",
-            "Image unavailable",
-            "Imagen no disponible",
-          )}
+      {unavailableText(clip, lang)}
     </span>
   );
+}
+
+/** What an item whose file cannot be shown says in its picture's place. */
+function unavailableText(clip: boolean, lang: UiLang) {
+  return clip
+    ? tri(lang, "Clip indisponível", "Clip unavailable", "Clip no disponible")
+    : tri(
+        lang,
+        "Imagem indisponível",
+        "Image unavailable",
+        "Imagen no disponible",
+      );
 }
 
 /**
@@ -261,12 +279,15 @@ export function GalleryTile({
   onOpen,
   onReveal,
   onGone,
+  draggable = false,
 }: {
   shot: ScreenshotPreview;
   name: string;
   lang: UiLang;
-  /** The owner's removal, over the picture's corner. */
+  /** The owner's removal and "Mover para pasta", over the picture's corners. */
   removal: ReactNode;
+  /** The owner's tile can be dragged onto a folder, with a mouse. */
+  draggable?: boolean;
   /**
    * A visitor's report and the staff's removal, as icons after the like and
    * the comment (`CardFacts`), in every card's order.
@@ -451,6 +472,7 @@ export function GalleryTile({
       // The site's context menu offers "Ver imagem" on a picture, except one
       // marked like this; a sensitive item was offered in the clear.
       data-sensitive={shot.sensitive || undefined}
+      {...(draggable ? draggableItem(shot.id) : {})}
     >
       {/* The owner's removal stays beside the picture. */}
       {removal}
@@ -499,6 +521,129 @@ export function GalleryTile({
       </CardFacts>
       {description}
     </div>
+  );
+}
+
+/** "Pasta · 3 shots · 1 clip", what a folder holds that the reader can see. */
+function folderMeta(folder: GalleryFolder, lang: UiLang) {
+  const parts = [tri(lang, "Pasta", "Folder", "Carpeta")];
+  if (folder.shots)
+    parts.push(`${folder.shots} ${folder.shots === 1 ? "shot" : "shots"}`);
+  if (folder.clips)
+    parts.push(`${folder.clips} ${folder.clips === 1 ? "clip" : "clips"}`);
+  if (!folder.shots && !folder.clips)
+    parts.push(tri(lang, "vazia", "empty", "vacía"));
+  return parts.join(" · ");
+}
+
+/**
+ * One item in the list view: its small picture (an eye for a covered one,
+ * which stays covered here), the game, what it is and when, then the tools.
+ * The picture opens the viewer, as the tile's does; the removal stays on the
+ * tile and on the item's page, where it has room to ask twice.
+ */
+function GalleryRow({
+  shot,
+  name,
+  lang,
+  tools,
+  draggable,
+  onOpen,
+}: {
+  shot: ScreenshotPreview;
+  name: string;
+  lang: UiLang;
+  tools?: ReactNode;
+  draggable: boolean;
+  onOpen: () => void;
+}) {
+  const clip = isClip(shot);
+  const href = screenshotPath(lang, shot);
+  const picture = shotThumbnail(shot.image_url, shot.thumbnail_url);
+  const covered = shot.contains_spoilers || shot.sensitive;
+  // The small picture, then the whole one when it fails, as a tile does;
+  // when neither loads the item is unavailable here too, and its picture
+  // leads to its page rather than to a viewer with nothing to show.
+  const [failed, setFailed] = useState(0);
+  const src = [picture.src, picture.fallback].filter(Boolean)[failed];
+  const Gone = clip ? VideoOff : ImageOff;
+  const thumbClass = cn(
+    "grid h-12 w-18 flex-none place-items-center overflow-hidden rounded-6 bg-inset text-muted",
+    ringClass,
+  );
+  return (
+    <li
+      className={browserRowClass}
+      data-kind={clip ? "clip" : "shot"}
+      data-context-kind="screenshot"
+      data-context-href={href}
+      data-context-title={name}
+      data-sensitive={shot.sensitive || undefined}
+      {...(draggable ? draggableItem(shot.id) : {})}
+    >
+      {src ? (
+        <button
+          type="button"
+          data-ui
+          onClick={onOpen}
+          aria-label={itemOf(clip, name, lang)}
+          className={thumbClass}
+        >
+          {covered ? (
+            <EyeOff size={16} aria-hidden />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={src}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onError={() => setFailed((now) => now + 1)}
+              className="size-full object-cover"
+            />
+          )}
+        </button>
+      ) : (
+        <Link
+          prefetch={false}
+          href={href}
+          data-ui
+          aria-label={`${itemOf(clip, name, lang)}: ${unavailableText(clip, lang)}`}
+          className={thumbClass}
+        >
+          <Gone size={16} aria-hidden />
+        </Link>
+      )}
+      <span className="grid min-w-0 flex-1 gap-0.5">
+        <Link
+          prefetch={false}
+          href={href}
+          data-context-link
+          data-ui
+          className="truncate text-13 font-[620] text-fg no-underline hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
+        >
+          {name}
+        </Link>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-11 text-muted">
+          <span>{clip ? "Clip" : "Shot"}</span>
+          {!src && (
+            <>
+              <span aria-hidden>·</span>
+              <span>{unavailableText(clip, lang)}</span>
+            </>
+          )}
+          {shot.visibility && (
+            <>
+              <span aria-hidden>·</span>
+              <span>{visibilityLabel(shot.visibility, lang)}</span>
+            </>
+          )}
+          <span aria-hidden>·</span>
+          <RelativeTime value={shot.created_at} lang={lang} />
+        </span>
+      </span>
+      {tools}
+    </li>
   );
 }
 
@@ -555,6 +700,11 @@ export function ShotsGallery({
   const sort: Sort = params.get("sort") === "old" ? "old" : "new";
   const page = Math.max(1, Number(params.get("page")) || 1);
   const gameFilter = params.get("game")?.trim().slice(0, 100) ?? "";
+  // The open folder, by the short id the address carries, or the root.
+  const folderParam = params.get("folder") ?? "";
+  const folder = /^[0-9A-Za-z]{8,24}$/.test(folderParam) ? folderParam : "";
+  const filtered = Boolean(query || spoilers !== "all" || gameFilter);
+  const [view, setView] = useBrowserView("gallery");
 
   const filters = new URLSearchParams({
     kind,
@@ -565,13 +715,29 @@ export function ShotsGallery({
     game: gameFilter,
     games: "1",
   });
+  // The root of a file manager holds its folders and what is in none of
+  // them; a search or a filter there looks through every folder, so an item
+  // is found wherever it is filed.
+  const askedFolder = folder || (filtered ? "" : "NONE");
+  if (askedFolder) filters.set("folder", askedFolder);
   const gallery = useApi<ScreenshotGalleryAnswer & { catalog: Game[] }>(
     `/profiles/${encodeURIComponent(username)}/screenshots?${filters}`,
     { keepPrevious: true },
   );
+  // The folders, as this reader may see them: anybody but the owner only
+  // those holding something they can see.
+  const shelves = useApi<GalleryFolders>(
+    `/profiles/${encodeURIComponent(username)}/screenshots/folders`,
+    { keepPrevious: true },
+  );
+  const refresh = () => {
+    gallery.reload();
+    shelves.reload();
+  };
   // What the upload tray publishes while the owner is here joins the
   // gallery without a reload.
-  useGalleryPublished(isOwner, () => gallery.reload());
+  useGalleryPublished(isOwner, refresh);
+  const [moveFailed, setMoveFailed] = useState(false);
   // The descriptions' renderer, asked for beside the grid's read.
   const texts = useDescriptionRenderer();
 
@@ -607,7 +773,6 @@ export function ShotsGallery({
   );
   const nameOf = (shot: ScreenshotPreview) =>
     gamesById.get(shot.igdb_id)?.name ?? slugTitle(shot.game_slug);
-  const filtered = Boolean(query || spoilers !== "all" || gameFilter);
   const pageCount = Math.max(1, Math.ceil(matching / PAGE_SIZE));
 
   /** Keeps the other filters when one of them changes. */
@@ -619,6 +784,7 @@ export function ShotsGallery({
       spoilers,
       sort,
       game: gameFilter,
+      folder: folder || undefined,
       page: page > 1 ? String(page) : undefined,
       ...next,
     };
@@ -692,6 +858,63 @@ export function ShotsGallery({
   });
   const activeIndex = open ? items.findIndex((item) => item.id === open) : -1;
   const activeShot = activeIndex >= 0 ? viewable[activeIndex] : null;
+
+  const folders = shelves.payload?.data ?? [];
+  const openFolder = folder
+    ? folders.find((one) => one.public_id === folder)
+    : undefined;
+  // At the root: every folder, or under a search the ones it names; a game
+  // or a spoilers filter is about items, and leaves the folders out.
+  const shownFolders =
+    !folder && !gameFilter && spoilers === "all"
+      ? folders.filter((one) =>
+          one.name.toLowerCase().includes(query.toLowerCase()),
+        )
+      : [];
+  const folderHref = (publicId: string) =>
+    withParams({
+      folder: publicId,
+      q: undefined,
+      spoilers: undefined,
+      game: undefined,
+      page: undefined,
+    });
+  const rootHref = withParams({
+    folder: undefined,
+    q: undefined,
+    spoilers: undefined,
+    game: undefined,
+    page: undefined,
+  });
+  /** Files an item in a folder, or at the root with null. */
+  const moveItem = async (id: string, to: string | null) => {
+    setMoveFailed(false);
+    try {
+      await api.patch(`/screenshots/${id}`, { folder_id: to });
+    } catch {
+      setMoveFailed(true);
+    }
+    refresh();
+  };
+  const moveFolder = async (index: number, by: -1 | 1) => {
+    for (const change of folderOrderAfterMove(folders, index, by))
+      await api.patch(`/screenshots/folders/${change.id}`, {
+        position: change.position,
+      });
+    shelves.reload();
+  };
+  const moveMenu = (shot: ScreenshotPreview, className?: string) => (
+    <MoveToFolderMenu
+      lang={lang}
+      folders={folders}
+      value={shot.folder_id ? [shot.folder_id] : []}
+      rootLabel={tri(lang, "Sem pasta", "No folder", "Sin carpeta")}
+      className={className}
+      onChoose={(to) => {
+        if (to !== (shot.folder_id ?? null)) void moveItem(shot.id, to);
+      }}
+    />
+  );
 
   // The same drawing the route's skeleton used, tabs and heading included, so
   // the hero arriving does not swap one placeholder for another. A grid with
@@ -811,7 +1034,10 @@ export function ShotsGallery({
     </Link>
   ) : other ? (
     <ShallowLink
-      href={withParams({ kind: clips ? undefined : "clips", page: undefined })}
+      href={withParams({
+        kind: clips ? undefined : "clips",
+        page: undefined,
+      })}
       data-ui
       className={buttonClass({ tone: "neutral" })}
     >
@@ -873,9 +1099,24 @@ export function ShotsGallery({
       </nav>
 
       <ShotsWorkspaceControls
-        key={query}
         lang={lang}
         state={{ game: gameFilter || "all", spoilers, order: sort, query }}
+        folderName={folder ? (openFolder?.name ?? "") : null}
+        view={view}
+        onView={setView}
+        actions={
+          // The upload stays the hero's "Publicar na galeria": it asks for
+          // the game first, and what it publishes lands at the root.
+          isOwner && (
+            <NewFolderButton
+              lang={lang}
+              onCreate={async (name) => {
+                await api.post("/screenshots/folders", { name });
+                shelves.reload();
+              }}
+            />
+          )
+        }
         games={[
           { value: "all", label: t.all },
           // Every game in the gallery, by name, with how many of its items
@@ -891,48 +1132,149 @@ export function ShotsGallery({
         ]}
       />
 
-      <header
-        className="mt-7 mb-3.5 flex items-end justify-between gap-6 max-sm:mt-5.5"
-        data-pagination-start
-      >
-        <h2 className="m-0 text-17 font-[630] tracking-[-0.03em] text-fg sm:text-19">
-          {known === null
-            ? clips
-              ? t.clips
-              : t.shots
-            : clips
-              ? tri(
-                  lang,
-                  `${matching} ${matching === 1 ? "clip encontrado" : "clips encontrados"}`,
-                  `${matching} ${matching === 1 ? "clip found" : "clips found"}`,
-                  `${matching} ${matching === 1 ? "clip encontrado" : "clips encontrados"}`,
-                )
-              : tri(
-                  lang,
-                  `${matching} ${matching === 1 ? "shot encontrado" : "shots encontrados"}`,
-                  `${matching} ${matching === 1 ? "shot found" : "shots found"}`,
-                  `${matching} ${matching === 1 ? "shot encontrado" : "shots encontrados"}`,
-                )}
-        </h2>
-        <p className="m-0 hidden max-w-110 text-right text-10 leading-[1.55] text-muted md:block">
-          {clips
-            ? tri(
-                lang,
-                "Cada clip toca em tela cheia; a página dele traz o jogo, a descrição e os comentários.",
-                "Each clip plays full screen; its page has the game, the description and the comments.",
-                "Cada clip se reproduce a pantalla completa; su página tiene el juego, la descripción y los comentarios.",
-              )
-            : tri(
-                lang,
-                "Cada shot abre em tela cheia; a página dele traz o jogo, a descrição e os comentários.",
-                "Each shot opens full screen; its page has the game, the description and the comments.",
-                "Cada shot se abre a pantalla completa; su página tiene el juego, la descripción y los comentarios.",
-              )}
-        </p>
+      <header className="mt-7 mb-3.5 max-sm:mt-5.5" data-pagination-start>
+        <FileBrowserPath
+          lang={lang}
+          rootLabel={tri(
+            lang,
+            "Toda a galeria",
+            "The whole gallery",
+            "Toda la galería",
+          )}
+          rootHref={rootHref}
+          onRoot={() => shallowNavigate(rootHref)}
+          folder={
+            folder
+              ? (openFolder?.name ?? tri(lang, "Pasta", "Folder", "Carpeta"))
+              : null
+          }
+          onDropToRoot={isOwner ? (id) => void moveItem(id, null) : undefined}
+          aside={
+            <h2 className="m-0 text-12 font-medium text-muted">
+              {known === null
+                ? clips
+                  ? t.clips
+                  : t.shots
+                : clips
+                  ? tri(
+                      lang,
+                      `${matching} ${matching === 1 ? "clip encontrado" : "clips encontrados"}`,
+                      `${matching} ${matching === 1 ? "clip found" : "clips found"}`,
+                      `${matching} ${matching === 1 ? "clip encontrado" : "clips encontrados"}`,
+                    )
+                  : tri(
+                      lang,
+                      `${matching} ${matching === 1 ? "shot encontrado" : "shots encontrados"}`,
+                      `${matching} ${matching === 1 ? "shot found" : "shots found"}`,
+                      `${matching} ${matching === 1 ? "shot encontrado" : "shots encontrados"}`,
+                    )}
+            </h2>
+          }
+        />
+        {moveFailed && (
+          <p role="alert" className="m-0 mt-2 text-12 text-danger">
+            {tri(
+              lang,
+              "Não deu para mover agora. Tente de novo.",
+              "That could not be moved right now. Try again.",
+              "No se pudo mover ahora. Inténtalo de nuevo.",
+            )}
+          </p>
+        )}
       </header>
 
+      {shownFolders.length > 0 && (
+        <div className="mb-5">
+          <FolderGrid view={view} label={t.folders}>
+            {shownFolders.map((one, index) => (
+              <FolderCard
+                key={one.id}
+                view={view}
+                name={one.name}
+                meta={folderMeta(one, lang)}
+                href={folderHref(one.public_id)}
+                onOpen={() => shallowNavigate(folderHref(one.public_id))}
+                covers={one.covers.flatMap((cover) => {
+                  const src = shotThumbnail(
+                    cover.image_url,
+                    cover.thumbnail_url,
+                  ).src;
+                  return src ? [src] : [];
+                })}
+                onDropItem={
+                  isOwner ? (id) => void moveItem(id, one.id) : undefined
+                }
+                actions={
+                  isOwner && (
+                    <FolderActionsMenu
+                      lang={lang}
+                      name={one.name}
+                      deleteLead={tri(
+                        lang,
+                        "Os shots e clips dentro dela voltam para a galeria, sem pasta. Nada é apagado.",
+                        "The shots and clips in it go back to the gallery, in no folder. Nothing is deleted.",
+                        "Los shots y clips que hay dentro vuelven a la galería, sin carpeta. No se borra nada.",
+                      )}
+                      onRename={async (name) => {
+                        await api.patch(`/screenshots/folders/${one.id}`, {
+                          name,
+                        });
+                        shelves.reload();
+                      }}
+                      onDelete={async () => {
+                        await api.delete(`/screenshots/folders/${one.id}`);
+                        refresh();
+                      }}
+                      onMoveEarlier={
+                        !query && index > 0
+                          ? () => void moveFolder(index, -1)
+                          : undefined
+                      }
+                      onMoveLater={
+                        !query && index < folders.length - 1
+                          ? () => void moveFolder(index, 1)
+                          : undefined
+                      }
+                    />
+                  )
+                }
+              />
+            ))}
+          </FolderGrid>
+        </div>
+      )}
+
       {list.length === 0 &&
-      (gallery.error || gallery.loading) ? null : list.length === 0 ? (
+      (gallery.error || gallery.loading) ? null : list.length === 0 &&
+        folder &&
+        !filtered ? (
+        // An open folder with nothing in it, as the lists' says it.
+        <FolderEmpty
+          lang={lang}
+          lead={
+            isOwner
+              ? tri(
+                  lang,
+                  'Use "Mover para pasta" em um shot ou clip, ou arraste um até aqui.',
+                  'Use "Move to folder" on a shot or clip, or drag one here.',
+                  'Usa "Mover a carpeta" en un shot o clip, o arrastra uno hasta aquí.',
+                )
+              : clips
+                ? tri(
+                    lang,
+                    "Nenhum clip visível nesta pasta.",
+                    "No visible clips in this folder.",
+                    "Ningún clip visible en esta carpeta.",
+                  )
+                : tri(
+                    lang,
+                    "Nenhum shot visível nesta pasta.",
+                    "No visible shots in this folder.",
+                    "Ningún shot visible en esta carpeta.",
+                  )
+          }
+        />
+      ) : list.length === 0 ? (
         <EmptyState
           icon={clips ? Clapperboard : Images}
           title={empty.title}
@@ -940,6 +1282,36 @@ export function ShotsGallery({
           action={emptyAction}
           role="status"
         />
+      ) : view === "list" ? (
+        <ul
+          className={cn(browserListClass, "screenshot-gallery-list")}
+          data-stale={gallery.stale || undefined}
+        >
+          {list.map((shot) => (
+            <GalleryRow
+              key={shot.id}
+              shot={shot}
+              name={nameOf(shot)}
+              lang={lang}
+              draggable={isOwner}
+              onOpen={() => setOpen(shot.id)}
+              tools={
+                isOwner ? (
+                  moveMenu(shot)
+                ) : (
+                  <ReportAction
+                    kind="SCREENSHOT"
+                    id={shot.id}
+                    username={username}
+                    media={isClip(shot) ? "clip" : "shot"}
+                    lang={lang}
+                    card
+                  />
+                )
+              }
+            />
+          ))}
+        </ul>
       ) : (
         <div
           // `screenshot-gallery-grid` and the tile classes below stay as the
@@ -955,16 +1327,26 @@ export function ShotsGallery({
               shot={shot}
               name={nameOf(shot)}
               lang={lang}
+              // The owner's removal over the picture's right corner, and
+              // "Mover para pasta" over its left one, as on a list's cover:
+              // in the facts row it left a phone's tile no room for when.
               removal={
                 isOwner && (
-                  <DeleteShot
-                    id={shot.id}
-                    clip={isClip(shot)}
-                    lang={lang}
-                    onGone={() => gallery.reload()}
-                  />
+                  <>
+                    <DeleteShot
+                      id={shot.id}
+                      clip={isClip(shot)}
+                      lang={lang}
+                      onGone={() => gallery.reload()}
+                    />
+                    {moveMenu(
+                      shot,
+                      "absolute top-2 left-2 z-3 border border-white/22 bg-black/60 text-white/90 backdrop-blur-[6px] hover:bg-black/80 hover:text-white",
+                    )}
+                  </>
                 )
               }
+              draggable={isOwner}
               // Somebody else's gallery: the report and, for staff, the
               // removal, in the tile's row as on every card. The removal
               // was a pill over the picture's corner until 2026-10-22.
