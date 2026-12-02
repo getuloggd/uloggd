@@ -5,7 +5,7 @@ import { TabBarSkeleton } from "@/components/ui/tabs";
 /**
  * The frame of `/drafts`, drawn by the page and by its `loading.tsx`: the
  * page column's gutters and its 20px top (`pageColumnClass`'s), so the
- * title opens where Settings', Arcade's and Conexões' do. It wore
+ * title opens where Settings' and Conexões' do. It wore
  * `.social-page`, whose 32px top (22px on a phone), an unlayered rule that
  * beats any utility, put the title 8 to 12px under theirs, so that class is
  * not on it. In block flow, as it was, so the header's margin and the tabs'

@@ -265,9 +265,9 @@ test("the production value is refused however it was set, and never printed", ()
   }
 });
 
-test("Arcade's signing keys and dispatch secret never reach a test run", () => {
-  // Keys that sign identity tokens real game servers accept, and the secret
-  // that drives the Arcade worker's routes (arcade.md 5.3 and 9.7).
+test("the retired Arcade's signing keys and dispatch secret never reach a test run", () => {
+  // No code reads them since the feature was removed, but production
+  // environments may still hold keys that game servers once accepted.
   for (const name of ["ARCADE_ID_KEYS", "ARCADE_DISPATCH_SECRET"]) {
     assert.equal(WITHHELD_CREDENTIALS[name], "", name);
     const { values, withheld } = withheldCredentials({}, [
@@ -384,7 +384,6 @@ test("every entry point that can write runs the guard first", async () => {
   for (const [file, call] of [
     ["playwright.config.ts", "loadTestEnvironment()"],
     ["tests/e2e/fixtures/account.ts", "loadTestEnvironment()"],
-    ["tests/e2e/fixtures/arcade.ts", "loadTestEnvironment()"],
     ["tests/e2e/fixtures/contact.ts", "loadTestEnvironment()"],
     ["tests/db/harness.mts", "loadTestEnvironment({ requireFlag: true })"],
     [

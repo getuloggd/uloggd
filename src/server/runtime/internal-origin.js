@@ -1,7 +1,7 @@
 /* Plain Node launcher, copied without bundling into the standalone deployment. */
 
 /**
- * Where the launcher's own workers (push, Arcade) reach this replica's web
+ * Where the launcher's own workers (push) reach this replica's web
  * workers: the rules of `src/server/api/api-origin.ts`, in CommonJS because
  * the launcher is not bundled, and kept to the same order so the two cannot
  * disagree about where this process listens.

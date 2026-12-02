@@ -12,16 +12,15 @@ npm run ci:local -- -Install          # with npm ci first, as on a clean checkou
 npm run ci:local -- -Linux            # also cross compile the Linux Qirvox and uloggd-media modules
 npm run ci:local -- -Skip qirvox      # without the Qirvox checks
 npm run ci:local -- -Skip media       # without the uloggd-media checks
-npm run ci:local -- -Skip examples    # without the Arcade verifier examples
 ```
 
-`-Skip` takes `app`, `build`, `qirvox`, `media` and `examples`, alone or together.
+`-Skip` takes `app`, `build`, `qirvox` and `media`, alone or together.
 
 `scripts/local/ci.ps1` runs, in order, stopping at the first failure:
 
 | Workflow         | Step                                                                                                                                                                                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| checks.yml       | `npm ci` (with `-Install`), `next typegen`, `tsc --noEmit`, `lint`, `check:architecture`, `check:independence`, `format:check`, `test:unit`, `arcade-sdk:examples`, `build`, the editors' first load (`check-editor-first-load.mjs`)                   |
+| checks.yml       | `npm ci` (with `-Install`), `next typegen`, `tsc --noEmit`, `lint`, `check:architecture`, `check:independence`, `format:check`, `test:unit`, `build`, the editors' first load (`check-editor-first-load.mjs`)                                          |
 | qirvox.yml       | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, `npm ci` in `qirvox/node` (with `-Install`), the napi build, loading it from Node, `npm test`                                                                                           |
 | media-native.yml | `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in `media-native/`, `npm run media:native:build`, the module's self test from Node, `npm test` in `media-native/node`; with `-Linux`, the zig build of the Linux module and its check |
 
@@ -31,39 +30,6 @@ loads this commit's module (`tests/unit/server/media/user-clip.test.mts` and
 `clip-mediabunny.test.mts` run the real pipeline on the fixture clips, and
 skip, saying why, where no module was built), as `deploy.yml` builds it
 before its unit suite. `-Skip media` leaves whatever module was built last.
-
-`arcade-sdk:examples` (the step "arcade verifier examples", right after
-`test:unit`) holds the token verifiers in `packages/arcade-sdk/examples` to
-the Node verifier's scenarios (`docs/architecture/arcade.md` 6.4). The
-harness knows Python, Go and C#, skips and names a language whose toolchain
-is missing (Python 3.10 or newer with `cryptography` importable, Go no older
-than the examples' `go.mod`, a .NET SDK 8 or newer), and fails when an
-example does not build or answers a scenario differently. `--only` picks the
-languages, `--require` turns a skip into a failure, and a required language
-left out of `--only` is refused. Its children get a short list of non-secret
-variables (the path and the toolchains' own) and never `ARCADE_ID_KEYS`.
-
-Only Python is checked, and the same way everywhere:
-
-- `checks.yml` and `deploy.yml` set up Python 3.14 (`actions/setup-python`),
-  install `packages/arcade-sdk/examples/python/requirements.txt` into it,
-  point `ARCADE_EXAMPLES_PYTHON` at it and run
-  `arcade-sdk:examples -- --only=python --require=python`, so what CI proves
-  never depends on the runner image.
-- `ci.ps1` (and so `deploy:local`) runs `--only=python`, with
-  `--require=python` when `ARCADE_EXAMPLES_PYTHON` is set. On this
-  workstation that is the owner's venv,
-  `C:/Users/UeKei/.cache/uloggd/arcade-examples-venv/Scripts/python.exe`
-  (Python 3.14 with `cryptography` 46); set the variable in the shell that
-  runs `ci:local` or `deploy:local`. Without it, the system Python has no
-  `cryptography`, so Python is skipped and named and the step passes without
-  proving it.
-- Go and C# stay out of CI until they are proven on this workstation: neither
-  has ever been built, and Go and .NET are not installed here. Installing
-  them is the owner's decision. Once both pass here with
-  `npm run arcade-sdk:examples -- --require=python,go,dotnet`, add
-  `actions/setup-go` and `actions/setup-dotnet` to the two workflows and
-  widen `--only` in all three places together.
 
 ## Deploy
 
@@ -82,7 +48,7 @@ npm run deploy:local -- -ConfirmCommit <first 8 of HEAD>   # without a terminal
 3. `npm run check:production-env`.
 4. The CI checks (`ci.ps1 -Skip build -Linux`): the uloggd-media checks,
    the application checks without the build and the editors' first load,
-   which the packager does (the Arcade verifier examples included), the
+   which the packager does, the
    Qirvox checks, and both Linux modules, cross compiled.
 5. `scripts/deploy/package-square.sh` (a Turbopack build, see "The bundler"
    below, then the editors' first load on that build:

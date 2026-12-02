@@ -116,14 +116,6 @@ const ENTRIES: Entry[] = [
     keywords:
       "notificação notification notificación aviso alerta alert push aparelho device dispositivo",
   },
-  // Arcade
-  {
-    tab: "arcade",
-    id: "arcade-grants-title",
-    title: ["Jogos do Arcade", "Arcade games", "Juegos de Arcade"],
-    keywords:
-      "arcade jogos games juegos permissão permission permiso apelido nickname apodo revogar revoke revocar esquecer forget olvidar identificador identifier",
-  },
   // Privacidade
   {
     tab: "privacy",

@@ -119,20 +119,6 @@ jobs:
           npm run format:check
           npm run test:unit
 
-      # The Python verifier example, as checks.yml and deploy:local (through
-      # ci.ps1) run it; Go and C# stay out until proven on the workstation.
-      - uses: actions/setup-python@v5
-        id: python
-        with:
-          python-version: "3.14"
-
-      - name: Check the Arcade verifier examples
-        env:
-          ARCADE_EXAMPLES_PYTHON: ${{ steps.python.outputs.python-path }}
-        run: |
-          "$ARCADE_EXAMPLES_PYTHON" -m pip install -r packages/arcade-sdk/examples/python/requirements.txt
-          npm run arcade-sdk:examples -- --only=python --require=python
-
       - name: Build and assemble the deploy tree
         run: bash scripts/deploy/package-square.sh
 
@@ -149,7 +135,6 @@ jobs:
           src/server/runtime/worker-guard.js
           src/server/runtime/internal-origin.js
           src/server/runtime/push-worker.js
-          src/server/runtime/arcade-worker.js
           src/server/runtime/catalog-worker.js
           src/server/db/postgres-tls.js
           src/integrations/igdb/igdb-gate.js

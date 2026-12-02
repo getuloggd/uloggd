@@ -9,7 +9,6 @@ import {
   setAppScopes,
 } from "@/features/developers/server/apps";
 import { KNOWN_SCOPES } from "@/features/developers/app-scopes";
-import { arcadeRefusal } from "@/features/arcade/server/refusals";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,15 +68,24 @@ export const PATCH = apiRoute({
 });
 
 /**
- * An app with a game still on Arcade cannot go: its developer removes the
- * game first ("Remova do Arcade primeiro"), so the evidence an Arcade app
- * keeps cannot be shed by deleting what it hangs from. The database refuses;
- * this only says it as the conflict it is, with the reason.
+ * Arcade was retired on 2026-12-01, and its rows stay in the database,
+ * inert. An app that still owns a game that was never removed from it cannot
+ * be deleted: the trigger `developer_apps_arcade_guard` (0127) raises
+ * `remove_from_arcade_first` at 42501, so the evidence the game keeps is not
+ * shed with the app. Only the team can remove it now; this says the refusal
+ * as the conflict it is, with the reason the portal turns into words.
  */
 function arcadeFirst(error: unknown) {
-  const refusal = arcadeRefusal(error);
-  return refusal?.extra?.reason === "remove_from_arcade_first"
-    ? new ApiFailure("conflict", refusal.detail, refusal.extra)
+  const { code, message } = (error ?? {}) as {
+    code?: unknown;
+    message?: unknown;
+  };
+  return code === "42501" && message === "remove_from_arcade_first"
+    ? new ApiFailure(
+        "conflict",
+        "This app still owns a game from the retired Arcade; contact uloggd to remove it first.",
+        { reason: "remove_from_arcade_first" },
+      )
     : null;
 }
 

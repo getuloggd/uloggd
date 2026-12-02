@@ -103,8 +103,8 @@ export function AccountWatch({ lang }: { lang: UiLang }) {
 
     function moved(now: string | null) {
       if (now === null || now === viewerHere()) return;
-      // A page with something better to do than reload says so (the Arcade
-      // player ends its play and tells the person why).
+      // A page with something better to do than reload says so (the
+      // gallery's upload tray stops its uploads first).
       const reloading = window.dispatchEvent(
         new CustomEvent(ACCOUNT_SWITCHED_EVENT, {
           cancelable: true,

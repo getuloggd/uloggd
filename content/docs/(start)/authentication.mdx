@@ -84,20 +84,11 @@ que a criou:
 
 - tudo o que fica em `/api/v1/account`: os aplicativos e as chaves, as
   sessões, o estado e a preparação da conta, a exportação, os dados, o nome de
-  usuário, a data de nascimento, as identidades e as conexões, e toda rota de
-  desenvolvedor e de jogador do Arcade, inclusive as da URL de
-  desenvolvimento (`GET`, `PUT` e
-  `DELETE /api/v1/account/apps/{id}/arcade/override`);
+  usuário, a data de nascimento, as identidades e as conexões;
 - as imagens do layout do perfil (`/api/v1/profile/layout/media`), que gastam
-  o espaço da própria conta;
-- a denúncia de um jogo do Arcade (`POST /api/v1/reports` com `on`
-  `ARCADE_APP`).
+  o espaço da própria conta.
 
-Uma chave recebe `403 forbidden` nelas. As do Arcade estão em
-[Recursos: Arcade](/developers/docs/resources/arcade). As da URL de
-desenvolvimento também pedem uma sessão verificada com a verificação em duas
-etapas, até para ler (veja
-[A URL de desenvolvimento](/developers/docs/resources/arcade#development-url)).
+Uma chave recebe `403 forbidden` nelas.
 
 O contato (`POST /api/v1/contact`) também recusa uma chave, mas aceita quem
 não entrou: é o formulário do site, e uma integração não tem por que escrever

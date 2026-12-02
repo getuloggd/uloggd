@@ -1,5 +1,4 @@
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import { RECENT_SIGN_IN_MINUTES } from "@/shared/constants/recent-sign-in";
 import { RATE_CEILINGS } from "@/server/api/api-rate-policy";
 import {
   CATALOG_MAX_PAGE,
@@ -247,79 +246,6 @@ const COMMENT_GIF_SHAPE: Text = [
   "Um GIF do KLIPY, no formato em que o GET o devolve e nenhum outro: exatamente provider (klipy), slug (letras, dígitos, _ e -, até 100), title (até 200 caracteres), width e height (inteiros de 1 a 4096) e mp4, webp e poster, cada um uma URL https em static.klipy.com, static1.klipy.com ou static2.klipy.com, com até 500 caracteres depois do host; nem title nem as URLs podem ter caracteres de controle. Qualquer outra coisa, uma chave a mais ou a menos incluída, é 400 invalid_request.",
   "A GIF from KLIPY, in the shape the GET answers it and no other: exactly provider (klipy), slug (letters, digits, _ and -, up to 100), title (up to 200 characters), width and height (whole numbers from 1 to 4096) and mp4, webp and poster, each an https URL on static.klipy.com, static1.klipy.com or static2.klipy.com, with up to 500 characters after the host; neither title nor the URLs may hold control characters. Anything else, a key more or a key less included, is 400 invalid_request.",
   "Un GIF de KLIPY, en el formato en que el GET lo devuelve y ningún otro: exactamente provider (klipy), slug (letras, dígitos, _ y -, hasta 100), title (hasta 200 caracteres), width y height (enteros de 1 a 4096) y mp4, webp y poster, cada uno una URL https en static.klipy.com, static1.klipy.com o static2.klipy.com, con hasta 500 caracteres después del host; ni title ni las URL pueden tener caracteres de control. Cualquier otra cosa, una clave de más o de menos incluida, es 400 invalid_request.",
-];
-
-// Every Arcade route that reads or changes somebody's games refuses keys in
-// phase 1 (docs/architecture/arcade.md 0.2), and the sensitive ones also want
-// a fresh sign-in. Said on each endpoint, because a reader lands on one.
-const SESSION_ONLY: Text = [
-  "Apenas sessão: uma chave recebe 403 forbidden.",
-  "Session only: a key gets 403 forbidden.",
-  "Solo sesión: una llave recibe 403 forbidden.",
-];
-
-const RECENT_SIGN_IN: Text = [
-  `Exige também uma sessão que entrou nos últimos ${RECENT_SIGN_IN_MINUTES} minutos: uma mais antiga recebe 403 forbidden com reason reauthentication_required, e o caminho é entrar de novo.`,
-  `It also needs a session that signed in within the last ${RECENT_SIGN_IN_MINUTES} minutes: an older one gets 403 forbidden with reason reauthentication_required, and the way through is signing in again.`,
-  `Exige además una sesión iniciada en los últimos ${RECENT_SIGN_IN_MINUTES} minutos: una más antigua recibe 403 forbidden con reason reauthentication_required, y la salida es volver a iniciar sesión.`,
-];
-
-const ARCADE_URL: Text = [
-  "Uma URL https que cumpre as regras de URL do Arcade (até 512 caracteres, porta 443, sem query nem fragmento); fora delas, 400 com reason url_invalid ou url_denied.",
-  "An https URL that passes Arcade's URL rules (up to 512 characters, port 443, no query or fragment); otherwise 400 with reason url_invalid or url_denied.",
-  "Una URL https que cumple las reglas de URL de Arcade (hasta 512 caracteres, puerto 443, sin query ni fragmento); si no, 400 con reason url_invalid o url_denied.",
-];
-
-// The developer's writes behind the publisher gate (0130), and the ones that
-// also want the current terms accepted. Said on each endpoint it applies to.
-const PUBLISHER_BLOCKED: Text = [
-  "Uma conta que a moderação bloqueou de publicar recebe 403 com reason publisher_blocked.",
-  "An account moderation blocked from publishing gets 403 with reason publisher_blocked.",
-  "Una cuenta que moderación bloqueó para publicar recibe 403 con reason publisher_blocked.",
-];
-
-const TERMS_CURRENT: Text = [
-  "Pede também a versão atual dos termos de desenvolvedor aceita: depois que eles mudam, 403 com reason terms_required até a conta aceitar de novo em POST /api/v1/account/arcade/terms.",
-  "It also needs the current version of the developer terms accepted: after they change, 403 with reason terms_required until the account accepts again at POST /api/v1/account/arcade/terms.",
-  "Pide además la versión actual de los términos de desarrollador aceptada: después de que cambian, 403 con reason terms_required hasta que la cuenta acepte de nuevo en POST /api/v1/account/arcade/terms.",
-];
-
-const URL_DENIED_WHY: Text = [
-  "Um url_denied sobre um nome internacionalizado traz detail, o porquê (idn enquanto o Arcade não aceita esses nomes; idn_invalid, idn_script ou idn_confusable quando as regras recusam o nome), e field, a URL de que se trata: entry_url, data_events_url ou third_parties.N.origin.",
-  "A url_denied about an internationalized name carries detail, the why (idn while Arcade does not take those names; idn_invalid, idn_script or idn_confusable when the rules refuse the name), and field, the URL it is about: entry_url, data_events_url or third_parties.N.origin.",
-  "Un url_denied sobre un nombre internacionalizado trae detail, el porqué (idn mientras Arcade no acepta esos nombres; idn_invalid, idn_script o idn_confusable cuando las reglas rechazan el nombre), y field, la URL de la que se trata: entry_url, data_events_url o third_parties.N.origin.",
-];
-
-const HOST_VERDICT: Text = [
-  "O host passa também pelo que a moderação decidiu sobre redes e domínios: 400 com reason url_denied, detail network e field entry_url quando a rede ou o registrador do host está bloqueado, e 409 com domain_too_new quando o domínio foi registrado há pouco tempo para o Arcade.",
-  "The host also goes through what moderation decided about networks and domains: 400 with reason url_denied, detail network and field entry_url when the host's network or registrar is blocked, and 409 with domain_too_new when the domain was registered too recently for Arcade.",
-  "El host pasa también por lo que moderación decidió sobre redes y dominios: 400 con reason url_denied, detail network y field entry_url cuando la red o el registrador del host está bloqueado, y 409 con domain_too_new cuando el dominio se registró hace muy poco para Arcade.",
-];
-
-const HTTPS_URL: Text = ["Uma URL https.", "An https URL.", "Una URL https."];
-
-const ARCADE_ORIENTATION: Text = [
-  "any, landscape ou portrait.",
-  "any, landscape or portrait.",
-  "any, landscape o portrait.",
-];
-
-const ARCADE_PLATFORMS: Text = [
-  "desktop, mobile ou os dois; pelo menos um.",
-  "desktop, mobile or both; at least one.",
-  "desktop, mobile o los dos; al menos uno.",
-];
-
-const MEDIA_KIND: Text = [
-  "icon, tile, cover ou screenshot.",
-  "icon, tile, cover or screenshot.",
-  "icon, tile, cover o screenshot.",
-];
-
-const MEDIA_POSITION: Text = [
-  "0 para icon, tile e cover; de 0 a 5 para screenshot.",
-  "0 for icon, tile and cover; 0 to 5 for screenshot.",
-  "0 para icon, tile y cover; de 0 a 5 para screenshot.",
 ];
 
 // What a list is since migration 0142, said on each read that answers one,
@@ -774,9 +700,9 @@ export const RESOURCES: Resource[] = [
             type: "object",
             required: true,
             note: [
-              "O documento: schema 2, page (width e density) e de 1 a 12 sections, todas de kind flow. Uma seção tem de 1 a 3 columns cujos span somam 12, e cada coluna até 12 blocks. Cada bloco tem id, type, visibility (mobile, tablet, desktop), style e config. type é um destes, e nenhum outro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. background, numa seção ou no style de um bloco, é uma imagem: media (ou null, que não desenha nada), fit, position, dim (0 a 80, o quanto ela escurece) e tone (auto, light ou dark: o tema que as cores do próprio site seguem por cima da imagem; light e dark o fixam, e auto conta como dark uma imagem com dim de 50 ou mais e deixa o tema do visitante abaixo disso; sem imagem desenhada, tone não muda nada). Não existe cor de fundo nem cor de texto: o texto segue o tema. Uma imagem é sempre uma referência, nunca uma URL: { kind: media, id } (enviada em /api/v1/profile/layout/media), { kind: screenshot, id } (um shot do dono) ou { kind: cover, slug } (a capa de um jogo). identity é obrigatório e sempre visível. No máximo 40 blocos e 48000 bytes em UTF-8. Um documento schema 1 (sem background) continua aceito: é convertido para o 2 e guardado assim. Em qualquer schema, o que o layout já não tem é descartado, e não recusado: as cores (color num background, e um background que só tinha cor, sem media, vira null; textColor no style de um bloco), as seções de kind canvas, inteiras, e o background de page. Nenhuma resposta traz essas chaves.",
-              "The document: schema 2, page (width and density) and 1 to 12 sections, all of kind flow. A section has 1 to 3 columns whose spans add up to 12, and each column up to 12 blocks. Every block has id, type, visibility (mobile, tablet, desktop), style and config. type is one of these and nothing else: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. background, on a section or a block's style, is an image: media (or null, which draws nothing), fit, position, dim (0 to 80, how much it is darkened) and tone (auto, light or dark: the theme the site's own colours take over the image; light and dark fix it, and auto counts an image with a dim of 50 or more as dark and leaves the visitor's theme alone below that; with no image drawn, tone changes nothing). There is no background colour and no text colour: text follows the theme. An image is always a reference, never a URL: { kind: media, id } (uploaded through /api/v1/profile/layout/media), { kind: screenshot, id } (one of the owner's shots) or { kind: cover, slug } (a game's cover). identity is required and always visible. At most 40 blocks and 48000 bytes of UTF-8. A schema 1 document (no backgrounds) is still accepted: it is upgraded to 2 and stored that way. Under either schema, what the layout no longer has is dropped rather than refused: the colours (color on a background, where a background that only had a colour, with no media, becomes null; textColor on a block's style), sections of kind canvas, whole, and the background of page. No answer carries those keys.",
-              "El documento: schema 2, page (width y density) y de 1 a 12 sections, todas de kind flow. Una sección tiene de 1 a 3 columns cuyos span suman 12, y cada columna hasta 12 blocks. Cada bloque tiene id, type, visibility (mobile, tablet, desktop), style y config. type es uno de estos y ningún otro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, text, heading, divider, spacer. background, en una sección o el style de un bloque, es una imagen: media (o null, que no dibuja nada), fit, position, dim (0 a 80, cuánto se oscurece) y tone (auto, light o dark: el tema que siguen los colores del propio sitio encima de la imagen; light y dark lo fijan, y auto cuenta como dark una imagen con dim de 50 o más y deja el tema del visitante por debajo de eso; sin imagen dibujada, tone no cambia nada). No existe color de fondo ni color de texto: el texto sigue el tema. Una imagen es siempre una referencia, nunca una URL: { kind: media, id } (subida en /api/v1/profile/layout/media), { kind: screenshot, id } (un shot del dueño) o { kind: cover, slug } (la portada de un juego). identity es obligatorio y siempre visible. Como máximo 40 bloques y 48000 bytes en UTF-8. Un documento schema 1 (sin background) se sigue aceptando: se convierte al 2 y se guarda así. En cualquier schema, lo que el layout ya no tiene se descarta, no se rechaza: los colores (color en un background, y un background que solo tenía color, sin media, pasa a null; textColor en el style de un bloque), las secciones de kind canvas, enteras, y el background de page. Ninguna respuesta trae esas claves.",
+              "O documento: schema 2, page (width e density) e de 1 a 12 sections, todas de kind flow. Uma seção tem de 1 a 3 columns cujos span somam 12, e cada coluna até 12 blocks. Cada bloco tem id, type, visibility (mobile, tablet, desktop), style e config. type é um destes, e nenhum outro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, heatmap, genres, text, heading, divider, spacer. background, numa seção ou no style de um bloco, é uma imagem: media (ou null, que não desenha nada), fit, position, dim (0 a 80, o quanto ela escurece) e tone (auto, light ou dark: o tema que as cores do próprio site seguem por cima da imagem; light e dark o fixam, e auto conta como dark uma imagem com dim de 50 ou mais e deixa o tema do visitante abaixo disso; sem imagem desenhada, tone não muda nada). Não existe cor de fundo nem cor de texto: o texto segue o tema. Uma imagem é sempre uma referência, nunca uma URL: { kind: media, id } (enviada em /api/v1/profile/layout/media), { kind: screenshot, id } (um shot do dono) ou { kind: cover, slug } (a capa de um jogo). identity é obrigatório e sempre visível. No máximo 40 blocos e 48000 bytes em UTF-8. Um documento schema 1 (sem background) continua aceito: é convertido para o 2 e guardado assim. Em qualquer schema, o que o layout já não tem é descartado, e não recusado: as cores (color num background, e um background que só tinha cor, sem media, vira null; textColor no style de um bloco), as seções de kind canvas, inteiras, e o background de page. Nenhuma resposta traz essas chaves.",
+              "The document: schema 2, page (width and density) and 1 to 12 sections, all of kind flow. A section has 1 to 3 columns whose spans add up to 12, and each column up to 12 blocks. Every block has id, type, visibility (mobile, tablet, desktop), style and config. type is one of these and nothing else: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, heatmap, genres, text, heading, divider, spacer. background, on a section or a block's style, is an image: media (or null, which draws nothing), fit, position, dim (0 to 80, how much it is darkened) and tone (auto, light or dark: the theme the site's own colours take over the image; light and dark fix it, and auto counts an image with a dim of 50 or more as dark and leaves the visitor's theme alone below that; with no image drawn, tone changes nothing). There is no background colour and no text colour: text follows the theme. An image is always a reference, never a URL: { kind: media, id } (uploaded through /api/v1/profile/layout/media), { kind: screenshot, id } (one of the owner's shots) or { kind: cover, slug } (a game's cover). identity is required and always visible. At most 40 blocks and 48000 bytes of UTF-8. A schema 1 document (no backgrounds) is still accepted: it is upgraded to 2 and stored that way. Under either schema, what the layout no longer has is dropped rather than refused: the colours (color on a background, where a background that only had a colour, with no media, becomes null; textColor on a block's style), sections of kind canvas, whole, and the background of page. No answer carries those keys.",
+              "El documento: schema 2, page (width y density) y de 1 a 12 sections, todas de kind flow. Una sección tiene de 1 a 3 columns cuyos span suman 12, y cada columna hasta 12 blocks. Cada bloque tiene id, type, visibility (mobile, tablet, desktop), style y config. type es uno de estos y ningún otro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, heatmap, genres, text, heading, divider, spacer. background, en una sección o el style de un bloque, es una imagen: media (o null, que no dibuja nada), fit, position, dim (0 a 80, cuánto se oscurece) y tone (auto, light o dark: el tema que siguen los colores del propio sitio encima de la imagen; light y dark lo fijan, y auto cuenta como dark una imagen con dim de 50 o más y deja el tema del visitante por debajo de eso; sin imagen dibujada, tone no cambia nada). No existe color de fondo ni color de texto: el texto sigue el tema. Una imagen es siempre una referencia, nunca una URL: { kind: media, id } (subida en /api/v1/profile/layout/media), { kind: screenshot, id } (un shot del dueño) o { kind: cover, slug } (la portada de un juego). identity es obligatorio y siempre visible. Como máximo 40 bloques y 48000 bytes en UTF-8. Un documento schema 1 (sin background) se sigue aceptando: se convierte al 2 y se guarda así. En cualquier schema, lo que el layout ya no tiene se descarta, no se rechaza: los colores (color en un background, y un background que solo tenía color, sin media, pasa a null; textColor en el style de un bloque), las secciones de kind canvas, enteras, y el background de page. Ninguna respuesta trae esas claves.",
             ],
           },
           {
@@ -2829,9 +2755,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "screenshots.write",
         bucket: "write",
         summary: [
-          "Altera a descrição, os avisos, a visibilidade ou comments_scope de um shot ou clip. O arquivo em si (a imagem, ou o vídeo e o seu pôster) não muda: para trocá-lo, publique outro e remova este. A resposta traz kind e, num clip, o vídeo.",
-          "Change the description, the warnings, the visibility or comments_scope of a shot or clip. The file itself (the picture, or the video and its poster) does not change: to replace it, publish another and remove this one. The answer carries kind and, on a clip, the video.",
-          "Cambia la descripción, los avisos, la visibilidad o comments_scope de un shot o clip. El archivo en sí (la imagen, o el video y su póster) no cambia: para reemplazarlo, publica otro y elimina este. La respuesta trae kind y, en un clip, el video.",
+          "Altera a descrição, os avisos, a visibilidade, a pasta ou comments_scope de um shot ou clip. O arquivo em si (a imagem, ou o vídeo e o seu pôster) não muda: para trocá-lo, publique outro e remova este. A resposta traz kind e, num clip, o vídeo.",
+          "Change the description, the warnings, the visibility, the folder or comments_scope of a shot or clip. The file itself (the picture, or the video and its poster) does not change: to replace it, publish another and remove this one. The answer carries kind and, on a clip, the video.",
+          "Cambia la descripción, los avisos, la visibilidad, la carpeta o comments_scope de un shot o clip. El archivo en sí (la imagen, o el video y su póster) no cambia: para reemplazarlo, publica otro y elimina este. La respuesta trae kind y, en un clip, el video.",
         ],
         body: [
           {
@@ -2862,6 +2788,15 @@ curl {{siteUrl}}/api/v1/screenshots \\
             ],
           },
           { name: "visibility", type: "string", note: VISIBILITY },
+          {
+            name: "folder_id",
+            type: "string",
+            note: [
+              "O id (uuid) de uma pasta sua da Galeria, para mover o item para ela, ou null para levá-lo à raiz. Uma pasta que não é sua responde not_found. Mover um item não muda a data de edição dele.",
+              "The id (uuid) of one of your Gallery folders, to move the item into it, or null to take it to the root. A folder that is not yours answers not_found. Moving an item does not change its edited time.",
+              "El id (uuid) de una de tus carpetas de la Galería, para mover el elemento a ella, o null para llevarlo a la raíz. Una carpeta que no es tuya responde not_found. Mover un elemento no cambia su fecha de edición.",
+            ],
+          },
         ],
       },
       {
@@ -2873,6 +2808,79 @@ curl {{siteUrl}}/api/v1/screenshots \\
           "Remove um shot ou clip, da listagem e do serviço onde os seus arquivos estavam hospedados: a imagem, ou o vídeo, o pôster e a miniatura. Se uma sessão o tinha como momento, esse momento sai dos eventos da sessão junto com ele.",
           "Remove a shot or clip, from the listing and from the host its files were stored on: the picture, or the video, its poster and its thumbnail. If a session held it as a moment, that moment leaves the session's events with it.",
           "Elimina un shot o clip, del listado y del servicio donde estaban alojados sus archivos: la imagen, o el video, su póster y su miniatura. Si una sesión lo tenía como momento, ese momento sale de los eventos de la sesión con él.",
+        ],
+      },
+      {
+        method: "GET",
+        path: "/api/v1/screenshots/folders",
+        scope: "screenshots.read",
+        bucket: "read",
+        summary: [
+          "As pastas da Galeria de quem pergunta, na ordem que deu a elas, cada uma com id e public_id (o primeiro é o que um item aponta, o segundo é o que vai no endereço), name, position, created_at, shots e clips (quantos de cada estão nela) e covers, até quatro imagens dos itens mais novos, sem spoiler nem conteúdo sensível. unfiled conta os itens que não estão em nenhuma pasta. Uma pasta é só um título sobre os próprios itens: não tem visibilidade, então arquivar um shot privado não o publica e arquivar um público não o esconde.",
+          "The caller's Gallery folders, in the order they gave them, each with an id and a public_id (the first is what an item points at, the second is what goes in an address), name, position, created_at, shots and clips (how many of each are in it) and covers, up to four pictures of its newest items, none a spoiler or sensitive. unfiled counts the items in no folder. A folder is only a heading over one's own items: it has no visibility, so filing a private shot does not publish it and filing a public one does not hide it.",
+          "Las carpetas de la Galería de quien pregunta, en el orden que les dio, cada una con id y public_id (el primero es lo que apunta un elemento, el segundo lo que va en la dirección), name, position, created_at, shots y clips (cuántos de cada hay en ella) y covers, hasta cuatro imágenes de sus elementos más nuevos, sin spoilers ni contenido sensible. unfiled cuenta los elementos sin carpeta. Una carpeta es solo un título sobre los propios elementos: no tiene visibilidad, así que archivar un shot privado no lo publica y archivar uno público no lo esconde.",
+        ],
+      },
+      {
+        method: "POST",
+        path: "/api/v1/screenshots/folders",
+        scope: "screenshots.write",
+        bucket: "write",
+        summary: [
+          "Cria uma pasta na Galeria. Pedir um nome que já existe devolve a pasta que já existe, e `created` diz o que aconteceu. São até 100 pastas por conta; a centésima primeira é recusada com 22023 (gallery_folder_limit).",
+          "Makes a Gallery folder. Asking for a name that already exists answers with that folder, and `created` says which happened. An account has at most 100 folders; the hundred and first is refused with 22023 (gallery_folder_limit).",
+          "Crea una carpeta en la Galería. Pedir un nombre que ya existe devuelve esa carpeta, y `created` dice qué pasó. Una cuenta tiene hasta 100 carpetas; la ciento uno se rechaza con 22023 (gallery_folder_limit).",
+        ],
+        body: [
+          {
+            name: "name",
+            type: "string",
+            required: true,
+            note: [
+              "Até 60 caracteres.",
+              "Up to 60 characters.",
+              "Hasta 60 caracteres.",
+            ],
+          },
+          {
+            name: "position",
+            type: "integer",
+            note: [
+              "A ordem do dono, de 0 a 999.",
+              "The owner's own order, 0 to 999.",
+              "El orden del dueño, de 0 a 999.",
+            ],
+          },
+        ],
+      },
+      {
+        method: "PATCH",
+        path: "/api/v1/screenshots/folders/{id}",
+        scope: "screenshots.write",
+        bucket: "write",
+        summary: [
+          "Renomeia uma pasta da Galeria ou a move na ordem. Aceita o id ou o public_id. A pasta de outra pessoa não é recusada: ela simplesmente não existe para quem pergunta (not_found).",
+          "Renames a Gallery folder or moves it in the order. Takes the id or the public_id. Somebody else's folder is not refused: it simply is not there for the asker (not_found).",
+          "Renombra una carpeta de la Galería o la mueve en el orden. Acepta el id o el public_id. La carpeta de otra persona no se rechaza: sencillamente no existe para quien pregunta (not_found).",
+        ],
+        body: [
+          { name: "name", type: "string", note: upTo(60) },
+          {
+            name: "position",
+            type: "integer",
+            note: ["0 a 999.", "0 to 999.", "0 a 999."],
+          },
+        ],
+      },
+      {
+        method: "DELETE",
+        path: "/api/v1/screenshots/folders/{id}",
+        scope: "screenshots.write",
+        bucket: "write",
+        summary: [
+          "Esquece uma pasta da Galeria. Os shots e clips dentro dela voltam para a raiz da Galeria, sem pasta, e continuam existindo.",
+          "Forgets a Gallery folder. The shots and clips in it go back to the Gallery's root, in no folder, and stay.",
+          "Olvida una carpeta de la Galería. Los shots y clips que había vuelven a la raíz de la Galería, sin carpeta, y siguen existiendo.",
         ],
       },
     ],
@@ -3064,9 +3072,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "social.write",
         bucket: "write",
         summary: [
-          "Conta à moderação sobre alguma coisa. Não existe lado de leitura, e não vai existir: uma denúncia é um recado para quem cuida delas, e deixar ver o andamento (ou deixar contar quantas vezes uma conta foi denunciada) transforma a fila em arma. A resposta diz que chegou, e nada mais. Uma pessoa tem uma denúncia aberta por coisa: denunciar de novo o mesmo perfil ou o mesmo conteúdo enquanto a primeira não foi fechada responde 409 conflict, e a primeira continua valendo. ARCADE_APP denuncia um jogo do Arcade: não pede username, porque a conta é a de quem publica o jogo, e leva o uloggd a verificar de novo a URL do jogo, no máximo uma vez por hora por jogo.",
-          "Tell moderation about something. There is no read side and there will not be one: a report is a message to the people who handle them, and letting the progress be watched (or letting anyone count how often an account has been reported) turns the queue into a weapon. The answer says it arrived, and nothing else. A person has one open report per thing: reporting the same profile or the same content again while the first is not closed answers 409 conflict, and the first one still stands. ARCADE_APP reports an Arcade game: it needs no username, since the account is the game's publisher, and it has uloggd check the game's URL again, at most once an hour per game.",
-          "Avisa a moderación sobre algo. No hay lado de lectura, y no lo habrá: una denuncia es un recado para quienes las atienden, y dejar ver su avance (o dejar contar cuántas veces se denunció una cuenta) convierte la cola en un arma. La respuesta dice que llegó, y nada más. Una persona tiene una denuncia abierta por cosa: denunciar otra vez el mismo perfil o el mismo contenido mientras la primera no se cerró responde 409 conflict, y la primera sigue en pie. ARCADE_APP denuncia un juego de Arcade: no pide username, porque la cuenta es la de quien publica el juego, y hace que uloggd vuelva a verificar la URL del juego, como mucho una vez por hora por juego.",
+          "Conta à moderação sobre alguma coisa. Não existe lado de leitura, e não vai existir: uma denúncia é um recado para quem cuida delas, e deixar ver o andamento (ou deixar contar quantas vezes uma conta foi denunciada) transforma a fila em arma. A resposta diz que chegou, e nada mais. Uma pessoa tem uma denúncia aberta por coisa: denunciar de novo o mesmo perfil ou o mesmo conteúdo enquanto a primeira não foi fechada responde 409 conflict, e a primeira continua valendo.",
+          "Tell moderation about something. There is no read side and there will not be one: a report is a message to the people who handle them, and letting the progress be watched (or letting anyone count how often an account has been reported) turns the queue into a weapon. The answer says it arrived, and nothing else. A person has one open report per thing: reporting the same profile or the same content again while the first is not closed answers 409 conflict, and the first one still stands.",
+          "Avisa a moderación sobre algo. No hay lado de lectura, y no lo habrá: una denuncia es un recado para quienes las atienden, y dejar ver su avance (o dejar contar cuántas veces se denunció una cuenta) convierte la cola en un arma. La respuesta dice que llegó, y nada más. Una persona tiene una denuncia abierta por cosa: denunciar otra vez el mismo perfil o el mismo contenido mientras la primera no se cerró responde 409 conflict, y la primera sigue en pie.",
         ],
         body: [
           {
@@ -3074,18 +3082,18 @@ curl {{siteUrl}}/api/v1/screenshots \\
             type: "string",
             required: true,
             note: [
-              "PROFILE, REVIEW, LIST, SCREENSHOT, DIARY, PROFILE_COMMENT, CONTENT_COMMENT ou ARCADE_APP.",
-              "PROFILE, REVIEW, LIST, SCREENSHOT, DIARY, PROFILE_COMMENT, CONTENT_COMMENT or ARCADE_APP.",
-              "PROFILE, REVIEW, LIST, SCREENSHOT, DIARY, PROFILE_COMMENT, CONTENT_COMMENT o ARCADE_APP.",
+              "PROFILE, REVIEW, LIST, SCREENSHOT, DIARY, PROFILE_COMMENT ou CONTENT_COMMENT.",
+              "PROFILE, REVIEW, LIST, SCREENSHOT, DIARY, PROFILE_COMMENT or CONTENT_COMMENT.",
+              "PROFILE, REVIEW, LIST, SCREENSHOT, DIARY, PROFILE_COMMENT o CONTENT_COMMENT.",
             ],
           },
           {
             name: "username",
             type: "string",
             note: [
-              "A conta de quem publicou. Uma denúncia nomeia a conta de que trata, mesmo quando é sobre um conteúdo dela. Obrigatório para todo tipo menos ARCADE_APP, em que o banco tira a conta do próprio jogo.",
-              "The account that published it. A report names the account it is about, even when it is about something that account published. Required for every kind but ARCADE_APP, where the database takes the account from the game itself.",
-              "La cuenta que lo publicó. Una denuncia nombra la cuenta de la que trata, incluso cuando es sobre algo que esa cuenta publicó. Obligatorio para todo tipo salvo ARCADE_APP, donde la base de datos toma la cuenta del propio juego.",
+              "A conta de quem publicou. Uma denúncia nomeia a conta de que trata, mesmo quando é sobre um conteúdo dela. Obrigatório.",
+              "The account that published it. A report names the account it is about, even when it is about something that account published. Required.",
+              "La cuenta que lo publicó. Una denuncia nombra la cuenta de la que trata, incluso cuando es sobre algo que esa cuenta publicó. Obligatorio.",
             ],
           },
           {
@@ -3093,18 +3101,18 @@ curl {{siteUrl}}/api/v1/screenshots \\
             type: "string",
             required: true,
             note: [
-              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY, SPOILER, SCAM ou OTHER. Todos valem para qualquer tipo, menos SPOILER, que é para algo publicado (uma avaliação, sessão, lista, shot, clip ou comentário) e é recusado com 400 num PROFILE, e SCAM (golpe), que só vale para ARCADE_APP. CHILD_SAFETY, SELF_HARM e VIOLENCE vão para o começo da fila da moderação, e SCAM também passa à frente. OTHER não nomeia regra nenhuma, então pede details.",
-              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY, SPOILER, SCAM or OTHER. Every one applies to any kind except SPOILER, which is for something posted (a review, session, list, shot, clip or comment) and is refused with 400 on a PROFILE, and SCAM, which applies to ARCADE_APP only. CHILD_SAFETY, SELF_HARM and VIOLENCE go to the front of moderation's queue, and SCAM moves ahead too. OTHER names no rule, so it asks for details.",
-              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY, SPOILER, SCAM u OTHER. Todos valen para cualquier tipo salvo SPOILER, que es para algo publicado (una reseña, sesión, lista, shot, clip o comentario) y se rechaza con 400 en un PROFILE, y SCAM (estafa), que solo vale para ARCADE_APP. CHILD_SAFETY, SELF_HARM y VIOLENCE van al principio de la cola de moderación, y SCAM también pasa adelante. OTHER no nombra ninguna regla, así que pide details.",
+              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY, SPOILER ou OTHER. Todos valem para qualquer tipo, menos SPOILER, que é para algo publicado (uma avaliação, sessão, lista, shot, clip ou comentário) e é recusado com 400 num PROFILE. CHILD_SAFETY, SELF_HARM e VIOLENCE vão para o começo da fila da moderação. OTHER não nomeia regra nenhuma, então pede details.",
+              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY, SPOILER or OTHER. Every one applies to any kind except SPOILER, which is for something posted (a review, session, list, shot, clip or comment) and is refused with 400 on a PROFILE. CHILD_SAFETY, SELF_HARM and VIOLENCE go to the front of moderation's queue. OTHER names no rule, so it asks for details.",
+              "HARASSMENT, HATE_SPEECH, SPAM, IMPERSONATION, SEXUAL_CONTENT, CHILD_SAFETY, SELF_HARM, VIOLENCE, PRIVACY, SPOILER u OTHER. Todos valen para cualquier tipo salvo SPOILER, que es para algo publicado (una reseña, sesión, lista, shot, clip o comentario) y se rechaza con 400 en un PROFILE. CHILD_SAFETY, SELF_HARM y VIOLENCE van al principio de la cola de moderación. OTHER no nombra ninguna regla, así que pide details.",
             ],
           },
           {
             name: "id",
             type: "string",
             note: [
-              "O conteúdo denunciado. Obrigatório para tudo que não seja PROFILE, onde a conta em si é o assunto. Com ARCADE_APP, o id do aplicativo do jogo.",
-              "The content being reported. Required for anything but PROFILE, where the account itself is the subject. With ARCADE_APP, the game's app id.",
-              "El contenido denunciado. Obligatorio para todo lo que no sea PROFILE, donde la cuenta misma es el asunto. Con ARCADE_APP, el id de la aplicación del juego.",
+              "O conteúdo denunciado. Obrigatório para tudo que não seja PROFILE, onde a conta em si é o assunto.",
+              "The content being reported. Required for anything but PROFILE, where the account itself is the subject.",
+              "El contenido denunciado. Obligatorio para todo lo que no sea PROFILE, donde la cuenta misma es el asunto.",
             ],
           },
           {
@@ -3114,15 +3122,6 @@ curl {{siteUrl}}/api/v1/screenshots \\
               "Até 1000 caracteres. Com OTHER é obrigatório e tem pelo menos 10, sem contar espaços nas pontas: sem isso responde 400.",
               "Up to 1000 characters. With OTHER it is required and at least 10 long, not counting spaces at either end: without that it answers 400.",
               "Hasta 1000 caracteres. Con OTHER es obligatorio y tiene al menos 10, sin contar espacios en los extremos: sin eso responde 400.",
-            ],
-          },
-          {
-            name: "instance_id",
-            type: "uuid",
-            note: [
-              "Só com ARCADE_APP, opcional: a partida de onde a denúncia saiu. A moderação recebe junto o lançamento, a origem e a última verificação daquele momento.",
-              "With ARCADE_APP only, optional: the play the report came from. Moderation gets the release, the origin and the latest check of that moment with it.",
-              "Solo con ARCADE_APP, opcional: la partida de la que salió la denuncia. Moderación recibe con ella el lanzamiento, el origen y la última verificación de ese momento.",
             ],
           },
         ],
@@ -3438,9 +3437,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: null,
         bucket: "read",
         summary: [
-          "Os aplicativos da conta, os alterados por último primeiro, com quantas chaves vivas cada um tem e quando uma delas foi usada pela última vez. arcade resume, numa linha, onde o jogo do aplicativo está no Arcade, ou vem null para um aplicativo sem Arcade: slug, status, hidden_reason, notice (suspended, flagged, hidden ou null), live_release_number, listing (approved, pending, draft e rejected), releases (draft, pending, ready e rejected_latest) e data_events (pending, held, que é parte de pending, e failed). É o mesmo membro em todas as respostas de aplicativo, e o Arcade tem os detalhes em /api/v1/account/apps/{id}/arcade.",
-          "The account's apps, most recently changed first, with how many live keys each has and when one was last used. arcade sums up, in one line, where the app's game stands on Arcade, or is null for an app without Arcade: slug, status, hidden_reason, notice (suspended, flagged, hidden or null), live_release_number, listing (approved, pending, draft and rejected), releases (draft, pending, ready and rejected_latest) and data_events (pending, held, which is part of pending, and failed). It is the same member in every app answer, and Arcade has the details at /api/v1/account/apps/{id}/arcade.",
-          "Las aplicaciones de la cuenta, las cambiadas por último primero, con cuántas llaves vivas tiene cada una y cuándo se usó una por última vez. arcade resume, en una línea, dónde está el juego de la aplicación en Arcade, o viene null para una aplicación sin Arcade: slug, status, hidden_reason, notice (suspended, flagged, hidden o null), live_release_number, listing (approved, pending, draft y rejected), releases (draft, pending, ready y rejected_latest) y data_events (pending, held, que es parte de pending, y failed). Es el mismo miembro en todas las respuestas de aplicación, y Arcade tiene los detalles en /api/v1/account/apps/{id}/arcade.",
+          "Os aplicativos da conta, os alterados por último primeiro, com quantas chaves vivas cada um tem e quando uma delas foi usada pela última vez.",
+          "The account's apps, most recently changed first, with how many live keys each has and when one was last used.",
+          "Las aplicaciones de la cuenta, las cambiadas por último primero, con cuántas llaves vivas tiene cada una y cuándo se usó una por última vez.",
         ],
         example: `{
   "data": [
@@ -3453,27 +3452,7 @@ curl {{siteUrl}}/api/v1/screenshots \\
       "created_at": "2026-10-14T18:00:00.000Z",
       "updated_at": "2026-10-14T18:00:00.000Z",
       "active_keys": 0,
-      "last_used_at": null,
-      "arcade": {
-        "slug": "orbit-runner",
-        "status": "listed",
-        "hidden_reason": null,
-        "notice": null,
-        "live_release_number": 3,
-        "listing": {
-          "approved": true,
-          "pending": null,
-          "draft": false,
-          "rejected": false
-        },
-        "releases": {
-          "draft": 1,
-          "pending": 0,
-          "ready": 0,
-          "rejected_latest": false
-        },
-        "data_events": { "pending": 0, "held": 0, "failed": 0 }
-      }
+      "last_used_at": null
     }
   ]
 }`,
@@ -3499,9 +3478,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: null,
         bucket: "read",
         summary: [
-          "Um aplicativo e as chaves dele, as vivas primeiro, com o mesmo arcade da lista (null sem Arcade).",
-          "An app and its keys, the live ones first, with the list's arcade member (null without Arcade).",
-          "Una aplicación y sus llaves, las vivas primero, con el mismo arcade de la lista (null sin Arcade).",
+          "Um aplicativo e as chaves dele, as vivas primeiro.",
+          "An app and its keys, the live ones first.",
+          "Una aplicación y sus llaves, las vivas primero.",
         ],
       },
       {
@@ -3534,9 +3513,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: null,
         bucket: "write",
         summary: [
-          "Exclui o aplicativo e todas as chaves dele, que param de funcionar na requisição seguinte. Um aplicativo com um jogo no Arcade não sai antes de o jogo ser removido do Arcade: 409 conflict com reason remove_from_arcade_first.",
-          "Deletes the app and every key it holds, which stop working on the very next request. An app with a game on Arcade cannot go until the game is removed from Arcade: 409 conflict with reason remove_from_arcade_first.",
-          "Elimina la aplicación y todas sus llaves, que dejan de funcionar desde la petición siguiente. Una aplicación con un juego en Arcade no se elimina hasta quitar el juego de Arcade: 409 conflict con reason remove_from_arcade_first.",
+          "Exclui o aplicativo e todas as chaves dele, que param de funcionar na requisição seguinte.",
+          "Deletes the app and every key it holds, which stop working on the very next request.",
+          "Elimina la aplicación y todas sus llaves, que dejan de funcionar desde la petición siguiente.",
         ],
       },
       {
@@ -3612,9 +3591,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. Nos seis tipos sobre um comentário, comment_path é a página do próprio comentário, comment/<public_id>, onde ele aparece com o que responde e com o que o responde, por mais fundo que esteja na conversa; path continua sendo a página do item com a âncora #comment-<public_id>. comment_path vem null nos outros tipos, e sempre que path vem null. actor vem null nos avisos do próprio sistema, os da moderação e os do Arcade: eles nunca dizem qual pessoa da equipe agiu. Nos seis tipos cujo target_title é o começo de um comentário (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like e post_comment_like), ele vem como texto simples: as palavras do comentário sem as marcas do Markdown, cada spoiler como reticências e os blocos de código deixados de fora. Vem null quando nada legível sobra, como num comentário que é só um bloco de código ou só um GIF. Em profile_comment, screenshot_comment e post_comment, que avisam de um comentário ou de uma resposta, vem null também quando o comentário está marcado como spoiler, pelo autor ou pela moderação (uma marca posta depois tira o título das notificações já escritas), e quando o texto tem uma crase e duas barras verticais seguidas (||), porque aí é o código que decide o que é spoiler. As três curtidas vão para quem escreveu o comentário e mantêm o título. Nos mesmos seis tipos, comment_gif vem true quando o comentário tem um GIF, com palavras ou sem, lido do comentário como ele está agora: com ele, um target_title null de um comentário que é só um GIF pode ser mostrado como GIF, em vez de a frase acabar em nada. Vem false em todos os outros tipos, e quando o comentário foi removido ou quem lê não pode mais vê-lo.",
-          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. On the six kinds about a comment, comment_path is the comment's own page, comment/<public_id>, where it is shown with what it answers and what answers it, however deep in the thread it sits; path stays the item's page with the #comment-<public_id> anchor. comment_path is null on the other kinds, and whenever path is null. actor is null on the system's own notices, moderation's and Arcade's: they never say which member of staff acted. On the six kinds whose target_title is the start of a comment (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like and post_comment_like), it is plain text: the comment's words without the Markdown markers, each spoiler an ellipsis and code blocks left out. It is null when nothing readable is left, as for a comment that is only a code block or only a GIF. On profile_comment, screenshot_comment and post_comment, which tell of a comment or a reply, it is also null when the comment is marked as a spoiler, by its author or by moderation (a mark set later takes the title off the notifications already written), and when its text holds a backtick and two pipes in a row (||), because its code then decides what a spoiler is. The three likes go to the comment's author and keep their title. On the same six kinds, comment_gif is true when the comment has a GIF, with words or without, read from the comment as it is now: with it, a null target_title on a comment that is only a GIF can be shown as a GIF rather than the sentence ending on nothing. It is false on every other kind, and when the comment has been removed or the reader may no longer see it.",
-          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. En los seis tipos sobre un comentario, comment_path es la página del propio comentario, comment/<public_id>, donde aparece con lo que responde y con lo que le responde, por profundo que esté en la conversación; path sigue siendo la página del elemento con el ancla #comment-<public_id>. comment_path viene null en los otros tipos, y siempre que path viene null. actor viene null en los avisos del propio sistema, los de moderación y los de Arcade: nunca dicen qué persona del equipo actuó. En los seis tipos cuyo target_title es el comienzo de un comentario (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like y post_comment_like), viene como texto plano: las palabras del comentario sin las marcas de Markdown, cada spoiler como puntos suspensivos y los bloques de código fuera. Viene null cuando no queda nada legible, como en un comentario que es solo un bloque de código o solo un GIF. En profile_comment, screenshot_comment y post_comment, que avisan de un comentario o una respuesta, viene null también cuando el comentario está marcado como spoiler, por su autor o por moderación (una marca puesta después quita el título de las notificaciones ya escritas), y cuando su texto tiene una comilla invertida y dos barras verticales seguidas (||), porque entonces es el código el que decide qué es spoiler. Los tres me gusta van a quien escribió el comentario y conservan su título. En los mismos seis tipos, comment_gif viene true cuando el comentario tiene un GIF, con palabras o sin ellas, leído del comentario tal como está ahora: con él, un target_title null de un comentario que es solo un GIF puede mostrarse como GIF, en vez de que la frase termine en nada. Viene false en todos los demás tipos, y cuando el comentario fue eliminado o quien lee ya no puede verlo.",
+          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. Nos seis tipos sobre um comentário, comment_path é a página do próprio comentário, comment/<public_id>, onde ele aparece com o que responde e com o que o responde, por mais fundo que esteja na conversa; path continua sendo a página do item com a âncora #comment-<public_id>. comment_path vem null nos outros tipos, e sempre que path vem null. actor vem null nos avisos do próprio sistema e nos da moderação: eles nunca dizem qual pessoa da equipe agiu. Nos seis tipos cujo target_title é o começo de um comentário (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like e post_comment_like), ele vem como texto simples: as palavras do comentário sem as marcas do Markdown, cada spoiler como reticências e os blocos de código deixados de fora. Vem null quando nada legível sobra, como num comentário que é só um bloco de código ou só um GIF. Em profile_comment, screenshot_comment e post_comment, que avisam de um comentário ou de uma resposta, vem null também quando o comentário está marcado como spoiler, pelo autor ou pela moderação (uma marca posta depois tira o título das notificações já escritas), e quando o texto tem uma crase e duas barras verticais seguidas (||), porque aí é o código que decide o que é spoiler. As três curtidas vão para quem escreveu o comentário e mantêm o título. Nos mesmos seis tipos, comment_gif vem true quando o comentário tem um GIF, com palavras ou sem, lido do comentário como ele está agora: com ele, um target_title null de um comentário que é só um GIF pode ser mostrado como GIF, em vez de a frase acabar em nada. Vem false em todos os outros tipos, e quando o comentário foi removido ou quem lê não pode mais vê-lo.",
+          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. On the six kinds about a comment, comment_path is the comment's own page, comment/<public_id>, where it is shown with what it answers and what answers it, however deep in the thread it sits; path stays the item's page with the #comment-<public_id> anchor. comment_path is null on the other kinds, and whenever path is null. actor is null on the system's own notices and moderation's: they never say which member of staff acted. On the six kinds whose target_title is the start of a comment (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like and post_comment_like), it is plain text: the comment's words without the Markdown markers, each spoiler an ellipsis and code blocks left out. It is null when nothing readable is left, as for a comment that is only a code block or only a GIF. On profile_comment, screenshot_comment and post_comment, which tell of a comment or a reply, it is also null when the comment is marked as a spoiler, by its author or by moderation (a mark set later takes the title off the notifications already written), and when its text holds a backtick and two pipes in a row (||), because its code then decides what a spoiler is. The three likes go to the comment's author and keep their title. On the same six kinds, comment_gif is true when the comment has a GIF, with words or without, read from the comment as it is now: with it, a null target_title on a comment that is only a GIF can be shown as a GIF rather than the sentence ending on nothing. It is false on every other kind, and when the comment has been removed or the reader may no longer see it.",
+          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. En los seis tipos sobre un comentario, comment_path es la página del propio comentario, comment/<public_id>, donde aparece con lo que responde y con lo que le responde, por profundo que esté en la conversación; path sigue siendo la página del elemento con el ancla #comment-<public_id>. comment_path viene null en los otros tipos, y siempre que path viene null. actor viene null en los avisos del propio sistema y en los de moderación: nunca dicen qué persona del equipo actuó. En los seis tipos cuyo target_title es el comienzo de un comentario (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like y post_comment_like), viene como texto plano: las palabras del comentario sin las marcas de Markdown, cada spoiler como puntos suspensivos y los bloques de código fuera. Viene null cuando no queda nada legible, como en un comentario que es solo un bloque de código o solo un GIF. En profile_comment, screenshot_comment y post_comment, que avisan de un comentario o una respuesta, viene null también cuando el comentario está marcado como spoiler, por su autor o por moderación (una marca puesta después quita el título de las notificaciones ya escritas), y cuando su texto tiene una comilla invertida y dos barras verticales seguidas (||), porque entonces es el código el que decide qué es spoiler. Los tres me gusta van a quien escribió el comentario y conservan su título. En los mismos seis tipos, comment_gif viene true cuando el comentario tiene un GIF, con palabras o sin ellas, leído del comentario tal como está ahora: con él, un target_title null de un comentario que es solo un GIF puede mostrarse como GIF, en vez de que la frase termine en nada. Viene false en todos los demás tipos, y cuando el comentario fue eliminado o quien lee ya no puede verlo.",
         ],
         query: [
           {
@@ -3906,12 +3885,23 @@ curl {{siteUrl}}/api/v1/screenshots \\
         bucket: "read",
         summary: join(
           [
-            "A Galeria paginada (48 por página), contagens, jogos e interações. Cada item traz kind (shot ou clip), contains_spoilers e sensitive (verdadeiro quando o autor ou a verificação automática o marcou: mostre atrás de um aviso), e thumbnail_url com thumbnail_width e thumbnail_height, uma miniatura WebP de até 640 pixels de largura para a grade, ou null num shot que ainda não tem uma, e então use image_url. Um clip traz também video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes, e o seu image_url e a sua miniatura são o pôster. Quem lê a própria Galeria recebe também a visibility de cada item. kind (shots ou clips; sem ele, os dois) é a aba: a página, matching, games, total, safe_count e spoiler_count passam a ser só daquele tipo, e shot_count e clip_count contam sempre os dois, para as abas. total, safe_count e spoiler_count contam a Galeria inteira (ou a aba), e matching o que os filtros acham; um item removido pela moderação não entra em nenhum. games são todos os jogos da Galeria (ou da aba), não só os da página, em ordem de nome, cada um com igdb_id, game_slug, name (o nome no catálogo, ou null quando o catálogo já não conhece o jogo) e count, quantos itens dele quem lê pode ver. Filtros: page, q (na descrição, no nome do jogo ou no seu slug, com espaços ou hífens), spoilers (all/safe/spoilers), sort (new/old), game (um game_slug), kind (shots/clips). games=1 acrescenta catalog, a entrada do catálogo de cada jogo da página.",
-            "The paged Gallery (48 per page), counts, games and interactions. Each item carries kind (shot or clip), contains_spoilers and sensitive (true when the author or the automatic check marked it: show it behind a warning), and thumbnail_url with thumbnail_width and thumbnail_height, a WebP of at most 640 pixels across for the grid, or null on a shot that has none yet, when image_url is the one to use. A clip also carries video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes, and its image_url and thumbnail are the poster. Whoever reads their own Gallery also gets each item's visibility. kind (shots or clips; without it, both) is the tab: the page, matching, games, total, safe_count and spoiler_count are then of that kind alone, while shot_count and clip_count always count both, for the tabs. total, safe_count and spoiler_count count the whole Gallery (or the tab), and matching what the filters find; an item moderation removed is in none of them. games is every game in the Gallery (or the tab), not only the page's, ordered by name, each with igdb_id, game_slug, name (the catalogue's, or null when the catalogue no longer knows the game) and count, how many of its items the reader may see. Filters: page, q (in the description, the game's name or its slug, with spaces or hyphens), spoilers (all/safe/spoilers), sort (new/old), game (a game_slug), kind (shots/clips). games=1 adds catalog, the catalogue entry of every game on the page.",
-            "La Galería paginada (48 por página), recuentos, juegos e interacciones. Cada elemento trae kind (shot o clip), contains_spoilers y sensitive (verdadero cuando el autor o la verificación automática lo marcó: muéstralo tras un aviso), y thumbnail_url con thumbnail_width y thumbnail_height, una miniatura WebP de hasta 640 píxeles de ancho para la cuadrícula, o null en un shot que todavía no tiene una, y entonces usa image_url. Un clip trae también video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes, y su image_url y su miniatura son el póster. Quien lee su propia Galería recibe también la visibility de cada elemento. kind (shots o clips; sin él, los dos) es la pestaña: la página, matching, games, total, safe_count y spoiler_count pasan a ser solo de ese tipo, y shot_count y clip_count cuentan siempre los dos, para las pestañas. total, safe_count y spoiler_count cuentan la Galería entera (o la pestaña), y matching lo que encuentran los filtros; un elemento eliminado por moderación no entra en ninguno. games son todos los juegos de la Galería (o de la pestaña), no solo los de la página, por orden de nombre, cada uno con igdb_id, game_slug, name (el nombre del catálogo, o null cuando el catálogo ya no conoce el juego) y count, cuántos elementos suyos puede ver quien lee. Filtros: page, q (en la descripción, el nombre del juego o su slug, con espacios o guiones), spoilers (all/safe/spoilers), sort (new/old), game (un game_slug), kind (shots/clips). games=1 añade catalog, la entrada del catálogo de cada juego de la página.",
+            "A Galeria paginada (48 por página), contagens, jogos e interações. Cada item traz kind (shot ou clip), contains_spoilers e sensitive (verdadeiro quando o autor ou a verificação automática o marcou: mostre atrás de um aviso), e thumbnail_url com thumbnail_width e thumbnail_height, uma miniatura WebP de até 640 pixels de largura para a grade, ou null num shot que ainda não tem uma, e então use image_url. Um clip traz também video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate e video_bytes, e o seu image_url e a sua miniatura são o pôster. Quem lê a própria Galeria recebe também a visibility de cada item. kind (shots ou clips; sem ele, os dois) é a aba: a página, matching, games, total, safe_count e spoiler_count passam a ser só daquele tipo, e shot_count e clip_count contam sempre os dois, para as abas. total, safe_count e spoiler_count contam a Galeria inteira (ou a aba), e matching o que os filtros acham; um item removido pela moderação não entra em nenhum. games são todos os jogos da Galeria (ou da aba), não só os da página, em ordem de nome, cada um com igdb_id, game_slug, name (o nome no catálogo, ou null quando o catálogo já não conhece o jogo) e count, quantos itens dele quem lê pode ver. Filtros: page, q (na descrição, no nome do jogo ou no seu slug, com espaços ou hífens), spoilers (all/safe/spoilers), sort (new/old), game (um game_slug), kind (shots/clips). folder (o id ou o public_id de uma pasta desta Galeria, ou NONE para os itens sem pasta) restringe tudo, as contagens das abas também. Cada item traz folder_id, a pasta em que está, ou null. games=1 acrescenta catalog, a entrada do catálogo de cada jogo da página.",
+            "The paged Gallery (48 per page), counts, games and interactions. Each item carries kind (shot or clip), contains_spoilers and sensitive (true when the author or the automatic check marked it: show it behind a warning), and thumbnail_url with thumbnail_width and thumbnail_height, a WebP of at most 640 pixels across for the grid, or null on a shot that has none yet, when image_url is the one to use. A clip also carries video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate and video_bytes, and its image_url and thumbnail are the poster. Whoever reads their own Gallery also gets each item's visibility. kind (shots or clips; without it, both) is the tab: the page, matching, games, total, safe_count and spoiler_count are then of that kind alone, while shot_count and clip_count always count both, for the tabs. total, safe_count and spoiler_count count the whole Gallery (or the tab), and matching what the filters find; an item moderation removed is in none of them. games is every game in the Gallery (or the tab), not only the page's, ordered by name, each with igdb_id, game_slug, name (the catalogue's, or null when the catalogue no longer knows the game) and count, how many of its items the reader may see. Filters: page, q (in the description, the game's name or its slug, with spaces or hyphens), spoilers (all/safe/spoilers), sort (new/old), game (a game_slug), kind (shots/clips). folder (a folder's id or public_id in this Gallery, or NONE for the items in no folder) narrows everything, the tabs' counts included. Each item carries folder_id, the folder it is in, or null. games=1 adds catalog, the catalogue entry of every game on the page.",
+            "La Galería paginada (48 por página), recuentos, juegos e interacciones. Cada elemento trae kind (shot o clip), contains_spoilers y sensitive (verdadero cuando el autor o la verificación automática lo marcó: muéstralo tras un aviso), y thumbnail_url con thumbnail_width y thumbnail_height, una miniatura WebP de hasta 640 píxeles de ancho para la cuadrícula, o null en un shot que todavía no tiene una, y entonces usa image_url. Un clip trae también video_url, video_container, video_codec, audio_codec, duration_ms, frame_rate y video_bytes, y su image_url y su miniatura son el póster. Quien lee su propia Galería recibe también la visibility de cada elemento. kind (shots o clips; sin él, los dos) es la pestaña: la página, matching, games, total, safe_count y spoiler_count pasan a ser solo de ese tipo, y shot_count y clip_count cuentan siempre los dos, para las pestañas. total, safe_count y spoiler_count cuentan la Galería entera (o la pestaña), y matching lo que encuentran los filtros; un elemento eliminado por moderación no entra en ninguno. games son todos los juegos de la Galería (o de la pestaña), no solo los de la página, por orden de nombre, cada uno con igdb_id, game_slug, name (el nombre del catálogo, o null cuando el catálogo ya no conoce el juego) y count, cuántos elementos suyos puede ver quien lee. Filtros: page, q (en la descripción, el nombre del juego o su slug, con espacios o guiones), spoilers (all/safe/spoilers), sort (new/old), game (un game_slug), kind (shots/clips). folder (el id o el public_id de una carpeta de esta Galería, o NONE para los elementos sin carpeta) restringe todo, también los recuentos de las pestañas. Cada elemento trae folder_id, la carpeta en la que está, o null. games=1 añade catalog, la entrada del catálogo de cada juego de la página.",
           ],
           DESCRIPTION_TEXT,
         ),
+      },
+      {
+        method: "GET",
+        path: "/api/v1/profiles/{username}/screenshots/folders",
+        scope: "screenshots.read",
+        bucket: "read",
+        summary: [
+          "As pastas da Galeria de alguém, como quem lê pode vê-las: o mesmo formato de /screenshots/folders. Para qualquer um que não seja o dono, só aparecem as pastas com pelo menos um item que essa pessoa pode ver, e as contagens e as capas contam só esses itens. Pública.",
+          "Somebody's Gallery folders as the reader may see them, in the shape of /screenshots/folders. For anyone but the owner, only folders holding at least one item that reader may see are listed, and their counts and covers cover those items alone. Public.",
+          "Las carpetas de la Galería de alguien, tal como quien lee puede verlas, con la forma de /screenshots/folders. Para cualquiera que no sea el dueño, solo aparecen las carpetas con al menos un elemento que esa persona puede ver, y los recuentos y las portadas cuentan solo esos elementos. Pública.",
+        ],
       },
       {
         method: "GET",
@@ -4087,6 +4077,50 @@ curl {{siteUrl}}/api/v1/screenshots \\
           "Tudo que a pessoa já jogou, somado: totais, ano a ano, dias da semana, jogos com mais tempo, plataformas das cópias e a distribuição das notas. Tudo contado no banco, e só o que o leitor pode ver entra na conta. taste traz os ids visíveis com os minutos de cada um, até mil, porque gênero, estúdio e publicadora não estão no banco: quem quiser essas contas pergunta ao catálogo uma vez com esses ids.",
           "Everything the person has played, added up: totals, year by year, days of the week, the games with the most time, the copies' platforms and how the ratings fall. All counted in the database, and only what the reader can see is in it. taste carries the visible ids with each one's minutes, up to a thousand, because genre, studio and publisher are not in the database: anything wanting those counts asks the catalog once with those ids.",
           "Todo lo que la persona jugó, sumado: totales, año a año, días de la semana, juegos con más tiempo, plataformas de las copias y la distribución de las notas. Todo contado en la base, y solo lo que el lector puede ver entra en la cuenta. taste trae los ids visibles con los minutos de cada uno, hasta mil, porque género, estudio y editora no están en la base: quien quiera esas cuentas le pregunta al catálogo una vez con esos ids.",
+        ],
+      },
+      {
+        method: "GET",
+        path: "/api/v1/profiles/{username}/stats/days",
+        scope: "profile.read",
+        bucket: "read",
+        query: [
+          {
+            name: "days",
+            type: "integer",
+            note: [
+              "30, 90, 180 ou 365, 90 por padrão.",
+              "30, 90, 180 or 365, 90 by default.",
+              "30, 90, 180 o 365, 90 por defecto.",
+            ],
+          },
+        ],
+        summary: [
+          "O que a pessoa fez em cada um dos últimos dias: { from, to, days: [{ day, sessions, reviews, shots }] }, só com os dias que tiveram algo. Sessões contam no dia em que foram jogadas, avaliações e shots no dia em que foram publicados, em dias de America/Sao_Paulo, e só o que o leitor pode ver entra na conta. É o que o mapa de atividade do perfil desenha.",
+          "What the person did on each of their last days: { from, to, days: [{ day, sessions, reviews, shots }] }, with only the days that held something. Sessions count on the day they were played, reviews and shots on the day they were posted, in America/Sao_Paulo days, and only what the reader can see is counted. The profile's activity map draws it.",
+          "Lo que la persona hizo en cada uno de sus últimos días: { from, to, days: [{ day, sessions, reviews, shots }] }, solo con los días que tuvieron algo. Las sesiones cuentan el día en que se jugaron, las reseñas y los shots el día en que se publicaron, en días de America/Sao_Paulo, y solo lo que el lector puede ver entra en la cuenta. Es lo que dibuja el mapa de actividad del perfil.",
+        ],
+      },
+      {
+        method: "GET",
+        path: "/api/v1/profiles/{username}/stats/genres",
+        scope: "profile.read",
+        bucket: "read",
+        query: [
+          {
+            name: "limit",
+            type: "integer",
+            note: [
+              "1 a 8, 6 por padrão.",
+              "1 to 8, 6 by default.",
+              "1 a 8, 6 por defecto.",
+            ],
+          },
+        ],
+        summary: [
+          "Os gêneros dos jogos que a pessoa jogou, pelo catálogo dos jogos da biblioteca, com mais jogos primeiro: { genres: [{ name, games, minutes }], games }. A biblioteca é lida como o leitor, então uma biblioteca fechada para ele responde sem gêneros. É o que o gráfico de gêneros do perfil desenha.",
+          "The genres of the games the person played, from the catalog entries of their library, most games first: { genres: [{ name, games, minutes }], games }. The library is read as the reader, so a library closed to them answers with no genres. The profile's genre chart draws it.",
+          "Los géneros de los juegos que la persona jugó, según el catálogo de los juegos de su biblioteca, con más juegos primero: { genres: [{ name, games, minutes }], games }. La biblioteca se lee como el lector, así que una biblioteca cerrada para él responde sin géneros. Es lo que dibuja el gráfico de géneros del perfil.",
         ],
       },
       {
@@ -4652,770 +4686,6 @@ curl {{siteUrl}}/api/v1/screenshots \\
       },
     ],
   },
-  {
-    slug: "arcade",
-    title: ["Arcade", "Arcade", "Arcade"],
-    blurb: [
-      "Jogos web hospedados pelos próprios desenvolvedores e jogados dentro do uloggd. O diretório, as páginas da loja e as chaves de identidade são públicos. Todo o resto mexe nos jogos de alguém, então é só para sessão: as rotas do desenvolvedor, que o banco ainda exige de uma sessão verificada com a verificação em duas etapas, e as do jogador.",
-      "Web games hosted by their own developers and played inside uloggd. The directory, the store pages and the identity keys are public. Everything else touches somebody's games, so it is session only: the developer's routes, which the database also wants from a session verified with two-factor, and the player's.",
-      "Juegos web alojados por sus propios desarrolladores y jugados dentro de uloggd. El directorio, las páginas de la tienda y las llaves de identidad son públicos. Todo lo demás toca los juegos de alguien, así que es solo para sesión: las rutas del desarrollador, que la base de datos además exige a una sesión verificada con la verificación en dos pasos, y las del jugador.",
-    ],
-    endpoints: [
-      {
-        method: "GET",
-        path: "/api/v1/arcade/apps",
-        scope: null,
-        bucket: "read",
-        summary: [
-          "O diretório do Arcade: os jogos listados, a aprovação mais recente primeiro, lidos só das páginas da loja aprovadas. Público: responde sem chave nem sessão. Responde { data, next }; next é o cursor da página seguinte, ou null na última.",
-          "The Arcade directory: the listed games, newest approval first, read only from approved store pages. Public: answers without a key or a session. Answers { data, next }; next is the cursor of the following page, or null on the last one.",
-          "El directorio de Arcade: los juegos listados, la aprobación más reciente primero, leídos solo de las páginas de la tienda aprobadas. Público: responde sin llave ni sesión. Responde { data, next }; next es el cursor de la página siguiente, o null en la última.",
-        ],
-        query: [
-          {
-            name: "q",
-            type: "string",
-            note: [
-              "Busca pelo nome. Até 80 caracteres.",
-              "Searches by name. Up to 80 characters.",
-              "Busca por nombre. Hasta 80 caracteres.",
-            ],
-          },
-          {
-            name: "cursor",
-            type: "string",
-            note: [
-              "O next da página anterior.",
-              "The next of the previous page.",
-              "El next de la página anterior.",
-            ],
-          },
-          {
-            name: "limit",
-            type: "integer",
-            note: [
-              "De 1 a 60. O padrão é 30.",
-              "1 to 60. The default is 30.",
-              "De 1 a 60. Por defecto 30.",
-            ],
-          },
-        ],
-        example: `{
-  "data": [
-    {
-      "slug": "orbit-runner",
-      "name": "Orbit Runner",
-      "tagline": "Dodge asteroids for as long as you can.",
-      "icon_url": "...",
-      "tile_url": null,
-      "tags": [],
-      "age_rating": "L",
-      "controller_name": "Orbit Studio",
-      "platforms": ["desktop", "mobile"]
-    }
-  ],
-  "next": null
-}`,
-      },
-      {
-        method: "GET",
-        path: "/api/v1/arcade/apps/{slug}",
-        scope: null,
-        bucket: "read",
-        summary: [
-          "A página da loja de um jogo, montada só da versão aprovada: o que o jogador lê antes de jogar, nunca o rascunho do desenvolvedor. Público. Além dos campos do diretório, traz description (o texto por idioma, com default_locale), cover_url, screenshots, orientation, privacy_url, terms_url, support_url, controller_country, privacy_contact, host (onde o jogo roda, em ASCII), scopes, capabilities e reviewed_at. Sem jogo listado com esse slug, 404 not_found com reason app_not_found.",
-          "A game's store page, built only from the approved version: what a player reads before playing, never what the developer is still editing. Public. Beside the directory's fields it carries description (the text per language, with default_locale), cover_url, screenshots, orientation, privacy_url, terms_url, support_url, controller_country, privacy_contact, host (where the game runs, in ASCII), scopes, capabilities and reviewed_at. With no listed game under that slug, 404 not_found with reason app_not_found.",
-          "La página de la tienda de un juego, hecha solo con la versión aprobada: lo que el jugador lee antes de jugar, nunca el borrador del desarrollador. Público. Además de los campos del directorio, trae description (el texto por idioma, con default_locale), cover_url, screenshots, orientation, privacy_url, terms_url, support_url, controller_country, privacy_contact, host (dónde se ejecuta el juego, en ASCII), scopes, capabilities y reviewed_at. Sin un juego listado con ese slug, 404 not_found con reason app_not_found.",
-        ],
-        example: `{
-  "data": {
-    "slug": "orbit-runner",
-    "name": "Orbit Runner",
-    "tagline": "Dodge asteroids for as long as you can.",
-    "icon_url": "...",
-    "tile_url": null,
-    "tags": [],
-    "age_rating": "L",
-    "controller_name": "Orbit Studio",
-    "platforms": ["desktop", "mobile"],
-    "description": { "default_locale": "en", "en": "..." },
-    "cover_url": null,
-    "screenshots": [],
-    "orientation": "landscape",
-    "privacy_url": "https://orbit.example.com/privacy",
-    "terms_url": null,
-    "support_url": "https://orbit.example.com/support",
-    "controller_country": "BR",
-    "privacy_contact": "privacy@orbit.example.com",
-    "host": "orbit.example.com",
-    "scopes": ["identify"],
-    "capabilities": [],
-    "reviewed_at": "2026-10-20T15:00:00.000Z"
-  }
-}`,
-      },
-      {
-        method: "GET",
-        path: "/api/v1/arcade/jwks",
-        scope: null,
-        bucket: "read",
-        summary: [
-          "As chaves públicas que verificam os tokens de identidade e de eventos de dados: um JSON Web Key Set, { keys }, sem data em volta, com cada chave que assina ou está para assinar ou sair. Pública, com Cache-Control: public, max-age=300, stale-while-revalidate=60; guarde por no máximo 10 minutos. Sem chaves configuradas, 503 com reason identity_unavailable, nunca um conjunto vazio. Busque sempre em https://uloggd.com, nunca num endereço *.squareweb.app.",
-          "The public keys that verify identity and data event tokens: a JSON Web Key Set, { keys }, with no data around it, holding every key that signs or is about to sign or leave. Public, with Cache-Control: public, max-age=300, stale-while-revalidate=60; keep it for 10 minutes at most. With no keys configured, 503 with reason identity_unavailable, never an empty set. Always fetch it from https://uloggd.com, never from a *.squareweb.app address.",
-          "Las llaves públicas que verifican los tokens de identidad y de eventos de datos: un JSON Web Key Set, { keys }, sin data alrededor, con cada llave que firma o está por firmar o salir. Pública, con Cache-Control: public, max-age=300, stale-while-revalidate=60; guárdalo 10 minutos como máximo. Sin llaves configuradas, 503 con reason identity_unavailable, nunca un conjunto vacío. Descárgalo siempre de https://uloggd.com, nunca de una dirección *.squareweb.app.",
-        ],
-        example: `{
-  "keys": [
-    {
-      "kty": "EC",
-      "crv": "P-256",
-      "x": "...",
-      "y": "...",
-      "kid": "arc-2026-10",
-      "alg": "ES256",
-      "use": "sig"
-    }
-  ]
-}`,
-      },
-      {
-        method: "GET",
-        path: "/api/v1/account/arcade/grants",
-        scope: null,
-        bucket: "read",
-        summary: join(
-          [
-            "Os jogos do Arcade que a conta deixou saber quem ela é, para Configurações > Arcade: app_id, slug, name, icon_url, scopes, nickname, granted_at e revoked_at (preenchido depois de Revogar).",
-            "The Arcade games the account let know who it is, for Settings > Arcade: app_id, slug, name, icon_url, scopes, nickname, granted_at and revoked_at (set after Revoke).",
-            "Los juegos de Arcade a los que la cuenta dejó saber quién es, para Ajustes > Arcade: app_id, slug, name, icon_url, scopes, nickname, granted_at y revoked_at (con valor tras Revocar).",
-          ],
-          SESSION_ONLY,
-        ),
-        example: `{
-  "data": [
-    {
-      "app_id": "...",
-      "slug": "orbit-runner",
-      "name": "Orbit Runner",
-      "icon_url": "...",
-      "scopes": ["identify"],
-      "nickname": "Brave Comet 42",
-      "granted_at": "2026-10-21T18:00:00.000Z",
-      "revoked_at": null
-    }
-  ]
-}`,
-      },
-      {
-        method: "PATCH",
-        path: "/api/v1/account/arcade/grants/{appId}",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Troca o apelido que um jogo conhece. Responde { data: { grant } }, e o servidor do jogo recebe um evento de dados nickname_changed. Até 10 trocas por dia por conta.",
-            "Changes the nickname a game knows. Answers { data: { grant } }, and the game's server gets a nickname_changed data event. Up to 10 changes a day per account.",
-            "Cambia el apodo que conoce un juego. Responde { data: { grant } }, y el servidor del juego recibe un evento de datos nickname_changed. Hasta 10 cambios al día por cuenta.",
-          ],
-          SESSION_ONLY,
-        ),
-        body: [
-          {
-            name: "nickname",
-            type: "string",
-            required: true,
-            note: [
-              "De 2 a 32 caracteres, sem espaço nas pontas nem caracteres de controle, bidirecionais ou de largura zero. Fora disso, 400 com reason nickname_invalid.",
-              "2 to 32 characters, with no space at either end and no control, bidirectional or zero-width characters. Otherwise 400 with reason nickname_invalid.",
-              "De 2 a 32 caracteres, sin espacio en los extremos ni caracteres de control, bidireccionales o de ancho cero. Si no, 400 con reason nickname_invalid.",
-            ],
-          },
-        ],
-      },
-      {
-        method: "DELETE",
-        path: "/api/v1/account/arcade/grants/{appId}",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Revogar: o jogo deixa de receber tokens na hora, um jogo aberto fica sabendo pelo evento GRANT_UPDATE, e o servidor dele recebe um evento de dados grant_revoked. O id do jogador nesse jogo continua o mesmo se ele aceitar de novo. Com ?forget=true é Esquecer este jogo: o evento é grant_forgotten, e na próxima vez o jogo recebe um id novo. Responde { data: null }.",
-            "Revoke: the game stops getting tokens at once, an open game hears it through the GRANT_UPDATE event, and its server gets a grant_revoked data event. The player's id in that game stays the same if they agree again. With ?forget=true it is Forget this game: the event is grant_forgotten, and next time the game gets a new id. Answers { data: null }.",
-            "Revocar: el juego deja de recibir tokens al instante, un juego abierto se entera con el evento GRANT_UPDATE, y su servidor recibe un evento de datos grant_revoked. El id del jugador en ese juego sigue siendo el mismo si vuelve a aceptar. Con ?forget=true es Olvidar este juego: el evento es grant_forgotten, y la próxima vez el juego recibe un id nuevo. Responde { data: null }.",
-          ],
-          SESSION_ONLY,
-        ),
-        query: [
-          {
-            name: "forget",
-            type: "boolean",
-            note: [
-              "true para esquecer em vez de revogar.",
-              "true to forget rather than revoke.",
-              "true para olvidar en vez de revocar.",
-            ],
-          },
-        ],
-      },
-      {
-        method: "GET",
-        path: "/api/v1/account/apps/{id}/arcade",
-        scope: null,
-        bucket: "read",
-        summary: join(
-          [
-            "O lugar de um aplicativo no Arcade: { data: { eligibility, app } }. eligibility diz o que falta para publicar (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms com current e accepted, banned, open_publishing, blocked, arcade_apps, e eligible quando nada falta). open_publishing diz se uma conta que não foi convidada pode publicar; blocked, se a moderação bloqueou a conta de publicar; arcade_apps traz used, os jogos da conta no Arcade que não foram removidos, e limit, quantos uma conta não convidada pode ter (null numa conta convidada). Quando terms.accepted é anterior a terms.current, a conta aceita de novo em POST /api/v1/account/arcade/terms. app vem null até o Arcade ser ativado; depois traz slug, status (draft, listed, hidden, suspended ou removed), a página da loja (listing com approved, pending, draft e rejected: a revisão recusada mais nova, quando é mais nova que a aprovada, com os motivos e a nota de quem revisou em review, ou null), releases, data_events (pending, todos os eventos ainda não entregues nem falhos; failed; oldest_pending_at; e held, quantos desses pendentes esperam um lançamento com URL de eventos), events, a linha do tempo do jogo, sem quem agiu, e notice: null, ou o que o desenvolvedor precisa saber agora, com kind (suspended, flagged ou hidden), reason e at. Numa suspensão ou num bloqueio, reason é o motivo que a moderação escreveu para o desenvolvedor (null se não escreveu); num jogo ocultado, invariant (duas verificações falharam), provider_change ou reports (denúncias o tiraram do ar até a moderação decidir). Um jogo bloqueado continua com status listed, mas ninguém consegue abri-lo: é notice que diz se ele está no ar.",
-            "An app's place on Arcade: { data: { eligibility, app } }. eligibility says what stands between the account and publishing (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms with current and accepted, banned, open_publishing, blocked, arcade_apps, and eligible when nothing does). open_publishing says whether an account that was not invited may publish; blocked, whether moderation blocked the account from publishing; arcade_apps carries used, the account's Arcade games that were not removed, and limit, how many an account that was not invited may hold (null for an invited account). When terms.accepted is older than terms.current, the account accepts again at POST /api/v1/account/arcade/terms. app is null until Arcade is enabled; then it carries slug, status (draft, listed, hidden, suspended or removed), the store page (listing with approved, pending, draft and rejected: the newest refused revision, when it is newer than the approved one, with the reviewer's reasons and note in review, or null), releases, data_events (pending, every event neither delivered nor failed; failed; oldest_pending_at; and held, how many of those pending ones wait for a release with an events URL), events, the game's timeline, without who acted, and notice: null, or what the developer has to know now, with kind (suspended, flagged or hidden), reason and at. For a suspension or a flag, reason is what moderation wrote for the developer (null when it wrote nothing); for a hidden game, invariant (two checks failed), provider_change or reports (reports took it down until moderation decides). A flagged game keeps status listed but nobody can open it: notice, not status, says whether it is on the air.",
-            "El lugar de una aplicación en Arcade: { data: { eligibility, app } }. eligibility dice lo que falta para publicar (allowlisted, two_factor, mfa_session, email_verified, account_age_days, adult, terms con current y accepted, banned, open_publishing, blocked, arcade_apps, y eligible cuando no falta nada). open_publishing dice si una cuenta que no fue invitada puede publicar; blocked, si moderación bloqueó la cuenta para publicar; arcade_apps trae used, los juegos de la cuenta en Arcade que no se quitaron, y limit, cuántos puede tener una cuenta no invitada (null en una cuenta invitada). Cuando terms.accepted es anterior a terms.current, la cuenta acepta de nuevo en POST /api/v1/account/arcade/terms. app es null hasta que se activa Arcade; después trae slug, status (draft, listed, hidden, suspended o removed), la página de la tienda (listing con approved, pending, draft y rejected: la revisión rechazada más reciente, cuando es más reciente que la aprobada, con los motivos y la nota de quien revisó en review, o null), releases, data_events (pending, todos los eventos aún no entregados ni fallidos; failed; oldest_pending_at; y held, cuántos de esos pendientes esperan un lanzamiento con URL de eventos), events, la línea de tiempo del juego, sin quién actuó, y notice: null, o lo que el desarrollador necesita saber ahora, con kind (suspended, flagged o hidden), reason y at. En una suspensión o un bloqueo, reason es el motivo que la moderación escribió para el desarrollador (null si no escribió nada); en un juego ocultado, invariant (fallaron dos verificaciones), provider_change o reports (denuncias lo retiraron hasta que moderación decida). Un juego bloqueado sigue con status listed, pero nadie puede abrirlo: es notice lo que dice si está en el aire.",
-          ],
-          SESSION_ONLY,
-        ),
-      },
-      {
-        method: "POST",
-        path: "/api/v1/account/apps/{id}/arcade",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Ativa o Arcade no aplicativo: reserva o slug e registra os termos aceitos. 201 com { data: { app } }. O banco confere cada condição e diz qual faltou: 403 com reason not_allowlisted (só enquanto a publicação aberta está desligada), two_factor_required, mfa_required, email_unverified, account_too_new, adult_required, terms_required (field terms_version), banned ou publisher_blocked; 400 com slug_invalid ou slug_reserved; 409 com slug_taken, already_enabled ou arcade_app_limit (uma conta não convidada já tem tantos jogos quanto eligibility.arcade_apps.limit). Até 5 por dia por conta.",
-            "Enables Arcade on the app: reserves the slug and records the terms accepted. 201 with { data: { app } }. The database checks every condition and says which one failed: 403 with reason not_allowlisted (only while open publishing is off), two_factor_required, mfa_required, email_unverified, account_too_new, adult_required, terms_required (field terms_version), banned or publisher_blocked; 400 with slug_invalid or slug_reserved; 409 with slug_taken, already_enabled or arcade_app_limit (an account that was not invited already holds as many games as eligibility.arcade_apps.limit). Up to 5 a day per account.",
-            "Activa Arcade en la aplicación: reserva el slug y registra los términos aceptados. 201 con { data: { app } }. La base de datos comprueba cada condición y dice cuál faltó: 403 con reason not_allowlisted (solo mientras la publicación abierta está apagada), two_factor_required, mfa_required, email_unverified, account_too_new, adult_required, terms_required (field terms_version), banned o publisher_blocked; 400 con slug_invalid o slug_reserved; 409 con slug_taken, already_enabled o arcade_app_limit (una cuenta no invitada ya tiene tantos juegos como eligibility.arcade_apps.limit). Hasta 5 al día por cuenta.",
-          ],
-          SESSION_ONLY,
-        ),
-        body: [
-          {
-            name: "slug",
-            type: "string",
-            required: true,
-            note: [
-              "De 3 a 40 caracteres entre a-z, 0-9 e hífen, sem hífen nas pontas. É o endereço da página da loja, e nunca é reaproveitado.",
-              "3 to 40 characters of a-z, 0-9 and hyphens, with no hyphen at either end. It is the store page's address, and it is never reused.",
-              "De 3 a 40 caracteres entre a-z, 0-9 y guion, sin guion en los extremos. Es la dirección de la página de la tienda, y nunca se reutiliza.",
-            ],
-          },
-          {
-            name: "terms_version",
-            type: "string",
-            required: true,
-            note: [
-              "A versão dos termos de desenvolvedor do Arcade que a pessoa leu e aceitou: a de eligibility.terms.current. O servidor a registra com o hash do texto que ele mostra, então uma versão diferente da dele recebe 403 terms_required com field terms_version antes de chegar ao banco, mesmo quando o banco já a considera atual (enquanto o uloggd é atualizado); tente de novo em instantes.",
-              "The version of the Arcade developer terms the person read and accepted: eligibility.terms.current. The server records it with the hash of the text it shows, so a version other than its own gets 403 terms_required with field terms_version before reaching the database, even when the database already calls it current (while uloggd is being updated); try again shortly.",
-              "La versión de los términos de desarrollador de Arcade que la persona leyó y aceptó: la de eligibility.terms.current. El servidor la registra con el hash del texto que muestra, así que una versión distinta de la suya recibe 403 terms_required con field terms_version antes de llegar a la base de datos, aunque la base de datos ya la considere vigente (mientras uloggd se actualiza); inténtalo de nuevo en unos instantes.",
-            ],
-          },
-        ],
-      },
-      {
-        method: "POST",
-        path: "/api/v1/account/arcade/terms",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Aceita de novo os termos de desenvolvedor do Arcade, depois que eles mudaram: sem isso, enviar páginas da loja e lançamentos e tornar um lançamento ao vivo recebem 403 com reason terms_required. O servidor registra a versão aceita com o hash do texto que ele mostra; o corpo só diz a versão. Responde { data: { terms } }, com current e accepted, como eligibility.terms. Pede uma sessão que passou pela verificação em duas etapas. As recusas: 403 com terms_required (field terms_version) quando a versão não é a atual, mfa_required ou banned; 400 com fields_invalid para um corpo com outro campo. Até 10 por dia por conta, depois 429 rate_limited com retry_after.",
-            "Accepts the Arcade developer terms again, after they changed: without it, submitting store pages and releases and making a release live get 403 with reason terms_required. The server records the version accepted with the hash of the text it shows; the body only names the version. Answers { data: { terms } }, with current and accepted, as eligibility.terms. Needs a session that passed two-factor verification. The refusals: 403 with terms_required (field terms_version) when the version is not the current one, mfa_required or banned; 400 with fields_invalid for a body with any other field. Up to 10 a day per account, then 429 rate_limited with retry_after.",
-            "Acepta de nuevo los términos de desarrollador de Arcade, después de que cambiaron: sin eso, enviar páginas de la tienda y lanzamientos y poner un lanzamiento en vivo reciben 403 con reason terms_required. El servidor registra la versión aceptada con el hash del texto que muestra; el cuerpo solo dice la versión. Responde { data: { terms } }, con current y accepted, como eligibility.terms. Pide una sesión que pasó la verificación en dos pasos. Los rechazos: 403 con terms_required (field terms_version) cuando la versión no es la actual, mfa_required o banned; 400 con fields_invalid para un cuerpo con otro campo. Hasta 10 al día por cuenta, luego 429 rate_limited con retry_after.",
-          ],
-          SESSION_ONLY,
-        ),
-        body: [
-          {
-            name: "terms_version",
-            type: "string",
-            required: true,
-            note: [
-              "A versão que a pessoa leu e aceitou: a de eligibility.terms.current.",
-              "The version the person read and accepted: eligibility.terms.current.",
-              "La versión que la persona leyó y aceptó: la de eligibility.terms.current.",
-            ],
-          },
-        ],
-        example: `{
-  "data": {
-    "terms": {
-      "current": "2026-10-13",
-      "accepted": "2026-10-13"
-    }
-  }
-}`,
-      },
-      {
-        method: "PUT",
-        path: "/api/v1/account/apps/{id}/arcade/listing",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Cria ou atualiza o único rascunho da página da loja, com todos os campos. Responde { data: { listing } }. Os jogadores continuam vendo a versão aprovada até um moderador aprovar a próxima. Um rascunho enviado não muda mais: 409 com reason listing_locked. Um campo recusado é 400 com reason fields_invalid e field, o nome do primeiro campo recusado; uma palavra reservada no nome ou na frase de efeito vem como field name_reserved ou tagline_reserved.",
-            "Creates or updates the store page's single draft, with every field. Answers { data: { listing } }. Players keep seeing the approved version until a moderator approves the next. A submitted draft no longer changes: 409 with reason listing_locked. A refused field is 400 with reason fields_invalid and field, the name of the first field refused; a reserved word in the name or the tagline comes as field name_reserved or tagline_reserved.",
-            "Crea o actualiza el único borrador de la página de la tienda, con todos los campos. Responde { data: { listing } }. Los jugadores siguen viendo la versión aprobada hasta que un moderador aprueba la siguiente. Un borrador enviado ya no cambia: 409 con reason listing_locked. Un campo rechazado es 400 con reason fields_invalid y field, el nombre del primer campo rechazado; una palabra reservada en el nombre o en el eslogan llega como field name_reserved o tagline_reserved.",
-          ],
-          SESSION_ONLY,
-          PUBLISHER_BLOCKED,
-        ),
-        body: [
-          {
-            name: "name",
-            type: "string",
-            required: true,
-            note: [
-              "De 2 a 40 caracteres, sem palavras reservadas como uloggd, oficial ou suporte.",
-              "2 to 40 characters, without reserved words such as uloggd, official or support.",
-              "De 2 a 40 caracteres, sin palabras reservadas como uloggd, official o support.",
-            ],
-          },
-          { name: "tagline", type: "string", required: true, note: upTo(80) },
-          {
-            name: "description",
-            type: "object",
-            required: true,
-            note: [
-              "default_locale (pt-BR, en ou es) e o texto em pt-BR, en e es, até 2000 caracteres cada; o idioma padrão não pode ficar vazio.",
-              "default_locale (pt-BR, en or es) and the text in pt-BR, en and es, up to 2000 characters each; the default language cannot be empty.",
-              "default_locale (pt-BR, en o es) y el texto en pt-BR, en y es, hasta 2000 caracteres cada uno; el idioma por defecto no puede quedar vacío.",
-            ],
-          },
-          {
-            name: "tags",
-            type: "array",
-            required: true,
-            note: [
-              "Até 5, desta lista fixa: action, adventure, arcade, board, card, casual, educational, fighting, horror, idle, music, platformer, puzzle, racing, retro, rhythm, roguelike, rpg, sandbox, shooter, simulation, sports, strategy, tower-defense, trivia, visual-novel, word.",
-              "Up to 5, from this fixed list: action, adventure, arcade, board, card, casual, educational, fighting, horror, idle, music, platformer, puzzle, racing, retro, rhythm, roguelike, rpg, sandbox, shooter, simulation, sports, strategy, tower-defense, trivia, visual-novel, word.",
-              "Hasta 5, de esta lista fija: action, adventure, arcade, board, card, casual, educational, fighting, horror, idle, music, platformer, puzzle, racing, retro, rhythm, roguelike, rpg, sandbox, shooter, simulation, sports, strategy, tower-defense, trivia, visual-novel, word.",
-            ],
-          },
-          {
-            name: "age_rating",
-            type: "string",
-            required: true,
-            note: [
-              "A autoclassificação ClassInd: L, 10, 12, 14 ou 16. Uma mais alta vale já no envio; uma mais baixa espera a revisão.",
-              "The ClassInd self-rating: L, 10, 12, 14 or 16. A higher one takes effect on submission; a lower one waits for review.",
-              "La autoclasificación ClassInd: L, 10, 12, 14 o 16. Una más alta vale al enviar; una más baja espera a la revisión.",
-            ],
-          },
-          {
-            name: "orientation",
-            type: "string",
-            required: true,
-            note: ARCADE_ORIENTATION,
-          },
-          {
-            name: "platforms",
-            type: "array",
-            required: true,
-            note: ARCADE_PLATFORMS,
-          },
-          {
-            name: "privacy_url",
-            type: "string",
-            required: true,
-            note: HTTPS_URL,
-          },
-          {
-            name: "terms_url",
-            type: "string",
-            required: true,
-            note: [
-              "Uma URL https, ou null.",
-              "An https URL, or null.",
-              "Una URL https, o null.",
-            ],
-          },
-          {
-            name: "support_url",
-            type: "string",
-            required: true,
-            note: HTTPS_URL,
-          },
-          {
-            name: "controller_name",
-            type: "string",
-            required: true,
-            note: [
-              "Quem responde pelos dados dos jogadores, de 2 a 120 caracteres.",
-              "Who answers for the players' data, 2 to 120 characters.",
-              "Quién responde por los datos de los jugadores, de 2 a 120 caracteres.",
-            ],
-          },
-          {
-            name: "controller_country",
-            type: "string",
-            required: true,
-            note: [
-              "Um código ISO 3166-1 alfa-2, como BR. Fora do Brasil, o consentimento diz que os dados serão tratados fora do país.",
-              "An ISO 3166-1 alpha-2 code, such as BR. Outside Brazil, the consent says the data will be processed outside the country.",
-              "Un código ISO 3166-1 alfa-2, como BR. Fuera de Brasil, el consentimiento dice que los datos se tratarán fuera del país.",
-            ],
-          },
-          {
-            name: "privacy_contact",
-            type: "string",
-            required: true,
-            note: [
-              "Um e-mail ou uma URL https, até 254 caracteres.",
-              "An email address or an https URL, up to 254 characters.",
-              "Un correo o una URL https, hasta 254 caracteres.",
-            ],
-          },
-        ],
-      },
-      {
-        method: "POST",
-        path: "/api/v1/account/apps/{id}/arcade/listing/submit",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Enviar para revisão o rascunho da página da loja. Responde { data: { listing } } e manda um e-mail ao desenvolvedor. Até 5 envios por dia por aplicativo.",
-            "Submits the store page's draft for review. Answers { data: { listing } } and emails the developer. Up to 5 submissions a day per app.",
-            "Envía a revisión el borrador de la página de la tienda. Responde { data: { listing } } y envía un correo al desarrollador. Hasta 5 envíos al día por aplicación.",
-          ],
-          SESSION_ONLY,
-          RECENT_SIGN_IN,
-          PUBLISHER_BLOCKED,
-          TERMS_CURRENT,
-        ),
-      },
-      {
-        method: "POST",
-        path: "/api/v1/account/apps/{id}/arcade/media",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Põe uma imagem num lugar do rascunho da página da loja, em multipart/form-data com kind, position e file (JPEG, PNG, WebP, GIF ou AVIF, até 15 MB). icon e tile são tratados como avatares, quadrados e com animação permitida; cover e screenshot como imagens de layout, só paradas. Toda imagem passa pela verificação de conteúdo. 201 com { data: { kind, position, image_url } }; uma imagem recusada é 400 com reason media_invalid e detail. Até 30 envios por dia por aplicativo.",
-            "Puts an image in a slot of the store page's draft, as multipart/form-data with kind, position and file (JPEG, PNG, WebP, GIF or AVIF, up to 15 MB). icon and tile are treated as avatars, square and possibly animated; cover and screenshot as layout images, still only. Every image goes through the content check. 201 with { data: { kind, position, image_url } }; a refused image is 400 with reason media_invalid and detail. Up to 30 uploads a day per app.",
-            "Pone una imagen en un lugar del borrador de la página de la tienda, en multipart/form-data con kind, position y file (JPEG, PNG, WebP, GIF o AVIF, hasta 15 MB). icon y tile se tratan como avatares, cuadrados y con animación permitida; cover y screenshot como imágenes de diseño, solo fijas. Toda imagen pasa por la revisión de contenido. 201 con { data: { kind, position, image_url } }; una imagen rechazada es 400 con reason media_invalid y detail. Hasta 30 subidas al día por aplicación.",
-          ],
-          SESSION_ONLY,
-          PUBLISHER_BLOCKED,
-        ),
-        body: [
-          { name: "kind", type: "string", required: true, note: MEDIA_KIND },
-          {
-            name: "position",
-            type: "integer",
-            required: true,
-            note: MEDIA_POSITION,
-          },
-          {
-            name: "file",
-            type: "file",
-            required: true,
-            note: ["A imagem.", "The image.", "La imagen."],
-          },
-        ],
-      },
-      {
-        method: "DELETE",
-        path: "/api/v1/account/apps/{id}/arcade/media",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Esvazia um lugar do rascunho da página da loja. Responde { data: { kind, position, image_url: null } }.",
-            "Empties a slot of the store page's draft. Answers { data: { kind, position, image_url: null } }.",
-            "Vacía un lugar del borrador de la página de la tienda. Responde { data: { kind, position, image_url: null } }.",
-          ],
-          SESSION_ONLY,
-          PUBLISHER_BLOCKED,
-        ),
-        query: [
-          { name: "kind", type: "string", required: true, note: MEDIA_KIND },
-          {
-            name: "position",
-            type: "integer",
-            required: true,
-            note: MEDIA_POSITION,
-          },
-        ],
-      },
-      {
-        method: "GET",
-        path: "/api/v1/account/apps/{id}/arcade/releases",
-        scope: null,
-        bucket: "read",
-        summary: join(
-          [
-            "Os lançamentos do aplicativo, em { data }. Cada um traz os campos do POST, number, status (draft, submitted, in_review, approved, rejected, withdrawn ou revoked), entry_origin, as datas, review (a decisão, os motivos e a nota de quem revisou, sem o nome), last_check, a última verificação, e live, previous_live, can_make_live e can_test.",
-            "The app's releases, in { data }. Each carries the POST's fields, number, status (draft, submitted, in_review, approved, rejected, withdrawn or revoked), entry_origin, the dates, review (the decision, the reasons and the reviewer's note, without the name), last_check, the latest check, and live, previous_live, can_make_live and can_test.",
-            "Los lanzamientos de la aplicación, en { data }. Cada uno trae los campos del POST, number, status (draft, submitted, in_review, approved, rejected, withdrawn o revoked), entry_origin, las fechas, review (la decisión, los motivos y la nota de quien revisó, sin el nombre), last_check, la última verificación, y live, previous_live, can_make_live y can_test.",
-          ],
-          SESSION_ONLY,
-        ),
-      },
-      {
-        method: "POST",
-        path: "/api/v1/account/apps/{id}/arcade/releases",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Cria um lançamento em rascunho. 201 com { data: { release } }. Um campo recusado é 400 com reason fields_invalid e field, o nome do primeiro campo recusado; pedir identify sem data_events_url é 400 com data_events_url_required.",
-            "Creates a draft release. 201 with { data: { release } }. A refused field is 400 with reason fields_invalid and field, the name of the first field refused; asking for identify without a data_events_url is 400 with data_events_url_required.",
-            "Crea un lanzamiento en borrador. 201 con { data: { release } }. Un campo rechazado es 400 con reason fields_invalid y field, el nombre del primer campo rechazado; pedir identify sin data_events_url es 400 con data_events_url_required.",
-          ],
-          SESSION_ONLY,
-          URL_DENIED_WHY,
-          PUBLISHER_BLOCKED,
-        ),
-        body: [
-          {
-            name: "entry_url",
-            type: "string",
-            required: true,
-            note: ARCADE_URL,
-          },
-          {
-            name: "capabilities",
-            type: "array",
-            required: true,
-            note: [
-              "pointer-lock, background-audio, os dois ou nenhum.",
-              "pointer-lock, background-audio, both or neither.",
-              "pointer-lock, background-audio, los dos o ninguno.",
-            ],
-          },
-          {
-            name: "scopes",
-            type: "array",
-            required: true,
-            note: [
-              "identify, ou vazio.",
-              "identify, or empty.",
-              "identify, o vacío.",
-            ],
-          },
-          {
-            name: "orientation",
-            type: "string",
-            required: true,
-            note: ARCADE_ORIENTATION,
-          },
-          {
-            name: "platforms",
-            type: "array",
-            required: true,
-            note: ARCADE_PLATFORMS,
-          },
-          {
-            name: "third_parties",
-            type: "array",
-            required: true,
-            note: [
-              "Todo terceiro que o jogo carrega: até 20 { origin, purpose }, com purpose de até 200 caracteres.",
-              "Every third party the game loads: up to 20 { origin, purpose }, with a purpose of up to 200 characters.",
-              "Cada tercero que carga el juego: hasta 20 { origin, purpose }, con purpose de hasta 200 caracteres.",
-            ],
-          },
-          {
-            name: "data_events_url",
-            type: "string",
-            required: true,
-            note: [
-              "Para onde vão os eventos de dados, ou null. Obrigatória com identify, e sob as mesmas regras de URL, exceto que a origem e o caminho podem ser outros.",
-              "Where data events go, or null. Required with identify, and under the same URL rules, except that the origin and the path may differ.",
-              "Adónde van los eventos de datos, o null. Obligatoria con identify, y con las mismas reglas de URL, salvo que el origen y la ruta pueden ser otros.",
-            ],
-          },
-          {
-            name: "notes",
-            type: "string",
-            required: true,
-            note: [
-              "Notas para quem revisa, até 2000 caracteres.",
-              "Notes for the reviewer, up to 2000 characters.",
-              "Notas para quien revisa, hasta 2000 caracteres.",
-            ],
-          },
-        ],
-      },
-      {
-        method: "PUT",
-        path: "/api/v1/account/apps/{id}/arcade/releases/{rid}",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Substitui um lançamento em rascunho, com os mesmos campos do POST. Responde { data: { release } }. Um lançamento enviado nunca muda: 409 com reason release_locked, e uma URL nova é um lançamento novo.",
-            "Replaces a draft release, with the POST's fields. Answers { data: { release } }. A submitted release never changes: 409 with reason release_locked, and a new URL is a new release.",
-            "Sustituye un lanzamiento en borrador, con los campos del POST. Responde { data: { release } }. Un lanzamiento enviado nunca cambia: 409 con reason release_locked, y una URL nueva es un lanzamiento nuevo.",
-          ],
-          SESSION_ONLY,
-          URL_DENIED_WHY,
-          PUBLISHER_BLOCKED,
-        ),
-      },
-      {
-        method: "POST",
-        path: "/api/v1/account/apps/{id}/arcade/releases/{rid}/check",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Verificar URL: busca agora, dos servidores do uloggd, o arquivo de prova e a URL de entrada, e responde { data: { check } } com o que viu: passed, proof_ok, redirect_ok, framing_ok, status_code, location, content_type, entry_sha256, changed_since_approval, provider, network, signals e error. Até 20 verificações por dia por aplicativo, contando as do envio e as de tornar ao vivo.",
-            "Check URL: fetches the proof file and the entry URL now, from uloggd's servers, and answers { data: { check } } with what it saw: passed, proof_ok, redirect_ok, framing_ok, status_code, location, content_type, entry_sha256, changed_since_approval, provider, network, signals and error. Up to 20 checks a day per app, the ones run on submitting and on making live included.",
-            "Verificar URL: descarga ahora, desde los servidores de uloggd, el archivo de prueba y la URL de entrada, y responde { data: { check } } con lo que vio: passed, proof_ok, redirect_ok, framing_ok, status_code, location, content_type, entry_sha256, changed_since_approval, provider, network, signals y error. Hasta 20 verificaciones al día por aplicación, contando las de enviar y poner en vivo.",
-          ],
-          SESSION_ONLY,
-          PUBLISHER_BLOCKED,
-        ),
-      },
-      {
-        method: "POST",
-        path: "/api/v1/account/apps/{id}/arcade/releases/{rid}/submit",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Enviar para revisão: roda uma verificação nova e, se ela passa, envia o lançamento e reserva a origem para o aplicativo. Responde { data: { release, check } } e manda um e-mail ao desenvolvedor. Uma verificação reprovada é 409 com reason check_failed; uma origem que outro aplicativo já tem, 409 com origin_in_use. Até 5 envios por dia por aplicativo.",
-            "Submit for review: runs a fresh check and, when it passes, submits the release and claims its origin for the app. Answers { data: { release, check } } and emails the developer. A failed check is 409 with reason check_failed; an origin another app holds, 409 with origin_in_use. Up to 5 submissions a day per app.",
-            "Enviar a revisión: hace una verificación nueva y, si pasa, envía el lanzamiento y reserva el origen para la aplicación. Responde { data: { release, check } } y envía un correo al desarrollador. Una verificación fallida es 409 con reason check_failed; un origen que ya tiene otra aplicación, 409 con origin_in_use. Hasta 5 envíos al día por aplicación.",
-          ],
-          SESSION_ONLY,
-          RECENT_SIGN_IN,
-          PUBLISHER_BLOCKED,
-          TERMS_CURRENT,
-          URL_DENIED_WHY,
-          HOST_VERDICT,
-        ),
-      },
-      {
-        method: "POST",
-        path: "/api/v1/account/apps/{id}/arcade/releases/{rid}/withdraw",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Retirar: tira da fila de revisão um lançamento enviado. Responde { data: { release } }.",
-            "Withdraw: takes a submitted release out of the review queue. Answers { data: { release } }.",
-            "Retirar: saca de la cola de revisión un lanzamiento enviado. Responde { data: { release } }.",
-          ],
-          SESSION_ONLY,
-        ),
-      },
-      {
-        method: "POST",
-        path: "/api/v1/account/apps/{id}/arcade/releases/{rid}/live",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Tornar ao vivo: põe um lançamento aprovado na frente dos jogadores, ou traz de volta o que estava ao vivo antes. Roda uma verificação nova antes, e responde { data: { app, check } } com um e-mail ao desenvolvedor. As recusas, em 409: release_not_approved, check_failed, approval_too_old (a aprovação tem mais de 90 dias), provider_changed (o provedor de hospedagem não é o da aprovação) e rollback_too_far (só o lançamento imediatamente anterior pode voltar; um mais antigo é reenviado como lançamento novo).",
-            "Make live: puts an approved release in front of players, or brings back the one that was live before. It runs a fresh check first, and answers { data: { app, check } } with an email to the developer. The refusals, in 409: release_not_approved, check_failed, approval_too_old (the approval is over 90 days old), provider_changed (the hosting provider is not the one at approval) and rollback_too_far (only the release live just before can come back; an older one is resubmitted as a new release).",
-            "Poner en vivo: pone un lanzamiento aprobado delante de los jugadores, o trae de vuelta el que estaba en vivo antes. Antes hace una verificación nueva, y responde { data: { app, check } } con un correo al desarrollador. Los rechazos, en 409: release_not_approved, check_failed, approval_too_old (la aprobación tiene más de 90 días), provider_changed (el proveedor de alojamiento no es el de la aprobación) y rollback_too_far (solo puede volver el lanzamiento en vivo justo antes; uno más antiguo se reenvía como lanzamiento nuevo).",
-          ],
-          SESSION_ONLY,
-          RECENT_SIGN_IN,
-          PUBLISHER_BLOCKED,
-          TERMS_CURRENT,
-          URL_DENIED_WHY,
-          HOST_VERDICT,
-        ),
-      },
-      {
-        method: "GET",
-        path: "/api/v1/account/apps/{id}/arcade/override",
-        scope: null,
-        bucket: "read",
-        summary: join(
-          [
-            "A URL de desenvolvimento do aplicativo: { data: { override } }, null quando nenhuma foi salva. override traz url, origin, host (a origem sem o esquema, com a porta), loopback (se é a máquina do próprio dono), release_id e release_number (o lançamento de base, de onde vêm as capacidades, os escopos, a orientação e as plataformas), set_at, expires_at, expired, ready (abre agora: não expirou e nada a bloqueia), blocked_reason (o que bloqueia, no vocabulário das recusas: override_expired, not_playable, release_not_found, listing_not_found, origin_in_use ou url_denied; null quando nada bloqueia) e changes_left (o que resta dos 20 salvamentos do dia). Só o dono lê, numa sessão que passou pelo segundo fator (a URL costuma ser um túnel público para a máquina do dono): 403 com reason not_owner para outra conta, 403 com mfa_required para uma sessão que ainda deve o código, 404 com app_not_found para um aplicativo sem Arcade.",
-            "The app's development URL: { data: { override } }, null when none was saved. override carries url, origin, host (the origin without its scheme, port kept), loopback (whether it is the owner's own machine), release_id and release_number (the base release, which gives the capabilities, scopes, orientation and platforms), set_at, expires_at, expired, ready (it opens now: not expired and nothing blocks it), blocked_reason (what blocks it, in the refusal vocabulary: override_expired, not_playable, release_not_found, listing_not_found, origin_in_use or url_denied; null when nothing does) and changes_left (what is left of the day's 20 saves). Its owner only, on a session that passed its second factor (the URL is often a public tunnel to the owner's machine): 403 with reason not_owner for another account, 403 with mfa_required for a session that still owes its code, 404 with app_not_found for an app without Arcade.",
-            "La URL de desarrollo de la aplicación: { data: { override } }, null cuando no se guardó ninguna. override trae url, origin, host (el origen sin el esquema, con el puerto), loopback (si es la máquina del propio dueño), release_id y release_number (el lanzamiento base, del que vienen las capacidades, los permisos, la orientación y las plataformas), set_at, expires_at, expired, ready (se abre ahora: no caducó y nada la bloquea), blocked_reason (lo que la bloquea, en el vocabulario de los rechazos: override_expired, not_playable, release_not_found, listing_not_found, origin_in_use o url_denied; null cuando nada la bloquea) y changes_left (lo que queda de los 20 guardados del día). Solo su dueño, en una sesión que pasó el segundo factor (la URL suele ser un túnel público a la máquina del dueño): 403 con reason not_owner para otra cuenta, 403 con mfa_required para una sesión que aún debe el código, 404 con app_not_found para una aplicación sin Arcade.",
-          ],
-          SESSION_ONLY,
-        ),
-        example: `{
-  "data": {
-    "override": {
-      "url": "http://localhost:5173/",
-      "origin": "http://localhost:5173",
-      "host": "localhost:5173",
-      "loopback": true,
-      "release_id": "...",
-      "release_number": 2,
-      "set_at": "2026-10-14T18:00:00.000Z",
-      "expires_at": "2026-10-15T18:00:00.000Z",
-      "expired": false,
-      "ready": true,
-      "blocked_reason": null,
-      "changes_left": 19
-    }
-  }
-}`,
-      },
-      {
-        method: "PUT",
-        path: "/api/v1/account/apps/{id}/arcade/override",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Salva a URL de desenvolvimento por 24 horas, que só o dono abre no player, com o que o lançamento de base pede; salvar de novo, com a mesma URL ou outra, renova as 24 horas. Responde { data: { override } }. Pede uma sessão que passou pela verificação em duas etapas. Nada é buscado na URL; um host público precisa resolver só para endereços públicos. As recusas: 400 com reason url_invalid ou url_denied (field url) ou fields_invalid (com field); 403 com not_owner, mfa_required, banned, publisher_blocked ou not_playable; 404 com app_not_found ou release_not_found; 409 com origin_in_use (a origem é de um jogo de outra conta). Até 20 salvamentos por dia por aplicativo, depois 429 rate_limited com retry_after; só conta um salvamento que fica, e uma recusa, inclusive a do host que não resolve para endereços públicos, não gasta nenhum. Já a consulta do host público tem um limite próprio: até 60 por hora por conta, contadas antes de consultar, mesmo quando a consulta ou o salvamento são recusados, depois 429 rate_limited com retry_after; a máquina do próprio dono não é consultada e não conta. Um jogo aberto na URL anterior fecha em até 30 segundos quando a nova está em outra origem; na mesma origem, ele mantém o caminho e o lançamento de base com que abriu até ser aberto de novo.",
-            "Saves the development URL for 24 hours, which only the owner opens in the player, with what the base release asks for; saving again, with the same URL or another, renews the 24 hours. Answers { data: { override } }. Needs a session that passed two-factor verification. Nothing is fetched from the URL; a public host has to resolve to public addresses only. The refusals: 400 with reason url_invalid or url_denied (field url) or fields_invalid (with field); 403 with not_owner, mfa_required, banned, publisher_blocked or not_playable; 404 with app_not_found or release_not_found; 409 with origin_in_use (the origin belongs to another account's game). Up to 20 saves a day per app, then 429 rate_limited with retry_after; only a save that is kept counts, and a refusal, a host that does not resolve to public addresses included, spends none. Looking a public host up has a limit of its own: up to 60 an hour per account, counted before the lookup, even when the lookup or the save is refused, then 429 rate_limited with retry_after; the owner's own machine is not looked up and does not count. A game open on the previous URL closes within 30 seconds when the new one is on another origin; on the same origin it keeps the path and base release it opened with until it is opened again.",
-            "Guarda la URL de desarrollo durante 24 horas, que solo su dueño abre en el reproductor, con lo que pide el lanzamiento base; guardarla de nuevo, con la misma URL u otra, renueva las 24 horas. Responde { data: { override } }. Pide una sesión que pasó la verificación en dos pasos. No se descarga nada de la URL; un host público tiene que resolver solo a direcciones públicas. Los rechazos: 400 con reason url_invalid o url_denied (field url) o fields_invalid (con field); 403 con not_owner, mfa_required, banned, publisher_blocked o not_playable; 404 con app_not_found o release_not_found; 409 con origin_in_use (el origen es de un juego de otra cuenta). Hasta 20 guardados al día por aplicación, luego 429 rate_limited con retry_after; solo cuenta un guardado que se queda, y un rechazo, incluido el de un host que no resuelve a direcciones públicas, no gasta ninguno. La consulta del host público tiene un límite propio: hasta 60 por hora por cuenta, contadas antes de consultar, aunque la consulta o el guardado se rechacen, luego 429 rate_limited con retry_after; la máquina del propio dueño no se consulta y no cuenta. Un juego abierto en la URL anterior se cierra en 30 segundos como mucho cuando la nueva está en otro origen; en el mismo origen conserva la ruta y el lanzamiento base con los que se abrió hasta que se vuelve a abrir.",
-          ],
-          SESSION_ONLY,
-        ),
-        body: [
-          {
-            name: "url",
-            type: "string",
-            required: true,
-            note: [
-              "Até 512 caracteres, sem query nem fragmento. http ou https na máquina do dono (localhost, um nome em .localhost ou 127.0.0.1, em qualquer porta), ou https num host público, em qualquer porta. Nunca um endereço IP que não seja 127.0.0.1, nem o host em que o uloggd foi aberto.",
-              "Up to 512 characters, with no query or fragment. http or https on the owner's machine (localhost, a name under .localhost or 127.0.0.1, on any port), or https on a public host, on any port. Never an IP address other than 127.0.0.1, nor the host uloggd was opened on.",
-              "Hasta 512 caracteres, sin query ni fragmento. http o https en la máquina del dueño (localhost, un nombre bajo .localhost o 127.0.0.1, en cualquier puerto), o https en un host público, en cualquier puerto. Nunca una dirección IP que no sea 127.0.0.1, ni el host en el que se abrió uloggd.",
-            ],
-          },
-          {
-            name: "release_id",
-            type: "uuid",
-            required: true,
-            note: [
-              "O lançamento de base, do mesmo aplicativo: em rascunho, enviado, em revisão ou aprovado.",
-              "The base release, of the same app: a draft, submitted, in review or approved.",
-              "El lanzamiento base, de la misma aplicación: en borrador, enviado, en revisión o aprobado.",
-            ],
-          },
-        ],
-      },
-      {
-        method: "DELETE",
-        path: "/api/v1/account/apps/{id}/arcade/override",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Apaga a URL de desenvolvimento: um jogo aberto nela é fechado em até 30 segundos. Responde { data: { override: null } }, também quando não havia nada para apagar. Não conta no limite do dia. 403 com not_owner, mfa_required ou banned; 404 com app_not_found.",
-            "Clears the development URL: a game open on it is closed within 30 seconds. Answers { data: { override: null } }, also when there was nothing to clear. It does not count against the day's limit. 403 with not_owner, mfa_required or banned; 404 with app_not_found.",
-            "Borra la URL de desarrollo: un juego abierto en ella se cierra en 30 segundos como mucho. Responde { data: { override: null } }, también cuando no había nada que borrar. No cuenta en el límite del día. 403 con not_owner, mfa_required o banned; 404 con app_not_found.",
-          ],
-          SESSION_ONLY,
-        ),
-      },
-      {
-        method: "POST",
-        path: "/api/v1/account/apps/{id}/arcade/remove",
-        scope: null,
-        bucket: "write",
-        summary: join(
-          [
-            "Remover do Arcade: o jogo sai para sempre, o slug e a origem nunca são reaproveitados, e as evidências ficam guardadas por 180 dias. Responde { data: { app } } e manda um e-mail ao desenvolvedor.",
-            "Remove from Arcade: the game leaves for good, the slug and the origin are never reused, and the evidence is kept for 180 days. Answers { data: { app } } and emails the developer.",
-            "Quitar de Arcade: el juego sale para siempre, el slug y el origen nunca se reutilizan, y las pruebas se guardan durante 180 días. Responde { data: { app } } y envía un correo al desarrollador.",
-          ],
-          SESSION_ONLY,
-          RECENT_SIGN_IN,
-        ),
-      },
-    ],
-  },
 ];
 
 export const ERROR_CODES: { code: string; status: number; note: Text }[] = [
@@ -5496,15 +4766,6 @@ export const ERROR_CODES: { code: string; status: number; note: Text }[] = [
       "Algo falló aquí. No se dice nada sobre el esquema.",
     ],
   },
-  {
-    code: "unavailable",
-    status: 503,
-    note: [
-      "Hoje só em GET /api/v1/arcade/jwks, com reason identity_unavailable: o servidor ainda não tem as chaves que assinam a identidade do Arcade. Tente de novo mais tarde.",
-      "Only GET /api/v1/arcade/jwks today, with reason identity_unavailable: the server does not have the keys that sign Arcade identities yet. Try again later.",
-      "Hoy solo en GET /api/v1/arcade/jwks, con reason identity_unavailable: el servidor todavía no tiene las llaves que firman la identidad de Arcade. Inténtalo de nuevo más tarde.",
-    ],
-  },
 ];
 
 export const BUCKETS: { name: string; ceiling: number; note: Text }[] = [
@@ -5546,20 +4807,6 @@ export const DOCS_GUIDES = [
   "versioning",
 ];
 
-/** The Arcade developer guides, content/docs/arcade, after its index. */
-export const DOCS_ARCADE = [
-  "hosting",
-  "frame",
-  "sdk",
-  "identity",
-  "verifiers",
-  "data-events",
-  "testing",
-  "review",
-  "privacy",
-  "engines",
-];
-
 /**
  * Every path under /developers that exists, one segment or two.
  *
@@ -5572,6 +4819,4 @@ export const DOCS_SECTIONS = new Set([
   ...DOCS_GUIDES,
   "resources",
   ...RESOURCES.map((resource) => "resources/" + resource.slug),
-  "arcade",
-  ...DOCS_ARCADE.map((page) => "arcade/" + page),
 ]);

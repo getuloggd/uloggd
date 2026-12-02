@@ -8,9 +8,9 @@ import test from "node:test";
  *
  * `locator.isVisible()` and `isHidden()` look once and answer at once: the
  * `timeout` they still accept is ignored (Playwright's own types mark it
- * deprecated). The Arcade specs once wrote `isVisible({ timeout })` to wait
- * for the first-play notice, looked before the launch had answered, never
- * pressed it, and so failed every test that launched a game. A wait is an
+ * deprecated). A spec once wrote `isVisible({ timeout })` to wait for a
+ * notice, looked before the page had answered, never pressed it, and so
+ * failed every test after it. A wait is an
  * `expect(...).toBeVisible()`, or a wait for whatever decides it.
  */
 async function specs(directory: string): Promise<string[]> {

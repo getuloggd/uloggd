@@ -11,7 +11,7 @@ export type AuthUser = {
   email: string | null;
   sessionId: string;
   mfaVerified: boolean;
-  /** This session signed in with a passkey (Arcade staff review needs it). */
+  /** This session signed in with a passkey. */
   passkeyVerified: boolean;
 };
 export type AuthSession = {

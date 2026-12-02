@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Gamepad2, ImageOff } from "lucide-react";
+import { ExternalLink, ImageOff } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Avatar } from "@/components/shared/avatar";
 import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
@@ -12,18 +12,10 @@ import { statusPillClass } from "@/components/ui/status-pill";
 import { VideoPlayer } from "@/components/shared/video-player/video-player";
 import { CRITICAL_REPORT_REASONS } from "@/features/moderation/report-reasons";
 import type {
-  ArcadePlayContext,
   CaseTarget,
   ModerationPostRef,
   ModerationTarget,
 } from "@/features/moderation/types";
-import {
-  arcadeStatusLabel,
-  arcadeStatusTone,
-  asciiUrl,
-  cappedText,
-} from "@/features/arcade/components/moderation/arcade-labels";
-import { arcadeAsciiHost } from "@/features/arcade/components/common/urls";
 import { clipDurationText } from "@/components/shared/clip-marks";
 import { isCommentGif } from "@/features/comments/comment-gif";
 import { commentHref, postPath } from "@/features/comments/comment-paths";
@@ -36,8 +28,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { calendarDate } from "@/shared/utils/dates";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
-import { consoleEyebrowClass, consoleLinkClass } from "./console-classes";
-import { ModerationTime } from "./moderation-time";
+import { consoleLinkClass } from "./console-classes";
 
 /** Each kind of post as a comment names what it is on (`postPath`). */
 const POST_ON: Record<ModerationPostRef["kind"], CommentOn> = {
@@ -82,12 +73,6 @@ export function reportOpenHref(target: ModerationTarget, lang: UiLang) {
   }
   if (target.kind === "PROFILE")
     return targetHref({ kind: "PROFILE", username: target.username }, lang);
-  // The store page only shows a game that is listed; any other state has no
-  // public page to open, and the evidence card says what it is.
-  if (target.kind === "ARCADE_APP")
-    return target.slug && target.status === "listed"
-      ? `/${lang}/arcade/${encodeURIComponent(target.slug)}`
-      : null;
   return targetHref(
     {
       kind: target.kind as ModerationPostRef["kind"],
@@ -444,10 +429,7 @@ export function ReportTarget({
             )}
       </Gone>
     );
-  // A game removed from Arcade is still the evidence of its case: its card
-  // says "Removido" and keeps the rest (a developer who removes the game
-  // does not take the case's evidence with it).
-  if (target.deleted && target.kind !== "ARCADE_APP")
+  if (target.deleted)
     return (
       <Gone>
         {/* A comment says who took it down, as its thread does: staff, or
@@ -870,237 +852,7 @@ export function ReportTarget({
         </div>
       );
     }
-    case "ARCADE_APP":
-      return (
-        <ArcadeEvidence target={target} lang={lang} text={text} full={full} />
-      );
     default:
       return null;
   }
-}
-
-/**
- * An Arcade game as evidence: the approved name and icon, its store address,
- * its state, its store text (the tagline, and in a case the description in
- * its main language, which a report can be about), the developer, the live
- * release's URL in ASCII, and where the newest report was made from (the
- * play, the release and origin it framed, and the game's newest check then).
- * Everything the developer wrote is shown as plain text; the game itself is
- * never framed here, only in the review page a reviewer opens on purpose.
- */
-function ArcadeEvidence({
-  target,
-  lang,
-  text,
-  full,
-}: {
-  target: CaseTarget;
-  lang: UiLang;
-  /** The tagline, or in a case the description. */
-  text: string | null | undefined;
-  full?: boolean;
-}) {
-  const name = target.title?.trim() || target.slug || "?";
-  // In a case the description is the quote; the tagline stays beside the
-  // name, since either can be what was reported.
-  const tagline = full && target.body ? target.excerpt?.trim() : null;
-  return (
-    <div className="grid min-w-0 gap-3" data-arcade-evidence>
-      <div className="flex min-w-0 items-center gap-3">
-        {target.icon_url ? (
-          // The approved icon, square by rule but uploaded by a developer:
-          // a fixed box it fills.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={getMediaUrl(target.icon_url)}
-            alt=""
-            className="size-12 flex-none rounded-[22%] bg-inset object-cover"
-          />
-        ) : (
-          <span className="grid size-12 flex-none place-items-center rounded-[22%] bg-inset text-muted">
-            <Gamepad2 size={20} aria-hidden />
-          </span>
-        )}
-        <span className="grid min-w-0 flex-1 gap-0.5">
-          <strong className="truncate text-15 font-semibold text-fg">
-            {cappedText(name, 80)}
-          </strong>
-          {target.slug && (
-            <span className="truncate text-12 text-muted">
-              arcade/{target.slug}
-            </span>
-          )}
-        </span>
-        {target.status && (
-          <span
-            className={statusPillClass({
-              tone: arcadeStatusTone(target.status),
-            })}
-          >
-            {arcadeStatusLabel(target.status, lang)}
-          </span>
-        )}
-      </div>
-      {tagline && (
-        <p className="m-0 text-13 leading-relaxed text-dim [overflow-wrap:anywhere]">
-          {cappedText(tagline, 120)}
-        </p>
-      )}
-      {text?.trim() && (
-        <Quote text={cappedText(text, 2000)} lang={lang} full={full} />
-      )}
-      <dl className="m-0 grid min-w-0 gap-2.5 text-12">
-        <div className="grid min-w-0 gap-1">
-          <dt className={consoleEyebrowClass}>
-            {tri(lang, "Desenvolvedor", "Developer", "Desarrollador")}
-          </dt>
-          <dd className="m-0 flex min-w-0 items-center gap-1.5 text-dim">
-            <Avatar person={target.owner ?? null} size="xs" />
-            <span className="min-w-0 truncate">
-              {target.owner?.username
-                ? `@${target.owner.username}`
-                : tri(
-                    lang,
-                    "Conta excluída",
-                    "Deleted account",
-                    "Cuenta eliminada",
-                  )}
-            </span>
-          </dd>
-        </div>
-        <div className="grid min-w-0 gap-1">
-          <dt className={consoleEyebrowClass}>
-            {tri(lang, "URL ao vivo", "Live URL", "URL en vivo")}
-          </dt>
-          <dd className="m-0 min-w-0">
-            {target.entry_url ? (
-              <code className="block rounded-6 bg-inset px-2 py-1.5 font-mono text-12 break-all text-fg">
-                {cappedText(asciiUrl(target.entry_url), 512)}
-              </code>
-            ) : (
-              <span className="text-muted">
-                {tri(
-                  lang,
-                  "Nenhum lançamento no ar.",
-                  "No release is live.",
-                  "Ningún lanzamiento en vivo.",
-                )}
-              </span>
-            )}
-          </dd>
-        </div>
-      </dl>
-      {target.play && <ArcadePlay play={target.play} lang={lang} />}
-    </div>
-  );
-}
-
-/** Where a report about a game was made from, and the game's check then. */
-export function ArcadePlay({
-  play,
-  lang,
-  compact = false,
-}: {
-  play: ArcadePlayContext;
-  lang: UiLang;
-  /** One line, for a report in the case's list. */
-  compact?: boolean;
-}) {
-  const origin = play.origin ? arcadeAsciiHost(play.origin) : null;
-  const release =
-    typeof play.release_number === "number"
-      ? tri(
-          lang,
-          `lançamento ${play.release_number}`,
-          `release ${play.release_number}`,
-          `lanzamiento ${play.release_number}`,
-        )
-      : play.release_id
-        ? tri(
-            lang,
-            `lançamento ${play.release_id.slice(0, 8)}`,
-            `release ${play.release_id.slice(0, 8)}`,
-            `lanzamiento ${play.release_id.slice(0, 8)}`,
-          )
-        : null;
-  const where = play.instance_id
-    ? tri(
-        lang,
-        `Durante uma partida (${play.instance_id.slice(0, 8)})`,
-        `During a play (${play.instance_id.slice(0, 8)})`,
-        `Durante una partida (${play.instance_id.slice(0, 8)})`,
-      )
-    : tri(
-        lang,
-        "Pela página da loja",
-        "From the store page",
-        "Desde la página de la tienda",
-      );
-  if (compact)
-    return (
-      <span className="min-w-0 text-11 text-muted [overflow-wrap:anywhere]">
-        {[where, release, origin].filter(Boolean).join(" · ")}
-      </span>
-    );
-  return (
-    <div className="grid min-w-0 gap-1.5 rounded-8 border border-edge bg-raised px-3.5 py-3 text-12 text-dim">
-      <span className={consoleEyebrowClass}>
-        {tri(
-          lang,
-          "Onde a denúncia foi feita",
-          "Where the report was made",
-          "Dónde se hizo la denuncia",
-        )}
-      </span>
-      <span className="[overflow-wrap:anywhere]">
-        {[where, release].filter(Boolean).join(" · ")}
-      </span>
-      {origin && (
-        <code className="font-mono text-12 break-all text-fg">{origin}</code>
-      )}
-      {play.check ? (
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span
-            className={statusPillClass({
-              tone: play.check.passed ? "success" : "danger",
-            })}
-          >
-            {play.check.passed
-              ? tri(
-                  lang,
-                  "Verificação passou",
-                  "Check passed",
-                  "Verificación aprobada",
-                )
-              : tri(
-                  lang,
-                  "Verificação falhou",
-                  "Check failed",
-                  "Verificación fallida",
-                )}
-          </span>
-          <ModerationTime value={play.check.checked_at} lang={lang} />
-          {play.check.changed_since_approval && (
-            <span className={statusPillClass({ tone: "warning" })}>
-              {tri(
-                lang,
-                "Alterado desde a revisão",
-                "Changed since review",
-                "Cambiado desde la revisión",
-              )}
-            </span>
-          )}
-        </span>
-      ) : (
-        <span className="text-muted">
-          {tri(
-            lang,
-            "Nenhuma verificação antes da denúncia.",
-            "No check before the report.",
-            "Ninguna verificación antes de la denuncia.",
-          )}
-        </span>
-      )}
-    </div>
-  );
 }

@@ -126,20 +126,6 @@ export async function catalogSchemaAnswers() {
 export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   { function: string } | { table: string }
 ))[] = [
-  // The weekly re-review draw the Arcade worker asks for (phase 1.5).
-  { migration: "0129", function: "private.sample_arcade_rereviews()" },
-  // Open publishing: the terms route.
-  { migration: "0130", function: "public.accept_arcade_terms(text,text)" },
-  // Network hardening: the staff network denylist route.
-  {
-    migration: "0131",
-    function: "public.set_arcade_network_denylist(text,text,text,boolean,text)",
-  },
-  // Report holds: the Arcade worker settles them every minute.
-  {
-    migration: "0132",
-    function: "private.settle_arcade_report_holds(integer)",
-  },
   // Capture thumbnails: the columns the galleries read, and the backfill.
   {
     migration: "0133",

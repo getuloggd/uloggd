@@ -164,7 +164,7 @@ the next unfurl reads the page again.
 The subject is the address's slug or public id as written, a username
 lower-cased (lookups ignore case, so `/u/Ana` and `/u/ana` are one card),
 `<username>:<year>` for a year card, the page's name for a site page
-(`about`, `legal:terms`, `docs:arcade~sdk`); anything outside
+(`about`, `legal:terms`, `docs:resources~library`); anything outside
 `[A-Za-z0-9._~:-]` or longer than 64 characters is named by the first 32 hex
 digits of its SHA-256.
 
@@ -181,7 +181,7 @@ of PNG, per worker); only what nobody owns is kept longer.
 | -------------------------------------------------------------------- | ----- |
 | `site` (the home's card) and `page` (site pages, policies, the docs) | 24    |
 | `game` and `company` (catalogue entries; a game's rating)            | 12    |
-| every other kind (each is something a person owns; an Arcade game)   | 1     |
+| every other kind (each is something a person owns)                   | 1     |
 | any fallback                                                         | 60 s  |
 
 ### The budget
@@ -300,7 +300,7 @@ nothing else (no route draws a frame of its own; a unit test holds it):
   (`avatarInitial`) on a blurple disc.
 - **Pictures.** A game's cover whole at 3:4 (`t_cover_big_2x` for the large
   one), never squared; a missing cover is the game's name set on a raised
-  panel. Shots, clips and an Arcade game's cover edge to edge (760 px of
+  panel. Shots and clips edge to edge (760 px of
   the card's height, cut from the centre, the full capture rather than the
   640 px thumbnail), with the site's play mark on a clip. A company's logo
   contained on the white plate. A game's hero or a profile's banner is the
@@ -330,7 +330,7 @@ nothing else (no route draws a frame of its own; a unit test holds it):
 | `/` and the fallback                                                                               | `site`                          | The lockup large, what the site is for, a wall of twelve of the home's most logged games (one picture)                                                                 |
 | `/about`, `/branding`, `/contact`, `/safety`, `/verification`, `/qirvox`, `/developers`, `/search` | `page`                          | The page's title and description                                                                                                                                       |
 | `/legal/[document]`                                                                                | `page`                          | The policy's title and opening words                                                                                                                                   |
-| `/developers/docs/[[...slug]]`                                                                     | `page`                          | The page's title, and its description led by its tab ("Arcade · ...")                                                                                                  |
+| `/developers/docs/[[...slug]]`                                                                     | `page`                          | The page's title, and its description led by its tab ("Recursos · ...")                                                                                                |
 | `/u/[username]`                                                                                    | `profile`                       | Name and mark, handle and pronouns, bio, games, reviews and followers; the avatar on the banner                                                                        |
 | `/u/[username]/connections`                                                                        | `connections`                   | The person; followers and following                                                                                                                                    |
 | `/u/[username]/stats`                                                                              | `stats`                         | The person; hours, sessions, games; the covers of the most played                                                                                                      |
@@ -348,8 +348,6 @@ nothing else (no route draws a frame of its own; a unit test holds it):
 | `/lists/[id]`, a bingo card                                                                        | `list`                          | Name, words, count; its 25 cells, empty ones quiet, the FREE centre in blurple with the lockup and "Livre"; nobody's marks                                             |
 | `/awards/[id]`                                                                                     | `award`                         | Name, rules, the year with categories and winners, a board of the first four winners                                                                                   |
 | `/shot/[id]`, `/clip/[id]`                                                                         | `shot`, `clip`                  | The picture edge to edge (a clip's poster with the play mark), the game's cover, the author; a spoiler shows the cover instead, a sensitive item neither               |
-| `/arcade`                                                                                          | `arcade`                        | What the Arcade is, and the first listed games' tiles                                                                                                                  |
-| `/arcade/[slug]`                                                                                   | `arcade`                        | Cover edge to edge, icon, name, tagline, who made it                                                                                                                   |
 
 Every page names its own card (`socialMetadata` with `image: null`, or the
 documentation's address); a page that names a third party's picture (a raw

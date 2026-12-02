@@ -216,8 +216,7 @@ own cookies.
   work that needs a passkey session needs a new passkey sign-in. Until the
   code is given, the session is nobody (`secondFactorOwed` in
   `src/features/auth/mfa-challenge.ts`): the proxy sends every page but
-  `/auth/*` and `/login?add=1` to `/auth/mfa`, Arcade's live player
-  included; `getAuthUser` answers null; `apiRoute` answers a public read as
+  `/auth/*` and `/login?add=1` to `/auth/mfa`; `getAuthUser` answers null; `apiRoute` answers a public read as
   to anybody (and lets the browser keep no copy) and refuses the rest with
   403 `forbidden`, `reason: "mfa_required"`, after the stale-tab check; and
   Better Auth refuses it `/get-session`, the session and provider lists, the
@@ -249,7 +248,7 @@ own cookies.
   `account_changed`. Who uses which:
   - deleting the account (`DELETE /api/account`): the deleted account, then
     `next`;
-  - the code step's way out, "Entrar de novo" in settings and in the Arcade:
+  - the code step's way out, "Entrar de novo" in settings:
     the current account, then `none`, so the sign-in that follows is that
     account's and the others stay. The code step names it for what it does:
     "Sair da conta" when a session owes the code (a switch, a passkey or
@@ -284,8 +283,7 @@ own cookies.
   API client (`src/shared/api/api-client.ts`) on v1; `viewerFetch` and
   `viewerHeaders` (`src/shared/api/viewer-fetch.ts`) on the site's other
   routes (the uploads, their `XMLHttpRequest`s included, the moderation
-  console, the account's own routes, the Backloggd import, view history, the
-  Arcade player); and Better Auth's client
+  console, the account's own routes, the Backloggd import and view history); and Better Auth's client
   (`src/integrations/better-auth/client.ts`, its `fetchOptions.onRequest`)
   on every call to `/api/auth` that is not a GET, and on the GET that starts
   adding a passkey. A switch reloads the tab it happens in, so the meta
@@ -353,8 +351,7 @@ own cookies.
   for to `localStorage` `uloggd:account` (`src/shared/api/account-change.ts`;
   `AccountWatch` in the locale layout). Another tab still showing a
   different account hears the `storage` event, or finds out when it is next
-  seen, and reloads; the Arcade player instead ends a running play and says
-  why. A page only ever writes the account it was rendered for, so tabs never
+  seen, and reloads. A page only ever writes the account it was rendered for, so tabs never
   correct each other in a loop. The code step with nobody on it (a password
   sign-in waiting for its code) writes nothing (`announcesViewer`): no
   account has changed hands yet, so the other tabs follow once the code makes

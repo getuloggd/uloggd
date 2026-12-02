@@ -25,23 +25,8 @@ import type { ModerationReport, ModerationRole } from "./types";
  * loading skeleton on the client, and the tests without either.
  */
 
-export const MODERATION_VIEWS = [
-  "reports",
-  "accounts",
-  "audit",
-  "arcade",
-] as const;
+export const MODERATION_VIEWS = ["reports", "accounts", "audit"] as const;
 export type ModerationView = (typeof MODERATION_VIEWS)[number];
-
-/**
- * The Arcade view's tabs: the review queue, the published games, and who may
- * publish and review (admins only, which the database checks too).
- */
-export const ARCADE_CONSOLE_TABS = ["queue", "published", "access"] as const;
-export type ArcadeConsoleTab = (typeof ARCADE_CONSOLE_TABS)[number];
-
-/** A review in the Arcade queue, as `<kind>:<uuid>` (`release`, `listing`, `rereview`). */
-const ARCADE_ITEM = /^(release|listing|rereview):([0-9a-f-]{36})$/i;
 
 /**
  * The queue's tabs. A case is open while any of its reports is open or under
@@ -87,12 +72,6 @@ export type QueueState = {
   by: string | null;
   action: ModerationActionType | null;
   who: string;
-  /** The Arcade view's tab. */
-  arcade: ArcadeConsoleTab;
-  /** The review open in the Arcade queue, as `<kind>:<uuid>`. */
-  item: string | null;
-  /** The published game open in the Arcade view, by its app id. */
-  app: string | null;
 };
 
 export const DEFAULT_QUEUE_STATE: QueueState = {
@@ -111,9 +90,6 @@ export const DEFAULT_QUEUE_STATE: QueueState = {
   by: null,
   action: null,
   who: "",
-  arcade: "queue",
-  item: null,
-  app: null,
 };
 
 type Input =
@@ -162,9 +138,6 @@ export function parseQueueState(input: Input): QueueState {
   const action = read("action").toUpperCase();
   const report = read("report");
   const parsedCase = parseCaseKey(read("case"));
-  const arcade = read("arcade").toLowerCase();
-  const item = ARCADE_ITEM.exec(read("item").trim());
-  const app = read("app");
   // "Minhas" is a part of the open cases; `status=MINE` is the database's
   // word for the same thing, read as it.
   const mine = read("mine") === "1" || status === "MINE";
@@ -192,14 +165,6 @@ export function parseQueueState(input: Input): QueueState {
     by: UUID.test(by) ? by.toLowerCase() : null,
     action: isModerationAction(action) ? action : null,
     who: cleanHandle(read("who")),
-    arcade: (ARCADE_CONSOLE_TABS as readonly string[]).includes(arcade)
-      ? (arcade as ArcadeConsoleTab)
-      : "queue",
-    item:
-      item && UUID.test(item[2])
-        ? `${item[1].toLowerCase()}:${item[2].toLowerCase()}`
-        : null,
-    app: UUID.test(app) ? app.toLowerCase() : null,
   };
 }
 
@@ -226,9 +191,6 @@ export function queueSearch(state: QueueState) {
   if (state.by) params.set("by", state.by);
   if (state.action) params.set("action", state.action);
   if (state.who) params.set("who", state.who);
-  if (state.arcade !== "queue") params.set("arcade", state.arcade);
-  if (state.item) params.set("item", state.item);
-  if (state.app) params.set("app", state.app);
   const query = params.toString();
   return query ? `?${query}` : "";
 }

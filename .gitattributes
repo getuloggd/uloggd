@@ -2,6 +2,3 @@
 # core.autocrlf would give them CRLF, and bash reads the carriage return as
 # part of each command.
 *.sh text eol=lf
-
-# A Windows core.autocrlf checkout must not put CR into the SDK's npm tarball, source maps or examples.
-packages/arcade-sdk/** text=auto eol=lf

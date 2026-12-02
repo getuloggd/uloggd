@@ -599,7 +599,7 @@ test("the moderation console is a window tall in its placeholder and its page", 
   const start = skeletons.indexOf("export const consolePageClass");
   assert.ok(start >= 0, "consolePageClass is gone");
   const page = skeletons.slice(start, skeletons.indexOf(");", start));
-  // The page column's gutters and top, as Settings and Arcade open.
+  // The page column's gutters and top, as Settings opens.
   assert.match(page, /\bpageColumnClass\b/);
   // A window tall at every width, so the footer never comes into view.
   assert.match(page, /"[^"]*(?<![\w:-])min-h-lvh\b[^"]*"/);
@@ -1392,7 +1392,7 @@ test("the studio waits in the loaded studio's own frames, with its palette, prop
     );
     assert.equal(
       (
-        section.match(/grid grid-cols-\[36px_minmax\(0,1fr\)\] items-start/g) ??
+        section.match(/grid grid-cols-\[56px_minmax\(0,1fr\)\] items-start/g) ??
         []
       ).length,
       BLOCK_TYPES.filter((type) => BLOCKS[type].category === category).length,

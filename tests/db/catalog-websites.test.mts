@@ -750,7 +750,7 @@ test(
     }),
 );
 
-// ── The readers the Arcade builds on (game-websites.ts) ─────────────────
+// ── The readers game-websites.ts builds on ──────────────────────────────
 
 const run = promisify(execFile);
 const PROBE = path.join(

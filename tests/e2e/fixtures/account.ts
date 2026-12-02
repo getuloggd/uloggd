@@ -117,6 +117,31 @@ export async function signIn(context: BrowserContext, account: TestAccount) {
   if (!response.ok())
     throw new Error("The fixture session was refused: " + response.status());
 }
+
+/**
+ * Signs a browser context in with a session that passed its second factor,
+ * which an account with two-factor needs to act. `signIn`'s sessions carry
+ * none.
+ */
+export async function signInVerified(
+  context: BrowserContext,
+  account: TestAccount,
+) {
+  if (!account.email.endsWith("@uloggd-e2e.test"))
+    throw new Error("Invalid fixture account");
+  const sessionToken = randomBytes(32).toString("base64url");
+  await withDatabase((client) =>
+    client.query(
+      "insert into uloggd_auth.session(id,user_id,token,expires_at,updated_at,user_agent,mfa_verified) values($1,$2,$3,now()+interval '1 hour',now(),'uloggd E2E',true)",
+      [randomUUID(), account.id, sessionToken],
+    ),
+  );
+  const response = await context.request.post("/api/e2e/session", {
+    data: { sessionToken },
+  });
+  if (!response.ok())
+    throw new Error("The fixture session was refused: " + response.status());
+}
 export async function destroyAccount(account: TestAccount) {
   if (!account.email.endsWith("@uloggd-e2e.test"))
     throw new Error("Invalid fixture account");

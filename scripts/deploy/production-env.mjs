@@ -40,61 +40,6 @@ const oneOf =
   (value) =>
     values.includes(value.trim());
 const number = (value) => Number.isFinite(Number(value));
-// The rules identity-keys.ts loads them by, short of the curve itself: a
-// JSON array of at most 8 {kid, d, x, y, state} with unique kids and exactly
-// one "sign", the JWK fields the key script writes allowed at their only
-// values, and nothing else. One layer of quotes comes off first, as there:
-// Square Cloud keeps this value quoted ('[...]', since it holds double
-// quotes) and its API returns it so. A value quoted twice is refused.
-const ARCADE_KEY_FIXED = { kty: "EC", crv: "P-256", alg: "ES256", use: "sig" };
-const ARCADE_KEY_FIELDS = ["kid", "d", "x", "y", "state"];
-const arcadeKeyText = (value) => {
-  const raw = value.trim();
-  if (raw.length > 1 && raw.startsWith("'") && raw.endsWith("'"))
-    return raw.slice(1, -1).trim();
-  if (raw.length > 1 && raw.startsWith('"') && raw.endsWith('"')) {
-    const inner = JSON.parse(raw);
-    if (typeof inner === "string") return inner.trim();
-  }
-  return raw;
-};
-const arcadeKeys = (value) => {
-  try {
-    const keys = JSON.parse(arcadeKeyText(value));
-    return (
-      Array.isArray(keys) &&
-      keys.length > 0 &&
-      keys.length <= 8 &&
-      keys.every(
-        (key) =>
-          key !== null &&
-          typeof key === "object" &&
-          !Array.isArray(key) &&
-          Object.keys(key).every(
-            (name) =>
-              ARCADE_KEY_FIELDS.includes(name) ||
-              Object.hasOwn(ARCADE_KEY_FIXED, name),
-          ) &&
-          Object.entries(ARCADE_KEY_FIXED).every(
-            ([name, fixed]) => !(name in key) || key[name] === fixed,
-          ) &&
-          // typeof first: RegExp.test turns ["arc-2026-10"] into its text.
-          typeof key.kid === "string" &&
-          /^arc-[0-9]{4}-(0[1-9]|1[0-2])(-[a-z0-9]{1,16})?$/.test(key.kid) &&
-          ["d", "x", "y"].every(
-            (part) =>
-              typeof key[part] === "string" &&
-              /^[A-Za-z0-9_-]{43}$/.test(key[part]),
-          ) &&
-          (key.state === "sign" || key.state === "verify"),
-      ) &&
-      new Set(keys.map((key) => key.kid)).size === keys.length &&
-      keys.filter((key) => key.state === "sign").length === 1
-    );
-  } catch {
-    return false;
-  }
-};
 
 /** @type {{ name: string, phase: "build"|"runtime"|"instance", secret: boolean, required: boolean, format?: (value: string) => boolean, note?: string }[]} */
 export const PRODUCTION_ENV = [
@@ -380,26 +325,6 @@ export const PRODUCTION_ENV = [
     required: true,
     format: nonEmpty,
     note: "guards /api/push/dispatch; 32+ random characters recommended",
-  },
-
-  // Arcade (docs/architecture/arcade.md 5.3 and 9.7). Optional: without the
-  // keys identity tokens and data events are off, and without the secret the
-  // Arcade worker does not start.
-  {
-    name: "ARCADE_ID_KEYS",
-    phase: "runtime",
-    secret: true,
-    required: false,
-    format: arcadeKeys,
-    note: "signs Arcade identity and data event tokens; made with scripts/arcade/generate-identity-key.mjs",
-  },
-  {
-    name: "ARCADE_DISPATCH_SECRET",
-    phase: "runtime",
-    secret: true,
-    required: false,
-    format: (v) => v.trim().length >= 32,
-    note: "guards /api/arcade/recheck and /api/arcade/deliver-event; 32+ random characters",
   },
 
   // Behaviour, the same on every replica.

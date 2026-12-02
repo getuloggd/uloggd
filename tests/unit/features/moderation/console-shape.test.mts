@@ -19,19 +19,17 @@ const read = async (file: string) =>
 test("the console's skeleton draws its sections, the queue's tabs and the view asked for", async () => {
   const loading = await read(`${APP}/moderation/loading.tsx`);
   const skeletons = await read(`${COMPONENTS}/console-skeletons.tsx`);
-  // The four sections in the title row (reports, accounts, audit and
-  // Arcade), then the six tabs of the queue (four states, "Meus" and
-  // "Todos"), as the shared tab boxes.
-  assert.match(skeletons, /<TabBarSkeleton\s+count=\{4\}/);
+  // The three sections in the title row (reports, accounts and audit), then
+  // the six tabs of the queue (four states, "Meus" and "Todos"), as the
+  // shared tab boxes.
+  assert.match(skeletons, /<TabBarSkeleton\s+count=\{3\}/);
   assert.match(skeletons, /<TabBarSkeleton count=\{6\}/);
-  // It reads the view, and the Arcade view's tab, from the address, like the
-  // page, and draws that one.
+  // It reads the view from the address, like the page, and draws that one.
   assert.match(
     loading,
-    /const \{ view, arcade \} = parseQueueState\(useSearchParams\(\)\)/,
+    /const \{ view \} = parseQueueState\(useSearchParams\(\)\)/,
   );
-  assert.match(loading, /<ViewSkeleton view=\{view\} arcade=\{arcade\} \/>/);
-  assert.match(skeletons, /<ArcadeViewSkeleton tab=\{arcade\} \/>/);
+  assert.match(loading, /<ViewSkeleton view=\{view\} \/>/);
   // The same frame as the console, which fills the window for the queue.
   assert.match(loading, /className=\{consoleFrameClass\(view\)\}/);
   const console = await read(`${COMPONENTS}/moderation-console.tsx`);
@@ -626,9 +624,8 @@ test("a picked case rides on every address, and keyboard steps write it once", a
   // Every address the console hands the router is noted as on its way, so a
   // pick knows which reads were asked for before it (`ChosenCase.behind`).
   const calls = [...shell.matchAll(/router\.(push|replace)\(\s*([^,]+)/g)];
-  // The pick, the tab or filter, the report's case, the account search and
-  // the Arcade view's address.
-  assert.ok(calls.length >= 5, "the console's navigations were not found");
+  // The pick, the tab or filter, the report's case and the account search.
+  assert.ok(calls.length >= 4, "the console's navigations were not found");
   for (const call of calls)
     assert.match(call[2], /^onItsWay\(/, `${call[0]} is not noted`);
   assert.match(shell, /\{ key, sent: true, behind \}/);

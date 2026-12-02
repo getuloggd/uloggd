@@ -37,7 +37,6 @@ const PAGES = [
   ["a game", "/pt-BR/game/e2e-game-1"],
   // Cards of their own since 2026-10-25, beside each page.
   ["the developers page", "/pt-BR/developers"],
-  ["the Arcade directory", "/pt-BR/arcade"],
   ["a company", "/pt-BR/company/uloggd-e2e"],
   ["the about page", "/pt-BR/about"],
   ["the search page", "/pt-BR/search"],

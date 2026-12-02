@@ -24,11 +24,7 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "@/.source/*": ["./.source/*"],
-      // The Arcade SDK from source, so uloggd's player and the SDK it ships
-      // cannot drift. Only src/features/arcade imports it
-      // (check:architecture).
-      "@arcade-sdk/*": ["./packages/arcade-sdk/src/*"]
+      "@/.source/*": ["./.source/*"]
     }
   },
   "include": [
@@ -43,10 +39,6 @@
     "node_modules",
     "test-results",
     "square-deploy",
-    ".migration-artifacts",
-    // Built output, and the developers' starter project, which depends on the
-    // published package rather than on this repository.
-    "packages/arcade-sdk/dist",
-    "packages/arcade-sdk/template"
+    ".migration-artifacts"
   ]
 }

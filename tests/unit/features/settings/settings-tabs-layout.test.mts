@@ -51,7 +51,6 @@ test("all account settings destinations remain in the tab model, data last", () 
       "privacy",
       "appearance",
       "connections",
-      "arcade",
       "import",
       "security",
       "data",

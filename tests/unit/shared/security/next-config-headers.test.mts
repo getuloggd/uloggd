@@ -12,11 +12,7 @@ import {
 /**
  * The static headers in `next.config.ts`, matched by Next's own code.
  *
- * The site rule must leave out exactly the three Arcade player documents,
- * whose policy comes from the proxy: a second CSP header could only narrow
- * the first, so a player document that also got the site's `frame-src`
- * would admit every embed origin the site uses. Hand-written regexes would
- * prove nothing about how Next reads a `source`, so this loads the real
+ * Hand-written regexes would prove nothing about how Next reads a `source`, so this loads the real
  * config, validates it with `loadCustomRoutes` (what `next build` runs) and
  * matches with `buildCustomRoute` (what the router runs on every request),
  * including the header-value compilation Next applies when a rule has
@@ -84,47 +80,14 @@ const named = (found: [string, string][], name: string) =>
 const SITE = siteContentSecurityPolicy(
   mediaOriginOf(process.env.NEXT_PUBLIC_MEDIA_BASE_URL),
 );
-const APP = "0b7f3c52-5c1e-4d0b-9a57-3f1e2d4c5b6a";
-const RELEASE = "6f1d2e3c-4b5a-4968-8776-655443322110";
-
-test("the player documents get no static header at all", async () => {
-  for (const lang of ["pt-BR", "en", "es"])
-    for (const pathname of [
-      `/${lang}/arcade/star-hopper/play`,
-      `/${lang}/moderation/arcade/play/${RELEASE}`,
-      `/${lang}/developers/applications/${APP}/arcade/test/${RELEASE}`,
-      // The development URL's document: its CSP and its Permissions-Policy,
-      // the one that may name a loopback origin, both come from the proxy.
-      `/${lang}/developers/applications/${APP}/arcade/override/play`,
-      // Shaped like a player path but invalid: the proxy answers these with a
-      // 404 under the player policy, so the site rule must leave them too.
-      `/${lang}/arcade/Star_Hopper/play`,
-      `/${lang}/arcade/star-hopper/play/`,
-      `/${lang}/ARCADE/star-hopper/PLAY`,
-      `/${lang}/moderation/arcade/play/not-a-uuid`,
-      `/${lang}/developers/applications/not-a-uuid/arcade/override/play`,
-      `/${lang}/developers/applications/${APP}/arcade/override/play/`,
-      `/${lang}/developers/applications/${APP}/ARCADE/OVERRIDE/PLAY`,
-    ])
-      assert.deepEqual(await headersFor(pathname), [], pathname);
-});
-
-test("every other page denies Local Network Access, once", async () => {
+test("every page denies Local Network Access, once", async () => {
   const denial = sitePermissionsPolicy();
   for (const pathname of [
     "/pt-BR",
     "/en/search",
-    "/en/arcade",
-    "/en/arcade/star-hopper",
-    // The portal page where the owner sets the development URL is an
-    // ordinary page: only the player document may name the origin.
-    `/en/developers/applications/${APP}/arcade/override`,
-    `/en/developers/applications/${APP}/arcade/override/play/more`,
-    `/en/developers/applications/${APP}/arcade`,
     "/en/developers",
     "/en/login",
-    // A dotted path never reaches the proxy, so it keeps the site's headers.
-    `/en/developers/applications/${APP}/arcade/override/play.txt`,
+    "/en/developers/applications/0b7f3c52-5c1e-4d0b-9a57-3f1e2d4c5b6a",
   ])
     assert.deepEqual(
       named(await headersFor(pathname), "permissions-policy"),
@@ -134,46 +97,20 @@ test("every other page denies Local Network Access, once", async () => {
   assert.match(denial, /(^|, )local-network-access=\(\)(,|$)/);
   assert.match(denial, /(^|, )local-network=\(\)(,|$)/);
   assert.match(denial, /(^|, )loopback-network=\(\)(,|$)/);
-  // The proxy sets the player documents' own. A second copy here would be
-  // joined to it as one dictionary, where the later of two values for a
-  // feature wins: the override's loopback grant would hang on header order.
-  for (const pathname of [
-    "/en/arcade/star-hopper/play",
-    `/en/developers/applications/${APP}/arcade/override/play`,
-    "/api/v1/me",
-  ])
-    assert.deepEqual(
-      named(await headersFor(pathname), "permissions-policy"),
-      [],
-      pathname,
-    );
+  assert.deepEqual(
+    named(await headersFor("/api/v1/me"), "permissions-policy"),
+    [],
+  );
 });
 
-test("every other page keeps exactly one site policy", async () => {
+test("every page keeps exactly one site policy", async () => {
   for (const pathname of [
     "/pt-BR",
     "/en",
     "/es/search",
     "/en/game/the-legend-of-zelda",
     "/pt-BR/u/someone/library",
-    // The directory, store pages, and slugs that merely start with "play".
-    "/en/arcade",
-    "/en/arcade/star-hopper",
-    "/en/arcade/playground",
-    "/en/arcade/play",
-    "/en/arcade/star-hopper/player",
-    "/en/arcade/star-hopper/playground",
-    "/en/arcade/star-hopper/play/more",
-    "/en/arcade/star-hopper/plays",
-    // A dotted path never reaches the proxy, so it must keep this policy.
-    "/en/arcade/star.hopper/play",
-    "/en/moderation/arcade",
-    "/en/moderation/arcade/play",
-    "/en/moderation/arcade/queue",
-    `/en/developers/applications/${APP}/arcade`,
-    `/en/developers/applications/${APP}/arcade/test`,
-    `/en/developers/applications/${APP}/arcade/releases/${RELEASE}`,
-    `/en/developers/applications/${APP}/arcade/override`,
+    "/en/developers",
     "/en/login",
     "/en/auth/mfa",
   ]) {
@@ -188,12 +125,7 @@ test("every other page keeps exactly one site policy", async () => {
 });
 
 test("nothing under /api can be framed", async () => {
-  for (const pathname of [
-    "/api/v1/me",
-    "/api/arcade/frame-policy",
-    "/api/v1/arcade/jwks",
-    "/api/auth/get-session",
-  ]) {
+  for (const pathname of ["/api/v1/me", "/api/auth/get-session"]) {
     const found = await headersFor(pathname);
     assert.deepEqual(
       named(found, "content-security-policy"),
@@ -204,11 +136,8 @@ test("nothing under /api can be framed", async () => {
   }
 });
 
-test("the store, the directory and signing in drop their opener; nothing gets it twice", async () => {
+test("signing in drops its opener; nothing gets it twice", async () => {
   for (const pathname of [
-    "/en/arcade",
-    "/pt-BR/arcade/star-hopper",
-    "/es/arcade/playground",
     "/en/login",
     "/en/auth/mfa",
     "/en/auth/callback",
@@ -219,14 +148,7 @@ test("the store, the directory and signing in drop their opener; nothing gets it
       [OPENER_POLICY],
       pathname,
     );
-  for (const pathname of [
-    // The proxy sets it on the player documents; a second copy here would
-    // make the header unparseable, which browsers read as no policy.
-    "/en/arcade/star-hopper/play",
-    "/en/search",
-    "/en",
-    "/en/arcade/star-hopper/player",
-  ])
+  for (const pathname of ["/en/search", "/en"])
     assert.deepEqual(
       named(await headersFor(pathname), "cross-origin-opener-policy"),
       [],

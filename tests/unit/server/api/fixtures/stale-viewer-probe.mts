@@ -42,7 +42,6 @@ mock.module("@/features/moderation/server/moderation-actions", {
       return null;
     },
     databaseRefusal: () => ({ code: null, hint: null }),
-    arcadeReasonOf: () => null,
   },
 });
 mock.module("@/features/moderation/server/console-read", {

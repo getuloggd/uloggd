@@ -115,7 +115,7 @@ function Params({
 
 /**
  * An address that may break after any of its slashes, so the longest
- * ("/api/v1/account/apps/{id}/arcade/releases/{rid}/withdraw") wraps on a
+ * ("/api/v1/social/follow-requests/{username}") wraps on a
  * phone between its parts instead of widening the card.
  */
 function BreakablePath({ path }: { path: string }) {

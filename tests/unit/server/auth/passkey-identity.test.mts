@@ -5,8 +5,7 @@ import test from "node:test";
 import { promisify } from "node:util";
 
 /**
- * The passkey flag on its way from the session to the database (arcade.md
- * 9.4, "Request identity"). The modules run for real in a child process (see
+ * The passkey flag on its way from the session to the database. The modules run for real in a child process (see
  * the probe), with Better Auth's session lookup, the key lookup and the pool
  * replaced, so what the probe prints is what a request carries.
  */

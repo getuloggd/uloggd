@@ -44,7 +44,7 @@ test("the hashes the site links to name a thread or one comment", () => {
   for (const hash of [
     "",
     "#",
-    "#arcade-remove",
+    "#developers-faq",
     "#comment-",
     "#comment-a b",
     '#comment-x"]',

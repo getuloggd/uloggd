@@ -135,7 +135,7 @@ export function AppScreen({
  * An app page whose app is not the reader's, or does not exist: the site's
  * page-level empty state (`emptyStateClass`), drawn here with its own
  * elements because its title is the page's title, an h1, which `EmptyState`
- * does not draw. The Arcade pages answer the same way (`ArcadeScreen`).
+ * does not draw.
  */
 export function AppNotFound({ lang }: { lang: UiLang }) {
   return (

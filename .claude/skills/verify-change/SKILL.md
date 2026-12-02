@@ -25,10 +25,7 @@ fix its cause. Never skip, delete or weaken a test to get a pass.
 | `qirvox/`                                      | `npm run qirvox:test`, `cargo clippy -D warnings`, `npm run qirvox:build`, `qirvox/node` tests                                                                                                  |
 | `media-native/`                                | `cargo fmt --check`, `cargo clippy --release --workspace --all-targets -D warnings` and `npm run media:native:test` in `media-native/`, `npm run media:native:build`, `media-native/node` tests |
 | Launcher, packaging, workflows, `next.config`  | `npm run build`, and `npm run deploy:local -- -DryRun` when packaging changed                                                                                                                   |
-| `packages/arcade-sdk/`                         | `node --import tsx --test tests/unit/packages/arcade-sdk/*.test.mts` (dist.test builds into a temp dir); `npm pack --dry-run` in that package only when nobody else builds there                |
-| `packages/arcade-sdk/src/server`, `examples/`  | `npm run arcade-sdk:examples`, with `--require=` for the toolchains installed (a missing one skips)                                                                                             |
-| Arcade migrations or play paths in `db/`       | the whole `npm run test:db`, not one Arcade file                                                                                                                                                |
-| `content/docs/`                                | `arcade-docs` and `docs-links` unit tests (in `test:unit`)                                                                                                                                      |
+| `content/docs/`                                | the `docs-links` unit test (in `test:unit`)                                                                                                                                                     |
 | Before a commit that will be deployed          | `npm run ci:local -- -Skip qirvox,media` (or full `npm run ci:local` when `qirvox/` or `media-native/` changed)                                                                                 |
 
 Formatting: `npx prettier --check <files> --end-of-line auto` on the files you

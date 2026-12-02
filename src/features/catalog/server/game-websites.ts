@@ -11,8 +11,7 @@ import {
 /**
  * A game's websites as the catalogue has seen them (`catalog.game_websites`,
  * see "Website types and first-seen dates" in
- * docs/architecture/catalog-and-community.md), for the Arcade's official-site
- * checks and the screens that explain them.
+ * docs/architecture/catalog-and-community.md).
  *
  * Read only, from the catalog database: never IGDB, never Redis. A game whose
  * types the catalogue has not learned yet is fetched again by the worker

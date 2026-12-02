@@ -83,7 +83,7 @@ export const heroAvatarClass =
  * The title: every in-app page's (`pageHeadingClass`), 28px on a phone and
  * 30px from 621px at weight 660, on lines of 32px and then 36px, which the
  * loading state draws exactly. The workspaces kept a clamp of their own up
- * to 42px until 2026-10-18, beside 30px titles on Settings and Arcade.
+ * to 42px until 2026-10-18, beside 30px titles on Settings and Moderação.
  */
 export const heroTitleClass = pageHeadingClass;
 

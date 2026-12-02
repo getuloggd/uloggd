@@ -18,10 +18,6 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import type { DeveloperApp } from "@/features/developers/app-types";
 import { MAX_IMAGE_INPUT_BYTES } from "@/features/media/image-input";
-import {
-  arcadeRefusalFrom,
-  arcadeRefusalMessage,
-} from "@/features/arcade/refusal-messages";
 import { AppIcon } from "./app-icon";
 import { usePortalData } from "./portal-data";
 import {
@@ -37,8 +33,10 @@ import {
 /**
  * Why deleting an app did not go through, as the dialog says it.
  *
- * A game still on Arcade is the refusal people meet, and it has one way out,
- * so it gets its own words and that way. The others are named by what they
+ * Arcade was retired on 2026-12-01 and its rows stay in the database: an app
+ * that still owns a game there is refused (`remove_from_arcade_first`) until
+ * the team removes the game, so that refusal gets its own words and the way
+ * to ask for it. The others are named by what they
  * are (the session ended, the app is gone, too many tries, the server
  * failed), and the two the words cannot explain carry the answer's code,
  * status and reason, so the next report says what refused instead of only
@@ -63,69 +61,74 @@ export function appDeleteRefusal(reason: unknown): AppDeleteRefusal {
   // included; anything else is the request never getting an answer.
   if (!(reason instanceof ApiError))
     return { kind: "network", said: null, retryAfter: null };
-  const refusal = arcadeRefusalFrom(reason);
   const extra =
     typeof reason.extra.reason === "string" ? reason.extra.reason : null;
   const said = [reason.code, String(reason.status), extra]
     .filter(Boolean)
     .join(" · ");
+  const wait = Number(reason.extra.retry_after);
   const kind: AppDeleteRefusal["kind"] =
-    refusal.reason === "remove_from_arcade_first"
+    extra === "remove_from_arcade_first"
       ? "arcade"
       : reason.status === 401
         ? "session"
         : reason.status === 404
           ? "missing"
-          : refusal.reason === "rate_limited"
+          : reason.code === "rate_limited" || reason.status === 429
             ? "busy"
             : reason.status >= 500
               ? "server"
               : "refused";
-  return { kind, said, retryAfter: refusal.retryAfter };
+  return {
+    kind,
+    said,
+    retryAfter: Number.isFinite(wait) && wait > 0 ? wait : null,
+  };
 }
 
-/** What the dialog says before an attempt the apps list already knows is refused. */
-export const ARCADE_FIRST: AppDeleteRefusal = {
-  kind: "arcade",
-  said: null,
-  retryAfter: null,
-};
+/** "30 segundos", "2 minutes": how long to wait, rounded up. */
+function waitWords(seconds: number, lang: UiLang) {
+  if (seconds < 60) {
+    const total = Math.ceil(seconds);
+    return total === 1
+      ? tri(lang, "1 segundo", "1 second", "1 segundo")
+      : tri(lang, `${total} segundos`, `${total} seconds`, `${total} segundos`);
+  }
+  const minutes = Math.ceil(seconds / 60);
+  return minutes === 1
+    ? tri(lang, "1 minuto", "1 minute", "1 minuto")
+    : tri(
+        lang,
+        `${minutes} minutos`,
+        `${minutes} minutes`,
+        `${minutes} minutos`,
+      );
+}
 
-/**
- * The refusal's words inside the delete dialog, with its way out if it has
- * one. `upfront` is the same words said before any attempt, when the apps
- * list says the game is still on Arcade: a note, not an alert.
- */
+/** The refusal's words inside the delete dialog, with its way out if it has one. */
 export function AppDeleteRefusalNote({
   lang,
   appId,
   refusal,
-  upfront = false,
 }: {
   lang: UiLang;
   appId: string;
   refusal: AppDeleteRefusal;
-  upfront?: boolean;
 }) {
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
   const link = "font-semibold text-fg underline underline-offset-3";
   const here = `/${lang}/developers/applications/${appId}`;
   return (
-    <p
-      className={formError}
-      role={upfront ? undefined : "alert"}
-      data-delete-refusal={refusal.kind}
-      data-delete-upfront={upfront || undefined}
-    >
+    <p className={formError} role="alert" data-delete-refusal={refusal.kind}>
       {refusal.kind === "arcade" ? (
         <>
           {t(
-            "Este aplicativo tem um jogo no Arcade. Remova o jogo do Arcade primeiro e depois exclua o aplicativo.",
-            "This app has a game on Arcade. Remove the game from Arcade first, then delete the app.",
-            "Esta aplicación tiene un juego en Arcade. Quita el juego de Arcade primero y después elimina la aplicación.",
+            "Este aplicativo ainda tem um jogo do Arcade, que foi descontinuado. Nossa equipe precisa remover o jogo antes que o aplicativo possa ser excluído.",
+            "This app still has a game from Arcade, which has been retired. Our team has to remove the game before the app can be deleted.",
+            "Esta aplicación todavía tiene un juego de Arcade, que fue retirado. Nuestro equipo tiene que quitar el juego antes de que se pueda eliminar la aplicación.",
           )}{" "}
-          <Link className={link} href={`${here}/arcade#arcade-remove`} data-ui>
-            {t("Abrir o Arcade", "Open Arcade", "Abrir Arcade")}
+          <Link className={link} href={`/${lang}/contact`} data-ui>
+            {t("Fale com a gente", "Contact us", "Contáctanos")}
           </Link>
         </>
       ) : refusal.kind === "session" ? (
@@ -150,7 +153,19 @@ export function AppDeleteRefusalNote({
           "Esta aplicación ya no está en tu cuenta: quizá ya se eliminó en otra pestaña. Recarga la página.",
         )
       ) : refusal.kind === "busy" ? (
-        arcadeRefusalMessage("rate_limited", lang, refusal.retryAfter)
+        refusal.retryAfter ? (
+          t(
+            `Muitas tentativas seguidas. Tente de novo em ${waitWords(refusal.retryAfter, lang)}.`,
+            `Too many attempts in a row. Try again in ${waitWords(refusal.retryAfter, lang)}.`,
+            `Demasiados intentos seguidos. Inténtalo de nuevo en ${waitWords(refusal.retryAfter, lang)}.`,
+          )
+        ) : (
+          t(
+            "Muitas tentativas seguidas. Espere um pouco e tente de novo.",
+            "Too many attempts in a row. Wait a little and try again.",
+            "Demasiados intentos seguidos. Espera un poco e inténtalo de nuevo.",
+          )
+        )
       ) : refusal.kind === "network" ? (
         t(
           "A conexão caiu antes da resposta. Confira a internet e tente de novo.",
@@ -195,13 +210,7 @@ export function AppGeneralForm({
 }) {
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
   const router = useRouter();
-  const { apps, storeApp, forgetApp, reloadApps } = usePortalData();
-  // The apps list is read again when the dialog opens, so a game removed
-  // from Arcade a moment ago no longer stops the delete; until then, the
-  // copy the page came with.
-  const arcade =
-    apps?.find((one) => one.id === app.id)?.arcade ?? app.arcade ?? null;
-  const onArcade = arcade !== null && arcade.status !== "removed";
+  const { storeApp, forgetApp } = usePortalData();
   const [deleteRefusal, setDeleteRefusal] = useState<AppDeleteRefusal | null>(
     null,
   );
@@ -295,7 +304,7 @@ export function AppGeneralForm({
   }
 
   async function remove() {
-    if (confirm.trim() !== app.name || deleting || onArcade) return;
+    if (confirm.trim() !== app.name || deleting) return;
     setDeleting(true);
     setDeleteRefusal(null);
     try {
@@ -530,7 +539,6 @@ export function AppGeneralForm({
             if (!open) return;
             setConfirm("");
             setDeleteRefusal(null);
-            void reloadApps();
           }}
         >
           <Dialog.Trigger asChild>
@@ -575,21 +583,12 @@ export function AppGeneralForm({
                   "Nombre de la aplicación",
                 )}
               />
-              {deleteRefusal ? (
+              {deleteRefusal && (
                 <AppDeleteRefusalNote
                   lang={lang}
                   appId={app.id}
                   refusal={deleteRefusal}
                 />
-              ) : (
-                onArcade && (
-                  <AppDeleteRefusalNote
-                    lang={lang}
-                    appId={app.id}
-                    refusal={ARCADE_FIRST}
-                    upfront
-                  />
-                )
               )}
               <div className={dialogFooterClass}>
                 <Dialog.Close asChild>
@@ -600,7 +599,7 @@ export function AppGeneralForm({
                 <button
                   type="button"
                   className={dialogActionClass({ tone: "danger" })}
-                  disabled={confirm.trim() !== app.name || deleting || onArcade}
+                  disabled={confirm.trim() !== app.name || deleting}
                   onClick={remove}
                   data-ui
                 >

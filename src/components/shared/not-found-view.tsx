@@ -30,8 +30,7 @@ export function NotFoundView() {
     >
       {/* A real form: on a dead link, searching is the likeliest next step,
           and it works before the page has hydrated. The search box every
-          other search on the site draws (Arcade's, the captures', the
-          lists'): the field's well and outline around the magnifier, the
+          other search on the site draws (the captures', the lists'): the field's well and outline around the magnifier, the
           words and the one search button inside it, ringed while anything
           in it has the keyboard. */}
       <form

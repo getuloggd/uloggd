@@ -11,7 +11,6 @@ import {
   Check,
   ChevronDown,
   ChevronsUpDown,
-  Gamepad2,
   House,
   KeyRound,
   LayoutGrid,
@@ -20,7 +19,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
-import { docsHref } from "@/features/docs/docs-links";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { AppIcon } from "./app-icon";
@@ -80,7 +78,7 @@ function useSidebarBeside() {
 }
 
 /** Which of the sidebar's sections the reader folded or opened. */
-type SectionId = "app" | "arcade" | "resources";
+type SectionId = "app" | "resources";
 const FOLDS_KEY = "uloggd-portal-sections";
 const FOLDS_EVENT = "uloggd-portal-sections";
 
@@ -109,7 +107,7 @@ function parseFolds(raw: string): Partial<Record<SectionId, boolean>> {
     const value: unknown = raw ? JSON.parse(raw) : {};
     if (!value || typeof value !== "object") return {};
     const folds: Partial<Record<SectionId, boolean>> = {};
-    for (const id of ["app", "arcade", "resources"] as const) {
+    for (const id of ["app", "resources"] as const) {
       const open = (value as Record<string, unknown>)[id];
       if (typeof open === "boolean") folds[id] = open;
     }
@@ -153,7 +151,7 @@ function useHydrating() {
  * sections' `FOLDED_FIRST` classes read from `md` (the only width where a
  * kept fold applies) until hydration hands over to the same storage.
  */
-const FOLDS_BOOTSTRAP = `(()=>{try{const f=JSON.parse(localStorage.getItem(${JSON.stringify(FOLDS_KEY)})||"{}");document.documentElement.dataset.portalFolded=["app","arcade","resources"].filter(k=>f&&f[k]===false).join(" ")}catch{}})()`;
+const FOLDS_BOOTSTRAP = `(()=>{try{const f=JSON.parse(localStorage.getItem(${JSON.stringify(FOLDS_KEY)})||"{}");document.documentElement.dataset.portalFolded=["app","resources"].filter(k=>f&&f[k]===false).join(" ")}catch{}})()`;
 
 /**
  * A section the reader folded, drawn folded from `md` before hydration. One
@@ -163,10 +161,6 @@ const FOLDED_FIRST: Record<SectionId, { rows: string; chevron: string }> = {
   app: {
     rows: "md:[[data-portal-folded~=app]_&]:invisible md:[[data-portal-folded~=app]_&]:grid-rows-[0fr] md:[[data-portal-folded~=app]_&]:opacity-0",
     chevron: "md:[[data-portal-folded~=app]_&]:rotate-0",
-  },
-  arcade: {
-    rows: "md:[[data-portal-folded~=arcade]_&]:invisible md:[[data-portal-folded~=arcade]_&]:grid-rows-[0fr] md:[[data-portal-folded~=arcade]_&]:opacity-0",
-    chevron: "md:[[data-portal-folded~=arcade]_&]:rotate-0",
   },
   resources: {
     rows: "md:[[data-portal-folded~=resources]_&]:invisible md:[[data-portal-folded~=resources]_&]:grid-rows-[0fr] md:[[data-portal-folded~=resources]_&]:opacity-0",
@@ -331,8 +325,7 @@ function AppSwitcher({ lang, appId }: { lang: UiLang; appId: string }) {
 /**
  * The portal's navigation. On its own pages, Início and Aplicativos; inside
  * an app, the app (switchable) and its pages, folded into sections the way
- * the portal's apps are organised: its settings, its Arcade game, and the
- * documentation. On a phone, the portal's own pages are a row of links, and
+ * the portal's apps are organised: its settings and the documentation. On a phone, the portal's own pages are a row of links, and
  * an app's sections start folded but for the current page's.
  */
 export function PortalSidebar({ lang }: { lang: UiLang }) {
@@ -361,7 +354,6 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
 
   const base = `${list}/${appId}`;
   const docs = `/${lang}/developers/docs`;
-  const arcade = pathname.startsWith(`${base}/arcade`);
   return (
     <nav
       className="flex flex-col gap-3"
@@ -384,7 +376,7 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
           id="app"
           icon={Settings2}
           title={t("Visão geral", "Overview", "Visión general")}
-          current={!arcade}
+          current
         >
           <NavLink href={base} nested active={pathname === base}>
             {t(
@@ -406,47 +398,6 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
             active={pathname === `${base}/keys`}
           >
             {t("Chaves", "Keys", "Llaves")}
-          </NavLink>
-        </Section>
-        <Section id="arcade" icon={Gamepad2} title="Arcade" current={arcade}>
-          <NavLink
-            href={`${base}/arcade`}
-            nested
-            active={pathname === `${base}/arcade`}
-          >
-            {t("Visão geral", "Overview", "Visión general")}
-          </NavLink>
-          <NavLink
-            href={`${base}/arcade/listing`}
-            nested
-            active={pathname === `${base}/arcade/listing`}
-          >
-            {t("Página da loja", "Store page", "Página de la tienda")}
-          </NavLink>
-          <NavLink
-            href={`${base}/arcade/releases`}
-            nested
-            active={pathname === `${base}/arcade/releases`}
-          >
-            {t("Lançamentos", "Releases", "Lanzamientos")}
-          </NavLink>
-          <NavLink
-            href={`${base}/arcade/players`}
-            nested
-            active={pathname === `${base}/arcade/players`}
-          >
-            {t("Dados dos jogadores", "Player data", "Datos de los jugadores")}
-          </NavLink>
-          <NavLink
-            href={`${base}/arcade/override`}
-            nested
-            active={pathname === `${base}/arcade/override`}
-          >
-            {t(
-              "URL de desenvolvimento",
-              "Development URL",
-              "URL de desarrollo",
-            )}
           </NavLink>
         </Section>
         {/* Its links leave for the documentation: never the section of the
@@ -476,13 +427,6 @@ export function PortalSidebar({ lang }: { lang: UiLang }) {
             active={false}
           >
             {t("Referência da API", "API reference", "Referencia de la API")}
-          </NavLink>
-          <NavLink
-            href={docsHref(lang, "arcade")}
-            icon={Gamepad2}
-            active={false}
-          >
-            {t("Guia do Arcade", "Arcade guide", "Guía de Arcade")}
           </NavLink>
         </Section>
       </div>

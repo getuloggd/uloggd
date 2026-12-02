@@ -3,12 +3,7 @@ import test from "node:test";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { DOCS_SECTIONS } from "@/features/docs/api-reference.ts";
-import {
-  ARCADE_GUIDE,
-  arcadeGuideHref,
-  docsHref,
-  type ArcadeGuideKey,
-} from "@/features/docs/docs-links.ts";
+import { docsHref } from "@/features/docs/docs-links.ts";
 
 /**
  * The site links into the docs through docs-links.ts: a section and, often,
@@ -83,30 +78,27 @@ async function assertResolves(
 test("docsHref builds the page and the anchor, and an empty section is the docs root", () => {
   assert.equal(docsHref("en", ""), "/en/developers/docs");
   assert.equal(
-    docsHref("pt-BR", "arcade/hosting"),
-    "/pt-BR/developers/docs/arcade/hosting",
+    docsHref("pt-BR", "resources/library"),
+    "/pt-BR/developers/docs/resources/library",
   );
   assert.equal(
-    docsHref("es", "arcade/hosting", "proof-file"),
-    "/es/developers/docs/arcade/hosting#proof-file",
+    docsHref("es", "authentication", "session-only"),
+    "/es/developers/docs/authentication#session-only",
   );
-  assert.equal(
-    docsHref("en", "arcade/testing", null),
-    "/en/developers/docs/arcade/testing",
-  );
-  assert.equal(
-    arcadeGuideHref("pt-BR", "invite"),
-    "/pt-BR/developers/docs/arcade#preview-status",
-  );
+  assert.equal(docsHref("en", "errors", null), "/en/developers/docs/errors");
 });
 
-test("every Arcade guide link reaches a docs page, and its heading in all three languages", async () => {
-  const keys = Object.keys(ARCADE_GUIDE) as ArcadeGuideKey[];
-  assert.ok(keys.length > 0, "the guide has entries");
-  for (const key of keys) {
-    const [section, anchor] = ARCADE_GUIDE[key];
-    await assertResolves(section, anchor, `ARCADE_GUIDE.${key}`);
-  }
+test("a heading link is held to its page in all three languages", async () => {
+  await assertResolves("authentication", "session-only", "authentication");
+  await assertResolves("errors", "other-members", "errors");
+  await assert.rejects(
+    assertResolves("errors", "no-such-heading", "errors"),
+    /has no \[#no-such-heading\]/,
+  );
+  await assert.rejects(
+    assertResolves("no-such-page", null, "nowhere"),
+    /no-such-page is no docs page/,
+  );
 });
 
 async function sourceFiles(dir = SRC): Promise<string[]> {
@@ -120,55 +112,38 @@ async function sourceFiles(dir = SRC): Promise<string[]> {
 }
 
 // A literal is a quoted string without interpolation; a call with a section
-// or key held in a variable is left to the types (ArcadeGuideKey) and to
-// review.
+// held in a variable is left to review.
 const LITERAL = String.raw`(["'\x60])((?:(?!\1)[^$\\])*)\1`;
 const DOCS_CALL = new RegExp(
   String.raw`\bdocsHref\(\s*[^,()]+,\s*${LITERAL}\s*(?:,\s*(["'\x60])((?:(?!\3)[^$\\])*)\3\s*)?,?\s*\)`,
   "g",
 );
-const GUIDE_CALL = new RegExp(
-  String.raw`\barcadeGuideHref\(\s*[^,()]+,\s*${LITERAL}\s*,?\s*\)`,
-  "g",
-);
 
 function literalCalls(text: string) {
-  return {
-    docs: [...text.matchAll(DOCS_CALL)].map((match) => ({
-      section: match[2],
-      anchor: match[4] ?? null,
-    })),
-    guide: [...text.matchAll(GUIDE_CALL)].map((match) => match[2]),
-  };
+  return [...text.matchAll(DOCS_CALL)].map((match) => ({
+    section: match[2],
+    anchor: match[4] ?? null,
+  }));
 }
 
 test("the scan finds literal calls, and leaves calls with variables alone", () => {
   const found = literalCalls(`
-    docsHref(lang, "arcade/hosting", "proof-file");
+    docsHref(lang, "authentication", "session-only");
     docsHref(lang, 'scopes');
     docsHref(lang, section, "x");
-    arcadeGuideHref(lang, "invite");
-    arcadeGuideHref(lang, key);
   `);
-  assert.deepEqual(found.docs, [
-    { section: "arcade/hosting", anchor: "proof-file" },
+  assert.deepEqual(found, [
+    { section: "authentication", anchor: "session-only" },
     { section: "scopes", anchor: null },
   ]);
-  assert.deepEqual(found.guide, ["invite"]);
 });
 
-test("every docsHref and arcadeGuideHref call in src with literal arguments resolves", async () => {
+test("every docsHref call in src with literal arguments resolves", async () => {
   for (const file of await sourceFiles()) {
     const text = await read(file);
-    if (!/\b(docsHref|arcadeGuideHref)\(/.test(text)) continue;
+    if (!/\bdocsHref\(/.test(text)) continue;
     const where = path.relative(ROOT, file);
-    const { docs, guide } = literalCalls(text);
-    for (const { section, anchor } of docs)
+    for (const { section, anchor } of literalCalls(text))
       await assertResolves(section, anchor, where);
-    for (const key of guide)
-      assert.ok(
-        Object.hasOwn(ARCADE_GUIDE, key),
-        `${where}: arcadeGuideHref names ${key}, which ARCADE_GUIDE does not have`,
-      );
   }
 });

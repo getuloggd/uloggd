@@ -22,20 +22,6 @@ export type ModerationAnswer = {
   /** On a conflict, the status the report is in now. */
   current: string | null;
   /**
-   * The refusal's reason code, when the route sent one (Arcade's actions
-   * answer `{ error: { code, reason } }`), and the seconds to wait on a
-   * rate limit.
-   */
-  reason?: string | null;
-  retryAfter?: number | null;
-  /**
-   * What an Arcade refusal adds beside its reason: the input it is about
-   * (`field`, such as `pattern`) and why, when the reason alone does not say
-   * (`detail`, such as `network` on a refused address).
-   */
-  field?: string | null;
-  detail?: string | null;
-  /**
    * When the write had committed, by the server's clock (null when it said
    * nothing). The console draws a decision until a read taken after this.
    */
@@ -58,42 +44,11 @@ export async function moderate(
       at?: unknown;
     } | null;
     if (!answer.ok) {
-      // The console's own words are a string; Arcade's actions answer the
-      // API's envelope, whose code and reason are read from inside it.
-      const said =
-        typeof payload?.error === "object" && payload.error !== null
-          ? (payload.error as {
-              code?: unknown;
-              reason?: unknown;
-              retry_after?: unknown;
-              field?: unknown;
-              detail?: unknown;
-            })
-          : null;
-      const top = payload as {
-        reason?: unknown;
-        retry_after?: unknown;
-        field?: unknown;
-        detail?: unknown;
-      };
-      const reason = said?.reason ?? top?.reason;
-      const wait = said?.retry_after ?? top?.retry_after;
-      const field = said?.field ?? top?.field;
-      const detail = said?.detail ?? top?.detail;
       return {
         ok: false,
         data: null,
-        error:
-          typeof payload?.error === "string"
-            ? payload.error
-            : typeof said?.code === "string"
-              ? said.code
-              : "refused",
+        error: typeof payload?.error === "string" ? payload.error : "refused",
         current: typeof payload?.current === "string" ? payload.current : null,
-        reason: typeof reason === "string" ? reason : null,
-        retryAfter: typeof wait === "number" ? wait : null,
-        field: typeof field === "string" ? field : null,
-        detail: typeof detail === "string" ? detail : null,
       };
     }
     const at = typeof payload?.at === "string" ? payload.at : null;

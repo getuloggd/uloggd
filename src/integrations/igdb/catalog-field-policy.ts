@@ -90,8 +90,8 @@ export const IGDB_GAME_FIELD_GROUPS = {
    * Official links, and the Steam id spawnd demos are matched on.
    *
    * A website's `type` (a `website_types` id; 1 is the official site) and
-   * IGDB's `trusted` flag let the Arcade tell a game's own site from a store
-   * page or a fan wiki (`catalog-websites.ts`). `websites.category` is the
+   * IGDB's `trusted` flag tell a game's own site from a store page or a fan
+   * wiki (`catalog-websites.ts`). `websites.category` is the
    * deprecated enum `type` replaced, so it is never asked for.
    */
   web: [
@@ -173,7 +173,7 @@ export const IGDB_ENTITY_FIELDS: Record<string, string> = {
   franchises: "fields name,slug,checksum,updated_at;",
   collections: "fields name,slug,checksum,updated_at;",
   game_types: "fields type,checksum,updated_at;",
-  /** Labels for `websites.type`: the Arcade checks id 1 still names the official site. */
+  /** Labels for `websites.type`: a reader checks id 1 still names the official site. */
   website_types: "fields type,checksum,updated_at;",
   platforms:
     "fields name,slug,abbreviation,generation,platform_family.name,platform_type.name,checksum,updated_at;",

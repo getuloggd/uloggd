@@ -25,7 +25,7 @@ import { cn } from "@/shared/utils/utils";
  * nothing in view.
  */
 export default function Loading() {
-  const { view, arcade } = parseQueueState(useSearchParams());
+  const { view } = parseQueueState(useSearchParams());
   return (
     <main className={consolePageClass} aria-busy="true" data-moderation>
       <div className={consoleFrameClass(view)} aria-hidden>
@@ -36,7 +36,7 @@ export default function Loading() {
             view === "reports" && "lg:flex lg:min-h-0 lg:flex-1 lg:flex-col",
           )}
         >
-          <ViewSkeleton view={view} arcade={arcade} />
+          <ViewSkeleton view={view} />
         </section>
       </div>
     </main>

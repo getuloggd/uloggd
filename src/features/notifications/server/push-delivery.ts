@@ -1,5 +1,4 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import { apiPool } from "@/server/db/pool";
 import {
   backendOwnedDatabase,
@@ -8,8 +7,8 @@ import {
 import { deliverPush, type PushDevice } from "@/integrations/web-push/delivery";
 import { pushTopic } from "@/integrations/web-push/topic";
 import {
-  ARCADE_PUSH_KINDS,
   isPushKind,
+  isRetiredNotificationKind,
   isSystemPushKind,
   pushMessage,
 } from "../push-copy";
@@ -44,34 +43,11 @@ type Delivery = {
 
 /**
  * The site's own icon, the one the service worker falls back to. System
- * notices (moderation, Arcade's review and safety decisions; see
- * `isSystemPushKind`) are delivered with it and with no actor at all: the
- * moderator or reviewer who acted is never shown to the person acted on
- * (docs/architecture/arcade.md 8.1 and 9.4), whatever the row still carries.
+ * notices (moderation's decisions; see `isSystemPushKind`) are delivered with
+ * it and with no actor at all: the moderator who acted is never shown to the
+ * person acted on, whatever the row still carries.
  */
 const SITE_ICON = "/icons/icon-192.png";
-
-const ARCADE_KINDS = new Set<string>(ARCADE_PUSH_KINDS);
-
-/**
- * What a push replaces on the device (its tag) and at the push service (its
- * topic). Usually the notification itself, so a retry replaces its own copy.
- * An Arcade notice replaces the older one of the same kind about the same
- * game in the inbox (private.arcade_notify inserts it anew), so its tag and
- * topic come from that pair and the phone keeps one as well. The topic is a
- * hash of it: the header takes 32 URL-safe characters.
- */
-function replaces(notification: Delivery["notification"]) {
-  if (!ARCADE_KINDS.has(notification.kind) || !notification.target_id)
-    return { tag: notification.id, topic: pushTopic(notification.id) };
-  const tag = `arcade:${notification.kind}:${notification.target_id}`;
-  return {
-    tag,
-    topic: pushTopic(
-      createHash("sha256").update(tag).digest("base64url").slice(0, 32),
-    ),
-  };
-}
 
 export async function dispatchClaimedPush(
   notificationId: string,
@@ -86,7 +62,8 @@ export async function dispatchClaimedPush(
   const data = row?.delivery;
   if (!data) return 409;
   const notification = data.notification;
-  if (!isPushKind(notification.kind)) return 503;
+  if (!isPushKind(notification.kind))
+    return isRetiredNotificationKind(notification.kind) ? 204 : 503;
   if (!data.subscriptions.length) return 204;
   const lang: UiLang =
     data.recipient.locale === "en" || data.recipient.locale === "es"
@@ -138,22 +115,21 @@ export async function dispatchClaimedPush(
     // a shot's, and a removal names the gallery.
     media ?? removedMedia,
   );
-  const { tag, topic } = replaces(notification);
   const result = await deliverPush(
     data.subscriptions,
     JSON.stringify({
       ...copy,
       url,
-      tag,
+      tag: notification.id,
       icon: system
         ? SITE_ICON
         : actor?.avatar_url
           ? getMediaUrl(actor.avatar_url)
           : null,
     }),
-    // A retry after a lost acknowledgement, or a newer Arcade notice,
-    // replaces the copy the push service still holds.
-    topic,
+    // A retry after a lost acknowledgement replaces the copy the push
+    // service still holds.
+    pushTopic(notification.id),
   );
   if (result.expired.length)
     await apiPool().query(

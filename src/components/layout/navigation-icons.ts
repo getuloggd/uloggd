@@ -1,5 +1,4 @@
 import {
-  Gamepad2,
   HomeIcon,
   Images,
   NotebookPen,
@@ -30,7 +29,6 @@ import {
 export const NAVIGATION_ICONS: Record<string, LucideIcon> = {
   home: HomeIcon,
   search: Search,
-  arcade: Gamepad2,
   library: LibraryBig,
   profile: UserRound,
   star: Star,

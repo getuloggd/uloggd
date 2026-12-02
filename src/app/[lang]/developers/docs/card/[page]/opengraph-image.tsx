@@ -19,7 +19,7 @@ export function generateImageMetadata({ params }: { params: Params }) {
   return cardImageMetadata(`${docsName(resolveLocale(params.lang))} · uloggd`);
 }
 
-/** The tab a page is under ("Começar", "Recursos", "Arcade"), by its tree. */
+/** The tab a page is under ("Começar", "Recursos"), by its tree. */
 function sectionOf(lang: UiLang, url: string) {
   type Node = {
     type: string;
@@ -41,8 +41,7 @@ function sectionOf(lang: UiLang, url: string) {
 
 /**
  * The card of a page of the developer documentation: its title, and its
- * words led by the tab it is under, which tells the resources' "Arcade" from
- * the Arcade's own pages. Not beside the page: the documentation
+ * words led by the tab it is under. Not beside the page: the documentation
  * is one optional catch-all route, under which Next refuses a metadata image,
  * so each page names this address (`docsCardPath`). Reads only the
  * documentation in the build, so it is kept a day.

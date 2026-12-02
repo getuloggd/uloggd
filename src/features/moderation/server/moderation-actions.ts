@@ -15,11 +15,6 @@ import type {
   ModerationWritten,
   RemovalOutcome,
 } from "@/features/moderation/types";
-import {
-  arcadeModerationActionSchemas,
-  type ArcadeModerationAction,
-} from "@/features/arcade/contracts";
-import { arcadeReasonFromError } from "@/features/arcade/server/refusal-reason";
 
 export { MODERATION_BULK_LIMIT };
 
@@ -137,9 +132,6 @@ export const moderationRequestSchema = z.discriminatedUnion("do", [
   z.object({ do: z.literal("search"), term: z.string().trim().max(80) }),
   z.object({ do: z.literal("content"), profile: z.uuid() }),
   z.object({ do: z.literal("record"), profile: z.uuid() }),
-  // Arcade's review, publishing and kill actions (arcade-contract.md 4),
-  // strict, with their own module beside the game's other server code.
-  ...arcadeModerationActionSchemas,
 ]);
 
 export type ModerationRequest = z.infer<typeof moderationRequestSchema>;
@@ -163,21 +155,6 @@ export function databaseRefusal(error: unknown): DatabaseRefusal {
     code: pick(outer.code) ?? pick(outer.cause?.code),
     hint: pick(outer.hint) ?? pick(outer.cause?.hint),
   };
-}
-
-/**
- * The Arcade reason a refusal carries (`passkey_required`, `claim_required`,
- * `play_time_required`, ...), for the route to send beside its own word, or
- * null for anything else.
- */
-export function arcadeReasonOf(error: unknown) {
-  return arcadeReasonFromError(error);
-}
-
-function isArcadeAction(
-  asked: ModerationRequest,
-): asked is ArcadeModerationAction {
-  return asked.do.startsWith("arcade_");
 }
 
 /** A refusal of the whole request, in the shape the route maps. */
@@ -372,33 +349,14 @@ export async function runModerationAction(
   owner: AuthUser,
   asked: ModerationRequest,
 ) {
-  // Arcade's code (Redis, the checker, the mailer) loads when an Arcade
-  // action runs, not with every moderation request.
-  if (isArcadeAction(asked)) {
-    const { runArcadeAction } = await import("@/features/arcade/server/staff");
-    return runArcadeAction(owner, asked);
-  }
   if (asked.do === "decide") return decideCases(owner, asked);
   if (asked.do === "reports") return decideMany(owner, asked);
-  const result = await runOne(owner, asked);
-  // A ban, a suspension or its end changes whether the account's games may
-  // be played. The database already says so to every launch; the cached
-  // state of each of its games goes now, so running frames hear it within a
-  // minute and new player documents at once.
-  if (asked.do === "profile") {
-    const { forgetArcadeDeveloper } =
-      await import("@/features/arcade/server/playability");
-    await forgetArcadeDeveloper(asked.profile);
-  }
-  return result;
+  return runOne(owner, asked);
 }
 
 function runOne(
   owner: AuthUser,
-  asked: Exclude<
-    ModerationRequest,
-    ArcadeModerationAction | { do: "decide" } | { do: "reports" }
-  >,
+  asked: Exclude<ModerationRequest, { do: "decide" } | { do: "reports" }>,
 ) {
   return ownedDatabase(owner, async (db) => {
     // A case's reports go through the forms of the functions that resolve
@@ -449,7 +407,10 @@ function runOne(
     if (asked.do === "record") return result.rows[0]?.value ?? null;
     if (asked.do === "content")
       return nameWrittenGames(
-        result.rows.map((row) => row.value) as ModerationWritten[],
+        (result.rows.map((row) => row.value) as ModerationWritten[]).filter(
+          // The retired Arcade's games (0128) are no longer content to act on.
+          (row) => (row.kind as string) !== "ARCADE_APP",
+        ),
       );
     if (asked.do === "search") return result.rows.map((row) => row.value);
     // A removal or a spoiler mark says what it did: the function's boolean,

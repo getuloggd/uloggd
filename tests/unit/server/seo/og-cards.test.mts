@@ -210,7 +210,7 @@ test("every card's address carries the design's version", async () => {
   for (const rest of [
     `opengraph-image-1a2b3c/${CARD_IMAGE_ID}`,
     `docs/card/index/opengraph-image/${CARD_IMAGE_ID}`,
-    "docs/card/arcade~sdk/opengraph-image/card-v9",
+    "docs/card/resources~library/opengraph-image/card-v9",
   ])
     assert.ok(card.test(rest), `the proxy answers 404 for ${rest}`);
   assert.ok(!card.test("docs/card/index/opengraph-image/../../home"));

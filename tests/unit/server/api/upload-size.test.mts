@@ -92,7 +92,6 @@ test("every upload route checks the declared length before reading its form", ()
     "src/app/api/v1/screenshots/route.ts",
     "src/app/api/v1/profile/layout/media/route.ts",
     "src/app/api/v1/account/apps/[id]/icon/route.ts",
-    "src/app/api/v1/account/apps/[id]/arcade/media/route.ts",
   ]) {
     const source = readFileSync(route, "utf8");
     const guard = source.indexOf("declaresBodyOver(request,");

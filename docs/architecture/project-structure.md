@@ -15,7 +15,6 @@ src/
     cache/             Bounded cache policy, store, background work, Next handler
     media/             Sharp processing, screening, download, cleanup, migration
     logging/           Server diagnostics
-    net/               The SSRF-safe fetcher for developer URLs (Arcade checks)
     runtime/           Plain Node worker memory plan and guard
     seo/               Share-card rendering, metadata and render cache
     testing/           Explicitly gated browser fixture mode
@@ -43,14 +42,12 @@ src/
     utils/             Dates, IDs, class names and synchronized toggles
   styles/              Global entrypoint, tokens, resets and shared rules
 scripts/
-  arcade/ db/ media/ media-native/ catalog/ e2e/ deploy/ integrations/ maintenance/ qirvox/ testing/
+  db/ media/ media-native/ catalog/ e2e/ deploy/ integrations/ maintenance/ qirvox/ testing/
 tests/
-  unit/features/ unit/server/ unit/integrations/ unit/shared/ unit/scripts/ unit/packages/
+  unit/features/ unit/server/ unit/integrations/ unit/shared/ unit/scripts/
   db/ e2e/ helpers/
 qirvox/                Qirvox search engine (Rust workspace): core/, node/, server/, bench/
 media-native/          uloggd-media, the server side of Clips (Rust workspace): core/, node/, vpx-sys/, fixtures/
-packages/
-  arcade-sdk/          @uloggd/arcade-sdk (MIT, published by the owner): src/, template/, scripts/, examples/
 docs/
   architecture/ operations/ product/ legal/ development/ qirvox/
 supabase/migrations/   Existing migration history, unchanged
@@ -58,7 +55,9 @@ content/docs/          Fumadocs source, unchanged
 public/                Public asset URLs, unchanged
 ```
 
-Only folders with actual responsibilities and files are created. Feature names follow the product, including auth, age, activity, arcade, awards, bingo, catalog, comments, connections, cookies, drafts, games, home, imports, install, journal, legal, library, lists, moderation, notifications, play, privacy, profile, reviews, screenshots, search, series, settings, stats, tierlists and wallet. Developer documentation has its own `docs` feature.
+Only folders with actual responsibilities and files are created. Feature names follow the product, including auth, age, activity, awards, bingo, catalog, comments, connections, cookies, drafts, games, home, imports, install, journal, legal, library, lists, moderation, notifications, play, privacy, profile, reviews, screenshots, search, series, settings, stats, tierlists and wallet. Developer documentation has its own `docs` feature.
+
+Arcade, the browser game platform with its SDK in `packages/arcade-sdk`, the player routes and the developer portal's tab, was retired by the owner on 2026-12-01 and its code removed. Its tables, functions and rows stay in the database, inert, until the owner decides whether to drop them (`database.md`, "Retired: Arcade"). The app no longer reads or writes them, and shared readers (notifications, reports, moderation) ignore Arcade rows.
 
 ## Dependency rules
 
@@ -84,7 +83,6 @@ Domain readers use the existing API and PostgreSQL queries. Better Auth verifies
 - **Hook:** Domain hooks stay in that feature; generic clock/motion/API hooks belong to `shared/hooks`.
 - **Type:** Domain contracts live outside component implementation files. For example, activity entries and connection people are in their domain's `types.ts`; settings profile shapes are in settings contracts. Provider declarations live beside the provider, including Backloggd's parser declaration and IGDB's plain Node clients.
 - **Script:** Database checks in `scripts/db`, media maintenance in `scripts/media`, deployment in `scripts/deploy`, the search engine's export, indexer and benchmarks in `scripts/qirvox`. Keep the existing npm command as the stable entrypoint.
-- **Published package:** `packages/arcade-sdk` is the Arcade SDK games install from npm, under MIT while the repository stays GPL-3.0. It imports nothing from `src`; uloggd imports its `src` through the `@arcade-sdk/*` alias, and only from `src/features/arcade`, the Arcade fixture server and tests (`check:architecture` enforces both). It is built with `npm run arcade-sdk:build` and published only by the owner (`docs/architecture/arcade.md` 6.1). `packages/arcade-sdk/examples` holds the Python, Go and C# token verifiers for game servers: MIT like the SDK, not part of the npm package (its `files` are `dist` and the changelog), and tested against the Node verifier by `scripts/testing/arcade-verifier-conformance.mts` (`npm run arcade-sdk:examples`), which skips a language whose toolchain is missing (`arcade.md` 6.4).
 - **Search engine:** Qirvox's Rust code lives in `qirvox/` (see `docs/qirvox/README.md`). `qirvox/core` stays free of Node, HTTP and database code; adapters (`qirvox/node`, `qirvox/server`) wrap it. Product rules for a kind of document (games today) live in its adapter on the TypeScript side, not in the engine.
 - **Clip handling:** `media-native/` is its own Cargo workspace, beside Qirvox and not inside it (Qirvox is search, with its own owner, release profile and canary). `media-native/core` validates a clip, remuxes it without metadata and decodes keyframes, and stays free of Node, HTTP and database code; `media-native/node` is the Node-API adapter, loaded server-only by `src/integrations/media-native/native.ts`; `media-native/vpx-sys` compiles the VP9 decoder from the libvpx sources vendored beside it (plain C, refreshed only by its `vendor-libvpx.sh`). The H.264 decoder is openh264, built from source by its crate. `media-native/fixtures` holds the tiny clips the Rust, Node and unit tests share, written by its `make-fixtures.sh` with ffmpeg. The pipeline that uses it is `src/server/media/user-clip.ts`; the build and deploy steps are in `docs/operations/local-ci-and-deploy.md`.
 - **Style:** Tailwind utilities in the component (see `frontend-styling.md`). Tokens, reset, base and motion in `src/styles`; a stylesheet only for what CSS does better, beside its component.

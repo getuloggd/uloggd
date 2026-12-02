@@ -1,18 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { randomBytes } from "node:crypto";
-import { ARCADE_DEVELOPER_TERMS_VERSION } from "@/features/legal/legal-versions";
 import {
   canSignIn,
   createAccount,
   destroyAccount,
+  fixtureQuery,
   signIn,
   type TestAccount,
 } from "./fixtures/account";
-import {
-  FIXTURE_LISTING,
-  createPublisher,
-  signInVerified,
-} from "./fixtures/arcade";
 
 /**
  * The developer portal, as somebody building an integration goes through
@@ -166,12 +161,14 @@ test.describe("developer portal", () => {
 });
 
 /**
- * Where an app's Arcade game stands, without opening the app: the home's
- * row with the next step, the grid's badge, and deleting an app whose game
- * is still on Arcade (refused, with the way to remove it first). Then a read
- * of the apps that fails, said as a failure with a retry.
+ * The apps grid and the app's page, for an account with more than one app:
+ * the size the reader chose kept on this browser, a long name that never
+ * widens the page, and the switcher. One of the apps still owns a game from
+ * the retired Arcade, a row left in the database, so deleting it is refused
+ * with the way to ask the team. Then a read of the apps that fails, said as
+ * a failure with a retry.
  */
-test.describe("developer portal and Arcade", () => {
+test.describe("developer portal apps", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
   test.describe.configure({ mode: "serial" });
 
@@ -181,120 +178,49 @@ test.describe("developer portal and Arcade", () => {
     accounts.length = 0;
   });
 
-  test("the home and the grid say where the game stands and what to do next", async ({
+  test("the grid keeps its size, and an app with a game left on Arcade is not deleted", async ({
     page,
     context,
   }) => {
-    const publisher = await createPublisher("portalarc");
-    accounts.push(publisher);
-    // Arcade asks for the second factor, and so does the portal of an
-    // account that has one.
-    await signInVerified(context, publisher);
+    const account = await createAccount("portalgrid");
+    accounts.push(account);
+    await signIn(context, account);
 
     const made = await page.request.post("/api/v1/account/apps", {
       data: { name: "Neon Portal" },
     });
     expect(made.status()).toBe(201);
     const { data: app } = await made.json();
-    const enabled = await page.request.post(
-      `/api/v1/account/apps/${app.id}/arcade`,
-      {
-        data: {
-          slug: `portal-${randomBytes(3).toString("hex")}`,
-          terms_version: ARCADE_DEVELOPER_TERMS_VERSION,
-        },
-      },
-    );
-    expect(enabled.status()).toBe(201);
-
-    // Arcade on, nothing else: the store page comes first.
-    await page.goto("/pt-BR/developers/home");
-    await page
-      .getByRole("button", { name: "Continuar com necessários" })
-      .click({ timeout: 5_000 })
-      .catch(() => {});
-    const row = page.locator(`[data-arcade-row="${app.id}"]`);
-    await expect(
-      page.getByRole("heading", { name: "Seus jogos no Arcade" }),
-    ).toBeVisible();
-    await expect(row).toHaveAttribute("data-next-step", "no_listing");
-    await expect(row).toContainText(
-      "Próximo passo: preencher a página da loja.",
-    );
-    await expect(
-      row.getByRole("link", { name: "Abrir a página da loja" }),
-    ).toHaveAttribute(
-      "href",
-      `/pt-BR/developers/applications/${app.id}/arcade/listing`,
+    // Arcade was retired on 2026-12-01 and its rows stay in the database: a
+    // game its developer never removed, as an account from before then has.
+    await fixtureQuery(
+      account,
+      `insert into public.arcade_apps(id, profile_id, developer_app_id, slug)
+       values (gen_random_uuid(), $1, $2, $3)`,
+      [account.id, app.id, `portal-${randomBytes(3).toString("hex")}`],
     );
 
-    // A store page drafted and a draft release: check, test and send.
-    const listing = await page.request.put(
-      `/api/v1/account/apps/${app.id}/arcade/listing`,
-      { data: FIXTURE_LISTING },
-    );
-    expect(listing.ok()).toBe(true);
-    const release = await page.request.post(
-      `/api/v1/account/apps/${app.id}/arcade/releases`,
-      {
-        data: {
-          entry_url: `https://portal-${randomBytes(3).toString("hex")}.example.com/`,
-          capabilities: [],
-          scopes: [],
-          orientation: "any",
-          platforms: ["desktop"],
-          third_parties: [],
-          data_events_url: null,
-          notes: "",
-        },
-      },
-    );
-    expect(release.ok()).toBe(true);
-    await page.reload();
-    await expect(row).toHaveAttribute("data-next-step", "draft_release");
-    await expect(row).toContainText(
-      "Próximo passo: verificar a URL, testar e enviar para revisão.",
-    );
-    await expect(
-      row.getByRole("link", { name: "Ver lançamentos" }),
-    ).toHaveAttribute(
-      "href",
-      `/pt-BR/developers/applications/${app.id}/arcade/releases`,
-    );
-
-    // A second Arcade app with a long name, for the width check below.
+    // A second app with a long name, for the width check below.
     const long = await page.request.post("/api/v1/account/apps", {
       data: {
         name: "Um aplicativo com um nome bem comprido para ver a quebra",
       },
     });
     expect(long.status()).toBe(201);
-    const { data: longApp } = await long.json();
-    const longEnabled = await page.request.post(
-      `/api/v1/account/apps/${longApp.id}/arcade`,
-      {
-        data: {
-          slug: `portal-${randomBytes(3).toString("hex")}`,
-          terms_version: ARCADE_DEVELOPER_TERMS_VERSION,
-        },
-      },
-    );
-    expect(longEnabled.status()).toBe(201);
 
-    // The grid: its header, the game pad on the Arcade app's tile, and the
-    // size the reader chose, kept on this browser.
+    // The grid: its header, and the size the reader chose, kept on this
+    // browser.
     await page.goto("/pt-BR/developers/applications");
+    await page
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
     await expect(
       page.getByRole("heading", { name: "Aplicativos", exact: true }),
     ).toBeVisible();
     const tile = page.locator(`[data-app-tile="${app.id}"]`);
-    await expect(tile.locator("[data-arcade-badge]")).toHaveAttribute(
-      "data-arcade-badge",
-      "draft",
-    );
-    await expect(tile).toContainText("Arcade: Ainda não publicado");
-    // A long name is cut, and the screen-reader text after it never widens
-    // the page (it once did, by 270px at 390).
+    await expect(tile).toContainText("Neon Portal");
+    // A long name is cut, and never widens the page.
     const viewport = page.viewportSize()!;
     for (const width of [390, 768]) {
       await page.setViewportSize({ width, height: 844 });
@@ -323,28 +249,23 @@ test.describe("developer portal and Arcade", () => {
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Deleting it is refused while the game is on Arcade, before the
-    // attempt, with the way to remove the game first.
+    // Deleting it is refused while the game is left on Arcade: only the
+    // team can remove it now, and the dialog says how to ask.
     await page.getByRole("button", { name: "Excluir", exact: true }).click();
     const confirm = page.getByRole("dialog");
-    await expect(confirm).toContainText(
-      "Remova o jogo do Arcade primeiro e depois exclua o aplicativo.",
-    );
     await confirm.getByRole("textbox").fill("Neon Portal");
-    await expect(
-      confirm.getByRole("button", { name: "Excluir para sempre" }),
-    ).toBeDisabled();
-    await confirm.getByRole("link", { name: "Abrir o Arcade" }).click();
-    await expect(page).toHaveURL(
-      new RegExp(
-        `/pt-BR/developers/applications/${app.id}/arcade#arcade-remove$`,
-      ),
+    await confirm.getByRole("button", { name: "Excluir para sempre" }).click();
+    await expect(confirm.getByRole("alert")).toContainText(
+      "Nossa equipe precisa remover o jogo antes que o aplicativo possa ser excluído.",
     );
     await expect(
-      page.getByRole("heading", { name: "Remover do Arcade" }),
-    ).toBeVisible();
+      confirm.getByRole("link", { name: "Fale com a gente" }),
+    ).toHaveAttribute("href", "/pt-BR/contact");
+    await expect(page).toHaveURL(
+      new RegExp(`/pt-BR/developers/applications/${app.id}$`),
+    );
 
-    // The database refuses it too, as the conflict it is.
+    // The API says it as the conflict it is.
     const refused = await page.request.delete(`/api/v1/account/apps/${app.id}`);
     expect(refused.status()).toBe(409);
     expect((await refused.json()).error.reason).toBe(

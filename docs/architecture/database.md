@@ -181,7 +181,7 @@ Better Auth owns users, sessions, accounts, verification tokens, passkeys, TOTP 
 
 ## Shelves, folders and what stops counting
 
-Three small tables carry organisation rather than content, and each says
+Four small tables carry organisation rather than content, and each says
 something the rest of the schema deliberately does not:
 
 - `library_entries` is a copy of a game: platform, medium, ownership,
@@ -201,6 +201,22 @@ something the rest of the schema deliberately does not:
   carries the lists' visibility rule itself rather than leaning on the policy
   it outranks. The join table's write policy asks about both halves: your
   folder, your list.
+- `gallery_folders` (0144) is the Galeria's file manager: a folder the owner
+  files their shots and clips under, by name (1 to 60 characters, one of each
+  per owner), in their own order, at most 100 (22023 `gallery_folder_limit`,
+  counted under a lock per owner). An item is in one place, so it is a column,
+  `screenshots.folder_id`, not a join table: a picture is a file, where a list
+  can sit on several shelves. Its foreign key is `(folder_id, profile_id)`
+  against the folder's `(id, profile_id)`, so an item can only be filed in its
+  own author's folder whoever writes the row, and deleting a folder sets the
+  column back to null: the items return to the root and nothing is lost. A
+  folder is read by its owner, and by anybody else only while it holds a live
+  item they can see, a check that reads `screenshots` as the reader under that
+  table's own policy rather than a copy of it; an empty folder, or one of
+  private items only, is nobody else's business. The request role may update
+  `folder_id` and nothing new besides. 0144 goes before the build that reads
+  it: that build's gallery read selects `folder_id`, and the build before it
+  ignores the table and the column. Tests: `tests/db/gallery-folders.test.mts`.
 - `ignored_games` is a game somebody has decided not to play: lost media, a
   release that never arrived, or simply no. It leaves the denominator of a
   series' progress and is read and written by its owner alone, in both
@@ -637,8 +653,7 @@ the same thing is one case, keyed `<KIND>:<uuid>` by
 (`REVIEW:<review id>`, `CONTENT_COMMENT:<comment id>` and so on), account
 reports by the account (`PROFILE:<profile id>`), and an account report whose
 account was deleted, which names neither, stands alone as `REPORT:<report
-id>`. An Arcade game is a kind of content since 0128 (`ARCADE_APP:<app id>`,
-see Arcade below). A case is open while any of its reports is OPEN or REVIEWING; its status
+id>`. A case is open while any of its reports is OPEN or REVIEWING; its status
 is OPEN while a report is untaken, REVIEWING once every open report is taken,
 and once closed the status of the decision taken last. While a case is open,
 what a row says about what is waiting (reasons, first and last report, the ids)
@@ -805,19 +820,13 @@ reader of somebody else's library still makes one call a row.
 
 ## Things that go with what they point at
 
-Since 0128 `notifications.actor_id` is nullable: a system notice (the Arcade
-kinds `arcade_release_decided`, `arcade_listing_decided`,
-`arcade_app_suspended`, `arcade_app_restored`, `arcade_app_hidden`) is from
-nobody, so a developer never learns which staff member reviewed or suspended
-their game. `notifications_system_actor_check` allows a null actor only for
-`arcade_*` and `moderation_*` kinds (a like or a follow always names who did
-it), and the not-self check is `recipient_id IS DISTINCT FROM actor_id`. The
-inbox and the push payload left-join the actor and read a missing one as
-null. The `moderation_*` notices still store the moderator; the API and push
-delivery drop the actor for every system kind. An Arcade notice replaces the
-older one of the same kind about the same game (deleted and inserted again,
-so it is pushed again), because the event key `(recipient, actor, kind,
-target)` is unique with nulls not distinct.
+Since 0128 `notifications.actor_id` is nullable, so a system notice can be
+from nobody. `notifications_system_actor_check` allows a null actor only for
+system kinds (a like or a follow always names who did it), and the not-self
+check is `recipient_id IS DISTINCT FROM actor_id`. The inbox and the push
+payload left-join the actor and read a missing one as null. The
+`moderation_*` notices still store the moderator; the API and push delivery
+drop the actor for every system kind.
 
 Notifications are found by `target_id` (indexed). Removing a comment, by its
 author or by a moderator, deletes the notifications quoting it. A removed
@@ -962,550 +971,44 @@ card's `list_id`, as a like names what it is on and not its contents),
 folders, ignored games, drafts and the profile layout; clearing the library
 clears its copies.
 
-## Arcade
+## The passkey flag
 
-Games hosted by their developers and framed by uloggd. The design is
-[`arcade.md`](arcade.md), the signatures, shapes and refusal reasons
-[`arcade-contract.md`](arcade-contract.md). 0125 adds the `SCAM` report
-reason, `db/drizzle/0002` and 0126 the passkey session flag, 0127 the schema
-with the owner's, the player's, the public and the backend's functions, and
-0128 the staff side, reports about games, actor-less notices and the ban
-trigger, and 0129 (phase 1.5) the development URL, weekly re-review sampling
-with the different-reviewer rule, the check diff, the owner summary, held
-data events and one merged prune. Phase 2b adds 0130 (open publishing,
-publisher blocks, terms re-acceptance, internationalized hosts), 0131
-(registrable domains, network facts, the network denylist, whole domains on
-a ban) and 0132 (report holds). Every refusal raises MESSAGE = one reason code and ERRCODE 42501,
-P0002, 22023, 55006 or 53400; DETAIL names the field of a `fields_invalid`.
-
-**The passkey flag.** `uloggd_auth.session.passkey_verified` is set to true
-only by the Better Auth assurance plugin's after hook on
+`db/drizzle/0002` and 0126 add `uloggd_auth.session.passkey_verified`. It is
+set to true only by the Better Auth assurance plugin's after hook on
 `/passkey/verify-authentication`, and only on the session that sign-in
 created. Nothing else writes it: the field takes no input, the request roles
 cannot write the auth schema, and every rotation (password plus code, a TOTP
 enrolment, disabling two-factor) creates an unmarked session. A request
 carries it as `uloggd.passkey_verified`; an API key never does.
 
-**Tables, and who reads them.** Nobody writes them directly; the definer
-functions below are the only writers.
+## Retired: Arcade
 
-| Table                                                                                                                                                                                                                                                         | Read by                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `arcade_apps`, `arcade_listings`, `arcade_app_media`                                                                                                                                                                                                          | the owner and staff (RLS), `arcade_apps` without `report_check_at`, `rereview_requested_at` and `next_check_at`, nor since 0132 `report_hold_due_at`, `report_hold_kind` and `report_hold_released_at` (column grants); everyone else only through the readers, which show approved snapshots of playable games |
-| `arcade_releases`, `arcade_url_checks`                                                                                                                                                                                                                        | the owner and staff, without the claim columns and a check's token, requester and kind (column grants); since 0131 a check's `registrable_domain` is granted, its `network_facts` is not                                                                                                                        |
-| `arcade_reviews`, `arcade_app_events`                                                                                                                                                                                                                         | staff; the owner through `arcade_owner_view`, without reviewers, staff notes or actors                                                                                                                                                                                                                          |
-| `arcade_notices`, `arcade_grants`, `arcade_plays`                                                                                                                                                                                                             | the player's own rows                                                                                                                                                                                                                                                                                           |
-| `arcade_dev_overrides` (0129)                                                                                                                                                                                                                                 | the owner's own row, only on a session that passed its second factor (RLS: `profile_id = current_profile_id()` and `current_mfa_verified()`); no write grant                                                                                                                                                    |
-| `private.arcade_settings`, `arcade_publishers`, `arcade_reviewers`, `arcade_host_denylist`, `arcade_developer_terms`, `arcade_retired_slugs`, `arcade_origins`, `arcade_flags`, `arcade_data_events`, `arcade_report_context`, `arcade_rereview_weeks` (0129) | nobody; staff through definers                                                                                                                                                                                                                                                                                  |
-| `private.arcade_publisher_blocks` (0130), `arcade_origin_domains`, `arcade_domain_facts`, `arcade_address_facts`, `arcade_network_denylist` (0131)                                                                                                            | nobody (RLS on, no grant to any role); staff through definers, the checker through `arcade_cached_network_facts` (backend)                                                                                                                                                                                      |
+The Arcade, browser games hosted by their developers and framed by uloggd,
+was retired by the owner on 2026-12-01 and its code removed. What its
+migrations created stays in the database, inert and unused by the app since
+that day, until the owner decides whether to drop it: the `arcade_*` tables
+in `public` and `private`, their functions, triggers, policies and grants
+(0127 to 0132), the `ARCADE_APP` report kind, the `ARCADE_*` moderation
+actions and the `arcade_*` notification kinds (0128), and 0125's `SCAM`
+report reason, which only ever applied to `ARCADE_APP`. The passkey flag
+above came with it and is not Arcade's: it stays in use. The app calls none
+of these functions, and the shared readers (notifications, reports, the
+moderation queue, its cases and an account's content) ignore Arcade rows.
+The queue's totals still count an open `ARCADE_APP` case, since
+`moderation_cases` counts before the reader drops it. The audit log keeps
+the `ARCADE_*` lines, as a record should, under one label for a retired
+feature.
 
-**Definer groups** (all `SET search_path = ''`, closed to PUBLIC):
-
-- Owner (`uloggd_authenticated`): eligibility, enabling, the owner view,
-  listings and their media, releases, URL checks, submitting, withdrawing,
-  making live, removal. Writes need an MFA session and no site ban.
-- Player (`uloggd_authenticated`): the frame policy, launch, play state and
-  heartbeats, notice, consent, identity claims, grants. Each answers only for
-  the caller's own rights. A launch keeps the store page revision it showed
-  on the play (`arcade_plays.listing_id`), and `arcade_consent_context` names
-  that one (`listing_not_found` for a play that kept none), so a page
-  approved or saved while the game runs never changes the consent text.
-- Readers (`uloggd_anon`, `uloggd_authenticated`): `arcade_directory`,
-  `arcade_app_page`.
-- Staff (`uloggd_authenticated`, 0128): the queue, an item, the published
-  games, where one game stands (`arcade_app_moderation_state`, which answers
-  `{status, flagged}`, or null for an unknown id), the access view (ADMIN),
-  claims, staff checks, the three decisions, `moderate_arcade_app`, `set_arcade_flag`,
-  `set_arcade_access` (ADMIN), `set_arcade_host_denylist`,
-  `set_arcade_settings` (ADMIN), and `report_arcade_app` for players. Each
-  checks `private.is_moderator()` (`not_reviewer` otherwise), and nobody acts
-  on their own game (`own_app`). The staff route reads the moderation state
-  before `moderate_arcade_app` or `set_arcade_flag` and emails the developer
-  only when the action changed something; an action that changes nothing
-  writes no event, audit line or notice.
-- Backend only (`uloggd_backend`): `claim_arcade_rechecks`,
-  `arcade_check_target`, `complete_arcade_url_check`,
-  `claim_arcade_data_events`, `arcade_data_event_payload`,
-  `complete_arcade_data_event`, `arcade_owner_contact`, `arcade_app_keys`,
-  `prune_arcade`, and since 0129 `sample_arcade_rereviews`. User input
-  reaches them only through a pending check or a lease token that a
-  user-callable function or a claim created first, and the URL a check
-  fetches always comes from its row, never from a request.
-- Added in 0129: the owner's `arcade_dev_override`,
-  `set_arcade_dev_override` and `clear_arcade_dev_override` (below) and
-  `arcade_owner_summary`; staff's read-only `arcade_rereview_coverage` and
-  `arcade_check_diff` (any MODERATOR or ADMIN, no claim, no passkey). Every
-  new helper (the override grammar and blocking reason, the draw and its
-  candidates, the diff's sides, the event counts) is closed to all four
-  roles.
-- Added in 0130 to 0132: the owner's `accept_arcade_terms` and
-  `claim_arcade_override_lookup` (0130); staff's `set_arcade_publisher_block`
-  (0130), `set_arcade_network_denylist` (0131) and the four-argument
-  `arcade_published` (0132), all `uloggd_authenticated` and checking who
-  calls; and, for `uloggd_backend` alone, `arcade_cached_network_facts`
-  (0131) and `settle_arcade_report_holds` (0132). Every new helper (the
-  Punycode decoder, the gates, the restrictive-change rule, the fact readers,
-  the verdict, the report weights and hold kinds) is closed to all four
-  roles; the replaced functions keep their grants.
-
-**Review.** Claims and decisions are for named reviewers
-(`private.arcade_reviewers`, who must be MODERATOR or ADMIN). A claim is an
-`arcade_reviews` row for two hours with a fresh persona for anything
-playable (a new pairwise subject and a generated pt-BR nickname); every
-review launch under it plays as that persona. A reviewer's play keeps the
-review right only while the claim is open and the reviewer is still staff
-and still named (`private.arcade_review_open`): losing any of them closes it
-at the next heartbeat and refuses its consent and identity at once.
-Approving a release needs the claim, every checklist line, 180 seconds of
-the claimer's persona play of that release under the claim
-(`arcade_plays.review_id`, or started since the claim began; never more than
-the wall clock those plays span, so tabs open at once count once), and a
-passing `approval` check of the release begun by the claimer through
-`begin_arcade_staff_check` and completed in the last ten minutes; it records
-that check, the entry hash it saw and the network fingerprint. Passing a
-re-review certifies the live release's newest completed check, which must
-pass, be under a day old, and be a `staff` or `approval` check the reviewer
-ran since the claim began (`check_required` otherwise, so a check the
-developer or the schedule ran is never what a reviewer vouches for); the
-review row names it. A pass that answers a provider change (the game hidden
-for one, or a certified check that saw one, `private.arcade_provider_changed`,
-the same test the re-check hides on) makes that check the release's approved
-check, hash and fingerprint, and lists a game hidden for it again, with a
-`relisted` line; any other pass leaves the release as it was. A check
-named for a submission, an approval or a make-live
-(`private.arcade_fresh_check`), and the one that lets the owner test, must
-have fetched the release's URLs as they are now: a draft edited after its
-check needs another. While
-`require_staff_passkey` is on, a session without a passkey is refused
-(`passkey_required`) a claim, every approval, a restore, clearing a flag, an
-access or settings change and lifting a denylist entry; a rejection, a
-re-review that suspends, a suspension, setting a flag, scheduling a re-review
-and adding a host never wait for one. Since 0130 to 0132 the same rule:
-releasing a report hold, lifting a publisher block, lifting a network
-denylist entry or making a denial a flag, and any settings change that is
-not restrictive need one; blocking a publisher, adding a network entry and
-turning switches off do not. Every decision writes its
-`moderation_actions` line (an `ARCADE_*` action with the game as
-`metadata.kind`/`content_id`, so an `ARCADE_APP` case's history and the audit
-log find it), the game's `arcade_app_events` line and the developer's notice,
-in one transaction. Staff functions take the developer's profile row (FOR KEY
-SHARE) before the app's row, the order the owner's writes take them in,
-since the notice and the audit line reach that profile through their
-foreign keys; `complete_arcade_url_check` does the same. Staff reasons and
-notes (a flag's reason, an access note, a denylist reason, a suspension's
-reason) take up to 1000 characters; decisions' notes 2000.
-
-**A different reviewer for re-reviews** (0129). `claim_arcade_review`
-refuses a re-review claim with `same_reviewer` (42501) when the caller is
-the reviewer of the live release's latest approving review
-(`private.arcade_release_approver`) and another eligible reviewer exists
-(`private.arcade_other_reviewer`: a named reviewer who is still staff, not
-banned and not the game's developer; staff who are not named do not count).
-`own_app` and `passkey_required` come first. On a team of one the approver
-may claim it; `decide_arcade_rereview` then writes `same_reviewer: true` in
-the `rereview_passed` or `suspended` event and in the audit line, and the
-item's `claim.same_reviewer` says so. A claim already held is kept and
-extended when a colleague is named meanwhile. The item also says what the
-rule means to the viewer (`claim_rule`: `same_reviewer`,
-`same_reviewer_exception` or null) and whether they approved the release
-(`approved_by_me`); a queue row carries `approved_by_me` and
-`rereview_source`, and a published game `last_reviewed_at` and `rereview`.
-
-**Weekly re-review sampling** (0129). `private.sample_arcade_rereviews`, run
-by the Arcade worker at most hourly on every replica, draws once per ISO
-week: `pg_try_advisory_xact_lock` first (a second session answers null at
-once instead of waiting), then the week's row in
-`private.arcade_rereview_weeks` (`week_start` the Monday, UTC), inserted
-`ON CONFLICT DO NOTHING` before anything is scheduled, so a later call of the
-same week answers null too. It schedules every eligible game
-(`private.arcade_rereview_eligible`: listed, `arcade_live_ready`, developer
-not banned) last reviewed 77 days ago or more, or never, as `quarterly`, and
-up to `private.arcade_settings.rereview_sample_size` (default 3, CHECK 0 to 10) of those reviewed 7 to 76 days ago as `sample`, by weight
-(`private.arcade_rereview_weight`, IMMUTABLE, constants not published;
-Efraimidis-Spirakis in `private.arcade_rereview_draw`). A game already
-waiting is never picked, and one is scheduled only while it is still listed
-with the same live release. Scheduling is covert: `rereview_requested_at`
-and a `rereview_scheduled` event with a null actor and the draw's factors,
-which the owner view and the export already leave out; no notification,
-audit line, `updated_at` or `next_check_at`. The week's row then records the
-counts and each pick, and is never pruned. `rereview_source` is read from the
-schedule event, so no column was added for it. `set_arcade_settings` takes
-the new key, ADMIN on a passkey session.
-
-**The check diff** (0129). `arcade_check_diff(release, base, head)` returns
-two completed checks of a game side by side (`private.arcade_check_side`:
-the check as UrlCheck with its raw kind, its URL and origin, the framing
-headers, the data events judgement, the declared origins of its release,
-whether it is its release's approved check, and its anchor) and the release's
-30 newest checks plus the anchors to pick from. Defaults: the newest check;
-against the approved check, else the live release's approved check for an
-unapproved release on the same origin, else the passing `submit` check its
-submission named, else the one before. A check of another game, or one not
-completed, is `check_not_found`; the same check twice is `fields_invalid`
-with DETAIL `base_check`; an unknown release answers null.
-`arcade_releases_approved_check_idx` serves the prune exemption below and the
-foreign key check when a check is deleted.
-
-**The development URL** (0129). `public.arcade_dev_overrides` holds one row
-per app (`app_id` PK, cascading from the Arcade app, the owner's profile and
-the base release): `entry_url`, `origin`, `entry_path`, `set_at`,
-`expires_at`, with CHECKs for the origin grammar
-(`private.arcade_override_origin_valid`, IMMUTABLE: loopback on http or
-https at any port, or https on a host a release could use at any port, in
-the canonical spelling only: never the scheme's own port, never a last
-label a browser reads as a number), the release path rules,
-`entry_url = origin || entry_path` within 512 characters, and an expiry
-within 24 hours. `set_arcade_dev_override` checks the owner on an MFA
-session and not banned, a game playable for tests, a base release of the
-app in `draft`, `submitted`, `in_review` or `approved`, the URL, the
-denylist (`private.arcade_override_host_denied`: every entry except the six
-ephemeral tunnels 0127 seeded, as it seeded them, with no `added_by` and
-reason `ephemeral tunnel`; a condition rather than a column, so 0129 never
-locks the denylist every heartbeat reads), and that no other account's game
-holds the origin; then 20 saves an app a day (`claim_rate_limit`), then an
-upsert renewing the 24 hours. It never claims the origin.
-`arcade_dev_override` reads it (ownership first, then `mfa_required`), and
-`clear_arcade_dev_override` deletes it, never limited. The frame policy and
-the launch open kind `override` by app id for the owner on an MFA session
-while `private.arcade_override_blocked` finds nothing (`override_expired`,
-`not_playable`, `release_not_found`, `listing_not_found`, `origin_in_use`,
-`url_denied`, in that order). A play opened on it is `owner`, `test` and
-`arcade_plays.via_override`; the CHECK `arcade_plays_override_owner` holds the
-three together, added `NOT VALID` because every older row is false, and it
-holds every row written since. The play state and `arcade_live_play` close
-such a play, and refuse its consent and identity, once the URL is cleared,
-moved, expired or blocked. Nothing about a development URL reaches
-`arcade_app_events` or a notification. Since 0129 `export_account_data`
-refuses a session that has not passed the second factor of an account that
-has one (`mfa_required`, 42501, the 0101 and 0108 test), whatever the route
-checks, since a play's origin and a notice carry the URL too; otherwise it
-carries the account's rows.
-
-**The owner summary** (0129). `arcade_owner_summary(app)` is one row of the
-portal's apps list, read by `GET /api/v1/account/apps` for every app: the
-slug, status, hidden reason, the owner notice's kind, the live release's
-number, the listing's states, release counts and data event counts. It
-answers null, never a refusal, for anyone but the owner (staff included),
-for no account and for an app without Arcade, and catches every error into
-null, so one odd row never fails the list. It needs no second factor and
-says less than the owner view.
-
-**The settings** (0130, 0132). `private.arcade_settings` gains the switches
-`open_publishing`, `allow_idn` and `network_lookups` (false) and
-`report_hold_mode` (`off`, `child_safety` or `all`; `off`), and the values
-`open_publisher_app_limit` (3, CHECK 1 to 10), `min_domain_age_days` (0, 0 to
-90), `report_hold_threshold` (numeric(4,1), 3.0, 2 to 20),
-`report_hold_window_hours` (24, 1 to 168), `report_hold_daily_cap` (5, 0 to 50) and, in 0132, `report_hold_child_safety_daily_cap` (5, 0 to 50). Each
-column has a constant default, so adding them rewrote nothing.
-`open_publishing_min_terms` (a date, CHECK on the format only) is no
-setting: it names the terms version counsel approved for open publishing,
-and only the migration that publishes those terms sets it.
-`set_arcade_settings` takes every other key above (`fields_invalid` with
-DETAIL the first key refused, `open_publishing_min_terms`, `terms_version`
-and `consent_version` included). A non-empty change that only moves the
-three switches to false or the mode to `off`
-(`private.arcade_settings_restrictive`) needs an ADMIN but no passkey
-session, so a lost passkey never keeps a switch on; anything else, a lowered
-cap or an empty change included, needs the passkey. Turning
-`open_publishing` on is `terms_not_ready` (55006) until
-`open_publishing_min_terms` is set and at or before `terms_version`. The
-CHECK is format-only, so a superuser or a migration can still set the
-columns directly, which the tests rely on; only `set_arcade_settings`
-enforces the order.
-
-**Who may publish** (0130). `private.arcade_publisher_blocks` (`profile_id`
-PK cascading from `profiles`, `reason` 1 to 1000, `added_by`, `added_at`)
-holds the accounts staff blocked from publishing, invited or not:
-`set_arcade_publisher_block` adds one (any staff member, with a reason; a
-block in place takes the new reason) or lifts it (ADMIN on a passkey
-session), with an `ARCADE_ACCESS_CHANGED` line whose metadata says
-`publisher_block`. The publisher gate (`private.arcade_publisher_gate`) is
-the first statement of every owner write that builds towards publishing:
-`publisher_blocked` on saving a listing, its media or a release, beginning a
-check, setting a development URL and claiming its host lookup; and, on
-submitting a listing or a release and making one live, also
-`not_allowlisted` for an account that is not invited while
-`open_publishing` is off, then `terms_required` when the newest version the
-account accepted (`arcade_developer_terms` by `accepted_at`, then version)
-is not `terms_version`. So turning open publishing off, which needs no
-passkey, takes submitting and going live back to the invited accounts
-rather than only stopping new games; an account it stops keeps its games,
-live ones included, and may still save and check drafts, as does one whose
-invitation staff withdrew. Withdrawing, removing, reading and launching
-never ask, so a blocked account keeps its games.
-`accept_arcade_terms` records a new acceptance (insert-only, as enabling
-writes it, ten a day). `arcade_eligibility` adds `open_publishing`,
-`blocked` and `arcade_apps {used, limit}`; `enable_arcade_app` refuses
-`publisher_blocked` after a ban, `not_allowlisted` only while open publishing
-is off, and, for an account that is not invited, `arcade_app_limit` once it
-holds `open_publisher_app_limit` games that are not removed, counted under
-the lock of the caller's profile row. `claim_arcade_override_lookup` spends
-one of the account's 60 host lookups an hour (`claim_rate_limit`), refused
-first as the save would be. The access overview lists the blocks, newest
-first; the export says `arcade_publisher_block: {since}` and never the
-reason.
-
-**Internationalized hosts** (0130). `private.arcade_host_valid`, which the
-release CHECKs call, accepts an `xn--` label when it decodes under RFC 3492
-(`private.arcade_punycode_decode`, IMMUTABLE) to plain text that does not
-read as uloggd (`private.arcade_idn_unicode`). It only widens, so no stored
-row is rechecked; the stricter label rules are the route's.
-`private.arcade_override_origin_valid` keeps refusing every `xn--` https
-host. While `allow_idn` is off, saving, submitting and making live a release
-that names one is `url_denied` with DETAIL `idn` and HINT the input
-(`private.arcade_idn_gate`, `private.arcade_release_idn_field`);
-`set_arcade_dev_override` refuses one with HINT `url` whatever the switch.
-`lower()` in `private.arcade_fold` follows the database's ctype outside
-ASCII, so the fold of a non-ASCII capital outside its table can differ
-between a `C` database (the local tests) and another.
-
-**Registrable domains and network facts** (0131). A check records its host's
-registrable domain (`arcade_url_checks.registrable_domain`, granted to the
-owner, CHECK `private.arcade_domain_valid` added `NOT VALID`), kept only when
-it is the check's host or a domain over it; a claimed origin's goes to
-`private.arcade_origin_domains`, which is never pruned. While
-`network_lookups` is on it also records the facts the checker sent
-(`network_facts`, staff's only, at most 16 KiB): a registration (registrar,
-IANA id, registration, expiry and change dates, up to 20 statuses and 20
-name servers) and the networks of at most 8 of the addresses it resolved
-(ASN, holder, a prefix that holds the address), each with its source, an
-error code and `fetched_at` (capped at now). Every other key is dropped, so
-no registrant or contact is stored. The same facts go into the checker's
-cache, `private.arcade_domain_facts` (per registrable domain) and
-`private.arcade_address_facts` (per address), where a newer `fetched_at`
-replaces an entry and a failed lookup never replaces one that answered;
-`private.arcade_cached_network_facts` (backend) answers what is cached and
-what is stale (an answer after 7 days, a failure after an hour). The network
-denylist, `private.arcade_network_denylist` (`kind` `asn` or `registrar`,
-`value`, `action` `deny` or `flag`, `reason`, `added_by`, `added_at`; one
-entry per kind and value whatever the case), is changed by
-`set_arcade_network_denylist`: any staff member adds an entry or makes a
-flag a denial; an ADMIN on a passkey session lifts one or makes a denial a
-flag. The verdict (`private.arcade_network_verdict`, through
-`private.arcade_network_gate`) reads the check named for the step:
-submitting and making live a release and approving one refuse a host whose
-ASN or registrar a `deny` entry matches (`url_denied`, DETAIL `network`, HINT
-`entry_url`), and, for a developer who is not invited, a registration known
-to be younger than `min_domain_age_days` (`domain_too_new`, 55006). A fact
-the check lacks says nothing, so with lookups off neither rule acts. The
-review item's network card and the queue row's flag read the same facts;
-`same_domain_accounts` counts other accounts holding a claimed https origin,
-or a submitted, approved or live release, under the domain
-(`private.arcade_domain_holders`; a draft that only names a host proves
-nothing), and `same_domain_banned` those of them banned now. The queue
-row's `network.flagged` is true for a denylist match or when
-`same_domain_banned` would be above zero, so a release under a domain a ban
-withheld is marked where reviewers triage, for as long as the ban lasts.
-The ban rule reads a narrower set, `private.arcade_domain_keepers`: an https
-origin claimed by a game that is not removed, or a release of such a game
-approved or live there. What a removed game left behind, or a release only
-submitted, no longer withholds a domain (each costs one proof file, so a
-second account prepared before a ban would otherwise keep the domain open
-for good). 0131 keeps an origin's domain in a table of its own rather than a
-column of `private.arcade_origins` because requests read the origins and the
-checks in both orders, and the file already locks the checks.
-
-**Report holds** (0132). Three columns of `arcade_apps`, granted to nobody,
-hold a game's hold: `report_hold_due_at` (when the worker applies it, null
-when none is due), `report_hold_kind` (`volume` or `child_safety`) and
-`report_hold_released_at` (when staff last put the game back); CHECK
-`arcade_apps_report_hold`, added `NOT VALID`. The states a game moves
-through: no hold; **due** (`report_hold_due_at` set, the game as it was,
-nothing the developer reads moved); **applied** (`status` `hidden`,
-`hidden_reason` `reports`, `report_hold_due_at` null, the kind kept); and
-**released** (back to `listed`, or `draft` without a live release and an
-approved page, with `report_hold_released_at` stamped), or a due hold
-**dropped** (by staff, a suspension, a restore, or a settle that no longer
-finds it reached). `report_arcade_app` schedules a hold under the app's lock
-when the reports reach one (`private.arcade_report_hold_kind`: the
-qualifying reports, their weights, the two kinds and the caps), due 1 to 10
-minutes ahead at random, without touching `updated_at`. A report qualifies
-while open or under review, within the window and after staff last released a hold of the game, from an account
-at least 7 days old with a verified email, not banned and not the
-developer's; its weight is the play base times the reporter's record times
-the reason. `settle_arcade_report_holds` (backend, every minute from the
-worker) takes a try-advisory-lock, then each due game with its developer's
-profile `FOR KEY SHARE SKIP LOCKED` before the app `FOR UPDATE SKIP LOCKED`
-(the order staff changes take), weighs it again and hides it or drops the
-hold. Each kind has a cap over a rolling 24 hours counted from `auto_hidden`
-lines (`arcade_app_events_report_holds_idx`); a capped hold writes a
-staff-only `report_hold_capped` line, once a day per game and kind, and the
-published page and the access overview carry `report_holds`
-(`private.arcade_report_hold_caps`: the mode and, per kind, `used`, `cap`,
-`full`, `room_at`, `stopped` and `stopped_at`), so staff see that auto-hide
-stopped without opening the game. A `CHILD_SAFETY` report counts towards a
-child safety hold only when its reporter started no other one in the last 24
-hours (`private.arcade_report_hold_child_safety_reports`, read at the report
-and again at the settle, which hides one reporter's two due games once): a
-child safety hold's `auto_hidden` line keeps the ids of the reports that
-started it (`child_safety_reports`, report ids, so the line names no account
-and a deleted account's reports leave with it), so one account cannot fill
-that cap alone, and the report still weighs towards a volume hold.
-`moderate_arcade_app`'s `release_hold` (any staff member, passkey) puts an
-applied hold's game back or drops a due one (a staff-only
-`report_hold_released` line), dismisses the open reports it names (at most
-100, each with a `REPORT_DISMISSED` line), and starts 7 days in which the
-volume hold cannot apply again. A re-check, a re-review and making a release
-live never relist `reports`. `arcade_published` takes a state filter (`all`,
-`report_hidden`, `reported`, `suspended`) as a fourth argument, the
-three-argument form kept, and each item carries the hold. The export strips
-the three columns, and `arcade_staff_only_event` keeps the two new kinds
-from the owner view and the export. 0132 takes the settings, the apps and
-the timeline together with a short per-attempt `lock_timeout` and retries,
-because requests take the settings and the apps in both orders; a later
-file that alters both must do the same.
-
-**What the developer is told.** `arcade_app_suspended` goes out on a
-suspension, a re-review that suspends and an app flag set on a game not
-already suspended; `arcade_app_restored` only when the game is playable
-again as far as the game goes (`private.arcade_live_ready` and the developer
-not banned): a restore, a flag cleared, a re-review that relists, or a
-passing re-check that relists a game hidden for `invariant`. Clearing a flag
-on a suspended game, or restoring one a flag still holds, says nothing. The
-owner view's `notice` says what holds the game now: `suspended` with the
-reason staff wrote for the developer (moderate_arcade_app's `reason`, a
-re-review's note to the developer), `flagged` with the flag's reason, or
-`hidden` with `invariant`, `provider_change` or, once a report hold applied
-(0132), `reports`; null otherwise. A hold applied sends the actor-less
-`arcade_app_hidden`, and releasing it sends `arcade_app_restored` when the
-game is live-ready again.
-`complete_arcade_url_check` answers the app's `hidden_reason` after the
-check, which the auto-hide email names, and `restored_notified`, true only
-when a relisting sent `arcade_app_restored`; the "back on Arcade" email
-follows it, so neither says a game is back while a flag, a denied host or a
-ban still keeps it off. The owner view's `listing.rejected`
-is the newest rejected revision numbered above the approved one
-(`private.arcade_rejected_listing`), with the reviewer's reasons and note to
-the developer, and the next draft starts from it, images included, while it
-is the newest revision, so a rejected store page stays in front of its
-developer until a newer one is approved. A re-review scheduled by hand and
-its quiet pass are staff's alone (`private.arcade_staff_only_event`): the
-owner view and the export leave out `rereview_scheduled` and
-`rereview_passed`; neither they nor any check moves the app's `updated_at`
-unless the check changed the game's status or why it is hidden, one rule for
-every kind, so a staff check leaves the same trace as a scheduled one; a
-quiet pass leaves the release's approved check, hash, fingerprint and
-`updated_at` (so "changed since approval" too) as they were, and the owner
-reads no column that says when a report or staff asked for a check. A report's re-check runs at a random moment of the next 50 minutes.
-It, a staff check and an approval check begun after its release was approved
-(a re-review's) read as `scheduled` in the owner view and the export
-(`private.arcade_owner_check_kind`; a check's `kind` is not granted for
-direct reads), so their time points at neither the report nor the reviewer.
-The fetch itself still reaches the developer's server; what it never says is
-who asked for it.
-
-**Reports.** `report_arcade_app` files an `ARCADE_APP` report naming the
-game's developer as its account, keeps where it came from in
-`private.arcade_report_context` (the reporter's own play, or the live
-release from the store page, and the newest check then), and asks for a
-re-check of the live release within the hour, at most once an hour per game
-(`report_check_at`). `reports_one_open_arcade_app_idx` keeps one open report
-per reporter and game. `moderation_report_target` describes a game by its
-approved name, slug, icon, live entry URL, status and developer;
-`moderation_case` adds each report's `play`. SCAM weighs 90 (above), and
-SEXUAL_CONTENT keeps 0124's 50 for games as for everything else, since a
-global change would reorder the cases of every other kind; of the reasons
-`arcade.md` 10.4 puts first, CHILD_SAFETY is critical and SCAM is always
-`high`. Since 0132, while `report_hold_mode` is on, a report may also
-schedule a hold (Report holds, above).
-
-**Data events.** A trigger on `arcade_grants` writes
-`private.arcade_data_events` on every revoke, rename, forget and delete (an
-account's deletion included), so no path forgets to tell the game's server.
-The Arcade worker leases due events for two minutes
-(`claim_arcade_data_events`), delivers them through its replica, and settles
-them: delivered, or retried after 1 minute, 5 minutes, 30 minutes, 2 hours and
-6 hours, then every 12 hours until 7 days have passed, then failed. Only the
-oldest open event of a player's subject in a game is ever leased, so a later
-one waits while an earlier one is out or waiting for its retry, and the
-game's server hears one player's events one at a time, in order, whatever
-the replicas or the retries do (the event token carries no time to sort by).
-The owner is emailed at the first failed attempt, retried or final, and then
-at most once a day while failures go on (`arcade_apps.data_events_mailed_at`,
-stamped under the app's advisory lock). Since 0129 an event of a game with no
-events URL (`private.arcade_events_url` is null: no live or approved release
-names one) is held: never leased, so never failing and never mailed about.
-The owner view and the summary still count it in `pending`, the meaning v1
-published, and `held` says how many of the pending wait for a URL
-(`private.arcade_data_event_counts`). The first lease stamps
-`first_attempted_at`, and the 7 days of retries run from it (from
-`created_at` for an event the previous build already attempted), so an
-event held for weeks still gets its whole week once a URL exists. A consent that renames an existing
-grant counts against the ten renames a day, as `set_arcade_nickname` does.
-The player's export carries the events about their current grants, without
-the lease.
-
-**A developer's ban** (`profile_moderation_state_arcade`, AFTER INSERT or
-UPDATE): for an active ban, each game of theirs that is not removed gets a
-`banned` timeline line, and the https hosts they proved control of (claimed
-origins, and the origins of releases that were submitted, approved or live)
-go on the host denylist. Hosts a draft only named are left alone. Playability
-already derives from the ban when read; the denylist entries outlive the ban
-until an admin lifts them. Since 0131 the registrable domain of each of those
-hosts, as their checks found it (`private.arcade_origin_domain`), goes on
-the denylist too (`*.` and the domain), unless another account that is not
-banned keeps a stake under it (`private.arcade_domain_keepers`: an origin
-claimed by a game it has not removed, or a release of such a game approved
-or live there): that domain is withheld, the `banned` event names it
-(`domains_withheld` beside `domains_denied`), the other accounts' live
-games under it get a covert `rereview_scheduled` event (no actor, source
-`domain_withheld`), and every queue row under it is flagged while the ban
-lasts. A domain the checks never found leaves the exact hosts, as before.
-
-**Retention** (`prune_arcade`, hourly from the Arcade worker, one function
-since 0129): plays 90 days; URL checks 180 days, except the approved check of
-a live or previous live release of a game that is not removed, which the
-check diff compares with; delivered or failed data events 30 days, and an
-event held because its game has no events URL 30 days after its first
-attempt, or after it was written when never attempted; development URLs 30
-days after they expired, so the portal can
-offer the last one again; and a removed game's evidence 180 days after its
-removal (its row, and with it its listings, media, releases, checks, reviews
-and timeline). Since 0131 the checker's cached facts go 180 days after their
-lookup, unless a claimed origin is under a registration's domain or the
-newest check of a live release resolved an address; each check keeps the
-facts it saw for as long as the check is kept. Retired slugs,
-origin claims and an origin's registrable domain are never pruned, and the retired slug's `app_id` keeps the
-app's id from being given again: `enable_arcade_app` refuses
-`already_enabled` for a developer app whose Arcade app was removed and
-pruned. A report's play context lives as long as its report.
-
-**Playable, and what offers it.** `private.arcade_live_ready` is what a live
-launch needs of the game itself: listed, a live release and an approved
-store page, no app flag, and the live release's origin still the app's and
-its host not on the denylist. `arcade_playable(app, 'live')` adds the global
-flag and the developer's ban, so the directory, the store page, the frame
-policy, the heartbeat and identity agree with the launch; a running play
-whose own origin's host is denied is closed too, whatever its kind. A
-launch's age is the largest of the rating it shows, the approved store
-page's rating (a reviewer or the owner is shown the newest revision, which
-may be a draft rated lower), a pending increase and the Arcade floor. The
-directory pages 24 games unless asked, at most 60.
-
-**Inputs.** A refusal of an input names it in DETAIL, which the route
-passes on as `field`: the listing and release fields (a third party as
-`third_parties.<n>.origin`, `.purpose` or `third_parties.<n>`, as the form
-names its rows), `slug` for `slug_invalid` and `slug_reserved`, `nickname`
-for `nickname_invalid`, `data_events_url` for `data_events_url_required`, and
-`entry_url` or `data_events_url` for `url_denied`. Since 0130 and 0131 a
-`url_denied` that says why puts the why in DETAIL (`idn`, `network`) and the
-input in HINT (`entry_url`, `data_events_url`, `third_parties.<n>.origin`,
-`url`); the route sends them as `detail` and `field`. A nickname also refuses
-the characters that draw nothing or a blank (the soft hyphen, the combining
-grapheme joiner, the Hangul fillers, the Khmer and Mongolian invisible
-marks, the interlinear annotation marks, the tag characters). Plain http is
-an origin only on a loopback host with a port (the end-to-end tests).
-Developer terms acceptances are insert-only, keyed by profile, version and
-the text's sha256. `set_arcade_settings` changes `require_staff_passkey`,
-`min_player_age`, since 0129 `rereview_sample_size`, and since 0130 and 0132
-the switches and values above, never `open_publishing_min_terms`: the terms and consent versions each name a text a
-build ships, and the routes accept only the build's own, so a version
-changes with its text, its constant and a migration in one release.
-
-The "newest check" of a release is the one with the latest `completed_at`.
-Every check completed in one database test transaction shares one `now()`,
-so tests that need one check to be the newest move the others back
-(`ageChecks` in `tests/db/arcade-staff-fixtures.mts`).
+Three triggers still fire from shared tables. `developer_apps_arcade_guard`,
+before a developer app is deleted, refuses `remove_from_arcade_first` while
+the app has an Arcade game that is not removed, and on an account's deletion
+removes the game and deletes its grants instead.
+`profile_moderation_state_arcade` writes Arcade rows on a site ban, and the
+trigger on `arcade_grants` queues data events that nobody delivers. Nothing
+prunes those rows any more, since the worker that ran `prune_arcade` is gone.
+`export_account_data` still includes an account's Arcade rows. A migration
+that drops the objects has to replace those functions and triggers in the
+same release.
 
 ## Contact messages
 

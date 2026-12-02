@@ -159,7 +159,7 @@ As built (the plan had a `codec/` folder, `extensions-for.ts`, WYSIWYG extension
 
 - **`caption`:** shot and clip descriptions, list descriptions, list item notes, award rules and category descriptions, review aspect notes.
 - **Single-line plain inputs with only the emoji button:** review title, studio caption, heading and title, list name. Mentions stay out of titles; flag this for the owner. As built in phase 3 (`EmojiInput`, section 4): the review's title, the Studio's one-line texts (a block's title, a heading, an image's caption and description) and the line the play bar writes while a session runs; a list's name stays a plain input.
-- **Untouched (out of scope):** copy note, minerals, journey difficulty and progress, developer and arcade texts, staff and contact text.
+- **Untouched (out of scope):** copy note, minerals, journey difficulty and progress, developer texts, staff and contact text.
 
 ### Full editor (`FullEditor`)
 

@@ -49,12 +49,11 @@ test("only the sign-out route signs every account out", async () => {
 });
 
 test("each other way out leaves one account", async () => {
-  // The code step, "Entrar de novo" in settings and in the Arcade: this
+  // The code step and "Entrar de novo" in settings: this
   // account alone, and no other made active, so signing in again lands on it.
   for (const file of [
     "src/features/auth/components/mfa-challenge.tsx",
     "src/features/settings/components/presence-proof.tsx",
-    "src/features/arcade/components/portal/sign-in-again.tsx",
   ])
     assert.match(
       await read(file),

@@ -8,7 +8,7 @@ import { cn } from "@/shared/utils/utils";
  *
  * About thirty stylesheet families drew this, with radii from 9 to 16px,
  * paddings from 22 to 64px and dashed and solid edges mixed, and the
- * developer portal and Arcade repeated one block four times. Two shapes now:
+ * developer portal repeated one block four times. Two shapes now:
  *
  * - `page`, when the empty thing is the page's whole content ("Nenhum
  *   aplicativo ainda"): a dashed frame at the standalone radius, 16px, an

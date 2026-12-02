@@ -64,8 +64,6 @@ test("a card of anything a person owns is kept an hour; only the site and the ca
   const longer = { site: 24, page: 24, game: 12, company: 12 };
   for (const [kind, hours] of Object.entries(SHARE_IMAGE_HOURS))
     assert.equal(hours, longer[kind as keyof typeof longer] ?? 1, kind);
-  // An Arcade game belongs to its developer and can be withdrawn.
-  assert.equal(SHARE_IMAGE_HOURS.arcade, 1);
 });
 
 test("a card is named by kind, locale and subject; anything odd by its hash", () => {

@@ -207,7 +207,7 @@ test("a tab's focus ring is inside the tab, where its bar cannot clip it", () =>
   assert.match(tab, /(?:^|\s)focus-visible:-outline-offset-\d+(?:\s|$)/);
 });
 
-/** Every source file of Settings, and the Arcade card it shows. */
+/** Every source file of Settings. */
 async function settingsSources() {
   const files: string[] = [];
   for (const dir of [
@@ -219,7 +219,6 @@ async function settingsSources() {
       if (/\.tsx?$/.test(entry))
         files.push(path.join(dir, entry).replaceAll("\\", "/"));
   }
-  files.push("src/features/arcade/components/settings/grants-settings.tsx");
   return files;
 }
 

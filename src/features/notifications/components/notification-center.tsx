@@ -20,7 +20,6 @@ import {
   Bell,
   BellOff,
   CheckCheck,
-  Gamepad2,
   Gem,
   Heart,
   LoaderCircle,
@@ -251,50 +250,6 @@ function moderationCopy(kind: string, lang: Locale) {
       };
   }
 }
-/**
- * Arcade's notices to a developer about their game: a release or the store
- * page reviewed, the game suspended, restored or hidden. Like moderation's,
- * they carry nobody's name (the reviewer stays unnamed to the developer, 9.4
- * of the Arcade design); unlike them, they open the game's Arcade page in
- * the portal, where the decision and its reasons are.
- */
-function arcadeLine(kind: string, lang: Locale) {
-  switch (kind) {
-    case "arcade_release_decided":
-      return tri(
-        lang,
-        "revisou um lançamento do seu jogo",
-        "reviewed a release of your game",
-        "revisó un lanzamiento de tu juego",
-      );
-    case "arcade_listing_decided":
-      return tri(
-        lang,
-        "revisou a página da loja do seu jogo",
-        "reviewed the store page of your game",
-        "revisó la página de la tienda de tu juego",
-      );
-    case "arcade_app_suspended":
-      return tri(
-        lang,
-        "suspendeu seu jogo",
-        "suspended your game",
-        "suspendió tu juego",
-      );
-    case "arcade_app_restored":
-      return tri(
-        lang,
-        "devolveu ao ar seu jogo",
-        "restored your game",
-        "restableció tu juego",
-      );
-    case "arcade_app_hidden":
-      return tri(lang, "ocultou seu jogo", "hid your game", "ocultó tu juego");
-    default:
-      return null;
-  }
-}
-
 type NotificationKind = PushKind;
 type Actor = {
   username: string | null;
@@ -652,7 +607,6 @@ export function NotificationCenter({
                   // out of the inbox.
                   const system = isSystemPushKind(item.kind);
                   const actor = system ? null : item.actor;
-                  const arcade = arcadeLine(item.kind, lang);
                   const name =
                     actor?.display_name ||
                     actor?.username ||
@@ -672,29 +626,25 @@ export function NotificationCenter({
                   const destination = item.comment_path ?? item.path;
                   const href = destination
                     ? `/${lang}/${destination}`
-                    : arcade
-                      ? `/${lang}/developers/applications`
-                      : actorProfile;
+                    : actorProfile;
                   const moderation = MODERATION_KINDS.has(item.kind)
                     ? moderationCopy(item.kind, lang)
                     : null;
                   const Icon = moderation
                     ? moderation.icon
-                    : arcade
-                      ? Gamepad2
-                      : item.kind === "mineral_transfer"
-                        ? Gem
-                        : item.kind === "follow"
-                          ? UserPlus
-                          : item.kind === "list_collaborator"
-                            ? Users
-                            : item.kind === "profile_comment" ||
-                                item.kind === "screenshot_comment" ||
-                                item.kind === "post_comment"
-                              ? MessageCircle
-                              : item.kind.endsWith("_like")
-                                ? Heart
-                                : Bell;
+                    : item.kind === "mineral_transfer"
+                      ? Gem
+                      : item.kind === "follow"
+                        ? UserPlus
+                        : item.kind === "list_collaborator"
+                          ? Users
+                          : item.kind === "profile_comment" ||
+                              item.kind === "screenshot_comment" ||
+                              item.kind === "post_comment"
+                            ? MessageCircle
+                            : item.kind.endsWith("_like")
+                              ? Heart
+                              : Bell;
                   const content = (
                     <>
                       <span className="relative grid size-10.5 place-items-center rounded-full border border-control bg-inset text-12 font-[650] text-fg [&>img]:size-full [&>img]:rounded-full [&>img]:object-cover">
@@ -724,16 +674,6 @@ export function NotificationCenter({
                                 )}
                               </strong>{" "}
                               {moderation.line}
-                            </>
-                          ) : arcade ? (
-                            <>
-                              <strong>Arcade</strong> {arcade}
-                              {item.target_title && (
-                                <>
-                                  {" "}
-                                  <b>{item.target_title}</b>
-                                </>
-                              )}
                             </>
                           ) : (
                             <>

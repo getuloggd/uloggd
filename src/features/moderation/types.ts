@@ -121,36 +121,6 @@ export type ModerationTarget = {
   removed_by_staff?: boolean;
   owner?: ModerationParty;
   posted_on?: ModerationPostRef | null;
-  /**
-   * An Arcade game (`ARCADE_APP`): its store address, its approved icon, the
-   * live release's entry URL and the app's state (`listed`, `hidden`,
-   * `suspended`...). The approved name is `title` and the developer `owner`.
-   */
-  slug?: string | null;
-  icon_url?: string | null;
-  entry_url?: string | null;
-  status?: string | null;
-  /** For a game: where the newest report was made from. */
-  play?: ArcadePlayContext | null;
-};
-
-/**
- * Where an Arcade report was made from, as `report_arcade_app` stores it: the
- * play it came from (null from the store page), the release and origin that
- * play was framing, and the newest check of the game at that moment, so a
- * game that changed behind its URL can be told from one that did not.
- */
-export type ArcadePlayContext = {
-  instance_id: string | null;
-  release_id: string | null;
-  release_number?: number | null;
-  origin: string | null;
-  check: {
-    id: string;
-    passed: boolean;
-    checked_at: string;
-    changed_since_approval?: boolean | null;
-  } | null;
 };
 
 export type ModerationReport = {
@@ -445,8 +415,6 @@ export type CaseReport = {
   decided_at: string | null;
   reporter: ModerationParty;
   reporter_stats: ReporterStats | null;
-  /** An Arcade report's play context; absent for every other kind. */
-  play?: ArcadePlayContext | null;
 };
 
 /**
@@ -538,9 +506,7 @@ export type ModerationWrittenKind =
   | "LIST"
   | "PROFILE_COMMENT"
   | "CONTENT_COMMENT"
-  | "SCREENSHOT"
-  /** A game the account publishes on Arcade: suspended there, not removed. */
-  | "ARCADE_APP";
+  | "SCREENSHOT";
 
 /** A piece of an account's own content, as the console lists it. */
 export type ModerationWritten = {

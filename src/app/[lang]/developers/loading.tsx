@@ -5,10 +5,6 @@ import {
   PageHeaderSkeleton,
   pageColumnClass,
 } from "@/components/shared/page-sections";
-import {
-  ArcadePageSkeleton,
-  arcadePageFromPath,
-} from "@/features/arcade/components/portal/arcade-skeletons";
 import { AppsGridSkeleton } from "@/features/developers/components/portal/apps-grid";
 import {
   AppPageSkeleton,
@@ -24,8 +20,8 @@ import { cn } from "@/shared/utils/utils";
 /**
  * The developer portal, waiting, in `PortalShell`'s frame: the header and
  * the sidebar on the frame's ground, and the page being opened in its own
- * shape on the page's surface (the home, the apps grid, an app's page or an
- * Arcade page). Above the portal's layout on purpose: that layout checks the
+ * shape on the page's surface (the home, the apps grid or an app's page).
+ * Above the portal's layout on purpose: that layout checks the
  * session before it draws anything, and with no boundary outside it, opening
  * the portal from the site left the previous page frozen until it answered.
  *
@@ -36,9 +32,6 @@ export default function Loading() {
   const pathname = usePathname() ?? "";
   if (/\/developers\/docs(\/|$)/.test(pathname)) return null;
   const app = /\/developers\/applications\/[^/]+/.test(pathname);
-  const arcade = /\/developers\/applications\/[^/]+\/arcade(\/|$)/.test(
-    pathname,
-  );
   return (
     <div
       className="flex min-h-dvh flex-col bg-panel [html:has(&)]:[scrollbar-gutter:auto]"
@@ -63,7 +56,7 @@ export default function Loading() {
         <div className="flex-none border-b border-line bg-canvas md:w-72 md:border-r md:border-b-0">
           <div className="px-3 py-4 sm:px-6 md:px-4 md:py-6">
             {app ? (
-              <AppSidebarSkeleton arcade={arcade} />
+              <AppSidebarSkeleton />
             ) : (
               <div className="flex gap-1 md:flex-col">
                 <span className="skeleton-block h-10 w-28 rounded-10 md:w-full" />
@@ -87,18 +80,16 @@ const LINK_WIDTHS = ["w-32", "w-24", "w-20", "w-36", "w-28"];
 
 /**
  * The sidebar inside an app, as `PortalSidebar` draws it: the way to the
- * apps, the switcher, then its three sections, each a 44px header over its
+ * apps, the switcher, then its two sections, each a 44px header over its
  * 40px links and ruled off below. On a phone, where the sidebar is above
- * the page, only the current page's section is open (the Arcade section's
- * five links under `/arcade`, the app's three elsewhere), as the sidebar
- * opens it, so the page lands where it stays. From `md` the column is beside
+ * the page, only the current page's section is open (the app's three
+ * links), as the sidebar opens it, so the page lands where it stays. From `md` the column is beside
  * the page, and every section is open, the sidebar's own default.
  */
-function AppSidebarSkeleton({ arcade }: { arcade: boolean }) {
+function AppSidebarSkeleton() {
   const sections = [
-    { id: "app", links: 3, current: !arcade, icons: false },
-    { id: "arcade", links: 5, current: arcade, icons: false },
-    { id: "resources", links: 5, current: false, icons: true },
+    { id: "app", links: 3, current: true, icons: false },
+    { id: "resources", links: 4, current: false, icons: true },
   ];
   return (
     <div className="flex flex-col gap-3">
@@ -147,8 +138,6 @@ function PageSkeleton({ pathname }: { pathname: string }) {
   const app = /\/developers\/applications\/[^/]+(\/.*)?$/.exec(pathname);
   if (app) {
     const rest = app[1] ?? "";
-    if (rest.startsWith("/arcade"))
-      return <ArcadePageSkeleton page={arcadePageFromPath(pathname)} />;
     const shape: AppPageShape = rest.startsWith("/keys")
       ? "keys"
       : rest.startsWith("/permissions")

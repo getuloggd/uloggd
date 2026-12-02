@@ -104,16 +104,6 @@ function pathOf(row: Row) {
         : null;
     case "journal_like":
       return row.entry_public_id ? `entry/${row.entry_public_id}` : null;
-    // An Arcade app's id is its developer app's id, so the notice opens the
-    // portal's Arcade section for that app.
-    case "arcade_release_decided":
-    case "arcade_listing_decided":
-    case "arcade_app_suspended":
-    case "arcade_app_restored":
-    case "arcade_app_hidden":
-      return row.target_id
-        ? `developers/applications/${row.target_id}/arcade`
-        : null;
     default:
       return null;
   }
@@ -230,6 +220,8 @@ const QUERY = `
       on parent_award.id = post_comment.content_id
      and post_comment.content_type = 'award'
    where notification.recipient_id = $1
+     -- The retired Arcade's notices (isRetiredNotificationKind).
+     and notification.kind not like 'arcade\\_%'
    order by notification.created_at desc
    limit $2`;
 
@@ -291,7 +283,7 @@ export const GET = apiRoute({
             // sentence left without a title by a comment that is a GIF alone
             // can say so rather than end on nothing. False on other kinds.
             comment_gif: row.comment_gif === true,
-            // A notice from moderation or from Arcade is about the account's
+            // A notice from moderation is about the account's
             // own things, and its sentence stands alone: whoever decided it is
             // never named or pictured, even where the row still records them
             // (the moderation_* kinds always have).

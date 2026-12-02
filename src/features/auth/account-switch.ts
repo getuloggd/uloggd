@@ -13,13 +13,11 @@ import type { DeviceAccount, DeviceAccounts } from "./device-accounts";
  * section's own root instead, which the new account has too.
  */
 const OWNER_SCOPED: [RegExp, (lang: string) => string][] = [
-  // An application, its keys and its games, and a test play of one.
+  // An application and its keys.
   [
     /^\/([^/]+)\/developers\/applications\/[^/]+(?:\/|$)/,
     (lang) => `/${lang}/developers/applications`,
   ],
-  // A staff review play of a release.
-  [/^\/([^/]+)\/moderation\/arcade\//, (lang) => `/${lang}/moderation`],
 ];
 
 /**

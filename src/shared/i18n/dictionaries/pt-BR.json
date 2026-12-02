@@ -1,7 +1,6 @@
 {
   "nav": {
     "home": "Início",
-    "arcade": "Arcade",
     "library": "Biblioteca",
     "reviews": "Avaliações",
     "lists": "Listas",
@@ -28,7 +27,6 @@
     "terms": "Termos de Uso",
     "privacy": "Política de Privacidade",
     "safety": "Segurança Infantil",
-    "arcadeDeveloperTerms": "Termos do Arcade para Desenvolvedores",
     "contact": "Contato"
   },
   "platform": {

@@ -12,10 +12,10 @@ import {
   createAccount,
   destroyAccount,
   signIn,
+  signInVerified,
   useOwnClientAddress,
   type TestAccount,
 } from "./fixtures/account";
-import { signInVerified } from "./fixtures/arcade";
 
 /**
  * "Mudar de conta" in the browser: the add mode of the login page, a second

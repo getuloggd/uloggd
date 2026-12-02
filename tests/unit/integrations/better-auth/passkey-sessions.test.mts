@@ -19,8 +19,8 @@ import { assurancePlugin } from "@/integrations/better-auth/config";
 import * as schema from "@/server/db/schema/auth";
 
 /**
- * Which sessions count as signed in with a passkey (arcade.md 10.2), through
- * Better Auth's own endpoints.
+ * Which sessions count as signed in with a passkey, through Better Auth's
+ * own endpoints.
  *
  * The passkey here is a software authenticator: a P-256 key whose public
  * half is stored as the plugin stores a registered passkey, and which signs

@@ -3,7 +3,6 @@
 import {
   Camera,
   Flag,
-  Gamepad2,
   ListChecks,
   MessageSquare,
   MessageSquareText,
@@ -44,7 +43,6 @@ const KIND_ICON: Record<string, LucideIcon> = {
   // one on a profile, one under a piece of content.
   PROFILE_COMMENT: MessageSquareText,
   CONTENT_COMMENT: MessageSquare,
-  ARCADE_APP: Gamepad2,
 };
 
 /** The mark of what a case is about: a person, a review, a comment... */

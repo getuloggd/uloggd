@@ -12,8 +12,7 @@ import {
 
 /**
  * What the catalogue makes of a game's IGDB websites. The rows are keyed by
- * address, and the Arcade decides whether a site is a game's official one
- * from them, so every rule here is about two links being one website or a
+ * address, and a game's official site is decided from them, so every rule here is about two links being one website or a
  * link not being a website at all.
  */
 

@@ -12,7 +12,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  Gamepad2,
   HomeIcon,
   LibraryBig,
   Images,
@@ -39,7 +38,6 @@ type MobileSidebarProps = {
     menu: string;
     close: string;
     home: string;
-    arcade: string;
     library: string;
     reviews: string;
     lists: string;
@@ -72,9 +70,6 @@ export function MobileSidebar({
     username ? `/${lang}/${path}/${username}` : onboardingHref;
   const links = [
     [HomeIcon, labels.home, `/${lang}`, false],
-    // The header holds search on a phone; Arcade, its neighbour in the
-    // sidebar, is here, open to visitors like Home.
-    [Gamepad2, labels.arcade, `/${lang}/arcade`, false],
     [LibraryBig, labels.library, ownPage("library"), true],
     [Star, labels.reviews, ownPage("reviews"), true],
     [ListTree, labels.lists, ownPage("lists"), true],

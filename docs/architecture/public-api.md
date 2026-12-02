@@ -193,12 +193,8 @@ One shape, always, including on 500:
 `code` is stable and machine-readable. `message` is for a human reading a log
 and is not a contract. The codes answered: `unauthorized` (401), `forbidden`
 (403), `invalid_key` (401), `insufficient_scope` (403), `rate_limited` (429),
-`not_found` (404), `invalid_request` (400), `conflict` (409), `internal`
-(500), and `unavailable` (503), which only `GET /api/v1/arcade/jwks` answers
-today, with `reason` `identity_unavailable`, while a replica has no Arcade
-signing keys. `ApiErrorCode` in `src/server/api/errors.ts` has no
-`unavailable`: that one answer is built by `identityUnavailable` in
-`src/features/arcade/server/refusals.ts`, never through `ApiFailure`.
+`not_found` (404), `invalid_request` (400), `conflict` (409) and
+`internal` (500).
 
 `key_revoked` and `key_expired` are in the type but never answered: a
 refused key answers `invalid_key` whether it is unknown, revoked or expired,
@@ -207,8 +203,7 @@ so an answer never confirms that a key once existed.
 Beside `code` and `message`, an error may carry optional members, each only
 where it applies:
 
-- `reason`: a finer word to act on, on Arcade refusals (the vocabulary of
-  `arcade-contract.md` section 1), some account ones, such as
+- `reason`: a finer word to act on, on some account ones, such as
   `reauthentication_required` and `mfa_required`, and a pyramid's or a bingo
   card's (`pyramid_rows`, `pyramid_row_full`, `card_full`, `cell_taken`,
   `invalid_cell`, `not_a_card`, `not_on_card`, read from the database's
@@ -219,8 +214,6 @@ where it applies:
 - `retry_after`: seconds to wait, with `rate_limited`, which the existing
   limiter already computes and puts in its exception hint.
 - `scope`: the scope that was missing, with `insufficient_scope`.
-- `check`: the URL check result, when an Arcade release's submission or make
-  live is refused.
 - `second_factor`: with `reauthentication_required`, on the routes that take
   a code instead of a new sign-in, whether a two-factor code would do.
 

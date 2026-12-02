@@ -20,15 +20,13 @@ import { inCardScope } from "./og-scope";
  * before this cache (an hour of card data, then an hour of PNG, in each
  * worker). Only what nobody owns is kept longer: the site's own card and its
  * pages' (their words are in the build), and the catalogue's game and
- * company entries, which move slowly. An Arcade game is owned by its
- * developer and can be withdrawn, so it is an hour like the rest.
+ * company entries, which move slowly.
  */
 export const SHARE_IMAGE_HOURS = {
   site: 24,
   page: 24,
   game: 12,
   company: 12,
-  arcade: 1,
   review: 1,
   entry: 1,
   journey: 1,

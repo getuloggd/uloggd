@@ -86,19 +86,11 @@ que la creó:
 - todo lo que está bajo `/api/v1/account`: las aplicaciones y las llaves, las
   sesiones, el estado y la preparación de la cuenta, la exportación, los
   datos, el nombre de usuario, la fecha de nacimiento, las identidades y las
-  conexiones, y toda ruta de desarrollador y de jugador de Arcade, incluidas
-  las de la URL de desarrollo (`GET`, `PUT` y
-  `DELETE /api/v1/account/apps/{id}/arcade/override`);
+  conexiones;
 - las imágenes del layout del perfil (`/api/v1/profile/layout/media`), que
-  gastan el espacio de la propia cuenta;
-- la denuncia de un juego de Arcade (`POST /api/v1/reports` con `on`
-  `ARCADE_APP`).
+  gastan el espacio de la propia cuenta.
 
-Una llave recibe `403 forbidden` en ellas. Las de Arcade están en
-[Recursos: Arcade](/developers/docs/resources/arcade). Las de la URL de
-desarrollo también piden una sesión verificada con la verificación en dos
-pasos, incluso para leer (consulta
-[La URL de desarrollo](/developers/docs/resources/arcade#development-url)).
+Una llave recibe `403 forbidden` en ellas.
 
 El contacto (`POST /api/v1/contact`) también rechaza una llave, pero acepta a
 quien no inició sesión: es el formulario del sitio, y una integración no tiene

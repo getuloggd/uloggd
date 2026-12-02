@@ -6,8 +6,8 @@ import test from "node:test";
 /**
  * How the launcher's workers reach their own replica's web workers. The
  * loopback alone was wrong: on Square Cloud the web workers bind to the
- * container's hostname and nothing listens on 127.0.0.1, so every push and
- * every Arcade job posted there was refused. The rules are api-origin.ts's,
+ * container's hostname and nothing listens on 127.0.0.1, so every push
+ * posted there was refused. The rules are api-origin.ts's,
  * in the CommonJS the launcher can require; the modules are the real ones.
  */
 const require = createRequire(import.meta.url);

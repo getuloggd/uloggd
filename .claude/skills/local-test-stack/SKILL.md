@@ -120,15 +120,6 @@ art stays the gradient fallback. The fixture companies are:
 - `e2e-publisher`, which publishes all 61;
 - `e2e-archive`, defunct, with no shelf, for the company page's empty state.
 
-**Arcade specs** also need the fixture game origins:
-
-- **The fixture server**: `scripts/testing/arcade-fixture-server.ts` serves the developer origin at `http://arcade-fixture.localhost:3201`, the attacker origin at `http://arcade-evil.localhost:3202` and the development URL game at `http://arcade-dev.localhost:3203` (role `local`, no proof file, not in `ARCADE_E2E_ORIGINS`, used by `tests/e2e/arcade-override.spec.ts`). Playwright starts it as the second `webServer` entry, or reuses one already running. It probes only 3201, so a fixture server started before 3203 existed must be stopped first.
-- **Not testable locally**: Chrome's Local Network Access prompt and mixed content on the development URL page. They are a manual check after deploy (`docs/operations/arcade.md`). `npm run e2e:serve` does not run the Arcade worker, so it never draws the weekly re-review sample.
-- **The variables**: `npm run e2e:serve` generates a throwaway identity key and dispatch secret per run and sets `ARCADE_E2E_ORIGINS` and `ARCADE_E2E_HEARTBEAT_SECONDS=5`. These are honoured only under `ULOGGD_E2E=1`.
-- **The shared secret**: the dispatch secret is shared with a Playwright run in another terminal through `uloggd-e2e-arcade.json` in the system temp directory, which is removed when the server stops.
-- **The helpers**: `tests/e2e/fixtures/arcade.ts` seeds apps, switches the fixture's behaviour per scenario and reads what it recorded.
-- **Migrations**: Arcade needs 0125 to 0129 applied to the local test database.
-
 Every account a spec creates is destroyed in a `finally` (a unit test checks
 this for committed specs). The cookie banner appears after hydration and
 covers the foot of the page:

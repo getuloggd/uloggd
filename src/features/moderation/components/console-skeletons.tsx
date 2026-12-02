@@ -1,10 +1,6 @@
 import { pageColumnClass } from "@/components/shared/page-sections";
 import { TabBarSkeleton } from "@/components/ui/tabs";
-import { ArcadeViewSkeleton } from "@/features/arcade/components/moderation/arcade-skeletons";
-import type {
-  ArcadeConsoleTab,
-  ModerationView,
-} from "@/features/moderation/queue-filters";
+import type { ModerationView } from "@/features/moderation/queue-filters";
 import { cn } from "@/shared/utils/utils";
 import { consolePanelClass } from "./console-classes";
 
@@ -48,14 +44,14 @@ export function consoleFrameClass(view: ModerationView) {
  * row is the sections' height (42px, 48px from 621px) and centres the
  * title's line (32px, 36px) in it, so it starts 5px (6px) above the
  * column's top: the title's line then opens where a `PageHeader`'s does, as
- * on Settings and Arcade, where it sat 5 to 6px lower. One class for both,
+ * on Settings, where it sat 5 to 6px lower. One class for both,
  * so the title does not jump when the page arrives.
  */
 export const consoleHeaderClass =
   "-mt-1.25 flex min-w-0 flex-none flex-wrap items-center gap-x-3 border-b border-line sm:-mt-1.5";
 
 /**
- * The title row and the four sections, as `ConsoleHeader` draws them. The
+ * The title row and the three sections, as `ConsoleHeader` draws them. The
  * title's bar is its line, as `PageHeaderSkeleton` draws a page's title.
  */
 export function ConsoleHeaderSkeleton() {
@@ -67,7 +63,7 @@ export function ConsoleHeaderSkeleton() {
       <span className="skeleton-block h-5 w-20 rounded-full" />
       <span className="skeleton-block ml-auto size-9 rounded-8 lg:order-last" />
       <TabBarSkeleton
-        count={4}
+        count={3}
         className="order-last w-full border-b-0 lg:order-none lg:ml-4 lg:w-auto"
       />
     </div>
@@ -220,22 +216,13 @@ export function AuditSkeleton() {
 }
 
 /**
- * The view's own section, as the console draws it, with its placeholder;
- * the Arcade view drawn for its tab in the address.
+ * The view's own section, as the console draws it, with its placeholder.
  */
-export function ViewSkeleton({
-  view,
-  arcade,
-}: {
-  view: ModerationView;
-  arcade?: ArcadeConsoleTab;
-}) {
+export function ViewSkeleton({ view }: { view: ModerationView }) {
   return view === "reports" ? (
     <QueueSkeleton />
   ) : view === "accounts" ? (
     <AccountsSkeleton />
-  ) : view === "arcade" ? (
-    <ArcadeViewSkeleton tab={arcade} />
   ) : (
     <AuditSkeleton />
   );

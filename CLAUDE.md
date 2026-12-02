@@ -29,15 +29,15 @@ Standing instruction from the repository owner: the main session delegates
 to these agents on its own judgement, following the criteria below, and runs
 several at once when the work allows. It stays responsible for the result.
 
-| Agent                     | Owns                                                                                                                                                    | Writes               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `data-guardian`           | SQL migrations, RLS, grants, definer functions, request identity, Better Auth schema, quotas, `tests/db`                                                | yes                  |
-| `api-steward`             | `/api/v1` routes and contract, `api-reference.ts`, `content/docs`, developer docs site and portal                                                       | yes                  |
-| `search-catalog-engineer` | Qirvox (Rust and adapter), catalogue database and jobs, IGDB gate, Redis catalogue cache, search ranking                                                | yes                  |
-| `interface-engineer`      | pages, components, Tailwind tokens, responsive and themes, skeletons, motion, interface text in 3 locales                                               | yes                  |
-| `platform-engineer`       | launcher and workers, caches, media pipeline, push, health, packaging, local CI/deploy, workflows, security headers, the Arcade SDK, fetcher and worker | yes                  |
-| `browser-qa`              | screenshots, Playwright runs and bug reproduction in the browser, with seeded data                                                                      | temporary specs only |
-| `uloggd-reviewer`         | independent review against the project's invariants, with a Codex second opinion when available                                                         | no                   |
+| Agent                     | Owns                                                                                                                | Writes               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `data-guardian`           | SQL migrations, RLS, grants, definer functions, request identity, Better Auth schema, quotas, `tests/db`            | yes                  |
+| `api-steward`             | `/api/v1` routes and contract, `api-reference.ts`, `content/docs`, developer docs site and portal                   | yes                  |
+| `search-catalog-engineer` | Qirvox (Rust and adapter), catalogue database and jobs, IGDB gate, Redis catalogue cache, search ranking            | yes                  |
+| `interface-engineer`      | pages, components, Tailwind tokens, responsive and themes, skeletons, motion, interface text in 3 locales           | yes                  |
+| `platform-engineer`       | launcher and workers, caches, media pipeline, push, health, packaging, local CI/deploy, workflows, security headers | yes                  |
+| `browser-qa`              | screenshots, Playwright runs and bug reproduction in the browser, with seeded data                                  | temporary specs only |
+| `uloggd-reviewer`         | independent review against the project's invariants, with a Codex second opinion when available                     | no                   |
 
 | Skill               | For                                                                       | Started by     |
 | ------------------- | ------------------------------------------------------------------------- | -------------- |
@@ -88,7 +88,7 @@ Match the effort to the change; most small tasks need no agent at all.
   stay apart from `main` goes on a local branch in this folder. Shared files go through one
   agent and are then handed on: `src/proxy.ts`,
   `src/features/docs/api-reference.ts`,
-  `src/features/developers/app-scopes.ts`, `src/features/arcade/contracts.ts`,
+  `src/features/developers/app-scopes.ts`,
   `src/shared/security/content-security-policy.ts`, `next.config.ts`,
   `src/styles/*`, `package.json`,
   `AGENTS.md`, `CLAUDE.md`, `.claude/*`, and migration numbers in

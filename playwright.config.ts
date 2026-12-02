@@ -1,9 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { loadEnvConfig } from "@next/env";
-import {
-  arcadeE2EEnvironment,
-  loadTestEnvironment,
-} from "./scripts/testing/load-test-environment";
+import { loadTestEnvironment } from "./scripts/testing/load-test-environment";
 
 /**
  * Serve the site the way it is served in production rather than from the
@@ -16,16 +13,6 @@ const built = Boolean(process.env.CI || process.env.ULOGGD_E2E_BUILT);
 // connection that could be production, before a fixture connects or the
 // server below starts with this environment (and ULOGGD_E2E=1).
 loadTestEnvironment();
-// Arcade's throwaway signing key and dispatch secret, the fixture origins and
-// the short heartbeat (arcade.md 9.7), set here so the server below and every
-// worker share them. A server started by `npm run e2e:serve` left its
-// dispatch secret where this reads it. The workers need the secret because
-// no E2E server runs the Arcade worker: a spec that waits for a data event
-// delivers it itself (`deliverDataEvents` in tests/e2e/fixtures/arcade.ts).
-Object.assign(
-  process.env,
-  arcadeE2EEnvironment(process.env, { share: "read" }),
-);
 loadEnvConfig(process.cwd(), !built);
 
 export default defineConfig({
@@ -95,18 +82,6 @@ export default defineConfig({
         ULOGGD_E2E: "1",
         BETTER_AUTH_URL: "http://localhost:3100",
       },
-    },
-    {
-      // The Arcade specs' outside origins: the developer's game on 3201, the
-      // attacker on 3202 and the development URL's game on 3203
-      // (scripts/testing/arcade-fixture-server.ts). Small and loopback only,
-      // and every spec sets the state it reads, so a running one is reused;
-      // one started before 3203 existed must be stopped first, since only
-      // 3201 is probed here.
-      command: "node --import tsx scripts/testing/arcade-fixture-server.ts",
-      url: "http://127.0.0.1:3201/__health",
-      reuseExistingServer: true,
-      timeout: 60_000,
     },
   ],
 });

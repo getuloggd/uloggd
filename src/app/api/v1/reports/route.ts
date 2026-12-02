@@ -5,8 +5,6 @@ import {
   optionalUuid,
 } from "@/server/api/body";
 import { ApiFailure, apiRoute } from "@/server/api/route";
-import { reportArcadeApp } from "@/features/arcade/server/arcade-calls";
-import { arcadeRefusal } from "@/features/arcade/server/refusals";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +20,6 @@ const REASONS = [
   "VIOLENCE",
   "PRIVACY",
   "SPOILER",
-  "SCAM",
   "OTHER",
 ] as const;
 
@@ -46,8 +43,7 @@ const WHERE: Record<string, { table: string; owner: string }> = {
 };
 
 /**
- * What can be reported. PROFILE is the account itself and carries no id;
- * ARCADE_APP is a game on Arcade, whose id is the app's.
+ * What can be reported. PROFILE is the account itself and carries no id.
  */
 const KINDS = [
   "PROFILE",
@@ -57,7 +53,6 @@ const KINDS = [
   "DIARY",
   "PROFILE_COMMENT",
   "CONTENT_COMMENT",
-  "ARCADE_APP",
 ] as const;
 
 function alreadyReported() {
@@ -101,15 +96,6 @@ export const POST = apiRoute({
         "SPOILER is for something posted, not for an account.",
       );
 
-    // A scam is what a game does to its players (a fake sign-in, a payment
-    // that goes nowhere): in phase 1 only an Arcade game can be reported
-    // for it.
-    if (reason === "SCAM" && kind !== "ARCADE_APP")
-      throw new ApiFailure(
-        "invalid_request",
-        "SCAM is for a game on Arcade, nothing else.",
-      );
-
     // OTHER names no rule, so it has to say what is wrong: without a sentence
     // it reached the queue as a report nobody could act on. The dialog asks
     // for this before sending; a key has no dialog.
@@ -119,34 +105,6 @@ export const POST = apiRoute({
         "invalid_request",
         `OTHER needs details of at least ${OTHER_MIN} characters saying what is wrong.`,
       );
-
-    // A game names no account: the database finds its developer, keeps the
-    // play the report came from (the instance, release, origin and latest
-    // check), refuses one's own game and a second open report, and asks for
-    // a re-check within the hour. Session only, as all of Arcade in phase 1.
-    if (kind === "ARCADE_APP") {
-      if (identity.kind !== "session")
-        throw new ApiFailure(
-          "forbidden",
-          "This is only reachable while signed in, never with a key.",
-        );
-      const instanceId = optionalUuid(body, "instance_id");
-      try {
-        const id = await db((client) =>
-          reportArcadeApp(client, {
-            appId: contentId!,
-            reason,
-            details,
-            instanceId,
-          }),
-        );
-        return { data: { id, received: true } };
-      } catch (error) {
-        if ((error as { code?: string }).code === "23505")
-          throw alreadyReported();
-        throw arcadeRefusal(error) ?? error;
-      }
-    }
 
     const username = optionalText(body, "username", 40);
     if (!username)

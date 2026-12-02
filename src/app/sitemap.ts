@@ -6,8 +6,6 @@ import { locales } from "@/shared/i18n/dictionaries";
 import { getPopularGames } from "@/integrations/igdb/igdb";
 import { SITE_URL } from "@/server/seo/seo";
 
-// The Arcade developer terms are a draft for the owner and counsel
-// (`legal-content.ts`); they join this list once approved.
 const LEGAL_DOCUMENTS = ["terms", "privacy", "cookies", "child-safety"];
 // The API origin belongs to a request; community data is cached separately.
 export const dynamic = "force-dynamic";
@@ -261,7 +259,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const shell = [
     ...entry("/", { changeFrequency: "daily", priority: 1 }),
     ...entry("/search", { changeFrequency: "daily", priority: 0.8 }),
-    ...entry("/arcade", { changeFrequency: "daily", priority: 0.6 }),
     ...entry("/about", { changeFrequency: "monthly", priority: 0.5 }),
     ...entry("/contact", { changeFrequency: "yearly", priority: 0.4 }),
     ...entry("/qirvox", { changeFrequency: "monthly", priority: 0.4 }),

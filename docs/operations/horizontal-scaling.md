@@ -26,36 +26,29 @@ a second replica safe to add; adding it is a manual step (the last section).
 
 ## State, by where it lives
 
-| State                                       | Where                                                      | Class | Notes                                                                                                         |
-| ------------------------------------------- | ---------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------- |
-| Sessions (Better Auth)                      | PostgreSQL `uloggd_auth`                                   | A     | Cookie cache disabled: every request reads the session row, so a sign-out is seen by every replica            |
-| Passkey and 2FA challenges, verification    | PostgreSQL                                                 | A     | No in-memory challenge store                                                                                  |
-| Auth rate limit                             | PostgreSQL (`rateLimit.storage`)                           | A     | Global across replicas                                                                                        |
-| Public API rate limit                       | PostgreSQL `claim_api_rate_limit`                          | A     | Serialised on the key's row                                                                                   |
-| Import, profile image and screenshot quotas | PostgreSQL                                                 | A     |                                                                                                               |
-| IGDB request budget                         | Redis gate (4 per 1.1 s, 8 open)                           | A     | Shared by every replica and job; see "Redis down"                                                             |
-| Catalogue sync jobs                         | Redis lease + `catalog.sync_checkpoints`                   | A     | One runner at a time across all replicas                                                                      |
-| IGDB webhook inbox                          | PostgreSQL, `FOR UPDATE SKIP LOCKED`                       | A     |                                                                                                               |
-| Push outbox                                 | PostgreSQL, claim with lease and token                     | A     | At least once; see "Push"                                                                                     |
-| Capture thumbnail backfill                  | PostgreSQL, claim with lease and token                     | A     | Run by hand, never by a replica; two runs never share a capture; see `square-blob-media.md`                   |
-| Arcade re-checks and data events            | PostgreSQL, claim with lease and token                     | A     | Claimed by every replica's Arcade worker; see "Background work"                                               |
-| Arcade weekly re-review sample              | PostgreSQL, try-lock and ISO-week row                      | A     | Every replica's Arcade worker asks hourly; claimed by its ISO-week row in PostgreSQL; see "Background work"   |
-| Arcade report holds                         | PostgreSQL, try-lock and `SKIP LOCKED`                     | A     | Every replica's Arcade worker settles due holds each minute; once-only in the function; see "Background work" |
-| Arcade network facts cache                  | PostgreSQL (`arcade_domain_facts`, `arcade_address_facts`) | A     | Shared by every replica's checks; a newer answer replaces an older one, a failure never replaces an answer    |
-| Arcade caches (`arcade:*`)                  | Redis, 30 s (10 min for plays)                             | A     | Cache only: every reader falls back to PostgreSQL; playability changes delete the keys                        |
-| RDAP bootstrap map (IANA)                   | Process memory, 24 h                                       | B     | Which RDAP server answers for a top-level domain; each process reads it once a day, 5 min after a failure     |
-| Public Suffix List                          | The build (`public-suffix-data.ts`)                        | B     | Committed with the code, identical on every replica; never downloaded at run time                             |
-| Catalogue cache L2                          | Redis, with claims                                         | A     |                                                                                                               |
-| Catalogue cache L1                          | Process memory (24 MB LRU)                                 | B     | Public answers only, time-bounded; never authorisation                                                        |
-| Share images (finished JPEG cards)          | Redis `{uloggd:og:v6}`, 32 MiB budget, 1 to 24 h by kind   | A     | Cache only; drawn once across replicas under a lease; fallbacks 60 s; see "Share images" below                |
-| Share image fonts                           | Process memory, read on a process's first card             | B     | Inter, about 1.7 MB, committed with the code (`share-images.md`); code the renderer needs, not a cache        |
-| Next data cache, `unstable_cache`           | Process memory                                             | B     | Time-based only; nothing calls `revalidateTag`/`revalidatePath`, so there is no cross-replica purge to miss   |
-| Qirvox index and snapshot                   | Process memory, `QIRVOX_DIR` on disk                       | B     | Derived from PostgreSQL; each process builds or opens its own and syncs every minute                          |
-| Connection pools, log throttles             | Process                                                    | B     |                                                                                                               |
-| Media                                       | Square Cloud Blob                                          | A     | Nothing user-uploaded is written to local disk                                                                |
-| Clip uploads                                | Square Cloud Blob (`clips/`), PostgreSQL rows and quotas   | A     | Checked, remuxed and decoded in the request's memory, never on disk; see `square-blob-media.md`, "Clips"      |
-| Clip processing slot                        | Process (one clip per worker)                              | B     | A concurrency gate, not state: a clip that finds it taken is answered 503 `busy` and sent again               |
-| uloggd-media module and its self test       | Process memory                                             | B     | Loaded once per process from `media-native/node`; the self test's answer is `checks.clips`                    |
+| State                                       | Where                                                    | Class | Notes                                                                                                       |
+| ------------------------------------------- | -------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------- |
+| Sessions (Better Auth)                      | PostgreSQL `uloggd_auth`                                 | A     | Cookie cache disabled: every request reads the session row, so a sign-out is seen by every replica          |
+| Passkey and 2FA challenges, verification    | PostgreSQL                                               | A     | No in-memory challenge store                                                                                |
+| Auth rate limit                             | PostgreSQL (`rateLimit.storage`)                         | A     | Global across replicas                                                                                      |
+| Public API rate limit                       | PostgreSQL `claim_api_rate_limit`                        | A     | Serialised on the key's row                                                                                 |
+| Import, profile image and screenshot quotas | PostgreSQL                                               | A     |                                                                                                             |
+| IGDB request budget                         | Redis gate (4 per 1.1 s, 8 open)                         | A     | Shared by every replica and job; see "Redis down"                                                           |
+| Catalogue sync jobs                         | Redis lease + `catalog.sync_checkpoints`                 | A     | One runner at a time across all replicas                                                                    |
+| IGDB webhook inbox                          | PostgreSQL, `FOR UPDATE SKIP LOCKED`                     | A     |                                                                                                             |
+| Push outbox                                 | PostgreSQL, claim with lease and token                   | A     | At least once; see "Push"                                                                                   |
+| Capture thumbnail backfill                  | PostgreSQL, claim with lease and token                   | A     | Run by hand, never by a replica; two runs never share a capture; see `square-blob-media.md`                 |
+| Catalogue cache L2                          | Redis, with claims                                       | A     |                                                                                                             |
+| Catalogue cache L1                          | Process memory (24 MB LRU)                               | B     | Public answers only, time-bounded; never authorisation                                                      |
+| Share images (finished JPEG cards)          | Redis `{uloggd:og:v6}`, 32 MiB budget, 1 to 24 h by kind | A     | Cache only; drawn once across replicas under a lease; fallbacks 60 s; see "Share images" below              |
+| Share image fonts                           | Process memory, read on a process's first card           | B     | Inter, about 1.7 MB, committed with the code (`share-images.md`); code the renderer needs, not a cache      |
+| Next data cache, `unstable_cache`           | Process memory                                           | B     | Time-based only; nothing calls `revalidateTag`/`revalidatePath`, so there is no cross-replica purge to miss |
+| Qirvox index and snapshot                   | Process memory, `QIRVOX_DIR` on disk                     | B     | Derived from PostgreSQL; each process builds or opens its own and syncs every minute                        |
+| Connection pools, log throttles             | Process                                                  | B     |                                                                                                             |
+| Media                                       | Square Cloud Blob                                        | A     | Nothing user-uploaded is written to local disk                                                              |
+| Clip uploads                                | Square Cloud Blob (`clips/`), PostgreSQL rows and quotas | A     | Checked, remuxed and decoded in the request's memory, never on disk; see `square-blob-media.md`, "Clips"    |
+| Clip processing slot                        | Process (one clip per worker)                            | B     | A concurrency gate, not state: a clip that finds it taken is answered 503 `busy` and sent again             |
+| uloggd-media module and its self test       | Process memory                                           | B     | Loaded once per process from `media-native/node`; the self test's answer is `checks.clips`                  |
 
 A: shared and safe with N replicas. B: local, disposable, rebuilt on start.
 
@@ -91,47 +84,9 @@ shared stores, not through knowing about each other.
 - **Push**: `claim_push_jobs` claims with `SKIP LOCKED` and a 120 s lease;
   completion and failure are fenced by the lease token; an expired lease is
   re-claimed.
-- **Arcade** (`src/server/runtime/arcade-worker.js`, every 60 s, only with
-  `DATABASE_URL` and `ARCADE_DISPATCH_SECRET`): claims due URL re-checks
-  (`private.claim_arcade_rechecks`) and, with `ARCADE_ID_KEYS`, data events
-  (`private.claim_arcade_data_events`), each with a token and a lease, and
-  posts each claim to its own replica's `/api/arcade/recheck` or
-  `/api/arcade/deliver-event`, which do the work and complete the claim. An
-  expired claim is taken again by any replica, so a check can run twice and a
-  data event can be delivered twice, which is harmless: a check only records
-  what it saw, and acting on a revocation, a deletion or a new nickname twice
-  leaves the developer where once did.
-  Hourly, `private.prune_arcade()`, which is safe to run on every replica,
-  and the weekly re-review sample, claimed by its ISO-week row in PostgreSQL:
-  every replica asks `private.sample_arcade_rereviews()` at most hourly, and
-  the function takes a try-advisory-lock and inserts the week's row in
-  `private.arcade_rereview_weeks` before it schedules anything, in one
-  transaction, so exactly one replica draws each week and the others get
-  null. No lease, Redis key or process state is involved beyond an in-memory
-  hourly gate, which is only a cache.
-  Every tick, right after the re-checks and before the data events, the
-  report holds that are due (`select * from private.settle_arcade_report_holds(10)`,
-  phase 2b): once-only work claimed in PostgreSQL, where the function's
-  `pg_try_advisory_xact_lock` makes another replica's call at the same moment
-  answer no rows at once, and `FOR KEY SHARE` and `FOR UPDATE ... SKIP LOCKED`
-  pass over a game, or its developer's row, that another transaction holds
-  until the next minute. It never waits and is safe to repeat: a settle
-  weighs each game again under its lock. Its failures are isolated like the
-  draw's. It deletes no Redis key, so a hidden game's `arcade:frame:live` and
-  `arcade:state` keys run out on their 30 s TTL.
-  The URL checks the replicas run (from a request or a claimed re-check) also
-  look up network facts when an ADMIN turned that on: the answers are cached
-  in PostgreSQL for every replica, and two replicas checking one domain at
-  once may both look it up, which is harmless, since the cache keeps only the
-  newer answer and a failure never replaces a good one. Nothing about it is
-  once-only, and with the switch off no replica makes those requests.
-  Its Redis keys (`arcade:frame:live:<slug>`, `arcade:state:<app id>`,
-  `arcade:play:<instance id>`) are shared caches with a database fallback,
-  never the record; a global flag change deletes every live game's keys.
-  `docs/operations/arcade.md` has the runbook.
 
-The push and Arcade workers post to their own replica at its internal origin
-(`src/server/runtime/internal-origin.js`), never to another replica. They try,
+The push worker posts to its own replica at its internal origin
+(`src/server/runtime/internal-origin.js`), never to another replica. It tries,
 in this order: `ULOGGD_INTERNAL_ORIGIN` when the deployment sets it;
 `http://<HOSTNAME>:<port>` unless `HOSTNAME` is a wildcard (`0.0.0.0`, `::`),
 because the launcher binds the web workers to it and on Square Cloud nothing
@@ -149,17 +104,6 @@ each send carries the Web Push `Topic` (the notification id without hyphens),
 so the push service replaces a copy still waiting for the device; and the
 service worker shows notifications with `tag = notification id`, so a copy
 that does arrive replaces the first on screen.
-
-Arcade notices (the five `arcade_*` kinds, which name a game) are keyed by
-kind and game instead, because `private.arcade_notify` replaces the older
-notice of the same kind about the same game in the inbox with a new row: the
-tag is `arcade:{kind}:{target_id}`, and the topic is a hash of that same
-string (its SHA-256 in base64url, cut to 32 characters, hyphens dropped as
-for any topic). A retry and a newer notice both replace the copy the push
-service still holds. On the device, the service worker closes a shown
-notification with that tag before showing the new one, so the newer notice
-alerts as new on every engine instead of silently replacing the older
-(`renotify` would do it only in Chromium, and is not used).
 
 ### Share images: one render across the fleet
 

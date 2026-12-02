@@ -32,7 +32,7 @@ export default async function SettingsLayout({
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   // The page column every in-app page opens in (`pageColumnClass`): its
-  // gutters and its top, so the title sits where Arcade's and Moderação's do,
+  // gutters and its top, so the title sits where Moderação's and Rascunhos' do,
   // without the room the long-form pages leave between their sections.
   // Inside it, centred and held to the form measure, like the other
   // workspaces: against the left edge, a 1920 screen left a third of the
@@ -42,7 +42,7 @@ export default async function SettingsLayout({
       <div className="mx-auto w-full max-w-(--form-max) min-w-0">
         {/* The title from the row's top, as on a page whose title has a
             lead under it: aligned to the foot of the 40px search box, its
-            36px line opened 4px under Arcade's. */}
+            36px line opened 4px under the other pages' titles. */}
         <PageHeader
           title={settingsTitle(lang)}
           actions={<SettingsSearch lang={lang} />}

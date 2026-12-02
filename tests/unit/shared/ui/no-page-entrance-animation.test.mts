@@ -283,7 +283,6 @@ test("server HTML painted with the page is the final frame, not a first one", as
     "src/features/connections/components/connection-card.tsx",
     "src/features/connections/components/steam-playing-card.tsx",
     "src/features/connections/components/twitch-live-card.tsx",
-    "src/features/arcade/components/portal/arcade-screen.tsx",
     "src/features/developers/components/portal/portal-shell.tsx",
     "src/features/developers/components/portal/apps-grid.tsx",
     "src/features/wallet/components/wallet-workspace.tsx",

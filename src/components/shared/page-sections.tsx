@@ -96,7 +96,7 @@ export const secondaryActionClass = buttonClass({
 
 /**
  * The title every in-app page opens with: Settings, Moderação, Rascunhos,
- * Conexões, the search page, the developer portal, Arcade, and the
+ * Conexões, the search page, the developer portal, and the
  * workspaces' heroes (`WorkspaceHero`, whose `heroTitleClass` is this one
  * since 2026-10-18; it had a clamp up to 42px). 28px on a phone, 30px from
  * 621px, at weight 660 (decided 2026-10-16); the pages had used about ten

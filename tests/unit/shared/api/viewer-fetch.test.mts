@@ -201,13 +201,10 @@ test("every write the browser sends with fetch names the page's account", async 
   // Those that need not, and why: nobody's account is in them (error
   // reports, an anonymous visitor's age), the sign-out of every account
   // (nothing left to be stale about), the API client and the accounts
-  // routes (they name it themselves), and the play's end sent as the page
-  // goes (a beacon carries no header, and the play it ends is the page's
-  // own, which another account's session cannot end).
+  // routes (they name it themselves).
   const exempt = [
     /^\(\s*"\/api\/telemetry"/,
     /^\(\s*"\/api\/age\/confirm"/,
-    /^\(\s*"\/api\/arcade\/end"/,
     /^\(\s*`\/\$\{lang\}\/auth\/signout`/,
     /^\(\s*`\/api\/v1\$\{path\}`/,
   ];

@@ -51,8 +51,7 @@ stale.
 
 ## Legal
 
-| Document                                                       | About                                                                                                      |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| [Review](legal/review.md)                                      | What needs qualified Brazilian counsel before launch                                                       |
-| [Profile data exposure](legal/profile-data-exposure-notice.md) | The July 2026 exposure: what happened and the draft notice                                                 |
-| [Arcade phase 2 drafts](legal/arcade-phase-2-drafts.md)        | The legal texts each Arcade phase 2 switch waits for, and the questions for counsel; nothing in it is live |
+| Document                                                       | About                                                      |
+| -------------------------------------------------------------- | ---------------------------------------------------------- |
+| [Review](legal/review.md)                                      | What needs qualified Brazilian counsel before launch       |
+| [Profile data exposure](legal/profile-data-exposure-notice.md) | The July 2026 exposure: what happened and the draft notice |

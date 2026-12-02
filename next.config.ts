@@ -82,10 +82,7 @@ const nextConfig: NextConfig = {
       {
         // Document and RSC requests use the same explicit browser connections.
         // No default/script directive is added: Next inline hydration remains intact.
-        // Every locale page except the Arcade player documents, which get
-        // their whole policy from the proxy: a second CSP header can only
-        // narrow the first, so the site's frame-src must never reach them.
-        // The builder holds both policies (arcade.md 4.2).
+        // Every locale page.
         source: SITE_DOCUMENT_SOURCE,
         headers: [
           {
@@ -97,11 +94,9 @@ const nextConfig: NextConfig = {
           {
             // Local Network Access denied on every page and every frame on
             // it, as defence in depth whose effect depends on Chrome's
-            // version. An owner who lets uloggd.com reach their machine at
-            // Chrome's prompt, to try a development URL on localhost, grants
-            // it to the whole site; what keeps these pages from using it is
-            // the CSP above, whose connect-src and frame-src name no loopback
-            // origin (content-security-policy.ts, LOCAL_NETWORK_DENIALS).
+            // version; what keeps these pages from loopback is the CSP above,
+            // whose connect-src and frame-src name no loopback origin
+            // (content-security-policy.ts, LOCAL_NETWORK_DENIALS).
             key: "Permissions-Policy",
             value: sitePermissionsPolicy(),
           },
@@ -118,16 +113,10 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // The Arcade directory and store pages, and signing in: a page on
-        // another site that opened one of these keeps no handle to send the
-        // tab to a look-alike later. No sign-in flow needs an opener (the
-        // providers redirect the tab, passkeys and Turnstile run in it). The
-        // player documents set the same value from the proxy, so this rule
-        // stops at one segment after /arcade and never doubles their header.
-        source: "/:lang(pt-BR|en|es)/arcade/:slug?",
-        headers: [{ key: "Cross-Origin-Opener-Policy", value: OPENER_POLICY }],
-      },
-      {
+        // Signing in: a page on another site that opened one of these keeps
+        // no handle to send the tab to a look-alike later. No sign-in flow
+        // needs an opener (the providers redirect the tab, passkeys and
+        // Turnstile run in it).
         source: "/:lang(pt-BR|en|es)/login",
         headers: [{ key: "Cross-Origin-Opener-Policy", value: OPENER_POLICY }],
       },

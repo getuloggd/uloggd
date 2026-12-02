@@ -53,7 +53,7 @@ export default async function GameLogsPage({ params }: Props) {
   const sessions = result.sessions;
   return (
     // The column every page with a `PageHeader` opens in (Settings,
-    // Rascunhos, Arcade), so the title is where theirs is: `.social-page`
+    // Rascunhos), so the title is where theirs is: `.social-page`
     // put it 21px lower, under its own 32px and the 9px of a list's title.
     <main className={cn(pageColumnClass, "min-w-0 flex-1 gap-0 md:gap-0")}>
       {/* The game's name is the way to its page; no "back" link. The totals

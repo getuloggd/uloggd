@@ -324,7 +324,6 @@ test.describe("no page scrolls sideways", () => {
       "/pt-BR/drafts",
       "/pt-BR/legal/terms",
       "/pt-BR/developers",
-      "/pt-BR/arcade",
       "/pt-BR/verification",
     );
   });

@@ -112,14 +112,12 @@ test("undoing a recent mutual follow asks on the skin, in all three languages", 
   assert.doesNotMatch(css, /\.recent-unfollow-/);
 });
 
-test("the portal and Arcade dialogs wear the skin, a sheet on a phone like the rest", async () => {
+test("the portal dialogs wear the skin, a sheet on a phone like the rest", async () => {
   // They had their own popup, always centred and with no phone sheet, and
   // their own title and button sizes.
   const dialogs = {
     "src/features/developers/components/portal/new-app-dialog.tsx": "",
     "src/features/developers/components/portal/app-general-form.tsx": "danger",
-    "src/features/arcade/components/portal/terms-dialog.tsx": "",
-    "src/features/arcade/components/portal/arcade-overview.tsx": "danger",
   };
   for (const [file, tone] of Object.entries(dialogs)) {
     const source = await read(file);
@@ -347,8 +345,6 @@ test("the editors open on the skin, keeping social-editor-dialog only as a hook"
       /editorDialogClass\(\{ className: "list-add-game-dialog" \}\)/,
     "src/features/lists/components/list-collaborators.tsx":
       /editorDialogClass\(\{ className: "list-collab-dialog" \}\)/,
-    "src/features/lists/components/list-folders-bar.tsx":
-      /"list-folders-dialog grid grid-rows-\[auto_minmax\(0,1fr\)_auto\]"/,
     "src/features/lists/components/list-item-tools.tsx":
       /editorDialogClass\(\)/,
     "src/features/lists/components/list-owner-controls.tsx":

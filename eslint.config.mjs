@@ -24,10 +24,6 @@ const eslintConfig = defineConfig([
     "qirvox/node/node_modules/**",
     // The Rust build of uloggd-media.
     "media-native/target/**",
-    // The SDK's build output, and the developers' starter project, which
-    // depends on the published package and has its own toolchain.
-    "packages/arcade-sdk/dist/**",
-    "packages/arcade-sdk/template/**",
   ]),
   {
     // The launcher and its modules run under plain Node before

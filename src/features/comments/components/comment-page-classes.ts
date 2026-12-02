@@ -149,8 +149,7 @@ export const commentReplyAvatarClass = "max-sm:hidden";
 export const commentReplyFormClass = "border-b-0 py-0";
 
 /**
- * Why there is no reply box: the site's inset notice (a birth date's, an
- * Arcade override's), its icon on the first line of words.
+ * Why there is no reply box: the site's inset notice (a birth date's), its icon on the first line of words.
  */
 export const commentClosedClass =
   "my-3 flex min-w-0 items-start gap-2.5 rounded-10 border border-line bg-inset p-3 text-12 leading-relaxed text-pretty text-muted [&>svg]:mt-0.75 [&>svg]:flex-none";

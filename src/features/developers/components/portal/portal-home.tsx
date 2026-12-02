@@ -7,9 +7,7 @@ import {
   BookOpen,
   Braces,
   ChevronRight,
-  Gamepad2,
   KeyRound,
-  Package,
   Plus,
   ShieldCheck,
 } from "lucide-react";
@@ -18,14 +16,7 @@ import { cn } from "@/shared/utils/utils";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { IconTile, PageHeader } from "@/components/shared/page-sections";
 import { LoadError } from "@/components/ui/load-error";
-import { statusPillClass } from "@/components/ui/status-pill";
 import type { DeveloperApp } from "@/features/developers/app-types";
-import type { ArcadeOwnerSummary } from "@/features/arcade/contracts";
-import {
-  arcadeStatusLabel,
-  arcadeStatusTone,
-} from "@/features/arcade/components/moderation/arcade-labels";
-import { arcadeNextStep } from "@/features/arcade/components/portal/next-step";
 import { docsHref } from "@/features/docs/docs-links";
 import { AppIcon } from "./app-icon";
 import { usePortalData, type PortalAccount } from "./portal-data";
@@ -43,95 +34,13 @@ const row = cn(
   "flex min-w-0 items-center gap-4 p-4 text-fg no-underline transition-colors duration-(--motion-quick) hover:border-line-strong hover:bg-quiet-hover hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright",
 );
 
-/** An Arcade game's state as a pill: a blocked game is never "No ar". */
-export function ArcadeStatePill({
-  lang,
-  arcade,
-}: {
-  lang: UiLang;
-  arcade: ArcadeOwnerSummary;
-}) {
-  const flagged = arcade.notice === "flagged";
-  return (
-    <span
-      className={statusPillClass({
-        tone: flagged ? "danger" : arcadeStatusTone(arcade.status),
-      })}
-      data-arcade-status={arcade.status}
-      data-arcade-flagged={flagged || undefined}
-    >
-      {flagged
-        ? tri(lang, "Bloqueado", "Blocked", "Bloqueado")
-        : arcadeStatusLabel(arcade.status, lang)}
-    </span>
-  );
-}
-
-/**
- * One app's game on Arcade, on the home: where it stands and the one thing
- * to do next, with the way there. The button goes beside the sentence only
- * when the row itself is wide enough (a container query: two rows share a
- * line from `lg`, and the sidebar takes its part from `md`); otherwise it
- * takes the row's width under it.
- */
-export function ArcadeGameRow({
-  lang,
-  app,
-  arcade,
-}: {
-  lang: UiLang;
-  app: Pick<DeveloperApp, "id" | "name" | "icon_url">;
-  arcade: ArcadeOwnerSummary;
-}) {
-  const step = arcadeNextStep(arcade);
-  const [pt, en, es] = step.text;
-  const [labelPt, labelEn, labelEs] = step.action.label;
-  return (
-    <li
-      className={cn(portalCard, "@container/row min-w-0")}
-      data-arcade-row={app.id}
-      data-next-step={step.key}
-    >
-      <div className="flex min-w-0 flex-col gap-3 p-4 @min-[30rem]/row:flex-row @min-[30rem]/row:items-center @min-[30rem]/row:gap-4">
-        <div className="flex min-w-0 flex-1 items-start gap-3.5">
-          <AppIcon name={app.name} iconUrl={app.icon_url} size={44} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="min-w-0 truncate text-15 font-semibold text-fg">
-                {app.name}
-              </span>
-              <ArcadeStatePill lang={lang} arcade={arcade} />
-            </span>
-            <p className="text-13 leading-relaxed text-pretty text-dim">
-              {tri(lang, pt, en, es)}
-            </p>
-          </div>
-        </div>
-        <Link
-          className={cn(
-            portalSecondary,
-            "w-full flex-none @min-[30rem]/row:w-auto",
-          )}
-          href={step.action.href(lang, app.id)}
-          data-next-step-action={step.action.place}
-          data-ui
-        >
-          {tri(lang, labelPt, labelEn, labelEs)}
-        </Link>
-      </div>
-    </li>
-  );
-}
-
 /**
  * The part of the home the apps list decides, while the list is on its way,
  * drawn by the route's `loading.tsx` and by the page itself, so the two
  * cannot drift: the apps to pick up again, under their heading's 36px row,
  * as an account with one app or two has them (one card on a phone and a
  * tablet, where each app is a row of its own; two side by side from `lg`,
- * where one or two make the same row). Nothing is kept for the Arcade
- * section: most accounts have no game, and it appears only once the list
- * says there is one. The guides under it are static, so they are drawn at
+ * where one or two make the same row). The guides under it are static, so they are drawn at
  * once rather than waited for (`PortalGuides`).
  */
 export function PortalHomeSkeleton() {
@@ -224,30 +133,6 @@ export function PortalGuides({ lang }: { lang: UiLang }) {
       ),
       href: docsHref(lang, "resources/identity"),
     },
-    {
-      icon: Gamepad2,
-      title: t(
-        "Publique um jogo no Arcade",
-        "Publish a game on Arcade",
-        "Publica un juego en Arcade",
-      ),
-      body: t(
-        "Hospedagem, o SDK, a identidade e a revisão, do primeiro build ao ar. Prévia só para convidados.",
-        "Hosting, the SDK, identity and review, from the first build to live. Invite-only preview.",
-        "Alojamiento, el SDK, la identidad y la revisión, del primer build a publicado. Vista previa solo con invitación.",
-      ),
-      href: docsHref(lang, "arcade"),
-    },
-    {
-      icon: Package,
-      title: t("O SDK do Arcade", "The Arcade SDK", "El SDK de Arcade"),
-      body: t(
-        "Cada comando, evento e erro do @uloggd/arcade-sdk, e o simulador para desenvolver offline.",
-        "Every command, event and error of @uloggd/arcade-sdk, and the mock for offline development.",
-        "Cada comando, evento y error de @uloggd/arcade-sdk, y el simulador para desarrollar sin conexión.",
-      ),
-      href: docsHref(lang, "arcade/sdk"),
-    },
   ];
 
   return (
@@ -286,8 +171,7 @@ export function PortalGuides({ lang }: { lang: UiLang }) {
 
 /**
  * The portal's home: a welcome, the apps changed most recently, to pick up
- * where you left off, where each Arcade game stands and what it needs next,
- * and the ways into the documentation.
+ * where you left off, and the ways into the documentation.
  */
 export function PortalHome({ lang }: { lang: UiLang }) {
   const { me, apps, failed, reloadApps } = usePortalData();
@@ -320,9 +204,6 @@ export function PortalHomeView({
   const name = me ? me.display_name || me.username || "" : "";
   const t = (pt: string, en: string, es: string) => tri(lang, pt, en, es);
   const recent = apps.slice(0, 4);
-  const games = apps.flatMap((app) =>
-    app.arcade ? [{ app, arcade: app.arcade }] : [],
-  );
   const welcome = (
     <PageHeader
       title={
@@ -441,34 +322,6 @@ export function PortalHomeView({
           </ul>
         )}
       </section>
-
-      {/* Only once the list says there is a game: most accounts have none,
-          so nothing is kept for it while the list is on its way. */}
-      {games.length > 0 && (
-        <section
-          className="flex flex-col gap-4"
-          aria-labelledby="portal-arcade"
-          data-portal-arcade
-        >
-          <h2 id="portal-arcade" className={portalSectionTitle}>
-            {t(
-              "Seus jogos no Arcade",
-              "Your Arcade games",
-              "Tus juegos en Arcade",
-            )}
-          </h2>
-          <ul className="grid gap-3 lg:grid-cols-2">
-            {games.map(({ app, arcade }) => (
-              <ArcadeGameRow
-                key={app.id}
-                lang={lang}
-                app={app}
-                arcade={arcade}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
 
       <PortalGuides lang={lang} />
     </div>

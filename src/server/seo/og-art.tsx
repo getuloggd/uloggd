@@ -178,7 +178,7 @@ export async function wallArt(
 }
 
 /**
- * Pictures that are 16:9 (shots, an Arcade game's tiles), two at most,
+ * Pictures that are 16:9 (shots), two at most,
  * one above the other at the plate's height: two by two they were either
  * thumbnails or wider than the card. One picture is the art edge to edge.
  */
@@ -209,7 +209,7 @@ export async function mosaicArt(
   };
 }
 
-/** One picture as the art, edge to edge (a shot, a clip, an Arcade game). */
+/** One picture as the art, edge to edge (a shot, a clip). */
 export async function bleedArt(
   picture: string | null | undefined,
   { width = 760, children }: { width?: number; children?: ReactNode } = {},

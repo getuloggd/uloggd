@@ -7,7 +7,6 @@ import {
   CalendarPlus,
   ChevronDown,
   History,
-  Gamepad2,
   Grid2x2,
   LayoutGrid,
   Plus,
@@ -21,13 +20,7 @@ import {
 import { selectTriggerClass } from "@/components/ui/field";
 import * as Select from "@/components/ui/select";
 import { LoadError } from "@/components/ui/load-error";
-import type { StatusPillTone } from "@/components/ui/status-pill";
-import type { ArcadeOwnerSummary } from "@/features/arcade/contracts";
 import type { DeveloperApp } from "@/features/developers/app-types";
-import {
-  arcadeStatusLabel,
-  arcadeStatusTone,
-} from "@/features/arcade/components/moderation/arcade-labels";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { AppIcon } from "./app-icon";
@@ -81,73 +74,6 @@ function remember(key: string, value: string) {
     localStorage.setItem(key, value);
   } catch {}
   window.dispatchEvent(new Event(CHOICE_EVENT));
-}
-
-const DOT: Record<NonNullable<StatusPillTone>, string> = {
-  success: "bg-success",
-  warning: "bg-warning",
-  danger: "bg-danger",
-  brand: "bg-brand-bright",
-  neutral: "bg-muted",
-};
-
-/** Where an app's game stands on Arcade, in words: a blocked game keeps `listed` but is not on the air. */
-function arcadeStateWords(lang: UiLang, arcade: ArcadeOwnerSummary) {
-  return arcade.notice === "flagged"
-    ? tri(lang, "Bloqueado", "Blocked", "Bloqueado")
-    : arcadeStatusLabel(arcade.status, lang);
-}
-
-/**
- * Where an app's game stands on Arcade, on its tile: the game pad at the
- * icon's corner and a dot in the state's colour. A screen reader hears it
- * after the app's name (`ArcadeTileState`), not as part of the picture.
- */
-export function ArcadeTileBadge({
-  arcade,
-  large,
-}: {
-  arcade: ArcadeOwnerSummary;
-  large: boolean;
-}) {
-  const tone =
-    arcade.notice === "flagged"
-      ? "danger"
-      : (arcadeStatusTone(arcade.status) ?? "neutral");
-  return (
-    <span
-      className={cn(
-        "absolute top-1.5 right-1.5 grid place-items-center rounded-full border border-line bg-panel text-fg",
-        large ? "size-6" : "size-5",
-      )}
-      data-arcade-badge={arcade.status}
-      aria-hidden
-    >
-      <Gamepad2 size={large ? 14 : 12} />
-      <span
-        className={cn(
-          "absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ring-panel",
-          DOT[tone],
-        )}
-      />
-    </span>
-  );
-}
-
-/**
- * The badge in words, inside the tile's name so the link reads "Neon Run,
- * Arcade: No ar": the app first, then its game's state.
- */
-export function ArcadeTileState({
-  lang,
-  arcade,
-}: {
-  lang: UiLang;
-  arcade: ArcadeOwnerSummary;
-}) {
-  return (
-    <span className="sr-only">{`, Arcade: ${arcadeStateWords(lang, arcade)}`}</span>
-  );
 }
 
 /**
@@ -369,32 +295,20 @@ export function AppsGridView({
                   data-app-tile={app.id}
                   data-ui
                 >
-                  <span className="relative w-full">
+                  <span className="w-full">
                     <AppIcon
                       name={app.name}
                       iconUrl={app.icon_url}
                       size={size === "small" ? 112 : 176}
                       className="aspect-square h-auto w-full transition-transform duration-(--motion-quick) group-hover:scale-[1.02] motion-reduce:transition-none"
                     />
-                    {app.arcade && (
-                      <ArcadeTileBadge
-                        arcade={app.arcade}
-                        large={size === "large"}
-                      />
-                    )}
                   </span>
                   {/* Two lines, the card title's own (`cardTitleClass`), and
                       always the room for two, so a tile is as tall as every
                       other whatever its name: on one line a name was cut
-                      after a word or two ("Ranking da tur...", 2026-10-22).
-                      Positioned, so the screen-reader text (absolute) is
-                      held by the cut instead of sitting past the end of a
-                      long name and widening the page. */}
-                  <span className="relative line-clamp-2 h-[2.5em] w-full px-1 text-13 leading-[1.25] font-semibold wrap-break-word">
+                      after a word or two ("Ranking da tur...", 2026-10-22). */}
+                  <span className="line-clamp-2 h-[2.5em] w-full px-1 text-13 leading-[1.25] font-semibold wrap-break-word">
                     {app.name}
-                    {app.arcade && (
-                      <ArcadeTileState lang={lang} arcade={app.arcade} />
-                    )}
                   </span>
                 </Link>
               </li>

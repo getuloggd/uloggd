@@ -157,16 +157,14 @@ type RouteOptions = {
    * Refuses a session that did not start in the last few minutes, with
    * `reason: "reauthentication_required"`, as the password route does.
    *
-   * For the few writes whose damage outlives the session that made them:
-   * putting a new site in front of players, or taking a game away from them.
+   * For the few writes whose damage outlives the session that made them.
    * A cookie copied weeks ago is enough to read and to edit a draft, and not
    * enough for those. Implies `sessionOnly`, since a key has no sign-in.
    */
   recentSignIn?: boolean;
   /**
    * A feature's own reading of a database refusal, consulted before the
-   * generic one: Arcade's definers raise a reason the answer carries as
-   * `error.reason` (`features/arcade/server/refusals.ts`). Null falls through.
+   * generic one, carried as `error.reason`. Null falls through.
    */
   refusal?: (error: unknown) => ApiFailure | null;
   /**

@@ -17,8 +17,7 @@ import "@/features/developers/styles/developers.css";
  * platform's developer docs are their own place.
  *
  * The tabs are the folders marked `root` in content/docs: "(start)" (the
- * guides, a folder group, so not part of any address), "resources" and
- * "arcade".
+ * guides, a folder group, so not part of any address) and "resources".
  */
 function IconLabel({
   icon,

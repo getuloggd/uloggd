@@ -25,7 +25,6 @@ import type { ModerationConsoleData } from "@/features/moderation/server/console
 import type { ModerationParty } from "@/features/moderation/types";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
-import { ArcadeView } from "@/features/arcade/components/moderation/arcade-view";
 import { AccountsView } from "./account-panel";
 import { AuditLog } from "./audit-log";
 import { consoleIconButtonClass } from "./console-classes";
@@ -47,8 +46,8 @@ import { TriageHelp } from "./triage-help";
 if (typeof window !== "undefined") loadRichText().catch(() => {});
 
 /**
- * The moderation console: its title, the four views (reports, accounts,
- * audit, Arcade) and what they share, the open count in the tab's title and
+ * The moderation console: its title, the three views (reports, accounts,
+ * audit) and what they share, the open count in the tab's title and
  * the keyboard's "?" panel.
  *
  * Each view reads what it draws. Switching view asks the page for that view
@@ -326,8 +325,6 @@ export function ModerationConsole({
     ["accounts", tri(lang, "Contas", "Accounts", "Cuentas"), null],
     // The log is a record, not work: it carries no count to clear.
     ["audit", tri(lang, "Auditoria", "Audit log", "Auditoría"), null],
-    // Its queue reads itself, in the view: no count before it is opened.
-    ["arcade", "Arcade", null],
   ];
 
   return (
@@ -476,24 +473,6 @@ export function ModerationConsole({
           />
         ) : (
           view === "audit" && <PendingSection view="audit" />
-        )}
-
-        {visited.has("arcade") && (
-          <ArcadeView
-            lang={lang}
-            actorRole={actorRole}
-            tab={live.arcade}
-            item={live.item}
-            app={live.app}
-            hidden={view !== "arcade"}
-            onAddress={(next) =>
-              // Reads nothing on the server: the view reads its own data,
-              // so the address follows without dimming anything.
-              startAddress(() =>
-                router.replace(onItsWay(addressFor(next)), { scroll: false }),
-              )
-            }
-          />
         )}
       </div>
 

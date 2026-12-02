@@ -112,7 +112,6 @@ test("a switch lands on the same page, or the section's root for a page only its
   for (const page of [
     "/pt-BR/developers/applications/6a3f2c1e",
     "/pt-BR/developers/applications/6a3f2c1e/keys",
-    "/pt-BR/developers/applications/6a3f2c1e/arcade/test/r1",
   ])
     assert.equal(
       switchDestination(page, "?tab=1"),
@@ -123,10 +122,6 @@ test("a switch lands on the same page, or the section's root for a page only its
   assert.equal(
     switchDestination("/es/developers/applications", ""),
     "/es/developers/applications",
-  );
-  assert.equal(
-    switchDestination("/pt-BR/moderation/arcade/play/r1", ""),
-    "/pt-BR/moderation",
   );
 });
 

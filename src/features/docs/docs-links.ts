@@ -27,32 +27,3 @@ export function docsHref(
     : `/${lang}/developers/docs`;
   return anchor ? `${page}#${anchor}` : page;
 }
-
-/**
- * Where each part of the Arcade portal sends a developer to read more: the
- * guide's section, and the heading on it, or null for the top of the page.
- */
-export const ARCADE_GUIDE = {
-  overview: ["arcade", "quick-start"],
-  listing: ["arcade", "store-page-and-releases"],
-  releases: ["arcade/hosting", null],
-  players: ["arcade/data-events", null],
-  override: ["arcade/testing", null],
-  proof: ["arcade/hosting", "proof-file"],
-  redirect: ["arcade/hosting", "url-rules"],
-  framing: ["arcade/hosting", "framing"],
-  entryUrl: ["arcade/hosting", "url-rules"],
-  dataEventsUrl: ["arcade/data-events", "url"],
-  controller: ["arcade/privacy", "controller-fields"],
-  names: ["arcade/review", "names"],
-  refusalReasons: ["arcade/review", "refusal-reasons"],
-  whatMayChange: ["arcade/hosting", "what-may-change"],
-  invite: ["arcade", "preview-status"],
-} as const;
-
-export type ArcadeGuideKey = keyof typeof ARCADE_GUIDE;
-
-export function arcadeGuideHref(lang: DocsLang, key: ArcadeGuideKey) {
-  const [section, anchor] = ARCADE_GUIDE[key];
-  return docsHref(lang, section, anchor);
-}

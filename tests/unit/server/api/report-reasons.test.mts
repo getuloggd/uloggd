@@ -10,7 +10,12 @@ const read = (file: string) => readFile(new URL(file, root), "utf8");
  * and the reference's sentence, three copies with nothing tying them
  * together. SPOILER reached the enum in a migration while the route still
  * refused it as "not one of" the reasons; this keeps the three equal.
+ *
+ * SCAM stays in the enum, unused: only the retired Arcade took it, and its
+ * database objects are kept without a migration (docs/architecture/database.md).
  */
+const RETIRED = new Set(["SCAM"]);
+
 async function databaseReasons() {
   const reasons = new Set<string>();
   const baseline = await read("db/baseline/0200_postgresql_baseline.sql");
@@ -29,6 +34,7 @@ async function databaseReasons() {
     ))
       reasons.add(value);
   }
+  for (const value of RETIRED) reasons.delete(value);
   return reasons;
 }
 

@@ -15,7 +15,7 @@ export const ACCOUNT_STORAGE_KEY = "uloggd:account";
 /**
  * Fired on `window`, cancelable, just before a tab reloads because another
  * account became active elsewhere. A page that has something better to do
- * than reload (the Arcade player ends its play and says why) cancels it.
+ * than reload cancels it.
  */
 export const ACCOUNT_SWITCHED_EVENT = "uloggd:account-switched";
 

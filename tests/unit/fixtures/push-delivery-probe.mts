@@ -11,8 +11,8 @@ import { getTableName, type Table } from "drizzle-orm";
  *
  * The actor in every row is a moderator with a name and an avatar, which is
  * what a moderation row carries today: system kinds must show neither. Each
- * row has its own id, and Arcade rows name a game, as arcade_notify writes
- * them; a second notice about the same game shows what replaces what.
+ * row has its own id. One row is a notice of the retired Arcade, which the
+ * table may still hold: it names a game, as the Arcade wrote them.
  *
  * Where a push lands is the real `resolvePushTarget`, so the payload's `url`
  * is the one a phone would open. Its database answers every profile lookup
@@ -230,13 +230,8 @@ for (const next of [
   "moderation_warning",
   "moderation_review_removed",
   "moderation_suspended",
-  "arcade_release_decided",
-  "arcade_listing_decided",
-  "arcade_app_suspended",
-  "arcade_app_restored",
+  // A retired Arcade notice still in the table.
   "arcade_app_hidden",
-  // A newer notice of a kind already sent, about the same game.
-  "arcade_app_suspended",
   // The gallery's, about a clip.
   "screenshot_like",
   "screenshot_comment",

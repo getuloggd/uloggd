@@ -457,7 +457,7 @@ test("an in-app page opens with one title: 28px, 30px from 621px, at 660", () =>
 test("the workspaces' heroes take the page title scale, and the notes say so", async () => {
   // The owner's decision of 2026-10-16 was about the pages without a banner,
   // and the workspaces' heroes kept a clamp of their own up to 42px beside
-  // Settings' and Arcade's 30px. On 2026-10-18 the owner had them take the
+  // Settings' 30px. On 2026-10-18 the owner had them take the
   // same title ("resolver tudo que tá errado e inconsistente"). They still
   // open with `WorkspaceHero` (the banner, the avatar, the counters), not
   // with `PageHeader`; the title is the same class.

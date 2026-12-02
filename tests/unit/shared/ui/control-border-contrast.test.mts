@@ -533,7 +533,6 @@ test("the shared fields draw the field outline, not the quieter edge", async () 
     ["src/features/auth/components/auth-ui.ts", "authFieldClass"],
     ["src/features/auth/components/auth-ui.ts", "authAffixedFieldClass"],
     ["src/features/auth/components/mfa-challenge.tsx", "recoveryFieldClass"],
-    ["src/features/arcade/components/store/directory.tsx", "searchFieldClass"],
   ];
   for (const [file, name] of fields) {
     const classes = constant(await read(file), name);

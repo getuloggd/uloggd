@@ -5,7 +5,6 @@ import {
   Camera,
   ChevronDown,
   ExternalLink,
-  Gamepad2,
   ListChecks,
   LoaderCircle,
   MessageSquare,
@@ -99,10 +98,6 @@ const WRITTEN: Record<
   SCREENSHOT: {
     icon: Camera,
     label: ["Shot ou clip", "Shot or clip", "Shot o clip"],
-  },
-  ARCADE_APP: {
-    icon: Gamepad2,
-    label: ["Jogo do Arcade", "Arcade game", "Juego de Arcade"],
   },
 };
 
@@ -422,7 +417,6 @@ export function AccountsView({
                 record={records.get(profile.id)}
                 removedContent={removed}
                 onRemoveContent={(item) =>
-                  item.kind !== "ARCADE_APP" &&
                   setRemoval({
                     removal:
                       item.kind === "SCREENSHOT"
@@ -893,25 +887,6 @@ function AccountCard({
                   <span className="col-span-full text-11 font-semibold whitespace-nowrap sm:col-span-1">
                     {tri(lang, "Removido", "Removed", "Eliminado")}
                   </span>
-                ) : item.kind === "ARCADE_APP" ? (
-                  // A game is not taken down from here: it is suspended in
-                  // the Arcade view, where its checks and timeline are.
-                  <Link
-                    href={`/${lang}/moderation?view=arcade&arcade=published&app=${item.id}`}
-                    className={consoleButtonClass({
-                      size: "sm",
-                      className: "col-span-full sm:col-span-1",
-                    })}
-                    data-ui
-                  >
-                    <Gamepad2 size={12} aria-hidden />
-                    {tri(
-                      lang,
-                      "Ver no Arcade",
-                      "Open in Arcade",
-                      "Ver en Arcade",
-                    )}
-                  </Link>
                 ) : (
                   <button
                     type="button"

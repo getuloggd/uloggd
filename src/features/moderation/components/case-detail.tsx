@@ -67,8 +67,7 @@ import {
 import type { ActionTarget } from "./moderation-dialogs";
 import { ModerationTime } from "./moderation-time";
 import { PriorityMark } from "./priority-mark";
-import { ArcadePlay, ReportTarget, reportOpenHref } from "./report-target";
-import { ArcadeCaseActions } from "@/features/arcade/components/moderation/arcade-case-actions";
+import { ReportTarget, reportOpenHref } from "./report-target";
 
 export type CaseMove = "REVIEWING" | "OPEN" | "RESOLVED" | "DISMISSED";
 
@@ -304,15 +303,6 @@ export function CaseDetail({
                 full
                 removedByStaff={removedByStaff}
               />
-              {item.content_type === "ARCADE_APP" && item.content_id && (
-                <ArcadeCaseActions
-                  lang={lang}
-                  appId={item.content_id}
-                  status={target.status ?? null}
-                  reports={open && decidable ? openReports : []}
-                  busy={busy}
-                />
-              )}
               {(removal || spoiler) && (
                 <div className="flex min-w-0 flex-wrap gap-2">
                   {removal && (
@@ -733,11 +723,6 @@ function ReportItem({ report, lang }: { report: CaseReport; lang: UiLang }) {
             "Quien denunció no escribió nada.",
           )}
       </p>
-      {report.play && (
-        <p className="col-start-2 m-0">
-          <ArcadePlay play={report.play} lang={lang} compact />
-        </p>
-      )}
       {report.moderator_note && (
         <p className="col-start-2 m-0 text-12 leading-normal text-muted [overflow-wrap:anywhere]">
           <span className="font-semibold">

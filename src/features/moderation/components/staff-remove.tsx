@@ -29,10 +29,7 @@ import { moderate } from "./moderation-request";
 import { useStaff } from "./staff-context";
 
 /**
- * Everything moderation can take down, by the words the database uses. An
- * Arcade game (`ARCADE_APP`) is not here on purpose: it lives on the
- * developer's own site, so nothing of it can be deleted; it is suspended in
- * the console's Arcade view, which keeps its evidence.
+ * Everything moderation can take down, by the words the database uses.
  */
 export type StaffRemovableKind =
   | "REVIEW"

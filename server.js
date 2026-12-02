@@ -200,19 +200,11 @@ if (cluster.isPrimary) {
     process.env.ULOGGD_MAINTENANCE === "1"
       ? { stop: () => {} }
       : startCatalogWorker();
-  // Arcade re-checks, data events and pruning; leased in PostgreSQL, so every
-  // replica runs it and none is special.
-  const { startArcadeWorker } = require("./src/server/runtime/arcade-worker");
-  const arcadeWorker =
-    process.env.ULOGGD_MAINTENANCE === "1"
-      ? { stop: () => {} }
-      : startArcadeWorker({ port });
 
   const shutdown = (signal) => {
     if (shuttingDown) return;
     shuttingDown = true;
     void pushWorker.stop();
-    void arcadeWorker.stop();
     catalogWorker.stop();
     const workers = Object.values(cluster.workers ?? {});
     if (workers.length === 0) process.exit(0);

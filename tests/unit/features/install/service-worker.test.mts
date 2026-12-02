@@ -495,58 +495,7 @@ test("the notification badge is a transparent silhouette", async () => {
   );
 });
 
-const GAME = "66666666-6666-4666-8666-666666666666";
-
-test("a newer Arcade notice closes the shown one and arrives as new", async () => {
-  // Arcade notices share a tag per kind and game, so the newer one replaces
-  // the older on screen. A replacement does not alert, and only Chromium
-  // knows `renotify`; closing the shown copy first alerts on every engine.
-  const worker = await loadWorker();
-  const suspended = `arcade:arcade_app_suspended:${GAME}`;
-  const hidden = `arcade:arcade_app_hidden:${GAME}`;
-  await worker.push({ title: "Suspenso", tag: suspended, url: "/a" });
-  await worker.push({ title: "Oculto", tag: hidden, url: "/a" });
-  await worker.push({ title: "Suspenso de novo", tag: suspended, url: "/a" });
-
-  assert.deepEqual(worker.steps, [
-    `list:${suspended}`,
-    `show:${suspended}`,
-    `list:${hidden}`,
-    `show:${hidden}`,
-    `list:${suspended}`,
-    `close:${suspended}`,
-    `show:${suspended}`,
-  ]);
-  assert.deepEqual(
-    worker.shown.map((entry) => [entry.title, entry.closed]),
-    [
-      ["Suspenso", true],
-      ["Oculto", false],
-      ["Suspenso de novo", false],
-    ],
-    "only the older notice of the same kind about the same game is closed",
-  );
-  for (const entry of worker.shown)
-    assert.ok(!("renotify" in entry.options), "renotify is Chromium's alone");
-});
-
-test("an Arcade notice is still shown when the older ones cannot be listed", async () => {
-  const worker = await loadWorker();
-  worker.registration.getNotifications = async () => {
-    throw new TypeError("not supported");
-  };
-  await worker.push({
-    title: "Oculto",
-    tag: `arcade:arcade_app_hidden:${GAME}`,
-  });
-  assert.equal(
-    worker.shown.length,
-    1,
-    "a failed push may cost the subscription",
-  );
-});
-
-test("any other notice is shown as before, without looking for older copies", async () => {
+test("a notice is shown without looking for older copies", async () => {
   const worker = await loadWorker();
   const id = "11111111-1111-4111-8111-000000000001";
   await worker.push({

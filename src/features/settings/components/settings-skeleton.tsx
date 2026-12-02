@@ -1,5 +1,4 @@
 import { TabBarSkeleton } from "@/components/ui/tabs";
-import { ArcadeGrantRowsSkeleton } from "@/features/arcade/components/settings/grant-rows-skeleton";
 import { settingsChoiceGridClass } from "@/features/settings/components/settings-card";
 import {
   SETTINGS_TABS,
@@ -162,13 +161,6 @@ function Body({ tab }: { tab: SettingsTab }) {
       );
     case "connections":
       return <CardSkeleton rows={2} />;
-    case "arcade":
-      // The grants card, with the rows the card itself draws while it reads.
-      return (
-        <CardSkeleton>
-          <ArcadeGrantRowsSkeleton />
-        </CardSkeleton>
-      );
     case "import":
       return <CardSkeleton block="h-40" />;
     case "data":

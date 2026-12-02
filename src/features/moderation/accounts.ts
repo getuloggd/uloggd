@@ -55,10 +55,6 @@ export function writtenContext(item: ModerationWritten, lang: UiLang) {
         default:
           return null;
       }
-    // A game's context is its store address, which the body (its name)
-    // does not say.
-    case "ARCADE_APP":
-      return `arcade/${context}`;
     // A list's context is its description: the body already names the list.
     default:
       return null;

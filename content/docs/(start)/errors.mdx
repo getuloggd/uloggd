@@ -23,8 +23,8 @@ description: Um formato só, sempre, inclusive no 500.
 
 Ao lado de `code` e `message`, uma recusa pode trazer:
 
-- `reason`: uma palavra para agir, mais precisa que o `code`, nas recusas do
-  Arcade, em algumas da conta, como `reauthentication_required` e
+- `reason`: uma palavra para agir, mais precisa que o `code`, em algumas da
+  conta, como `reauthentication_required` e
   `mfa_required`, no diário, como `before_release`, no contato, como
   `fields_invalid` e `busy`, e nas pirâmides e cartelas de bingo, como
   `pyramid_row_full`, `card_full` e `cell_taken`. Um cliente que encontra uma
@@ -33,16 +33,11 @@ Ao lado de `code` e `message`, uma recusa pode trazer:
 - `detail`: uma causa mais fina, como `too_large` num `media_invalid`.
 - `retry_after`: quantos segundos esperar, com `rate_limited`.
 - `scope`: o escopo que faltou, com `insufficient_scope`.
-- `check`: o resultado da verificação de URL, quando enviar um lançamento do
-  Arcade ou torná-lo ao vivo é recusado.
 - `second_factor`: com `reauthentication_required`, nas rotas que aceitam
   um código no lugar de entrar de novo, se um código da verificação em duas
   etapas serve.
 - `release_date`: com `before_release`, o dia em que o jogo saiu
   (`AAAA-MM-DD`, UTC): uma sessão não pode ter data de antes dele.
-
-As recusas do Arcade, com cada `reason`, estão na
-[tabela de recusas do Arcade](/developers/docs/resources/arcade#refusals).
 
 ## De onde vem uma recusa
 

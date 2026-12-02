@@ -14,10 +14,7 @@ import { promisify } from "node:util";
  * the probe).
  */
 const run = promisify(execFile);
-const PROBE = path.join(
-  process.cwd(),
-  "tests/unit/fixtures/proxy-player-probe.mts",
-);
+const PROBE = path.join(process.cwd(), "tests/unit/fixtures/proxy-probe.mts");
 
 type Answer = {
   status: number;
@@ -50,7 +47,6 @@ async function probe(
         ...process.env,
         NODE_ENV: "test",
         ULOGGD_E2E: "",
-        ARCADE_E2E_ORIGINS: "",
         ULOGGD_MAINTENANCE: "",
         PROBE_CASES: JSON.stringify(
           cases.map((item) => ({ headers: browser(0), ...item })),

@@ -101,7 +101,6 @@ export function PlatformFooter({
           label: tri(lang, "Catálogo", "Catalogue", "Catálogo"),
           href: `/${lang}/search`,
         },
-        { label: d.nav.arcade, href: `/${lang}/arcade` },
         {
           label: "Qirvox",
           href: `/${lang}/qirvox`,
@@ -153,15 +152,6 @@ export function PlatformFooter({
         {
           label: tri(
             lang,
-            "Documentação do Arcade",
-            "Arcade documentation",
-            "Documentación de Arcade",
-          ),
-          href: `/${lang}/developers/docs/arcade`,
-        },
-        {
-          label: tri(
-            lang,
             "Portal do desenvolvedor",
             "Developer portal",
             "Portal de desarrolladores",
@@ -194,12 +184,6 @@ export function PlatformFooter({
           href: `/${lang}/legal/cookies`,
         },
         { label: d.legal.safety, href: `/${lang}/legal/child-safety` },
-        // Linked while still a draft, as the legal sidebar does; it stays out
-        // of the sitemap until counsel approves it.
-        {
-          label: d.legal.arcadeDeveloperTerms,
-          href: `/${lang}/legal/arcade-developer-terms`,
-        },
       ],
       cookies: true,
     },

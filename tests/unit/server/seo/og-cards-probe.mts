@@ -42,8 +42,6 @@ import {
   tierlistCard,
 } from "../../../../src/server/seo/og-content-cards.tsx";
 import {
-  arcadeDirectoryCard,
-  arcadeGameCard,
   companyCard,
   gameCard,
 } from "../../../../src/server/seo/og-catalogue-cards.tsx";
@@ -332,16 +330,6 @@ const cards: Record<string, () => Promise<{ element: ReactElement }>> = {
       developed: 0,
       covers,
     }),
-  arcade: () =>
-    arcadeGameCard({
-      lang,
-      name: "Space Rocks",
-      tagline: long(30),
-      developer: "Estúdio Exemplo Ltda.",
-      cover: shot,
-      icon: avatar,
-    }),
-  "arcade-directory": () => arcadeDirectoryCard({ lang, tiles: [] }),
 };
 
 /** What a card sets its quiet text in, read by `quiet`. */

@@ -82,8 +82,7 @@ the same `updated_at`, and `catalog:backfill` reprocesses stored rows.
 
 Policy 4 asks for each website's `type` (a `website_types` id; 1 is "Official
 Website") and IGDB's `trusted` flag, and copies the `website_types` lookup
-table, so the Arcade can tell a game's own site from a store page or a fan
-wiki. It never asks for `websites.category`, the deprecated enum `type`
+table, so a game's own site can be told from a store page or a fan wiki. It never asks for `websites.category`, the deprecated enum `type`
 replaced. `src/integrations/igdb/catalog-websites.ts` turns the websites of a
 document of any policy into the rows of `catalog.game_websites` (below).
 
@@ -219,8 +218,8 @@ Browse timings for broad filters and each sort are in
 
 ## Website types and first-seen dates
 
-A game's payload only knows what IGDB says today. The Arcade asks a question
-it cannot answer: has this host been this game's official site for long?
+A game's payload only knows what IGDB says today, so it cannot say whether a
+host has been this game's official site for long.
 `catalog.game_websites` (catalog migration 0007) keeps the answer, one row
 per game and address (`url` as `catalog-websites.ts` serialises it, `host`
 without the root dot). `PostgresCatalogRepository.upsert` is its only writer,
@@ -323,13 +322,10 @@ end-to-end harness the fixtures `E2E_OFFICIAL_GAME_OLD` (official site observed
 400 days ago, plus a Steam link) and `E2E_OFFICIAL_GAME_YOUNG` (5 days) in
 `igdb-e2e.ts` answer.
 
-### Arcade availability is not a catalogue fact
+### Websites do not move the ranking
 
 The catalog stores what IGDB says about a game's websites and nothing more.
-Whether a game is playable on the Arcade, or confirmed as its developer's,
-belongs to the main database. It never enters `catalog.games`, its payload,
-`catalog.game_websites`, the Qirvox index, the relevance tier or score, or
-search order. Policy 4 does not move a tier or a score either: they count
+Policy 4 does not move a tier or a score: they count
 whether a game has a website, and the number of links stays the same.
 
 ## Relevance tier

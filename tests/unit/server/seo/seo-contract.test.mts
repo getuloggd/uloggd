@@ -134,8 +134,6 @@ test("every indexable public page owns a complete social metadata bundle", async
     "contact/page.tsx",
     "legal/[document]/page.tsx",
     "developers/page.tsx",
-    "arcade/page.tsx",
-    "arcade/[slug]/page.tsx",
     "about/page.tsx",
     "branding/page.tsx",
     "safety/page.tsx",
@@ -260,8 +258,7 @@ function balanced(source: string, start: number) {
 test("no page names a third party's picture as its card", async () => {
   // Session and journey links unfurled as the game's raw IGDB cover or hero
   // (a portrait picture previewers crop to a strip), a company as its raw
-  // logo (drawn for a white page, gone on a dark chat), an Arcade game as
-  // its raw upload; their own cards were never seen. A page's card is a card
+  // logo (drawn for a white page, gone on a dark chat); their own cards were never seen. A page's card is a card
   // uloggd draws: null (its colocated card), or a path on this site, written
   // out or from the two helpers that name the site's and the documentation's
   // cards at the design's address.

@@ -82,10 +82,7 @@ test("the decoders' licence notices travel with the module", () => {
 
 test("deploy:local builds, archives and waits for the module; the workflow builds it with zig", () => {
   const ci = read("scripts/local/ci.ps1");
-  assert.match(
-    ci,
-    /ValidateSet\("app", "build", "qirvox", "media", "examples"\)/,
-  );
+  assert.match(ci, /ValidateSet\("app", "build", "qirvox", "media"\)/);
   assert.match(
     ci,
     /if \(\$Linux\) \{ Invoke-Step "media-native: cross build \(linux-x64-gnu\)" \{ Build-LinuxMediaNative \} \}/,

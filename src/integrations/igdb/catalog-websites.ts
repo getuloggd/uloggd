@@ -1,7 +1,6 @@
 /**
  * A game's websites as the catalogue keeps them: one row per address, in the
- * shape `catalog.game_websites` stores and the Arcade's official-site checks
- * read.
+ * shape `catalog.game_websites` stores.
  *
  * Pure: no IGDB transport, no database, no environment. It reads a fresh IGDB
  * answer or a stored document of any field policy, and it is the one place
@@ -131,7 +130,7 @@ export function websiteRows(document: { websites?: unknown }): WebsiteRow[] {
 /**
  * Whether a `website_types` label names the official site. Documents carry
  * only the id; this is how a reader confirms the table still means by
- * `IGDB_OFFICIAL_WEBSITE_TYPE` what the Arcade assumes, so a renumbering
+ * `IGDB_OFFICIAL_WEBSITE_TYPE` what its readers assume, so a renumbering
  * upstream fails closed instead of making a store page "official".
  */
 export function isOfficialWebsiteTypeName(name: unknown): boolean {

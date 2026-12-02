@@ -83,11 +83,14 @@ test("kinds added under db/migrations have a preference and push copy", async ()
     [],
     "a kind without a preference is dropped silently",
   );
-  // Every notification is queued for push, so every kind needs words.
-  const { isPushKind } =
+  // Every notification is queued for push, so every kind needs words, but
+  // for the retired ones, whose push completes unsent.
+  const { isPushKind, isRetiredNotificationKind } =
     await import("../../../../src/features/notifications/push-copy");
   assert.deepEqual(
-    kinds.filter((kind) => !isPushKind(kind)),
+    kinds.filter(
+      (kind) => !isPushKind(kind) && !isRetiredNotificationKind(kind),
+    ),
     [],
     "a kind without push copy would reach a lock screen as just 'uloggd'",
   );
