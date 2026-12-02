@@ -26,6 +26,8 @@ import {
 } from "@/features/home/components/viewer-shelves";
 import { CommunityFeed } from "@/features/home/components/community-feed";
 import { CommunityHighlights } from "@/features/home/components/community-highlights";
+import { CommunityAwards } from "@/features/home/components/community-awards";
+import { HomeWelcome } from "@/features/home/components/home-welcome";
 import { HomeGameShelf } from "@/features/home/components/home-game-shelf";
 import { ShelfSkeleton } from "@/features/home/components/shelf-skeleton";
 import { HomeSpotlight } from "@/features/home/components/home-spotlight";
@@ -38,6 +40,10 @@ import {
   getPopularGames,
   type Game,
 } from "@/integrations/igdb/igdb";
+import {
+  getRecentReleases,
+  getTrendingGames,
+} from "@/features/home/server/home-catalogue";
 import { siteCardPath, socialMetadata } from "@/server/seo/seo";
 import { getAuthUser } from "@/server/auth/session";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -168,6 +174,13 @@ async function HomeContent({ lang }: { lang: UiLang }) {
             to be in the document. */}
         <CommunityFeed lang={lang} viewerId={user?.id ?? null} />
 
+        {/* Under the feed, past the route's placeholder, so neither moves
+            what the placeholder drew. The awards fetch themselves as the
+            highlights do; the welcome is only for somebody signed out, who
+            has no shelves of their own in its place. */}
+        <CommunityAwards lang={lang} />
+        {!user && <HomeWelcome lang={lang} />}
+
         {/* Public catalogue, the same for everybody, so it stays in the
             document where a crawler can read it. Behind Suspense it no longer
             holds the rest of the page hostage while IGDB answers. */}
@@ -234,9 +247,11 @@ async function loadCatalogue(
   d: Awaited<ReturnType<typeof getDictionary>>,
   viewerId: string | null,
 ) {
-  const [games, discoveries] = await Promise.all([
+  const [games, discoveries, trending, recent] = await Promise.all([
     getPopularGames(),
     getDiscoveryGames(),
+    getTrendingGames(),
+    getRecentReleases(),
   ]);
   const popularGames = games.slice(0, 10);
 
@@ -256,12 +271,26 @@ async function loadCatalogue(
     upcoming: takeDiscoveryGames(discoveries.upcoming, 8),
     hiddenGems: takeDiscoveryGames(discoveries.hiddenGems, 8),
   };
+  // The two lanes of what is happening now leave out what the "most logged"
+  // shelf at the end already shows: a trending list that repeated it is why
+  // the band lost its old right-hand column. While the community is small
+  // they can come back with two or three games, which reads as a mistake
+  // rather than a shelf, so a lane with fewer than four is left out.
+  for (const game of popularGames) taken.add(game.id);
+  const currentLane = (source: Game[]) => {
+    const lane = source.filter((game) => !taken.has(game.id)).slice(0, 8);
+    if (lane.length < 4) return [];
+    for (const game of lane) taken.add(game.id);
+    return lane;
+  };
+  const trendingGames = currentLane(trending);
+  const recentGames = currentLane(recent);
 
   const visibleGameIds = [
     ...new Set([
       ...popularGames.map((game) => game.id),
-      ...Object.values(laneGames).flatMap((lane) =>
-        lane.map((game) => game.id),
+      ...[...Object.values(laneGames), trendingGames, recentGames].flatMap(
+        (lane) => lane.map((game) => game.id),
       ),
     ]),
   ];
@@ -305,6 +334,45 @@ async function loadCatalogue(
       d.home.releaseDatePending
     );
   const discoveryLanes = [
+    {
+      key: "trending",
+      title: tri(
+        lang,
+        "Em alta esta semana",
+        "Trending this week",
+        "En tendencia esta semana",
+      ),
+      description: tri(
+        lang,
+        "O que mais gente tem jogado e registrado aqui nos últimos dias.",
+        "What more people have been playing and logging here over the last few days.",
+        "Lo que más gente ha jugado y registrado aquí en los últimos días.",
+      ),
+      games: trendingGames,
+      meta: (game: Game) =>
+        game.releaseYear ? (
+          <GameMetaLine game={game} lang={lang} oneLine />
+        ) : (
+          d.home.releaseDatePending
+        ),
+    },
+    {
+      key: "recent",
+      title: tri(
+        lang,
+        "Lançados recentemente",
+        "Recently released",
+        "Lanzados recientemente",
+      ),
+      description: tri(
+        lang,
+        "Saíram nos últimos dois meses, os mais jogados aqui primeiro.",
+        "Out in the last two months, the most played here first.",
+        "Salieron en los últimos dos meses, los más jugados aquí primero.",
+      ),
+      games: recentGames,
+      meta: releaseDate,
+    },
     {
       key: "anticipated",
       title: d.home.mostAnticipated,

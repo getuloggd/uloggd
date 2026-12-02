@@ -9,6 +9,7 @@ import { sectionTitleClass } from "@/components/shared/page-sections";
 import { ShelfCarousel } from "@/components/shared/shelf-carousel";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
 import { PlayNextShelf } from "./play-next-shelf";
+import { ViewerLibraryStats } from "./viewer-library-summary";
 import { TasteNeighboursShelf } from "./taste-neighbours-shelf";
 import { ShelfSkeleton } from "./shelf-skeleton";
 import { HomeGameShelf } from "./home-game-shelf";
@@ -115,6 +116,7 @@ export function ViewerShelves({
         </section>
       ) : (
         <>
+          <ViewerLibraryStats lang={lang} viewerId={viewerId} />
           <PlayNextShelf
             id="play-next-continue"
             title={tri(lang, "Continuar jogando", "Pick back up", "Continuar")}
