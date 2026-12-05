@@ -480,6 +480,25 @@ header[data-context-actions] .profile-secondary-actions {
   border-color: var(--brand-blurple);
   color: white;
 }
+/* The same hover as `buttonClass` (src/components/ui/button.ts): the
+   primary goes to the bright accent, the quieter states to the hover fill. */
+.profile-follow-control button {
+  transition:
+    background-color var(--motion-quick) var(--ease-out),
+    border-color var(--motion-quick) var(--ease-out),
+    color var(--motion-quick) var(--ease-out);
+}
+.profile-follow-control button:hover:not(:disabled) {
+  border-color: var(--screen-dim);
+  background: var(--console-hover);
+  color: var(--screen-white);
+}
+.profile-follow-control
+  button:not([data-following], [data-requested]):hover:not(:disabled) {
+  border-color: var(--brand-blurple-bright);
+  background: var(--brand-blurple-bright);
+  color: white;
+}
 .profile-follow-control span {
   display: block;
   margin-top: 4px;
@@ -1196,7 +1215,9 @@ header[data-context-actions] .profile-secondary-actions {
     border-color var(--motion-quick) var(--ease-out),
     box-shadow var(--motion-quick) var(--ease-out);
 }
-.profile-connection-card > a:hover {
+/* The card, not the link: the follow button sits over the link's trailing
+   edge, and pointing at it took the hover off the card around it. */
+.profile-connection-card:hover > a {
   border-color: var(--shell-line-strong);
   background: var(--console-raised);
 }
@@ -1288,7 +1309,7 @@ header[data-context-actions] .profile-secondary-actions {
     transform var(--motion-quick) var(--ease-out),
     color var(--motion-quick) var(--ease-out);
 }
-.profile-connection-card > a:hover .profile-connection-arrow {
+.profile-connection-card:hover > a .profile-connection-arrow {
   color: var(--screen-white);
   transform: translateX(2px);
 }

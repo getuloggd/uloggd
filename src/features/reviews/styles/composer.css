@@ -33,9 +33,6 @@ never the tracking violet. */
   font-weight: 640;
   letter-spacing: -0.025em;
 }
-.activity-review-meta {
-  margin-top: 9px;
-}
 .activity-aspects {
   display: flex;
   flex-wrap: wrap;

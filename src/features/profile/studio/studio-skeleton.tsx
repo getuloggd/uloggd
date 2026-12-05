@@ -143,11 +143,12 @@ function InsertPanelSkeleton() {
           <SegmentedSkeleton options={2} />
         </span>
         <span className="skeleton-block mx-3 mt-3 block h-9.5 flex-none rounded-8 pointer-coarse:h-11" />
-        {/* The line saying how a block is added, two lines at the panel's
-            width. */}
+        {/* The line saying how a block is added, three lines at the panel's
+            width in Portuguese, the longest of the three languages. */}
         <span className="mx-4 mt-2 flex flex-none flex-col text-11 leading-normal">
           <Line text="" bar="h-2.5 w-full" />
-          <Line text="" bar="h-2.5 w-2/3" />
+          <Line text="" bar="h-2.5 w-full" />
+          <Line text="" bar="h-2.5 w-1/3" />
         </span>
         <span className="mx-3 mt-3 grid flex-none grid-cols-[36px_minmax(0,1fr)] items-center gap-3 rounded-10 border border-dashed border-line-strong p-2">
           <PaletteRowSkeleton name="w-36" />

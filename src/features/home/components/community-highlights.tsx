@@ -29,7 +29,7 @@ import {
   FEATURED_REVIEWS_PATH,
   pickFeaturedReviews,
 } from "@/features/home/featured-reviews";
-import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { useApi } from "@/shared/hooks/use-api";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
@@ -62,7 +62,6 @@ import { homeSectionLinkClass, homeSectionRowClass } from "./home-ui";
  * (`pickFeaturedReviews`).
  */
 export function CommunityHighlights({ lang }: { lang: UiLang }) {
-  const t = uiText(lang);
   const popular = useApi<{ data: ListPreview[] }>(
     "/search/lists?kind=ALL&sort=likes&limit=3",
   );
@@ -139,14 +138,8 @@ export function CommunityHighlights({ lang }: { lang: UiLang }) {
                     className={homeSectionLinkClass}
                     data-ui
                   >
-                    {t.lists}
-                  </Link>
-                  <Link
-                    href={`/${lang}/search?scope=tierlists`}
-                    className={homeSectionLinkClass}
-                    data-ui
-                  >
-                    Tierlists <ArrowRight size={14} aria-hidden />
+                    {tri(lang, "Ver todas", "See all", "Ver todas")}
+                    <ArrowRight size={14} aria-hidden />
                   </Link>
                 </nav>
               </div>

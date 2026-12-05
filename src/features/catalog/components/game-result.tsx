@@ -119,14 +119,14 @@ export function GameResult({
 
 /**
  * The frame of a result row, a button in a picker or a link in the header:
- * the hover fill, the row the arrow keys reached (`aria-selected`, with a
- * line at its edge), the focus ring inside, and 64px under a finger.
+ * the hover fill, the row the arrow keys reached (`aria-selected`, the
+ * same fill), the focus ring inside, and 64px under a finger.
  */
 export function gameResultRowClass(className?: string) {
   return cn(
     "group/row flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-10 px-2 py-2 text-left text-fg no-underline",
     "transition-[background-color,opacity] duration-(--motion-quick) hover:bg-hover",
-    "aria-selected:bg-hover aria-selected:shadow-[inset_2px_0_0_var(--brand-blurple-bright)]",
+    "aria-selected:bg-hover",
     "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-bright",
     "disabled:cursor-default disabled:hover:bg-transparent pointer-coarse:min-h-16",
     className,

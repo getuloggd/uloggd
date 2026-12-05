@@ -5,10 +5,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { pageHeadingClass } from "@/components/shared/page-sections";
 import { loadRichText } from "@/components/shared/rich-text/lazy-rich-text";
-import { statusPillClass } from "@/components/ui/status-pill";
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
 import { Tooltip } from "@/components/ui/tooltip";
-import { moderationRoleLabel } from "@/features/moderation/moderation";
 import {
   addressBase,
   addressCase,
@@ -345,14 +343,6 @@ export function ModerationConsole({
           >
             {pageTitle}
           </h1>
-          {/* Who you are, because what the buttons will let you do depends on it. */}
-          <span
-            className={statusPillClass({
-              tone: actorRole === "ADMIN" ? "brand" : "neutral",
-            })}
-          >
-            {moderationRoleLabel(actorRole, lang)}
-          </span>
           {/* Everywhere, a tablet with a keyboard included: it used to show
               only on a fine pointer, where most tablets never are. */}
           <Tooltip

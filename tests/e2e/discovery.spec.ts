@@ -143,7 +143,7 @@ test.describe("reading the community", () => {
       page.getByRole("heading", { name: "Listas populares" }),
     ).toBeVisible();
     await expect(
-      page.locator('.home-highlight-links a[href*="scope=tierlists"]'),
+      page.locator('.home-highlight-links a[href*="scope=lists"]'),
     ).toBeVisible();
     await expect(
       page.locator(".home-highlight-list-grid .list-preview").first(),

@@ -91,6 +91,11 @@
   color: var(--achievement-gold);
   font-variant-numeric: tabular-nums;
 }
+/* The same chips under a review's title in the feed, closer to the title
+   than on the page, where they sit under the byline. */
+.activity-review-verdict {
+  margin-top: 10px;
+}
 .review-page-content {
   margin: 20px 0 0;
   color: var(--screen-dim);

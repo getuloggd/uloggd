@@ -12,9 +12,11 @@ import {
   Check,
   Clock3,
   Flag,
+  Gamepad2,
   Map,
   NotebookPen,
   Play,
+  RotateCcw,
   Star,
   Trophy,
   X,
@@ -388,28 +390,38 @@ export function ActivityStream({
                 </Link>
               </h3>
             )}
+            {/* The score stays above the title, and what follows it wears the
+                review page's chips (review/[id]/page.tsx), so the platinum and
+                the platform read alike in both. */}
             {entry.kind === "review" &&
               (entry.mastered ||
                 entry.replay ||
                 entry.platform ||
                 entry.journeyTitle) && (
-                <div className="activity-meta activity-review-meta">
+                <div className="review-page-verdict activity-review-verdict">
                   {entry.mastered && (
                     <span>
                       <Trophy size={13} />{" "}
                       {tri(lang, "Platinado", "Mastered", "Platinado")}
                     </span>
                   )}
-                  {entry.replay && <span>{t.replay}</span>}
-                  {entry.platform && <span>{entry.platform}</span>}
+                  {entry.replay && (
+                    <span>
+                      <RotateCcw size={13} /> {t.replay}
+                    </span>
+                  )}
+                  {entry.platform && (
+                    <span>
+                      <Gamepad2 size={13} /> {entry.platform}
+                    </span>
+                  )}
                   {entry.journeyTitle && entry.journeyPublicId && (
                     <Link
                       prefetch={false}
-                      className="activity-journey-button"
+                      className="review-page-journey"
                       href={`/${lang}/journal/${entry.journeyPublicId}`}
                     >
-                      <Map size={13} />
-                      {entry.journeyTitle}
+                      <Map size={13} /> {entry.journeyTitle}
                     </Link>
                   )}
                 </div>
