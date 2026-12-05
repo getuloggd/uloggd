@@ -35,6 +35,9 @@ const url =
   };
 const nonEmpty = (value) => value.trim().length > 0;
 const pem = (value) => /-----BEGIN [A-Z ]+-----/.test(value);
+// A PEM as it is, or base64 of the whole PEM where a host takes no line breaks.
+const pemOrBase64 = (value) =>
+  pem(value) || pem(Buffer.from(unquote(value), "base64").toString("utf8"));
 const oneOf =
   (...values) =>
   (value) =>
@@ -257,6 +260,62 @@ export const PRODUCTION_ENV = [
     secret: true,
     required: false,
     format: nonEmpty,
+  },
+
+  // Xbox account linking (docs/operations/xbox-live.md). Optional: without
+  // them the Conectar button says the link is unavailable. The same on every
+  // replica, or a refresh token sealed on one does not open on another.
+  {
+    name: "XBOX_CLIENT_ID",
+    phase: "runtime",
+    secret: false,
+    required: false,
+    format: (value) =>
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        unquote(value),
+      ),
+  },
+  {
+    name: "XBOX_CERTIFICATE",
+    phase: "runtime",
+    secret: false,
+    required: false,
+    format: pemOrBase64,
+  },
+  {
+    name: "XBOX_PRIVATE_KEY",
+    phase: "runtime",
+    secret: true,
+    required: false,
+    format: pemOrBase64,
+  },
+  {
+    name: "XBOX_PREVIOUS_CERTIFICATE",
+    phase: "runtime",
+    secret: false,
+    required: false,
+    format: pemOrBase64,
+    note: "only during a certificate rotation",
+  },
+  {
+    name: "XBOX_PREVIOUS_PRIVATE_KEY",
+    phase: "runtime",
+    secret: true,
+    required: false,
+    format: pemOrBase64,
+    note: "only during a certificate rotation",
+  },
+  {
+    name: "XBOX_TOKEN_KEYS",
+    phase: "runtime",
+    secret: true,
+    required: false,
+    format: (value) =>
+      unquote(value)
+        .split(",")
+        .every((entry) =>
+          /^[A-Za-z0-9_-]{1,32}:[A-Za-z0-9+/]{43}=$/.test(entry.trim()),
+        ),
   },
 
   // Media.

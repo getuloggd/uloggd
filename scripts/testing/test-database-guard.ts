@@ -251,6 +251,12 @@ export const WITHHELD_CREDENTIALS: Readonly<Record<string, string>> = {
   CLOUDFLARE_API_TOKEN: "",
   SUPABASE_SECRET_KEY: "",
   IMGCHEST_API_KEY: "",
+  // The Xbox app's certificate key signs as uloggd at Microsoft, and the
+  // token keys open the refresh tokens production stored. Without them the
+  // Xbox link is off (docs/operations/xbox-live.md).
+  XBOX_PRIVATE_KEY: "",
+  XBOX_PREVIOUS_PRIVATE_KEY: "",
+  XBOX_TOKEN_KEYS: "",
   // Better Auth does not start without these (`getAuth`, the Twitch
   // provider): email sent from the production sender, and app tokens minted
   // on the production Twitch client.

@@ -981,6 +981,10 @@ cannot write the auth schema, and every rotation (password plus code, a TOTP
 enrolment, disabling two-factor) creates an unmarked session. A request
 carries it as `uloggd.passkey_verified`; an API key never does.
 
+## Xbox links
+
+`public.xbox_accounts` (0148) holds one Xbox account per uloggd account and one uloggd account per Xbox account: the XUID is unique and is the key, never the Gamertag, which its owner can change and somebody else can take afterwards. The owner reads their own row (`xbox_accounts_owner_read`); no other role reads it and no browser role writes it. The link is written only by `connect_xbox`, `record_xbox_sync` and `mark_xbox_reconnect`, `uloggd_backend`'s only, each refusing a target other than `private.current_profile_id()` (42501), with the shapes checked by `private.check_xbox_player` (22023) and an XUID already linked elsewhere raised as 23505. `record_xbox_sync` refuses a different XUID (55006): a sync never moves a link. `private.xbox_credentials` holds the Microsoft refresh token as the application sealed it (AES-256-GCM, bound to the account; the check refuses anything not in that form); no role has a grant on it. `claim_xbox_sync(target)` hands the backend its own account's sealed token at most once a minute, atomically (`claimed_at`): of two replicas syncing at once one gets `claimed`, the other `busy`, because Microsoft rotates refresh tokens and two redemptions of one would leave a spent token stored. `mark_xbox_reconnect(target, failed_token)` drops only the grant that was refused, so a stale refusal cannot delete a newer grant, and marks the link `reconnect` once none is left. `disconnect_xbox()` (the owner, or the backend for them) deletes the link and, by cascade, the token. Deleting the profile deletes both. The flow and the keys are in [Xbox Live](../operations/xbox-live.md).
+
 ## Retired: Arcade
 
 The Arcade, browser games hosted by their developers and framed by uloggd,

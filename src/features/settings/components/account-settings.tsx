@@ -2,6 +2,7 @@
 
 import { tabBarClass, tabClass } from "@/components/ui/tabs";
 import type { SettingsProfile as Profile } from "@/features/settings/account-profile";
+import type { XboxConnection } from "@/features/connections/xbox-connection";
 
 import {
   AlertTriangle,
@@ -114,6 +115,7 @@ export function AccountSettings({
   hasPassword,
   lang,
   vapidPublicKey,
+  xboxConnection = null,
 }: {
   profile: Profile;
   blockedProfiles: BlockedProfile[];
@@ -137,6 +139,8 @@ export function AccountSettings({
   lang: UiLang;
   /** Empty when the deployment has no keys, which hides the control. */
   vapidPublicKey: string;
+  /** The Xbox link, null when there is none or it could not be read. */
+  xboxConnection?: XboxConnection | null;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -425,6 +429,7 @@ export function AccountSettings({
             twitchUsername={profile.twitch_username}
             steamId={profile.steam_id}
             steamUsername={profile.steam_username}
+            xbox={xboxConnection}
             lang={lang}
           />
         );

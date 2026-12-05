@@ -6,6 +6,7 @@ import type {
   AccountState,
 } from "@/features/auth/account-types";
 import type { OwnAgeProfile } from "@/features/age/own-age-profile";
+import type { XboxConnection } from "@/features/connections/xbox-connection";
 import { notFound, redirect } from "next/navigation";
 import { AccountSettings } from "@/features/settings/components/account-settings";
 import { getAuthUser } from "@/server/auth/session";
@@ -58,6 +59,7 @@ export default async function SettingsPage({
     blockResult,
     requestResult,
     identitiesResult,
+    xboxResult,
   ] = await Promise.all([
     serverApi.get<{ data: AccountProfile }>("/profile"),
     settleServer(serverApi.get<{ data: OwnAgeProfile }>("/account/birth-date")),
@@ -66,6 +68,11 @@ export default async function SettingsPage({
     settleServer(serverApi.get<AccountPeople>("/social/follow-requests")),
     settleServer(
       serverApi.get<{ data: { provider: string }[] }>("/account/identities"),
+    ),
+    settleServer(
+      serverApi.get<{ data: XboxConnection | null }>(
+        "/account/connections/xbox",
+      ),
     ),
   ]);
   if (!profile?.username) redirect(`/${lang}/onboarding/username`);
@@ -112,6 +119,7 @@ export default async function SettingsPage({
             )
           : null
       }
+      xboxConnection={xboxResult.data?.data ?? null}
       lang={lang}
     />
   );

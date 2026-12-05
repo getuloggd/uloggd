@@ -1,8 +1,24 @@
 import { lastSegment } from "@/server/api/path";
 import { apiRoute } from "@/server/api/route";
+import { readXboxConnection } from "@/features/connections/server/xbox-connection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * The Xbox link as its owner sees it: XUID, Gamertag, status and when it was
+ * linked and last synced, or null. Twitch and Steam need no read of their
+ * own (they are columns of the profile); Xbox keeps its link apart, so it
+ * has one. Never a token.
+ */
+export const GET = apiRoute({
+  sessionOnly: true,
+  bucket: "read",
+  handle: async ({ request, db }) => {
+    lastSegment(request, "service", /^xbox$/);
+    return { data: await db((client) => readXboxConnection(client)) };
+  },
+});
 
 /**
  * Letting go of a linked account.
@@ -15,7 +31,7 @@ export const DELETE = apiRoute({
   sessionOnly: true,
   bucket: "write",
   handle: async ({ request, db }) => {
-    const service = lastSegment(request, "service", /^(twitch|steam)$/);
+    const service = lastSegment(request, "service", /^(twitch|steam|xbox)$/);
     await db((client) => client.query(`select public.disconnect_${service}()`));
     return { data: { service, connected: false } };
   },

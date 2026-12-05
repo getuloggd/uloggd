@@ -12,6 +12,7 @@ import {
   Info,
   Link2,
   LoaderCircle,
+  RefreshCw,
   Unlink,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -19,8 +20,14 @@ import { useState } from "react";
 import {
   SteamIcon,
   TwitchIcon,
+  XboxIcon,
   providerTileClass,
 } from "@/components/shared/provider-icons";
+import { RelativeTime } from "@/components/shared/relative-time";
+import type {
+  XboxConnection,
+  XboxSyncOutcome,
+} from "@/features/connections/xbox-connection";
 import * as Dialog from "@/components/ui/dialog";
 import {
   dialogActionClass,
@@ -35,6 +42,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import {
   SettingsCard,
+  settingsButtonClass,
   settingsRemoveButtonClass,
   settingsRowClass,
 } from "./settings-card";
@@ -45,7 +53,7 @@ import { settingsNoticeClass } from "./settings-parts";
  * failure, so it is neutral rather than drawn in the error colour.
  */
 type Notice = { tone: "ok" | "info" | "error"; text: string };
-type ServiceId = "twitch" | "steam";
+type ServiceId = "twitch" | "steam" | "xbox";
 
 /**
  * One service's worth of wiring, so adding the next one is a table entry
@@ -61,12 +69,17 @@ type Service = {
   profileUrl: (address: string) => string;
   /** What the connection shows on the profile, which is what leaving it removes. */
   powers: (lang: UiLang) => string[];
+  /** Why connect, under the name while there is no connection. */
+  pitch: (lang: UiLang) => string;
+  /** Portuguese gives the name a gender: "da Twitch", "do Xbox". */
+  pt: { of: "da" | "do"; the: "a" | "o" };
 };
 
 const SERVICES: Service[] = [
   {
     id: "twitch",
     label: "Twitch",
+    pt: { of: "da", the: "a" },
     Icon: TwitchIcon,
     brand: providerTileClass.twitch,
     profileUrl: (handle) => `https://twitch.tv/${handle}`,
@@ -84,10 +97,18 @@ const SERVICES: Service[] = [
         "La tarjeta que avisa cuando estás en directo.",
       ),
     ],
+    pitch: (lang) =>
+      tri(
+        lang,
+        "Conecte para mostrar seu canal no perfil e avisar quando você estiver ao vivo.",
+        "Connect to show your channel on your profile and let people know when you are live.",
+        "Conecta para mostrar tu canal en tu perfil y avisar cuando estés en directo.",
+      ),
   },
   {
     id: "steam",
     label: "Steam",
+    pt: { of: "da", the: "a" },
     Icon: SteamIcon,
     brand: providerTileClass.steam,
     // By id rather than by name: a Steam display name is not addressable and
@@ -107,6 +128,43 @@ const SERVICES: Service[] = [
         "Lo que estás jugando ahora, mostrado en tu perfil.",
       ),
     ],
+    pitch: (lang) =>
+      tri(
+        lang,
+        "Conecte para mostrar seu perfil da Steam e o que você está jogando agora.",
+        "Connect to show your Steam profile and what you are playing right now.",
+        "Conecta para mostrar tu perfil de Steam y a qué estás jugando ahora.",
+      ),
+  },
+  {
+    id: "xbox",
+    label: "Xbox",
+    pt: { of: "do", the: "o" },
+    Icon: XboxIcon,
+    brand: providerTileClass.xbox,
+    profileUrl: (gamertag) =>
+      `https://account.xbox.com/profile?gamertag=${encodeURIComponent(gamertag)}`,
+    powers: (lang) => [
+      tri(
+        lang,
+        "A Gamertag ligada à sua conta do uloggd.",
+        "The Gamertag linked to your uloggd account.",
+        "El Gamertag vinculado a tu cuenta de uloggd.",
+      ),
+      tri(
+        lang,
+        "O acesso guardado para sincronizar a Gamertag, que é apagado.",
+        "The stored access used to sync the Gamertag, which is deleted.",
+        "El acceso guardado para sincronizar el Gamertag, que se borra.",
+      ),
+    ],
+    pitch: (lang) =>
+      tri(
+        lang,
+        "Conecte com a sua conta Microsoft para ligar a sua Gamertag ao uloggd.",
+        "Connect with your Microsoft account to link your Gamertag to uloggd.",
+        "Conecta con tu cuenta de Microsoft para vincular tu Gamertag a uloggd.",
+      ),
   },
 ];
 
@@ -127,11 +185,14 @@ export function ConnectionSettings({
   twitchUsername,
   steamId,
   steamUsername,
+  xbox = null,
   lang,
 }: {
   twitchUsername: string | null;
   steamId: string | null;
   steamUsername: string | null;
+  /** The Xbox link: its Gamertag, status and last sync. */
+  xbox?: XboxConnection | null;
   lang: UiLang;
 }) {
   const t = uiText(lang);
@@ -148,7 +209,11 @@ export function ConnectionSettings({
     steam: steamId
       ? { handle: steamUsername || steamId, address: steamId }
       : null,
+    xbox: xbox ? { handle: xbox.gamertag, address: xbox.gamertag } : null,
   });
+  // Xbox has more to say than a handle: whether Microsoft still accepts the
+  // grant, and when the Gamertag was last read.
+  const [xboxLink, setXboxLink] = useState(xbox);
   const still = useStill();
   const [pending, setPending] = useState<ServiceId | null>(null);
   const [actionNotice, setActionNotice] = useState<Notice | null>(null);
@@ -164,9 +229,7 @@ export function ConnectionSettings({
   const outcome = SERVICES.map(
     (service) => [service, searchParams.get(service.id)] as const,
   ).find(([, value]) => value);
-  const urlNotice = outcome
-    ? noticeFor(outcome[0].label, outcome[1]!, lang)
-    : null;
+  const urlNotice = outcome ? noticeFor(outcome[0], outcome[1]!, lang) : null;
   // Whatever happened most recently. Disconnecting after arriving back from a
   // failed connect should not leave the failure on screen.
   const notice = actionNotice ?? urlNotice;
@@ -191,17 +254,40 @@ export function ConnectionSettings({
       });
     else {
       setConnected((current) => ({ ...current, [service.id]: null }));
+      if (service.id === "xbox") setXboxLink(null);
       setActionNotice({
         tone: "ok",
         text: tri(
           lang,
-          `Conta da ${service.label} desconectada.`,
+          `Conta ${service.pt.of} ${service.label} desconectada.`,
           `${service.label} account disconnected.`,
           `Cuenta de ${service.label} desconectada.`,
         ),
       });
       router.refresh();
     }
+    setPending(null);
+  }
+
+  async function syncXbox() {
+    if (pending) return;
+    setPending("xbox");
+    setActionNotice(null);
+    const { data, error } = await settle(
+      api.post<{
+        data: { connection: XboxConnection | null; outcome: XboxSyncOutcome };
+      }>("/account/connections/xbox/sync"),
+    );
+    const outcome = error || !data ? "failed" : data.outcome;
+    const link = data?.connection ?? null;
+    if (link) {
+      setXboxLink(link);
+      setConnected((current) => ({
+        ...current,
+        xbox: { handle: link.gamertag, address: link.gamertag },
+      }));
+    }
+    setActionNotice(syncNotice(outcome, lang));
     setPending(null);
   }
 
@@ -294,22 +380,63 @@ export function ConnectionSettings({
                   </a>
                 ) : (
                   <small className="text-11 leading-[1.45] text-muted">
-                    {service.id === "twitch"
-                      ? tri(
-                          lang,
-                          "Conecte para mostrar seu canal no perfil e avisar quando você estiver ao vivo.",
-                          "Connect to show your channel on your profile and let people know when you are live.",
-                          "Conecta para mostrar tu canal en tu perfil y avisar cuando estés en directo.",
-                        )
-                      : tri(
-                          lang,
-                          "Conecte para mostrar seu perfil da Steam e o que você está jogando agora.",
-                          "Connect to show your Steam profile and what you are playing right now.",
-                          "Conecta para mostrar tu perfil de Steam y a qué estás jugando ahora.",
-                        )}
+                    {service.pitch(lang)}
+                  </small>
+                )}
+                {service.id === "xbox" && link && xboxLink && (
+                  <small
+                    className={cn(
+                      "text-10 leading-[1.45]",
+                      xboxLink.status === "reconnect"
+                        ? "text-danger"
+                        : "text-muted",
+                    )}
+                    data-xbox-status={xboxLink.status}
+                  >
+                    {xboxLink.status === "reconnect" ? (
+                      tri(
+                        lang,
+                        "A Microsoft pediu para você entrar de novo antes de sincronizar.",
+                        "Microsoft asked you to sign in again before syncing.",
+                        "Microsoft pidió que vuelvas a iniciar sesión antes de sincronizar.",
+                      )
+                    ) : (
+                      <>
+                        {tri(lang, "Sincronizada ", "Synced ", "Sincronizada ")}
+                        <RelativeTime value={xboxLink.synced_at} lang={lang} />
+                      </>
+                    )}
                   </small>
                 )}
               </div>
+              {service.id === "xbox" &&
+                link &&
+                xboxLink &&
+                (xboxLink.status === "reconnect" ? (
+                  <a
+                    className={settingsButtonClass}
+                    href={`/api/xbox/connect?lang=${lang}`}
+                    data-ui
+                  >
+                    <RefreshCw size={14} aria-hidden />
+                    {tri(lang, "Reconectar", "Reconnect", "Reconectar")}
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className={settingsButtonClass}
+                    data-ui
+                    onClick={() => void syncXbox()}
+                    disabled={Boolean(pending)}
+                  >
+                    <RefreshCw
+                      className={pending === "xbox" ? "spin" : undefined}
+                      size={14}
+                      aria-hidden
+                    />
+                    {tri(lang, "Sincronizar", "Sync", "Sincronizar")}
+                  </button>
+                ))}
               {link ? (
                 <button
                   type="button"
@@ -378,7 +505,7 @@ export function ConnectionSettings({
                 {leaving &&
                   tri(
                     lang,
-                    `Desconectar a ${leaving.label}?`,
+                    `Desconectar ${leaving.pt.the} ${leaving.label}?`,
                     `Disconnect ${leaving.label}?`,
                     `¿Desconectar ${leaving.label}?`,
                   )}
@@ -402,7 +529,7 @@ export function ConnectionSettings({
                 {leaving &&
                   tri(
                     lang,
-                    `Para conectar de novo, você passa outra vez pelo site da ${leaving.label}. Se você entra no uloggd com essa conta, o login continua funcionando.`,
+                    `Para conectar de novo, você passa outra vez pelo site ${leaving.pt.of} ${leaving.label}. Se você entra no uloggd com essa conta, o login continua funcionando.`,
                     `To connect again, you go through the ${leaving.label} site once more. If you sign in to uloggd with that account, signing in keeps working.`,
                     `Para conectar de nuevo, pasas otra vez por el sitio de ${leaving.label}. Si entras a uloggd con esa cuenta, el inicio de sesión sigue funcionando.`,
                   )}
@@ -430,13 +557,14 @@ export function ConnectionSettings({
 }
 
 /** The message for one round trip, named by what came back in the URL. */
-function noticeFor(label: string, result: string, lang: UiLang): Notice {
+function noticeFor(service: Service, result: string, lang: UiLang): Notice {
+  const { label, pt } = service;
   if (result === "connected")
     return {
       tone: "ok",
       text: tri(
         lang,
-        `Conta da ${label} conectada.`,
+        `Conta ${pt.of} ${label} conectada.`,
         `${label} account connected.`,
         `Cuenta de ${label} conectada.`,
       ),
@@ -456,9 +584,19 @@ function noticeFor(label: string, result: string, lang: UiLang): Notice {
       tone: "error",
       text: tri(
         lang,
-        `Essa conta da ${label} já está conectada a outra conta do uloggd.`,
+        `Essa conta ${pt.of} ${label} já está conectada a outra conta do uloggd.`,
         `That ${label} account is already connected to another uloggd account.`,
         `Esa cuenta de ${label} ya está conectada a otra cuenta de uloggd.`,
+      ),
+    };
+  if (result === "refused")
+    return {
+      tone: "error",
+      text: tri(
+        lang,
+        `${pt.the === "o" ? "O" : "A"} ${label} recusou o acesso a essa conta. Ela pode não ter perfil Xbox, ser uma conta infantil sem permissão da família ou estar numa região sem Xbox.`,
+        `${label} refused access to that account. It may have no Xbox profile, be a child account without family permission, or be in a region without Xbox.`,
+        `${label} rechazó el acceso a esa cuenta. Puede no tener perfil de Xbox, ser una cuenta infantil sin permiso familiar o estar en una región sin Xbox.`,
       ),
     };
   if (result === "unavailable")
@@ -466,7 +604,7 @@ function noticeFor(label: string, result: string, lang: UiLang): Notice {
       tone: "error",
       text: tri(
         lang,
-        `A conexão com a ${label} não está disponível agora.`,
+        `A conexão com ${pt.the} ${label} não está disponível agora.`,
         `The ${label} connection is not available right now.`,
         `La conexión con ${label} no está disponible ahora.`,
       ),
@@ -480,4 +618,70 @@ function noticeFor(label: string, result: string, lang: UiLang): Notice {
       "No se pudo conectar. Inténtalo de nuevo.",
     ),
   };
+}
+
+/** What a press of Sincronizar did, in the notice above the rows. */
+function syncNotice(outcome: XboxSyncOutcome, lang: UiLang): Notice {
+  switch (outcome) {
+    case "synced":
+      return {
+        tone: "ok",
+        text: tri(
+          lang,
+          "Gamertag sincronizada.",
+          "Gamertag synced.",
+          "Gamertag sincronizado.",
+        ),
+      };
+    case "recent":
+      return {
+        tone: "info",
+        text: tri(
+          lang,
+          "Já sincronizada há menos de um minuto.",
+          "Already synced less than a minute ago.",
+          "Ya se sincronizó hace menos de un minuto.",
+        ),
+      };
+    case "reconnect":
+      return {
+        tone: "error",
+        text: tri(
+          lang,
+          "A Microsoft não aceita mais o acesso guardado. Use Reconectar para entrar de novo.",
+          "Microsoft no longer accepts the stored access. Use Reconnect to sign in again.",
+          "Microsoft ya no acepta el acceso guardado. Usa Reconectar para iniciar sesión de nuevo.",
+        ),
+      };
+    case "refused":
+      return {
+        tone: "error",
+        text: tri(
+          lang,
+          "O Xbox recusou o acesso a essa conta agora.",
+          "Xbox refused access to that account just now.",
+          "Xbox rechazó el acceso a esa cuenta ahora.",
+        ),
+      };
+    case "unavailable":
+      return {
+        tone: "error",
+        text: tri(
+          lang,
+          "A Microsoft ou o Xbox não responderam. Tente de novo daqui a pouco.",
+          "Microsoft or Xbox did not answer. Try again in a moment.",
+          "Microsoft o Xbox no respondieron. Inténtalo de nuevo en un momento.",
+        ),
+      };
+    default:
+      return {
+        tone: "error",
+        text: tri(
+          lang,
+          "Não foi possível sincronizar. Tente de novo.",
+          "Could not sync. Try again.",
+          "No se pudo sincronizar. Inténtalo de nuevo.",
+        ),
+      };
+  }
 }
