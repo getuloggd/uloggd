@@ -13,7 +13,7 @@ import {
   Trash2,
   VideoOff,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useApi } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/api-client";
 import {
@@ -31,7 +31,10 @@ import {
 } from "@/components/shared/file-browser";
 import { folderOrderAfterMove } from "@/components/shared/folder-order";
 import { viewerFetch } from "@/shared/api/viewer-fetch";
-import { Pagination } from "@/components/shared/pagination";
+import {
+  InfiniteListFooter,
+  useInfiniteList,
+} from "@/components/shared/infinite-list";
 import { ShallowLink, shallowNavigate } from "@/components/shared/shallow-link";
 import { LoadError } from "@/components/ui/load-error";
 import { buttonClass } from "@/components/ui/button";
@@ -57,6 +60,7 @@ import { ReportAction } from "@/features/moderation/components/report-action";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ShotsBodySkeleton } from "@/components/shared/workspace-body-skeletons";
 import {
+  CardCaptionSkeleton,
   CardFacts,
   CardVisibilityFact,
   cardFactTimeClass,
@@ -89,6 +93,57 @@ import { cn } from "@/shared/utils/utils";
 
 /** Matches the page size the route answers with. */
 const PAGE_SIZE = 48;
+
+type GalleryPage = ScreenshotGalleryAnswer & { catalog: Game[] };
+const NO_SHOTS: ScreenshotPreview[] = [];
+/**
+ * An item of a page after the first, with what that page brought for it:
+ * the first page's are read from the answer, and a page the back button
+ * restored has no answer left to read them from.
+ */
+type GalleryItem = ScreenshotPreview & {
+  pageGame?: Game;
+  pageLike?: GalleryPage["likes"][number];
+  pageComments?: number;
+};
+
+function itemsOf(answer: GalleryPage): GalleryItem[] {
+  const games = new Map(answer.catalog.map((game) => [game.id, game]));
+  const likes = new Map(answer.likes.map((row) => [row.content_id, row]));
+  const comments = new Map(
+    answer.comments.map((row) => [row.content_id, Number(row.comment_count)]),
+  );
+  return answer.data.map((shot) => ({
+    ...shot,
+    pageGame: games.get(shot.igdb_id),
+    pageLike: likes.get(shot.id),
+    pageComments: comments.get(shot.id),
+  }));
+}
+
+/** Tiles on their way at the end of the grid, in the tiles' own frame. */
+function GalleryTilesSkeleton() {
+  return (
+    <div className={shotGridClass}>
+      {Array.from({ length: 4 }, (_, index) => (
+        <div className={shotTileClass} key={index}>
+          <span
+            className={cn(
+              "skeleton-block aspect-video w-full rounded-10",
+              cardPictureSpaceClass,
+            )}
+          />
+          <CardCaptionSkeleton
+            title="w-3/4"
+            facts={["w-14"]}
+            reactions
+            note={["w-[86%]"]}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /** The ring every link on a tile draws for the keyboard. */
 const ringClass =
@@ -657,8 +712,9 @@ function GalleryRow({
  * hero above this is known from the profile alone and goes out first.
  *
  * The tab and the filters stay in the URL (`?kind=clips`, `q`, `game`,
- * `spoilers`, `sort`, `page`), because a filtered gallery is worth sharing and
- * worth landing on. `games=1` brings the catalogue entries with the rows, so
+ * `spoilers`, `sort`), because a filtered gallery is worth sharing and worth
+ * landing on. The grid grows as the reader scrolls (`useInfiniteList`): a
+ * gallery is browsed, not looked up by page, so the address names no page. `games=1` brings the catalogue entries with the rows, so
  * one read draws the grid rather than two that cannot overlap. A replica on
  * the build before clips answers without the kind, its counts or any clip:
  * a tab then shows no number, its items read as shots, and the Clips tab
@@ -698,7 +754,6 @@ export function ShotsGallery({
       ? (params.get("spoilers") as SpoilerScope)
       : "all";
   const sort: Sort = params.get("sort") === "old" ? "old" : "new";
-  const page = Math.max(1, Number(params.get("page")) || 1);
   const gameFilter = params.get("game")?.trim().slice(0, 100) ?? "";
   // The open folder, by the short id the address carries, or the root.
   const folderParam = params.get("folder") ?? "";
@@ -711,7 +766,6 @@ export function ShotsGallery({
     q: query,
     spoilers,
     sort,
-    page: String(page),
     game: gameFilter,
     games: "1",
   });
@@ -720,10 +774,20 @@ export function ShotsGallery({
   // is found wherever it is filed.
   const askedFolder = folder || (filtered ? "" : "NONE");
   if (askedFolder) filters.set("folder", askedFolder);
+  const galleryPath = `/profiles/${encodeURIComponent(username)}/screenshots?${filters}`;
   const gallery = useApi<ScreenshotGalleryAnswer & { catalog: Game[] }>(
-    `/profiles/${encodeURIComponent(username)}/screenshots?${filters}`,
+    galleryPath,
     { keepPrevious: true },
   );
+  // An address from before the grid scrolled (`?page=3`) shows the gallery
+  // from its start, and stops naming a page it does not show.
+  const stalePage = params.has("page");
+  useEffect(() => {
+    if (!stalePage) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("page");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+  }, [stalePage]);
   // The folders, as this reader may see them: anybody but the owner only
   // those holding something they can see.
   const shelves = useApi<GalleryFolders>(
@@ -750,7 +814,7 @@ export function ShotsGallery({
   const unsorted =
     typeof gallery.payload?.shot_count !== "number" &&
     typeof gallery.payload?.clip_count !== "number";
-  const answered = gallery.payload?.data ?? [];
+  const answered = gallery.payload?.data ?? NO_SHOTS;
   const list = unsorted
     ? answered.filter((shot) => isClip(shot) === clips)
     : answered;
@@ -759,6 +823,29 @@ export function ShotsGallery({
       ? (gallery.payload?.matching ?? 0)
       : null;
   const matching = known ?? list.length;
+  // The pages after the first, as the grid's end comes near. A replica that
+  // cannot vouch for its count offers none, and its one page is `list`.
+  const pages = useInfiniteList<GalleryItem, number>({
+    key: galleryPath,
+    first: gallery.payload && {
+      items: answered,
+      next: !unsorted && matching > PAGE_SIZE ? 2 : null,
+    },
+    idOf: (shot) => shot.id,
+    load: async (number, signal) => {
+      const asked = new URLSearchParams(filters);
+      asked.set("page", String(number));
+      const answer = await api.get<GalleryPage>(
+        `/profiles/${encodeURIComponent(username)}/screenshots?${asked}`,
+        signal,
+      );
+      return {
+        items: itemsOf(answer),
+        next: number * PAGE_SIZE < answer.matching ? number + 1 : null,
+      };
+    },
+  });
+  const shown: GalleryItem[] = unsorted ? list : pages.items;
   const gamesById = new Map(
     (gallery.payload?.catalog ?? []).map((game) => [game.id, game]),
   );
@@ -771,9 +858,14 @@ export function ShotsGallery({
       Number(row.comment_count),
     ]),
   );
+  for (const shot of shown) {
+    if (shot.pageGame) gamesById.set(shot.pageGame.id, shot.pageGame);
+    if (shot.pageLike) likesById.set(shot.id, shot.pageLike);
+    if (shot.pageComments !== undefined)
+      commentsById.set(shot.id, shot.pageComments);
+  }
   const nameOf = (shot: ScreenshotPreview) =>
     gamesById.get(shot.igdb_id)?.name ?? slugTitle(shot.game_slug);
-  const pageCount = Math.max(1, Math.ceil(matching / PAGE_SIZE));
 
   /** Keeps the other filters when one of them changes. */
   const withParams = (next: Record<string, string | undefined>) => {
@@ -785,7 +877,6 @@ export function ShotsGallery({
       sort,
       game: gameFilter,
       folder: folder || undefined,
-      page: page > 1 ? String(page) : undefined,
       ...next,
     };
     for (const [key, value] of Object.entries(merged))
@@ -818,7 +909,7 @@ export function ShotsGallery({
   // The viewer walks what the grid shows, in its order: every item with a
   // picture that loads, and of the covered ones only those the reader has
   // revealed, so stepping never lands on a picture nobody asked to see.
-  const viewable = list.filter(
+  const viewable = shown.filter(
     (shot) =>
       shotThumbnail(shot.image_url, shot.thumbnail_url).src &&
       !gone.has(shot.id) &&
@@ -877,14 +968,12 @@ export function ShotsGallery({
       q: undefined,
       spoilers: undefined,
       game: undefined,
-      page: undefined,
     });
   const rootHref = withParams({
     folder: undefined,
     q: undefined,
     spoilers: undefined,
     game: undefined,
-    page: undefined,
   });
   /** Files an item in a folder, or at the root with null. */
   const moveItem = async (id: string, to: string | null) => {
@@ -923,7 +1012,7 @@ export function ShotsGallery({
   if (
     (gallery.loading && !gallery.payload) ||
     (texts === "loading" &&
-      list.some((shot) => !shot.contains_spoilers && shot.description?.trim()))
+      shown.some((shot) => !shot.contains_spoilers && shot.description?.trim()))
   )
     return <ShotsBodySkeleton />;
   // Failed is not empty: this used to fall through to "nothing here yet".
@@ -1011,7 +1100,6 @@ export function ShotsGallery({
         spoilers: undefined,
         sort: undefined,
         game: undefined,
-        page: undefined,
       })}
       data-ui
       className={buttonClass({ tone: "neutral" })}
@@ -1036,7 +1124,6 @@ export function ShotsGallery({
     <ShallowLink
       href={withParams({
         kind: clips ? undefined : "clips",
-        page: undefined,
       })}
       data-ui
       className={buttonClass({ tone: "neutral" })}
@@ -1077,7 +1164,6 @@ export function ShotsGallery({
               key={tab.value}
               href={withParams({
                 kind: tab.value === "clips" ? "clips" : undefined,
-                page: undefined,
               })}
               aria-current={kind === tab.value ? "page" : undefined}
               className={tabClass()}
@@ -1244,8 +1330,8 @@ export function ShotsGallery({
         </div>
       )}
 
-      {list.length === 0 &&
-      (gallery.error || gallery.loading) ? null : list.length === 0 &&
+      {shown.length === 0 &&
+      (gallery.error || gallery.loading) ? null : shown.length === 0 &&
         folder &&
         !filtered ? (
         // An open folder with nothing in it, as the lists' says it.
@@ -1274,7 +1360,7 @@ export function ShotsGallery({
                   )
           }
         />
-      ) : list.length === 0 ? (
+      ) : shown.length === 0 ? (
         <EmptyState
           icon={clips ? Clapperboard : Images}
           title={empty.title}
@@ -1287,7 +1373,7 @@ export function ShotsGallery({
           className={cn(browserListClass, "screenshot-gallery-list")}
           data-stale={gallery.stale || undefined}
         >
-          {list.map((shot) => (
+          {shown.map((shot) => (
             <GalleryRow
               key={shot.id}
               shot={shot}
@@ -1321,7 +1407,7 @@ export function ShotsGallery({
           // rather than a skeleton flashing in between every click.
           data-stale={gallery.stale || undefined}
         >
-          {list.map((shot) => (
+          {shown.map((shot) => (
             <GalleryTile
               key={shot.id}
               shot={shot}
@@ -1401,19 +1487,13 @@ export function ShotsGallery({
         unoptimized
       />
 
-      {/* The numbered pager the library and the catalogue use. The page is
-          in the address, so a page of a filtered gallery can be shared. */}
-      <Pagination
-        page={Math.min(page, pageCount)}
-        totalPages={pageCount}
-        lang={lang}
-        pending={gallery.stale}
-        onGo={(next) =>
-          shallowNavigate(
-            withParams({ page: next > 1 ? String(next) : undefined }),
-          )
-        }
-      />
+      {shown.length > 0 && !gallery.stale && (
+        <InfiniteListFooter
+          list={pages}
+          lang={lang}
+          skeleton={<GalleryTilesSkeleton />}
+        />
+      )}
     </>
   );
 }

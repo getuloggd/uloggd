@@ -1,7 +1,7 @@
 "use client";
 
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Search, UserRound } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { useSearchParams } from "next/navigation";
@@ -9,10 +9,14 @@ import { ShallowLink, shallowNavigate } from "@/components/shared/shallow-link";
 import { SearchSubmit } from "@/features/search/components/search-submit";
 import { ConnectionCard } from "./connection-card";
 import { ConnectionsBodySkeleton } from "@/components/shared/workspace-body-skeletons";
-import { LoadMoreConnections } from "./load-more-connections";
+import {
+  InfiniteListFooter,
+  useInfiniteList,
+} from "@/components/shared/infinite-list";
 import { LoadError } from "@/components/ui/load-error";
 import type { ConnectionRow } from "@/features/connections/connections";
 import { useApi } from "@/shared/hooks/use-api";
+import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 const PAGE_SIZE = 24;
@@ -51,7 +55,7 @@ export function ConnectionsList({
   }
 
   // Searches filter on the server and are capped at 60; the plain list is
-  // paged by date with "load more".
+  // paged by date as the reader scrolls.
   const request = new URLSearchParams({
     tab,
     limit: String(query ? 60 : PAGE_SIZE),
@@ -62,7 +66,34 @@ export function ConnectionsList({
     keepPrevious: true,
   });
   const rows = answer.payload?.data ?? null;
-  const people = useMemo(() => (rows ?? []).map((row) => row.person), [rows]);
+  const list = useInfiniteList<ConnectionRow, string>({
+    // Another tab or search is another list.
+    key: path,
+    first: rows && {
+      items: rows,
+      next:
+        !query && rows.length === PAGE_SIZE
+          ? rows[rows.length - 1].created_at
+          : null,
+    },
+    idOf: (row) => row.person.id,
+    load: async (before, signal) => {
+      const asked = new URLSearchParams({
+        tab,
+        limit: String(PAGE_SIZE),
+        before,
+      });
+      const { data } = await api.get<{ data: ConnectionRow[] }>(
+        `/profiles/${encodeURIComponent(username)}/connections?${asked}`,
+        signal,
+      );
+      return {
+        items: data,
+        next: data.length < PAGE_SIZE ? null : data[data.length - 1].created_at,
+      };
+    },
+  });
+  const people = list.items.map((row) => row.person);
 
   const base = `/${lang}/u/${username}/connections`;
   const hrefFor = (next: "followers" | "following") =>
@@ -165,18 +196,10 @@ export function ConnectionsList({
             ))}
           </div>
           {!answer.stale && (
-            <LoadMoreConnections
-              // Another tab or search is another list.
-              key={path}
-              username={username}
-              tab={tab}
+            <InfiniteListFooter
+              list={list}
               lang={lang}
-              pageSize={PAGE_SIZE}
-              initialCursor={
-                rows.length ? rows[rows.length - 1].created_at : null
-              }
-              hasMore={!query && rows.length === PAGE_SIZE}
-              viewerId={viewerId}
+              skeleton={<ConnectionsBodySkeleton />}
             />
           )}
         </div>

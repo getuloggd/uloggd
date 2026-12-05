@@ -72,6 +72,11 @@ export async function ListsWorkspacePage({
   const rawFolder = typeof query.folder === "string" ? query.folder : "";
   const folder = /^[0-9A-Za-z]{8,24}$/.test(rawFolder) ? rawFolder : "";
 
+  // The page in the address, read as the client reads it (`ListsCollection`).
+  const page = Math.min(
+    Math.max(1, Math.trunc(Number(query.page)) || 1),
+    Math.floor(2_000 / LIST_PAGE_SIZE) + 1,
+  );
   const filters = new URLSearchParams({
     visibility,
     mode,
@@ -79,6 +84,7 @@ export async function ListsWorkspacePage({
     q: searchQuery,
     limit: String(LIST_PAGE_SIZE),
   });
+  if (page > 1) filters.set("offset", String((page - 1) * LIST_PAGE_SIZE));
   const scope = query.scope === "shared" ? "shared" : "own";
   if (scope === "shared") filters.set("scope", "shared");
   // The open folder, or the root's own shelf (the lists in none), as the
@@ -157,7 +163,15 @@ export async function ListsWorkspacePage({
           total={filteredCount}
           grandTotal={heroTotal}
           pageSize={LIST_PAGE_SIZE}
-          filters={{ visibility, mode, sort, q: searchQuery, folder, scope }}
+          filters={{
+            visibility,
+            mode,
+            sort,
+            q: searchQuery,
+            folder,
+            scope,
+            page,
+          }}
           folders={folders.data}
           createOpen={query.create === "1"}
         />

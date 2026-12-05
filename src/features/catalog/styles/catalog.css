@@ -231,7 +231,7 @@
 .catalog-search-page[data-pending] .catalog-results-grid,
 .catalog-search-page[data-pending] .entity-search-grid,
 .catalog-search-page[data-pending] .entity-search-reviews,
-.catalog-search-page[data-pending] .catalog-results-panel .pagination {
+.catalog-search-page[data-pending] .catalog-results-panel [data-pagination] {
   opacity: 0.58;
   pointer-events: none;
 }

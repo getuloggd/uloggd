@@ -144,7 +144,6 @@
 /* Light mode keeps neutral actions tactile and brand actions unmistakable. */
 :root[data-theme="light"] .catalog-search-field button,
 :root[data-theme="light"] .catalog-context-navigation button,
-:root[data-theme="light"] .pagination button,
 :root[data-theme="light"] .review-score-stage > header button,
 :root[data-theme="light"] .review-aspect-presets button {
 }
@@ -153,14 +152,9 @@
 :root[data-theme="light"]
   .catalog-context-navigation
   button:hover:not(:disabled),
-:root[data-theme="light"] .pagination button:hover:not(:disabled),
 :root[data-theme="light"] .review-score-stage > header button:hover,
 :root[data-theme="light"] .review-aspect-presets button:hover {
   border-color: rgb(88 101 242 / 22%);
-}
-
-:root[data-theme="light"] .pagination-pages button[aria-current="page"] {
-  color: var(--brand-blurple-bright);
 }
 
 :root[data-theme="light"] .content-header,
@@ -181,8 +175,7 @@
 
 :root[data-theme="light"] .catalog-active-filters button,
 :root[data-theme="light"] .catalog-context-chips button,
-:root[data-theme="light"] .catalog-results-empty a,
-:root[data-theme="light"] .pagination-pages button[aria-current="page"] {
+:root[data-theme="light"] .catalog-results-empty a {
   border-color: rgb(88 101 242 / 34%);
   background: rgb(88 101 242 / 15%);
   color: var(--tonal-brand-text);

@@ -1,17 +1,27 @@
 "use client";
 import type { SocialEntry } from "@/features/activity/types";
 
-import { LoaderCircle, Plus } from "lucide-react";
-import { useState } from "react";
+import {
+  InfiniteListFooter,
+  useInfiniteList,
+} from "@/components/shared/infinite-list";
 import { ActivityStream } from "./activity-stream";
-import { uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { StreamSkeleton } from "./stream-skeleton";
+import type { UiLang } from "@/shared/i18n/ui-text";
+
+const entryId = (entry: SocialEntry) => `${entry.kind}-${entry.id}`;
 
 /**
- * A feed's first page and the pages "Carregar mais" brings after it, in one
- * stream, so a page that arrives continues the columns the first one drew
- * (stream-columns.ts): each post goes under the shorter column and none of
- * the posts already there moves. Drawn as a second stream under the first,
- * the new posts started under the taller column, below a gap.
+ * A feed's first page and the pages after it, in one stream, so a page that
+ * arrives continues the columns the first one drew (stream-columns.ts): each
+ * post goes under the shorter column and none of the posts already there
+ * moves. Drawn as a second stream under the first, the new posts started
+ * under the taller column, below a gap.
+ *
+ * The next page comes as the reader nears the end (`useInfiniteList`), by the
+ * time of the last post, so posts written meanwhile do not push the same
+ * posts into the next page; a post that is on both pages anyway (the first
+ * one was read again after a removal moved the boundary) is drawn once.
  */
 export function LoadMoreActivity({
   initialEntries,
@@ -47,72 +57,51 @@ export function LoadMoreActivity({
   initialCursor: string | null;
   hasMore: boolean;
 }) {
-  const t = uiText(lang);
-  const [extra, setExtra] = useState<SocialEntry[]>([]);
-  const [cursor, setCursor] = useState(initialCursor);
-  const [done, setDone] = useState(!hasMore || !initialCursor);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState(false);
+  const search = new URLSearchParams({ limit: String(pageSize) });
+  if (profileId) search.set("profile", profileId);
+  if (gameId) search.set("game", String(gameId));
+  if (feed) search.set("feed", feed);
+  if (kind) search.set("kind", kind);
+  else if (section) search.set("section", section);
+  if (rating) search.set("rating", rating);
+  if (spoilers && spoilers !== "all") search.set("spoilers", spoilers);
+  if (order && order !== "recent") search.set("order", order);
+  if (query) search.set("q", query);
+  const filters = search.toString();
 
-  async function loadMore() {
-    if (pending || done || !cursor) return;
-    setPending(true);
-    setError(false);
-    const search = new URLSearchParams({
-      before: cursor,
-      limit: String(pageSize),
-    });
-    if (profileId) search.set("profile", profileId);
-    if (gameId) search.set("game", String(gameId));
-    if (feed) search.set("feed", feed);
-    if (kind) search.set("kind", kind);
-    else if (section) search.set("section", section);
-    if (rating) search.set("rating", rating);
-    if (spoilers && spoilers !== "all") search.set("spoilers", spoilers);
-    if (order && order !== "recent") search.set("order", order);
-    if (query) search.set("q", query);
-    try {
-      const response = await fetch(`/api/activity?${search}`);
+  const list = useInfiniteList<SocialEntry, string>({
+    key: `activity?${filters}`,
+    first: {
+      items: initialEntries,
+      next: hasMore && initialCursor ? initialCursor : null,
+    },
+    idOf: entryId,
+    load: async (before, signal) => {
+      const asked = new URLSearchParams(filters);
+      asked.set("before", before);
+      const response = await fetch(`/api/activity?${asked}`, { signal });
       if (!response.ok) throw new Error(String(response.status));
       const { entries } = (await response.json()) as {
         entries: SocialEntry[];
       };
-      if (entries.length < pageSize) setDone(true);
-      if (entries.length) {
-        setCursor(entries[entries.length - 1].createdAt);
-        setExtra((current) => [...current, ...entries]);
-      }
-    } catch {
-      setError(true);
-    }
-    setPending(false);
-  }
+      return {
+        items: entries,
+        next:
+          entries.length < pageSize
+            ? null
+            : entries[entries.length - 1].createdAt,
+      };
+    },
+  });
 
-  // A post can be on both pages when the first one was read again after a
-  // removal moved the boundary; it is drawn once.
-  const shown = new Set(
-    initialEntries.map((entry) => `${entry.kind}-${entry.id}`),
-  );
-  const entries = [
-    ...initialEntries,
-    ...extra.filter((entry) => !shown.has(`${entry.kind}-${entry.id}`)),
-  ];
   return (
     <>
-      <ActivityStream entries={entries} lang={lang} viewerId={viewerId} />
-      {!done && (
-        <div className="load-more-row">
-          <button type="button" onClick={loadMore} disabled={pending}>
-            {pending ? (
-              <LoaderCircle className="spin" size={15} aria-hidden />
-            ) : (
-              <Plus size={15} aria-hidden />
-            )}
-            {pending ? t.loading : t.loadMore}
-          </button>
-          {error && <span role="alert">{t.couldNotLoad}</span>}
-        </div>
-      )}
+      <ActivityStream entries={list.items} lang={lang} viewerId={viewerId} />
+      <InfiniteListFooter
+        list={list}
+        lang={lang}
+        skeleton={<StreamSkeleton count={2} posts="mixed" />}
+      />
     </>
   );
 }

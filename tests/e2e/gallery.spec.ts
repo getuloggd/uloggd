@@ -403,23 +403,24 @@ test.describe("the gallery", () => {
     expect(moved.location).toMatch(/\/en\/gallery$/);
   });
 
-  test("gallery pagination smoothly returns to results and preserves its filters", async ({
+  test("the gallery grows as the reader scrolls and keeps its filters", async ({
     page,
   }) => {
     test.setTimeout(90_000);
     const owner = await createAccount("galpages");
     accounts.push(owner);
     await giveScreenshot(owner, { game: 1, description: "pagination fixture" });
-    await page.emulateMedia({ reducedMotion: "no-preference" });
     let firstPage: { data: Record<string, unknown>[]; catalog: unknown[] };
+    const asked: URLSearchParams[] = [];
     await page.route(
       `**/api/v1/profiles/${owner.username}/screenshots?**`,
       async (route) => {
         const response = await route.fetch();
         const body = await response.json();
         if (!firstPage) firstPage = body;
-        const last =
-          new URL(route.request().url()).searchParams.get("page") === "2";
+        const params = new URL(route.request().url()).searchParams;
+        asked.push(params);
+        const last = params.get("page") === "2";
         body.total = body.safe_count = body.matching = body.shot_count = 49;
         body.catalog = firstPage.catalog;
         body.data = Array.from({ length: last ? 1 : 48 }, (_, index) => ({
@@ -431,40 +432,36 @@ test.describe("the gallery", () => {
         await route.fulfill({ response, json: body });
       },
     );
-    await page.goto(`/pt-BR/gallery/${owner.username}?sort=old`);
+    // An address from before the grid scrolled names a page; the gallery
+    // starts from the top and stops naming it.
+    await page.goto(`/pt-BR/gallery/${owner.username}?sort=old&page=2`);
     await expect(page.locator(".screenshot-gallery-slot")).toHaveCount(48);
+    await expect(page).not.toHaveURL(/page=/);
+    await expect(page).toHaveURL(/sort=old/);
     const consent = page.getByRole("button", {
       name: "Continuar com necessários",
     });
     if (await consent.isVisible()) await consent.click();
-    // The numbered pager the library uses, with the page in the address.
-    const pager = page.getByRole("navigation", { name: "Paginação" });
-    await pager.getByRole("button", { name: "2", exact: true }).click();
-    await expect(page).toHaveURL(/sort=old.*page=2/);
-    await expect(page.locator(".screenshot-gallery-slot")).toHaveCount(1);
+    // No numbered pager: the next page arrives as the end of the grid nears.
+    await expect(
+      page.getByRole("navigation", { name: "Paginação" }),
+    ).toHaveCount(0);
+    await page.mouse.wheel(0, 100_000);
+    await expect(page.locator(".screenshot-gallery-slot")).toHaveCount(49);
     await expect(page.locator(".screenshot-gallery-grid")).toContainText(
       "last page result",
     );
-    await expect
-      .poll(() =>
-        page.locator("[data-pagination-start]").evaluate((node) => {
-          const top = node.getBoundingClientRect().top + window.scrollY;
-          const destination = Math.min(
-            top - 96,
-            document.documentElement.scrollHeight - innerHeight,
-          );
-          return Math.abs(window.scrollY - Math.max(0, destination));
-        }),
-      )
-      .toBeLessThanOrEqual(2);
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    await expect(
-      pager.getByRole("button", { name: "2", exact: true }),
-    ).toHaveAttribute("aria-current", "page");
-    await pager.getByRole("button", { name: "1", exact: true }).click();
-    await expect(page).not.toHaveURL(/page=/);
+    // The page after the first was asked with the same filters, and the
+    // address still names only the filters.
+    const second = asked.find((params) => params.get("page") === "2");
+    expect(second?.get("sort")).toBe("old");
     await expect(page).toHaveURL(/sort=old/);
-    await expect(page.locator(".screenshot-gallery-slot")).toHaveCount(48);
+    await expect(page).not.toHaveURL(/page=/);
+    // The end is said, and nothing offers to load more of a whole gallery.
+    await expect(page.getByText("Você chegou ao fim.")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Carregar mais" }),
+    ).toHaveCount(0);
     // A read still on its way when the page closes has no answer left to
     // rewrite (see the last test of the build before clips).
     await page.unrouteAll({ behavior: "ignoreErrors" });

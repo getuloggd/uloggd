@@ -42,6 +42,10 @@ import { moderationReasonText } from "@/features/moderation/infractions";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { RelativeTime } from "@/components/shared/relative-time";
 import {
+  InfiniteListFooter,
+  useInfiniteList,
+} from "@/components/shared/infinite-list";
+import {
   isSystemPushKind,
   type PushKind,
 } from "@/features/notifications/push-copy";
@@ -343,6 +347,16 @@ export function NotificationCenter({
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"inbox" | "preferences">("inbox");
   const [items, setItems] = useState<NotificationRow[]>([]);
+  // Where the page after the first starts (`next_cursor`), null at the end
+  // or from a server that pages no further than the first.
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  // What was read here, laid over every page loaded: a page after the first
+  // is the infinite list's, and rewriting the first page would start the
+  // list again from the top.
+  const [readHere, setReadHere] = useState<{
+    ids: ReadonlyMap<string, string>;
+    allAt: string | null;
+  }>({ ids: new Map(), allAt: null });
   const [preferences, setPreferences] =
     useState<Preferences>(defaultPreferences);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
@@ -360,8 +374,10 @@ export function NotificationCenter({
       const answer = await api.get<{
         data: NotificationRow[];
         preferences: Preferences | null;
+        next_cursor?: string | null;
       }>("/notifications");
       setItems(answer.data);
+      setNextCursor(answer.next_cursor ?? null);
       if (answer.preferences) setPreferences(answer.preferences);
       setStatus("ready");
     } catch (error) {
@@ -380,34 +396,69 @@ export function NotificationCenter({
     };
   }, [load]);
 
+  const list = useInfiniteList<NotificationRow, string>({
+    key: "notifications",
+    first: { items, next: nextCursor },
+    idOf: (item) => item.id,
+    // A popup's place means nothing once it closes.
+    keep: false,
+    load: async (before, signal) => {
+      const answer = await api.get<{
+        data: NotificationRow[];
+        next_cursor?: string | null;
+      }>(`/notifications?before=${encodeURIComponent(before)}`, signal);
+      return { items: answer.data, next: answer.next_cursor ?? null };
+    },
+  });
+  const shown = useMemo(
+    () =>
+      list.items.map((item) =>
+        item.read_at
+          ? item
+          : readHere.ids.has(item.id)
+            ? { ...item, read_at: readHere.ids.get(item.id) ?? null }
+            : readHere.allAt && item.created_at <= readHere.allAt
+              ? { ...item, read_at: readHere.allAt }
+              : item,
+      ),
+    [list.items, readHere],
+  );
   const unreadCount = useMemo(
-    () => items.filter((item) => !item.read_at).length,
-    [items],
+    () => shown.filter((item) => !item.read_at).length,
+    [shown],
   );
 
   async function markRead(item: NotificationRow) {
     if (item.read_at) return;
     const readAt = new Date().toISOString();
-    setItems((current) =>
-      current.map((entry) =>
-        entry.id === item.id ? { ...entry, read_at: readAt } : entry,
-      ),
-    );
+    setReadHere((current) => ({
+      ...current,
+      ids: new Map(current.ids).set(item.id, readAt),
+    }));
     const { error } = await settle(
       api.patch<{ data: unknown }>(`/notifications/${item.id}`),
     );
-    if (error) void load();
+    if (error) {
+      setReadHere((current) => {
+        const ids = new Map(current.ids);
+        ids.delete(item.id);
+        return { ...current, ids };
+      });
+      void load();
+    }
   }
 
   async function markAllRead() {
     const readAt = new Date().toISOString();
-    setItems((current) =>
-      current.map((item) => ({ ...item, read_at: item.read_at ?? readAt })),
-    );
+    const before = readHere.allAt;
+    setReadHere((current) => ({ ...current, allAt: readAt }));
     const { error } = await settle(
       api.patch<{ data: unknown }>("/notifications"),
     );
-    if (error) void load();
+    if (error) {
+      setReadHere((current) => ({ ...current, allAt: before }));
+      void load();
+    }
   }
 
   async function updatePreference(key: keyof Preferences) {
@@ -601,7 +652,7 @@ export function NotificationCenter({
                     </span>
                   </div>
                 )}
-                {items.map((item) => {
+                {shown.map((item) => {
                   // A system notice shows nobody: whatever actor a row from
                   // an older server still carries, its face and name stay
                   // out of the inbox.
@@ -831,6 +882,14 @@ export function NotificationCenter({
                     </Link>
                   );
                 })}
+                <InfiniteListFooter
+                  list={list}
+                  lang={lang}
+                  rootMargin="400px 0px"
+                  endNote={null}
+                  className="mt-0 mb-3 px-4"
+                  skeleton={<NotificationSkeleton lang={lang} />}
+                />
               </div>
             )}
           </Popover.Content>

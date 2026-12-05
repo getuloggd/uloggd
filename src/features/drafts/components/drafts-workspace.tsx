@@ -25,6 +25,10 @@ import { SafeImage } from "@/features/media/components/safe-image";
 import { DraftsListSkeleton } from "./drafts-skeleton";
 import { LoadError } from "@/components/ui/load-error";
 import {
+  InfiniteListFooter,
+  useInfiniteList,
+} from "@/components/shared/infinite-list";
+import {
   DRAFT_KINDS,
   draftHref,
   draftKindLabel,
@@ -39,6 +43,8 @@ type Page = {
   matching: number;
   has_more: boolean;
 };
+
+const draftId = (draft: DraftSummary) => `${draft.kind}-${draft.id}`;
 
 const ICONS: Record<DraftKind, typeof Star> = {
   review: Star,
@@ -82,9 +88,19 @@ export function DraftsWorkspace({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
-  const [pageNumber, setPageNumber] = useState(1);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const list = useInfiniteList<DraftSummary, number>({
+    key: `drafts:${kind ?? "all"}`,
+    first: { items: page.data, next: page.has_more ? 2 : null },
+    idOf: draftId,
+    load: async (number, signal) => {
+      const query = new URLSearchParams({ page: String(number) });
+      if (kind) query.set("kind", kind);
+      const answer = await api.get<Page>(`/drafts?${query}`, signal);
+      return { items: answer.data, next: answer.has_more ? number + 1 : null };
+    },
+  });
+  const drafts = list.items;
 
   async function load(next: DraftKind | null) {
     setKind(next);
@@ -96,29 +112,8 @@ export function DraftsWorkspace({
         .then((answer) => ({ data: answer })),
     );
     if (failure || !data) setError(true);
-    else {
-      setPage(data);
-      setPageNumber(1);
-    }
+    else setPage(data);
     setLoading(false);
-  }
-
-  async function loadMore() {
-    if (loadingMore) return;
-    setLoadingMore(true);
-    const query = new URLSearchParams({ page: String(pageNumber + 1) });
-    if (kind) query.set("kind", kind);
-    const { data } = await settle(
-      api.get<Page>(`/drafts?${query}`).then((answer) => ({ data: answer })),
-    );
-    if (data) {
-      setPage((current) => ({
-        ...data,
-        data: [...current.data, ...data.data],
-      }));
-      setPageNumber((current) => current + 1);
-    } else setError(true);
-    setLoadingMore(false);
   }
 
   async function remove(draft: DraftSummary) {
@@ -138,9 +133,11 @@ export function DraftsWorkspace({
       setError(true);
       return;
     }
+    // Off the list where it is, whichever page brought it; the first page
+    // itself stays as it was read, so the pages after it stay too.
+    list.remove(draftId(draft));
     setPage((current) => ({
       ...current,
-      data: current.data.filter((row) => row.id !== draft.id),
       counts: {
         ...current.counts,
         [draft.kind]: Math.max(0, (current.counts[draft.kind] ?? 1) - 1),
@@ -198,11 +195,11 @@ export function DraftsWorkspace({
 
       {error && <LoadError lang={lang} onRetry={() => void load(kind)} />}
 
-      {!page.data.length && loading && <DraftsListSkeleton count={3} />}
+      {!drafts.length && loading && <DraftsListSkeleton count={3} />}
 
-      {page.data.length ? (
+      {drafts.length ? (
         <ul className="drafts-list" aria-busy={loading || undefined}>
-          {page.data.map((draft) => {
+          {drafts.map((draft) => {
             const board = boardKind(draft, lang);
             const Icon = board?.icon ?? ICONS[draft.kind];
             const picture = draft.image_url
@@ -296,21 +293,14 @@ export function DraftsWorkspace({
           })}
         </ul>
       ) : null}
-      {page.data.length > 0 && page.has_more && (
-        <div className="load-more-row">
-          <button
-            type="button"
-            onClick={() => void loadMore()}
-            disabled={loadingMore}
-          >
-            {loadingMore && (
-              <LoaderCircle className="spin" size={15} aria-hidden />
-            )}
-            {loadingMore ? t.loading : t.loadMore}
-          </button>
-        </div>
+      {drafts.length > 0 && !loading && (
+        <InfiniteListFooter
+          list={list}
+          lang={lang}
+          skeleton={<DraftsListSkeleton count={2} />}
+        />
       )}
-      {page.data.length
+      {drafts.length
         ? null
         : !loading && (
             <EmptyState

@@ -14,6 +14,10 @@ import {
 import { iconButtonClass } from "@/components/ui/button";
 import { fieldClass } from "@/components/ui/field";
 import { LoadError } from "@/components/ui/load-error";
+import {
+  InfiniteListFooter,
+  useInfiniteList,
+} from "@/components/shared/infinite-list";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
   klipyCategories,
@@ -23,7 +27,6 @@ import {
 import {
   tilesOf,
   type KlipyCategory,
-  type KlipyPage,
   type KlipyTile,
 } from "@/integrations/klipy/klipy-items";
 import { useStill } from "@/shared/hooks/use-still";
@@ -135,23 +138,19 @@ function unavailable(lang: UiLang) {
 const viewKey = (view: GifView) =>
   view.kind === "search" ? `search:${view.q}` : view.kind;
 
-/** One view's results so far, and whether more is on its way. */
+/** One view's first page, and whether more follows it. */
 type Results = {
   key: string;
   tiles: KlipyTile[];
-  page: number;
   hasNext: boolean;
   failed: boolean;
-  more: "idle" | "loading" | "failed";
 };
 
 const NOTHING: Results = {
   key: "",
   tiles: [],
-  page: 0,
   hasNext: false,
   failed: false,
-  more: "idle",
 };
 
 /** The tiles' look, trending's and each category's. */
@@ -273,7 +272,6 @@ export function GifPicker({
   const [attempt, setAttempt] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const sentinel = useRef<HTMLDivElement>(null);
   // Where the tiles were scrolled to, kept as they scroll.
   const homeScroll = useRef(0);
   const key = viewKey(view);
@@ -343,10 +341,8 @@ export function GifPicker({
         setResults({
           key: viewKey(view),
           tiles: tilesOf(page),
-          page: 1,
           hasNext: page.has_next === true,
           failed: false,
-          more: "idle",
         });
       })
       .catch(() => {
@@ -358,55 +354,31 @@ export function GifPicker({
 
   const fresh = results.key === key;
   const failed = fresh && results.failed;
-  const tiles = fresh ? results.tiles : [];
 
-  // The next page, when the end of the grid comes near.
-  const loadMore = useEffectEvent(() => {
-    if (view.kind === "home" || !fresh || failed) return;
-    if (!results.hasNext || results.more === "loading") return;
-    const next = results.page + 1;
-    const ask = { lang, page: next };
-    setResults((now) => ({ ...now, more: "loading" }));
-    const asking: Promise<KlipyPage> =
-      view.kind === "trending"
-        ? klipyTrending(ask)
-        : klipySearch({ ...ask, q: view.q });
-    asking
-      .then((page) =>
-        setResults((now) =>
-          now.key !== key
-            ? now
-            : {
-                ...now,
-                tiles: [...now.tiles, ...tilesOf(page)],
-                page: next,
-                hasNext: page.has_next === true,
-                more: "idle",
-              },
-        ),
-      )
-      .catch(() =>
-        setResults((now) =>
-          now.key !== key ? now : { ...now, more: "failed" },
-        ),
-      );
+  // The next page, when the end of the grid comes near: the shared infinite
+  // list, watching the picker's own scrolling box, kept for no back button
+  // (the picker closes). A GIF KLIPY sends on two pages is drawn once.
+  const more = useInfiniteList<KlipyTile, number>({
+    key,
+    first:
+      view.kind !== "home" && fresh && !failed
+        ? { items: results.tiles, next: results.hasNext ? 2 : null }
+        : null,
+    idOf: (tile) => tile.slug,
+    keep: false,
+    load: async (page, signal) => {
+      const ask = { lang, page, signal };
+      const answer =
+        view.kind === "search"
+          ? await klipySearch({ ...ask, q: view.q })
+          : await klipyTrending(ask);
+      return {
+        items: tilesOf(answer),
+        next: answer.has_next === true ? page + 1 : null,
+      };
+    },
   });
-
-  // Watched again whenever a page has settled, so a page that does not fill
-  // the picker is followed by the next at once.
-  const idle = results.more === "idle";
-  useEffect(() => {
-    const node = sentinel.current;
-    if (!node || !idle) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) loadMore();
-      },
-      { root: scroller.current, rootMargin: "240px 0px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [key, fresh, idle]);
+  const tiles = fresh ? more.items : [];
 
   function show(next: GifPlace) {
     setPlace(next);
@@ -680,34 +652,25 @@ export function GifPicker({
               })}
               <span aria-hidden className="grow-[1000] basis-0" />
             </div>
-            {results.more === "loading" && (
-              <p
-                className="m-0 flex justify-center py-3 text-muted"
-                role="status"
-              >
-                <LoaderCircle className="animate-spin" size={16} aria-hidden />
-                <span className="sr-only">
-                  {tri(
-                    lang,
-                    "Carregando mais GIFs…",
-                    "Loading more GIFs…",
-                    "Cargando más GIF…",
-                  )}
-                </span>
-              </p>
-            )}
-            {results.more === "failed" && (
-              <LoadError
-                lang={lang}
-                message={unavailable(lang)}
-                // Back to waiting: the end of the grid, still in view, asks
-                // for the page again.
-                onRetry={() => setResults((now) => ({ ...now, more: "idle" }))}
-              />
-            )}
+            <InfiniteListFooter
+              list={more}
+              lang={lang}
+              root={scroller}
+              rootMargin="240px 0px"
+              endNote={null}
+              className="mt-2"
+              skeleton={
+                <p className="m-0 flex justify-center py-1 text-muted">
+                  <LoaderCircle
+                    className="animate-spin"
+                    size={16}
+                    aria-hidden
+                  />
+                </p>
+              }
+            />
           </>
         )}
-        <div ref={sentinel} aria-hidden className="h-px" />
       </div>
     </div>
   );

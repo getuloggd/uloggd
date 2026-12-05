@@ -373,7 +373,7 @@ test("a grid read in the browser waits for the words' renderer with its placehol
   );
   assert.match(
     gallery,
-    /\(texts === "loading" &&\s*list\.some\([\s\S]*?\)\)\s*\)\s*return <ShotsBodySkeleton \/>;/,
+    /\(texts === "loading" &&\s*shown\.some\([\s\S]*?\)\)\s*\)\s*return <ShotsBodySkeleton \/>;/,
   );
   const home = await read(
     "src/features/home/components/community-highlights.tsx",

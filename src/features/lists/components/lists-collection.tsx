@@ -17,13 +17,12 @@ import {
   Layers3,
   LayoutGrid,
   ListOrdered,
-  LoaderCircle,
-  Plus,
   Users,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Pagination } from "@/components/shared/pagination";
 import {
   FileBrowserPath,
   FileBrowserToolbar,
@@ -93,6 +92,8 @@ type Filters = {
   folder: string;
   /** The account's own lists, or the shared ones it helps build. */
   scope: "own" | "shared";
+  /** Which page of what the rest asks for, from 1. */
+  page?: number;
 };
 
 const NO_FOLDERS: ListFolder[] = [];
@@ -104,6 +105,7 @@ const DEFAULTS: Filters = {
   q: "",
   folder: "",
   scope: "own",
+  page: 1,
 };
 
 /** ALL still reads only lists permitted by the current reader's row policies. */
@@ -135,11 +137,19 @@ function paramsFor(filters: Filters) {
   if (filters.q) url.set("q", filters.q);
   if (filters.folder) url.set("folder", filters.folder);
   if (filters.scope === "shared") url.set("scope", "shared");
+  if ((filters.page ?? 1) > 1) url.set("page", String(filters.page));
   return url;
 }
 
+/** Whether two views differ in anything but the page. */
+function sameButPage(a: Filters, b: Filters) {
+  return (
+    JSON.stringify({ ...a, page: 1 }) === JSON.stringify({ ...b, page: 1 })
+  );
+}
+
 /**
- * Somebody's lists: filters, sort, search, and a paginated grid.
+ * Somebody's lists: filters, sort, search, and a grid in numbered pages.
  *
  * The same component whoever is reading. A visitor used to get a bare grid
  * with a "load more" under it and nothing else: no search, no sort, no way to
@@ -150,8 +160,12 @@ function paramsFor(filters: Filters) {
  * What the owner still has to themselves is the visibility filter, because
  * only they control publication: visitors receive only rows they may read.
  *
- * Filters are URL-owned so the view is shareable and survives a refresh; the
- * server rendered the first page with the same params on load.
+ * Filters and the page are URL-owned so the view is shareable and survives a
+ * refresh; the server rendered the same page with the same params on load.
+ * Numbered pages rather than a growing grid: the lists are sorted, filtered
+ * and filed, people jump around in them and share where they are, and the
+ * page has a footer worth reaching (`frontend-styling.md`, "Lists: scrolling
+ * or pages"). Any change but the page goes back to page 1.
  *
  * The account's own lists are a file manager (2026-12-01, the owner's
  * reference is Square Cloud's file browser): the path ("Todas as listas >
@@ -201,7 +215,14 @@ export function ListsCollection({
   const pathname = usePathname();
   const router = useRouter();
   const [view, setView] = useBrowserView("lists");
-  const [filters, setFilters] = useState<Filters>(initialFilters);
+  const [filters, setRawFilters] = useState<Filters>(initialFilters);
+  const setFilters = (update: Filters | ((prev: Filters) => Filters)) =>
+    setRawFilters((prev) => {
+      const next = typeof update === "function" ? update(prev) : update;
+      return next.page === prev.page && !sameButPage(prev, next)
+        ? { ...next, page: 1 }
+        : next;
+    });
   const [query, setQuery] = useState(initialFilters.q);
   const [rows, setRows] = useState<ListPreview[]>(initial);
   // How many match what is being asked for now. It starts as the count the
@@ -210,13 +231,12 @@ export function ListsCollection({
   // says "2 of 2" over one card and offers to load the rest of nothing.
   const [matching, setMatching] = useState(total);
   const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<"first" | "more" | null>(null);
+  const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const generation = useRef(0);
   const activeKey = useRef(JSON.stringify(initialFilters));
-  const filtered = matching;
-  const done = rows.length >= filtered;
+  const page = filters.page ?? 1;
+  const pageCount = Math.max(1, Math.ceil(matching / pageSize));
   const filtersActive = isNarrowed(filters);
   const shared = filters.scope === "shared";
   // The folders and their counts: the server's, adopted whenever a render
@@ -264,7 +284,7 @@ export function ListsCollection({
     if (JSON.stringify(initialFilters) === JSON.stringify(filters)) {
       setRows(initial);
       setMatching(total);
-      setError(null);
+      setError(false);
     }
   }
 
@@ -294,14 +314,15 @@ export function ListsCollection({
       const folder = params.get("folder") ?? "";
       next.folder = folder === "NONE" ? "" : folder;
       next.scope = params.get("scope") === "shared" ? "shared" : "own";
+      next.page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
       setQuery(next.q);
-      setFilters(next);
+      setRawFilters(next);
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
   }, [owner]);
 
-  // Whenever filters change, refetch the first page and reset the URL.
+  // Whenever the filters or the page change, read that page and move the URL.
   useEffect(() => {
     const key = JSON.stringify(filters);
     if (key === activeKey.current && attempt === 0) return;
@@ -315,14 +336,16 @@ export function ListsCollection({
       window.history.pushState(null, "", nextUrl);
     const controller = new AbortController();
     setLoading(true);
-    setLoadingMore(false);
-    setError(null);
+    setError(false);
     const requestParams = new URLSearchParams(params);
+    requestParams.delete("page");
     const asked = listFolderToAsk(filters);
     if (asked) requestParams.set("folder", asked);
     else requestParams.delete("folder");
     requestParams.set("profile", ownerId);
     requestParams.set("limit", String(pageSize));
+    const offset = ((filters.page ?? 1) - 1) * pageSize;
+    if (offset) requestParams.set("offset", String(offset));
     fetch(`/api/lists?${requestParams.toString()}`, {
       signal: controller.signal,
     })
@@ -345,6 +368,16 @@ export function ListsCollection({
           generation.current !== currentGeneration
         )
           return;
+        // A page past the last (an old link, lists deleted meanwhile) goes
+        // to the last page there is.
+        if (!next.length && typeof found === "number" && found > 0 && offset) {
+          const last = Math.max(1, Math.ceil(found / pageSize));
+          if (last < (filters.page ?? 1)) {
+            setMatching(found);
+            setRawFilters((prev) => ({ ...prev, page: last }));
+            return;
+          }
+        }
         setRows(next);
         if (typeof found === "number") setMatching(found);
       })
@@ -355,7 +388,7 @@ export function ListsCollection({
           (caught as Error).name === "AbortError"
         )
           return;
-        setError("first");
+        setError(true);
       })
       .finally(() => {
         if (
@@ -369,51 +402,6 @@ export function ListsCollection({
       generation.current += 1;
     };
   }, [filters, ownerId, pageSize, pathname, attempt]);
-
-  async function loadMore() {
-    if (loading || loadingMore || done) return;
-    const currentGeneration = generation.current;
-    setLoadingMore(true);
-    setError(null);
-    try {
-      const params = paramsFor(filters);
-      const asked = listFolderToAsk(filters);
-      if (asked) params.set("folder", asked);
-      else params.delete("folder");
-      params.set("profile", ownerId);
-      params.set("limit", String(pageSize));
-      params.set("offset", String(rows.length));
-      const response = await fetch(`/api/lists?${params.toString()}`);
-      if (!response.ok) {
-        if (
-          [401, 403, 404].includes(response.status) &&
-          generation.current === currentGeneration
-        )
-          setRows([]);
-        throw new Error(String(response.status));
-      }
-      const { lists: next, matching: found } = (await response.json()) as {
-        lists: ListPreview[];
-        matching?: number;
-      };
-      if (!Array.isArray(next)) throw new Error("invalid response");
-      if (generation.current !== currentGeneration) return;
-      setRows((prev) =>
-        next.length
-          ? [
-              ...prev,
-              ...next.filter(
-                (row) => !prev.some((existing) => existing.id === row.id),
-              ),
-            ]
-          : prev,
-      );
-      if (typeof found === "number") setMatching(found);
-    } catch {
-      if (generation.current === currentGeneration) setError("more");
-    }
-    if (generation.current === currentGeneration) setLoadingMore(false);
-  }
 
   const visibilityOptions = useMemo(
     () => [
@@ -586,11 +574,11 @@ export function ListsCollection({
   const nothingYet = !grandTotal && !sharedTotal;
 
   return (
-    <section className="lists-collection grid gap-5.5">
+    <section className="lists-collection grid gap-5.5" data-pagination-scope>
       {/* Whose lists, the account's own or the shared ones it helps build,
           then the panel that searches and filters whichever tab is open:
           the library's and the captures' order. */}
-      <div className="grid gap-3.5">
+      <div className="grid gap-3.5" data-pagination-start>
         {!nothingYet && (
           <div className={tabBarClass()} role="tablist" aria-label={t.lists}>
             {(
@@ -1041,32 +1029,19 @@ export function ListsCollection({
               </p>
             )}
 
-          {!done && rows.length > 0 && (
-            <div className="load-more-row">
-              <button
-                type="button"
-                onClick={loadMore}
-                disabled={loading || loadingMore}
-              >
-                {loadingMore ? (
-                  <LoaderCircle className="spin" size={15} aria-hidden />
-                ) : (
-                  <Plus size={15} aria-hidden />
-                )}
-                {loadingMore ? t.loading : t.loadMore}
-              </button>
-            </div>
-          )}
-
+          <Pagination
+            page={Math.min(page, pageCount)}
+            totalPages={pageCount}
+            lang={lang}
+            pending={loading}
+            jump={pageCount > 7}
+            onGo={(next) => setRawFilters((prev) => ({ ...prev, page: next }))}
+          />
           {error && (
             <LoadError
               lang={lang}
               what={tri(lang, "as listas", "the lists", "las listas")}
-              onRetry={() =>
-                error === "more"
-                  ? void loadMore()
-                  : setAttempt((value) => value + 1)
-              }
+              onRetry={() => setAttempt((value) => value + 1)}
             />
           )}
         </>

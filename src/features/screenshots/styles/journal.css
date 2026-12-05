@@ -1,4 +1,4 @@
-/* A session's page, the server page links and the connection placeholders.
+/* A session's page and the connection placeholders.
    The journey page (2026-10-20), the screenshot gallery, its studio and the
    capture page are utilities in their components now (see
    frontend-styling.md). */
@@ -35,51 +35,6 @@
   width: 70px;
   height: 34px;
 }
-/* Server-rendered page links, shared by the surfaces that page through a
-   `?page=` query string instead of the client Pagination control. The space
-   above them is the caller's (`className`): a margin here, unlayered, beat
-   the journey path's `mt-6`. */
-.page-links {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 12px;
-  padding-top: 14px;
-  border-top: 1px solid var(--shell-line);
-}
-.page-links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 13px;
-  border: 1px solid var(--control-border);
-  border-radius: 9px;
-  background: var(--console-raised);
-  color: var(--screen-dim);
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-.page-links a:hover {
-  background: var(--console-hover);
-  color: var(--screen-white);
-}
-/* Each link at its own end of the row, as wide as its words: a grid item
-   stretches across its column otherwise, and "Anteriores" filled half the
-   row. */
-.page-links a[rel="prev"] {
-  justify-self: start;
-}
-.page-links a[rel="next"] {
-  justify-self: end;
-}
-.page-links small {
-  color: var(--screen-muted);
-  font-size: 0.65625rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* A session takes the page, with the note kept to a readable measure inside
    it.
  *
