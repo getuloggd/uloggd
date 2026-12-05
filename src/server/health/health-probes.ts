@@ -142,6 +142,15 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // Duplicating a list: the copy's `duplicated_from` column, read with the
   // rest of a list, comes from the same file.
   { migration: "0143", function: "public.duplicate_game_list(uuid,text)" },
+  // Mineral transfers: the send dialog reads mineral_transfer_allowance and
+  // the send calls transfer_minerals, both from the same file.
+  { migration: "0146", function: "public.mineral_transfer_allowance(uuid)" },
+  // Badges: the badge route claims the anniversaries due before reading
+  // public.profile_badges, all from the same file.
+  { migration: "0147", function: "public.claim_time_badges(uuid)" },
+  // Xbox: a sync claims the stored grant through claim_xbox_sync, and the
+  // connection routes read public.xbox_accounts, all from the same file.
+  { migration: "0148", function: "public.claim_xbox_sync(uuid)" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

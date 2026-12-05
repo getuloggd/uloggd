@@ -700,9 +700,9 @@ export const RESOURCES: Resource[] = [
             type: "object",
             required: true,
             note: [
-              "O documento: schema 2, page (width e density) e de 1 a 12 sections, todas de kind flow. Uma seção tem de 1 a 3 columns cujos span somam 12, e cada coluna até 12 blocks. Cada bloco tem id, type, visibility (mobile, tablet, desktop), style e config. type é um destes, e nenhum outro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, heatmap, genres, text, heading, divider, spacer. background, numa seção ou no style de um bloco, é uma imagem: media (ou null, que não desenha nada), fit, position, dim (0 a 80, o quanto ela escurece) e tone (auto, light ou dark: o tema que as cores do próprio site seguem por cima da imagem; light e dark o fixam, e auto conta como dark uma imagem com dim de 50 ou mais e deixa o tema do visitante abaixo disso; sem imagem desenhada, tone não muda nada). Não existe cor de fundo nem cor de texto: o texto segue o tema. Uma imagem é sempre uma referência, nunca uma URL: { kind: media, id } (enviada em /api/v1/profile/layout/media), { kind: screenshot, id } (um shot do dono) ou { kind: cover, slug } (a capa de um jogo). identity é obrigatório e sempre visível. No máximo 40 blocos e 48000 bytes em UTF-8. Um documento schema 1 (sem background) continua aceito: é convertido para o 2 e guardado assim. Em qualquer schema, o que o layout já não tem é descartado, e não recusado: as cores (color num background, e um background que só tinha cor, sem media, vira null; textColor no style de um bloco), as seções de kind canvas, inteiras, e o background de page. Nenhuma resposta traz essas chaves.",
-              "The document: schema 2, page (width and density) and 1 to 12 sections, all of kind flow. A section has 1 to 3 columns whose spans add up to 12, and each column up to 12 blocks. Every block has id, type, visibility (mobile, tablet, desktop), style and config. type is one of these and nothing else: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, heatmap, genres, text, heading, divider, spacer. background, on a section or a block's style, is an image: media (or null, which draws nothing), fit, position, dim (0 to 80, how much it is darkened) and tone (auto, light or dark: the theme the site's own colours take over the image; light and dark fix it, and auto counts an image with a dim of 50 or more as dark and leaves the visitor's theme alone below that; with no image drawn, tone changes nothing). There is no background colour and no text colour: text follows the theme. An image is always a reference, never a URL: { kind: media, id } (uploaded through /api/v1/profile/layout/media), { kind: screenshot, id } (one of the owner's shots) or { kind: cover, slug } (a game's cover). identity is required and always visible. At most 40 blocks and 48000 bytes of UTF-8. A schema 1 document (no backgrounds) is still accepted: it is upgraded to 2 and stored that way. Under either schema, what the layout no longer has is dropped rather than refused: the colours (color on a background, where a background that only had a colour, with no media, becomes null; textColor on a block's style), sections of kind canvas, whole, and the background of page. No answer carries those keys.",
-              "El documento: schema 2, page (width y density) y de 1 a 12 sections, todas de kind flow. Una sección tiene de 1 a 3 columns cuyos span suman 12, y cada columna hasta 12 blocks. Cada bloque tiene id, type, visibility (mobile, tablet, desktop), style y config. type es uno de estos y ningún otro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, heatmap, genres, text, heading, divider, spacer. background, en una sección o el style de un bloque, es una imagen: media (o null, que no dibuja nada), fit, position, dim (0 a 80, cuánto se oscurece) y tone (auto, light o dark: el tema que siguen los colores del propio sitio encima de la imagen; light y dark lo fijan, y auto cuenta como dark una imagen con dim de 50 o más y deja el tema del visitante por debajo de eso; sin imagen dibujada, tone no cambia nada). No existe color de fondo ni color de texto: el texto sigue el tema. Una imagen es siempre una referencia, nunca una URL: { kind: media, id } (subida en /api/v1/profile/layout/media), { kind: screenshot, id } (un shot del dueño) o { kind: cover, slug } (la portada de un juego). identity es obligatorio y siempre visible. Como máximo 40 bloques y 48000 bytes en UTF-8. Un documento schema 1 (sin background) se sigue aceptando: se convierte al 2 y se guarda así. En cualquier schema, lo que el layout ya no tiene se descarta, no se rechaza: los colores (color en un background, y un background que solo tenía color, sin media, pasa a null; textColor en el style de un bloque), las secciones de kind canvas, enteras, y el background de page. Ninguna respuesta trae esas claves.",
+              "O documento: schema 2, page (width e density) e de 1 a 12 sections, todas de kind flow. Uma seção tem de 1 a 3 columns cujos span somam 12, e cada coluna até 12 blocks. Cada bloco tem id, type, visibility (mobile, tablet, desktop), style e config. type é um destes, e nenhum outro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, heatmap, genres, badges, text, heading, divider, spacer. background, numa seção ou no style de um bloco, é uma imagem: media (ou null, que não desenha nada), fit, position, dim (0 a 80, o quanto ela escurece) e tone (auto, light ou dark: o tema que as cores do próprio site seguem por cima da imagem; light e dark o fixam, e auto conta como dark uma imagem com dim de 50 ou mais e deixa o tema do visitante abaixo disso; sem imagem desenhada, tone não muda nada). Não existe cor de fundo nem cor de texto: o texto segue o tema. Uma imagem é sempre uma referência, nunca uma URL: { kind: media, id } (enviada em /api/v1/profile/layout/media), { kind: screenshot, id } (um shot do dono) ou { kind: cover, slug } (a capa de um jogo). identity é obrigatório e sempre visível. No máximo 40 blocos e 48000 bytes em UTF-8. Um documento schema 1 (sem background) continua aceito: é convertido para o 2 e guardado assim. Em qualquer schema, o que o layout já não tem é descartado, e não recusado: as cores (color num background, e um background que só tinha cor, sem media, vira null; textColor no style de um bloco), as seções de kind canvas, inteiras, e o background de page. Nenhuma resposta traz essas chaves.",
+              "The document: schema 2, page (width and density) and 1 to 12 sections, all of kind flow. A section has 1 to 3 columns whose spans add up to 12, and each column up to 12 blocks. Every block has id, type, visibility (mobile, tablet, desktop), style and config. type is one of these and nothing else: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, heatmap, genres, badges, text, heading, divider, spacer. background, on a section or a block's style, is an image: media (or null, which draws nothing), fit, position, dim (0 to 80, how much it is darkened) and tone (auto, light or dark: the theme the site's own colours take over the image; light and dark fix it, and auto counts an image with a dim of 50 or more as dark and leaves the visitor's theme alone below that; with no image drawn, tone changes nothing). There is no background colour and no text colour: text follows the theme. An image is always a reference, never a URL: { kind: media, id } (uploaded through /api/v1/profile/layout/media), { kind: screenshot, id } (one of the owner's shots) or { kind: cover, slug } (a game's cover). identity is required and always visible. At most 40 blocks and 48000 bytes of UTF-8. A schema 1 document (no backgrounds) is still accepted: it is upgraded to 2 and stored that way. Under either schema, what the layout no longer has is dropped rather than refused: the colours (color on a background, where a background that only had a colour, with no media, becomes null; textColor on a block's style), sections of kind canvas, whole, and the background of page. No answer carries those keys.",
+              "El documento: schema 2, page (width y density) y de 1 a 12 sections, todas de kind flow. Una sección tiene de 1 a 3 columns cuyos span suman 12, y cada columna hasta 12 blocks. Cada bloque tiene id, type, visibility (mobile, tablet, desktop), style y config. type es uno de estos y ningún otro: identity, shortcuts, social, stats, showcase, games, reviews, activity, lists, screenshots, image, comments, heatmap, genres, badges, text, heading, divider, spacer. background, en una sección o el style de un bloque, es una imagen: media (o null, que no dibuja nada), fit, position, dim (0 a 80, cuánto se oscurece) y tone (auto, light o dark: el tema que siguen los colores del propio sitio encima de la imagen; light y dark lo fijan, y auto cuenta como dark una imagen con dim de 50 o más y deja el tema del visitante por debajo de eso; sin imagen dibujada, tone no cambia nada). No existe color de fondo ni color de texto: el texto sigue el tema. Una imagen es siempre una referencia, nunca una URL: { kind: media, id } (subida en /api/v1/profile/layout/media), { kind: screenshot, id } (un shot del dueño) o { kind: cover, slug } (la portada de un juego). identity es obligatorio y siempre visible. Como máximo 40 bloques y 48000 bytes en UTF-8. Un documento schema 1 (sin background) se sigue aceptando: se convierte al 2 y se guarda así. En cualquier schema, lo que el layout ya no tiene se descarta, no se rechaza: los colores (color en un background, y un background que solo tenía color, sin media, pasa a null; textColor en el style de un bloque), las secciones de kind canvas, enteras, y el background de page. Ninguna respuesta trae esas claves.",
             ],
           },
           {
@@ -3410,14 +3410,36 @@ curl {{siteUrl}}/api/v1/screenshots \\
         ],
       },
       {
+        method: "GET",
+        path: "/api/v1/account/connections/{service}",
+        scope: null,
+        bucket: "read",
+        summary: [
+          "O vínculo com o Xbox (service = xbox) como o dono vê: XUID, Gamertag, imagem, status (connected ou reconnect, quando a Microsoft pede um novo login) e quando foi vinculado e sincronizado. null sem vínculo. Nunca traz token.",
+          "The Xbox link (service = xbox) as its owner sees it: XUID, Gamertag, picture, status (connected, or reconnect when Microsoft asks for a new sign-in) and when it was linked and synced. null without a link. Never carries a token.",
+          "El vínculo con Xbox (service = xbox) como lo ve su dueño: XUID, Gamertag, imagen, estado (connected, o reconnect cuando Microsoft pide un nuevo inicio de sesión) y cuándo se vinculó y sincronizó. null sin vínculo. Nunca trae token.",
+        ],
+      },
+      {
+        method: "POST",
+        path: "/api/v1/account/connections/{service}/sync",
+        scope: null,
+        bucket: "write",
+        summary: [
+          "Lê de novo a conta Xbox vinculada (service = xbox) com o acesso guardado e atualiza Gamertag e imagem. Responde { connection, outcome }: synced, recent (já sincronizada há menos de um minuto), reconnect, unavailable, refused ou failed.",
+          "Reads the linked Xbox account again (service = xbox) with the stored access and updates the Gamertag and picture. Answers { connection, outcome }: synced, recent (already synced less than a minute ago), reconnect, unavailable, refused or failed.",
+          "Vuelve a leer la cuenta de Xbox vinculada (service = xbox) con el acceso guardado y actualiza Gamertag e imagen. Responde { connection, outcome }: synced, recent (ya sincronizada hace menos de un minuto), reconnect, unavailable, refused o failed.",
+        ],
+      },
+      {
         method: "DELETE",
         path: "/api/v1/account/connections/{service}",
         scope: null,
         bucket: "write",
         summary: [
-          "Esquece uma conta ligada: twitch ou steam. Só o desfazer mora aqui. Ligar uma é uma ida e volta de OAuth que precisa voltar para uma página, então começa e termina no navegador; esquecer é uma escrita só, e escrita é aqui.",
-          "Forgets a linked account: twitch or steam. Only the undoing lives here. Linking one is an OAuth round trip that has to come back to a page, so it starts and ends in the browser; forgetting is a single write, and writes are here.",
-          "Olvida una cuenta enlazada: twitch o steam. Solo el deshacer vive aquí. Enlazar una es una ida y vuelta de OAuth que debe volver a una página, así que empieza y termina en el navegador; olvidar es una sola escritura, y las escrituras son aquí.",
+          "Esquece uma conta ligada: twitch, steam ou xbox. Só o desfazer mora aqui. Ligar uma é uma ida e volta de OAuth que precisa voltar para uma página, então começa e termina no navegador; esquecer é uma escrita só, e escrita é aqui.",
+          "Forgets a linked account: twitch, steam or xbox. Only the undoing lives here. Linking one is an OAuth round trip that has to come back to a page, so it starts and ends in the browser; forgetting is a single write, and writes are here.",
+          "Olvida una cuenta enlazada: twitch, steam o xbox. Solo el deshacer vive aquí. Enlazar una es una ida y vuelta de OAuth que debe volver a una página, así que empieza y termina en el navegador; olvidar es una sola escritura, y las escrituras son aquí.",
         ],
       },
       {
@@ -3591,9 +3613,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. Nos seis tipos sobre um comentário, comment_path é a página do próprio comentário, comment/<public_id>, onde ele aparece com o que responde e com o que o responde, por mais fundo que esteja na conversa; path continua sendo a página do item com a âncora #comment-<public_id>. comment_path vem null nos outros tipos, e sempre que path vem null. actor vem null nos avisos do próprio sistema e nos da moderação: eles nunca dizem qual pessoa da equipe agiu. Nos seis tipos cujo target_title é o começo de um comentário (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like e post_comment_like), ele vem como texto simples: as palavras do comentário sem as marcas do Markdown, cada spoiler como reticências e os blocos de código deixados de fora. Vem null quando nada legível sobra, como num comentário que é só um bloco de código ou só um GIF. Em profile_comment, screenshot_comment e post_comment, que avisam de um comentário ou de uma resposta, vem null também quando o comentário está marcado como spoiler, pelo autor ou pela moderação (uma marca posta depois tira o título das notificações já escritas), e quando o texto tem uma crase e duas barras verticais seguidas (||), porque aí é o código que decide o que é spoiler. As três curtidas vão para quem escreveu o comentário e mantêm o título. Nos mesmos seis tipos, comment_gif vem true quando o comentário tem um GIF, com palavras ou sem, lido do comentário como ele está agora: com ele, um target_title null de um comentário que é só um GIF pode ser mostrado como GIF, em vez de a frase acabar em nada. Vem false em todos os outros tipos, e quando o comentário foi removido ou quem lê não pode mais vê-lo.",
-          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. On the six kinds about a comment, comment_path is the comment's own page, comment/<public_id>, where it is shown with what it answers and what answers it, however deep in the thread it sits; path stays the item's page with the #comment-<public_id> anchor. comment_path is null on the other kinds, and whenever path is null. actor is null on the system's own notices and moderation's: they never say which member of staff acted. On the six kinds whose target_title is the start of a comment (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like and post_comment_like), it is plain text: the comment's words without the Markdown markers, each spoiler an ellipsis and code blocks left out. It is null when nothing readable is left, as for a comment that is only a code block or only a GIF. On profile_comment, screenshot_comment and post_comment, which tell of a comment or a reply, it is also null when the comment is marked as a spoiler, by its author or by moderation (a mark set later takes the title off the notifications already written), and when its text holds a backtick and two pipes in a row (||), because its code then decides what a spoiler is. The three likes go to the comment's author and keep their title. On the same six kinds, comment_gif is true when the comment has a GIF, with words or without, read from the comment as it is now: with it, a null target_title on a comment that is only a GIF can be shown as a GIF rather than the sentence ending on nothing. It is false on every other kind, and when the comment has been removed or the reader may no longer see it.",
-          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. En los seis tipos sobre un comentario, comment_path es la página del propio comentario, comment/<public_id>, donde aparece con lo que responde y con lo que le responde, por profundo que esté en la conversación; path sigue siendo la página del elemento con el ancla #comment-<public_id>. comment_path viene null en los otros tipos, y siempre que path viene null. actor viene null en los avisos del propio sistema y en los de moderación: nunca dicen qué persona del equipo actuó. En los seis tipos cuyo target_title es el comienzo de un comentario (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like y post_comment_like), viene como texto plano: las palabras del comentario sin las marcas de Markdown, cada spoiler como puntos suspensivos y los bloques de código fuera. Viene null cuando no queda nada legible, como en un comentario que es solo un bloque de código o solo un GIF. En profile_comment, screenshot_comment y post_comment, que avisan de un comentario o una respuesta, viene null también cuando el comentario está marcado como spoiler, por su autor o por moderación (una marca puesta después quita el título de las notificaciones ya escritas), y cuando su texto tiene una comilla invertida y dos barras verticales seguidas (||), porque entonces es el código el que decide qué es spoiler. Los tres me gusta van a quien escribió el comentario y conservan su título. En los mismos seis tipos, comment_gif viene true cuando el comentario tiene un GIF, con palabras o sin ellas, leído del comentario tal como está ahora: con él, un target_title null de un comentario que es solo un GIF puede mostrarse como GIF, en vez de que la frase termine en nada. Viene false en todos los demás tipos, y cuando el comentario fue eliminado o quien lee ya no puede verlo.",
+          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. Nos seis tipos sobre um comentário, comment_path é a página do próprio comentário, comment/<public_id>, onde ele aparece com o que responde e com o que o responde, por mais fundo que esteja na conversa; path continua sendo a página do item com a âncora #comment-<public_id>. comment_path vem null nos outros tipos, e sempre que path vem null. actor vem null nos avisos do próprio sistema e nos da moderação: eles nunca dizem qual pessoa da equipe agiu. Nos seis tipos cujo target_title é o começo de um comentário (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like e post_comment_like), ele vem como texto simples: as palavras do comentário sem as marcas do Markdown, cada spoiler como reticências e os blocos de código deixados de fora. Vem null quando nada legível sobra, como num comentário que é só um bloco de código ou só um GIF. Em profile_comment, screenshot_comment e post_comment, que avisam de um comentário ou de uma resposta, vem null também quando o comentário está marcado como spoiler, pelo autor ou pela moderação (uma marca posta depois tira o título das notificações já escritas), e quando o texto tem uma crase e duas barras verticais seguidas (||), porque aí é o código que decide o que é spoiler. As três curtidas vão para quem escreveu o comentário e mantêm o título. Nos mesmos seis tipos, comment_gif vem true quando o comentário tem um GIF, com palavras ou sem, lido do comentário como ele está agora: com ele, um target_title null de um comentário que é só um GIF pode ser mostrado como GIF, em vez de a frase acabar em nada. Vem false em todos os outros tipos, e quando o comentário foi removido ou quem lê não pode mais vê-lo. A lista vem em páginas: next_cursor diz onde a próxima começa (passe-o em before) e é null na última. Ele guarda a hora ao microssegundo e o id, então nenhuma notificação se repete ou some entre páginas, mesmo quando chegam novas enquanto se lê.",
+          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. On the six kinds about a comment, comment_path is the comment's own page, comment/<public_id>, where it is shown with what it answers and what answers it, however deep in the thread it sits; path stays the item's page with the #comment-<public_id> anchor. comment_path is null on the other kinds, and whenever path is null. actor is null on the system's own notices and moderation's: they never say which member of staff acted. On the six kinds whose target_title is the start of a comment (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like and post_comment_like), it is plain text: the comment's words without the Markdown markers, each spoiler an ellipsis and code blocks left out. It is null when nothing readable is left, as for a comment that is only a code block or only a GIF. On profile_comment, screenshot_comment and post_comment, which tell of a comment or a reply, it is also null when the comment is marked as a spoiler, by its author or by moderation (a mark set later takes the title off the notifications already written), and when its text holds a backtick and two pipes in a row (||), because its code then decides what a spoiler is. The three likes go to the comment's author and keep their title. On the same six kinds, comment_gif is true when the comment has a GIF, with words or without, read from the comment as it is now: with it, a null target_title on a comment that is only a GIF can be shown as a GIF rather than the sentence ending on nothing. It is false on every other kind, and when the comment has been removed or the reader may no longer see it. The inbox comes in pages: next_cursor says where the next one starts (pass it as before) and is null on the last. It carries the time to the microsecond and the id, so no notification repeats or goes missing between pages, even when new ones arrive while the inbox is read.",
+          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. En los seis tipos sobre un comentario, comment_path es la página del propio comentario, comment/<public_id>, donde aparece con lo que responde y con lo que le responde, por profundo que esté en la conversación; path sigue siendo la página del elemento con el ancla #comment-<public_id>. comment_path viene null en los otros tipos, y siempre que path viene null. actor viene null en los avisos del propio sistema y en los de moderación: nunca dicen qué persona del equipo actuó. En los seis tipos cuyo target_title es el comienzo de un comentario (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like y post_comment_like), viene como texto plano: las palabras del comentario sin las marcas de Markdown, cada spoiler como puntos suspensivos y los bloques de código fuera. Viene null cuando no queda nada legible, como en un comentario que es solo un bloque de código o solo un GIF. En profile_comment, screenshot_comment y post_comment, que avisan de un comentario o una respuesta, viene null también cuando el comentario está marcado como spoiler, por su autor o por moderación (una marca puesta después quita el título de las notificaciones ya escritas), y cuando su texto tiene una comilla invertida y dos barras verticales seguidas (||), porque entonces es el código el que decide qué es spoiler. Los tres me gusta van a quien escribió el comentario y conservan su título. En los mismos seis tipos, comment_gif viene true cuando el comentario tiene un GIF, con palabras o sin ellas, leído del comentario tal como está ahora: con él, un target_title null de un comentario que es solo un GIF puede mostrarse como GIF, en vez de que la frase termine en nada. Viene false en todos los demás tipos, y cuando el comentario fue eliminado o quien lee ya no puede verlo. La lista llega en páginas: next_cursor dice dónde empieza la siguiente (pásalo en before) y es null en la última. Guarda la hora al microsegundo y el id, así que ninguna notificación se repite ni se pierde entre páginas, aunque lleguen nuevas mientras se lee.",
         ],
         query: [
           {
@@ -3603,6 +3625,15 @@ curl {{siteUrl}}/api/v1/screenshots \\
               "Quantas trazer, de 1 a 100. O padrão é 40.",
               "How many to bring, 1 to 100. The default is 40.",
               "Cuántas traer, de 1 a 100. Por defecto 40.",
+            ],
+          },
+          {
+            name: "before",
+            type: "string",
+            note: [
+              "Onde a página começa: o next_cursor da página anterior (ou uma data ISO 8601). Sem ele, as mais recentes.",
+              "Where the page starts: the previous page's next_cursor (or an ISO 8601 timestamp). Without it, the newest.",
+              "Dónde empieza la página: el next_cursor de la página anterior (o una fecha ISO 8601). Sin él, las más recientes.",
             ],
           },
         ],
@@ -3633,7 +3664,8 @@ curl {{siteUrl}}/api/v1/screenshots \\
       "is_reply": false
     }
   ],
-  "preferences": { "follows_enabled": true, "comments_enabled": true }
+  "preferences": { "follows_enabled": true, "comments_enabled": true },
+  "next_cursor": "2026-09-05T17:40:00.123456+00:00~0b7f2c9e-5d1a-4c3b-9e2f-6a8d4b1c7e30"
 }`,
       },
       {
@@ -4125,6 +4157,17 @@ curl {{siteUrl}}/api/v1/screenshots \\
       },
       {
         method: "GET",
+        path: "/api/v1/profiles/{username}/badges",
+        scope: "profile.read",
+        bucket: "read",
+        summary: [
+          "As insígnias da pessoa: { earned: [{ slug, earned_at, hidden }], holders: { slug: número }, progress }. earned vem da mais recente para a mais antiga e traz só o que o leitor pode ver: o perfil segue a sua visibilidade, bloqueios e suspensão, e as insígnias de jogos jogados seguem também a visibilidade da biblioteca. hidden é uma insígnia que a moderação ocultou, que só a dona e a moderação leem. holders diz quantos membros têm cada insígnia. progress só vem para a dona do perfil: [{ slug, current, target }] na unidade de cada uma (uma contagem, minutos para as horas jogadas, dias de conta para os aniversários); para qualquer outra pessoa é null. Os nomes e as regras das insígnias estão no site, em /u/{username}/badges.",
+          "The person's badges: { earned: [{ slug, earned_at, hidden }], holders: { slug: number }, progress }. earned is newest first and holds only what the reader may see: the profile's visibility, blocks and suspension apply, and the played games badges also follow the library's visibility. hidden is a badge moderation hid, read only by its owner and the moderators. holders says how many members hold each badge. progress comes only for the profile's owner: [{ slug, current, target }] in each badge's unit (a count, minutes for hours played, days as a member for the anniversaries); for anybody else it is null. The badges' names and rules are on the site, at /u/{username}/badges.",
+          "Las insignias de la persona: { earned: [{ slug, earned_at, hidden }], holders: { slug: número }, progress }. earned va de la más reciente a la más antigua y trae solo lo que el lector puede ver: se aplican la visibilidad del perfil, los bloqueos y la suspensión, y las insignias de juegos jugados siguen también la visibilidad de la biblioteca. hidden es una insignia que la moderación ocultó, que solo leen su dueña y la moderación. holders dice cuántos miembros tienen cada insignia. progress solo llega para la dueña del perfil: [{ slug, current, target }] en la unidad de cada una (un recuento, minutos para las horas jugadas, días de cuenta para los aniversarios); para cualquier otra persona es null. Los nombres y las reglas de las insignias están en el sitio, en /u/{username}/badges.",
+        ],
+      },
+      {
+        method: "GET",
         path: "/api/v1/profiles/{username}/journeys",
         scope: "journal.read",
         bucket: "read",
@@ -4275,9 +4318,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Os minerais que a atividade da conta sorteou (grants) e as últimas cinquenta transferências em que ela aparece, de um lado ou do outro. O level de cada grant está descontinuado e sai na v2.",
-          "The minerals the account's activity drew (grants), and the last fifty transfers it appears in, on either side. Each grant's level is deprecated and will be removed in v2.",
-          "Los minerales que sorteó la actividad de la cuenta (grants) y las últimas cincuenta transferencias en las que aparece, de un lado o del otro. El level de cada grant está obsoleto y sale en la v2.",
+          "Os minerais que a atividade da conta sorteou (grants) e as últimas cinquenta transferências em que ela aparece, de um lado ou do outro. O level de cada grant está descontinuado e sai na v2. Cada transferência traz também opened_at (quando quem recebeu abriu o presente; null enquanto fechado), confirmed (quem enviou confirmou que era ele), sender_avatar_url e recipient_avatar_url. Uma conta apagada deixa a transferência no lugar com o lado dela vazio (null): o que foi dado continua dado.",
+          "The minerals the account's activity drew (grants), and the last fifty transfers it appears in, on either side. Each grant's level is deprecated and will be removed in v2. Each transfer also carries opened_at (when its recipient opened the gift; null while closed), confirmed (its sender confirmed it was them), sender_avatar_url and recipient_avatar_url. A deleted account leaves the transfer in place with its side empty (null): what was given stays given.",
+          "Los minerales que sorteó la actividad de la cuenta (grants) y las últimas cincuenta transferencias en las que aparece, de un lado o del otro. El level de cada grant está obsoleto y sale en la v2. Cada transferencia trae también opened_at (cuándo quien la recibió abrió el regalo; null mientras está cerrado), confirmed (quien envió confirmó que era él), sender_avatar_url y recipient_avatar_url. Una cuenta eliminada deja la transferencia en su lugar con su lado vacío (null): lo dado sigue dado.",
         ],
       },
       {
@@ -4297,9 +4340,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.write",
         bucket: "write",
         summary: [
-          "Envia minerais para alguém. Cada quantidade é conferida de novo pelo banco, que é o único lugar que sabe o que quem envia tem, e ele nomeia o mineral que faltou.",
-          "Sends minerals to somebody. Every amount is checked again by the database, which is the only place that knows what the sender has, and it names the mineral that ran short.",
-          "Envía minerales a alguien. Cada cantidad la revisa de nuevo la base, que es el único lugar que sabe lo que tiene quien envía, y nombra el mineral que faltó.",
+          "Envia minérios para outra conta. Tudo ou nada: se faltar qualquer um, nada sai. Responde 201 com id, username e replayed. O banco decide cada regra e recusa com o motivo em error.reason: a conta que envia precisa ter pelo menos 7 dias (account_too_new, com available_at) e e-mail confirmado (email_unverified), e não pode estar suspensa (account_suspended); quem recebe não pode ser você (cannot_send_to_self), ter bloqueado ou sido bloqueado (blocked), estar suspenso ou ser uma conta privada que não aceitou você (recipient_unavailable). Cada envio leva até 10 minérios (too_many_minerals); faltando saldo, insufficient_balance diz em mineral qual faltou. Em 24 horas corridas: 10 envios (transfer_limit), 30 minérios no total (daily_limit) e 15 para a mesma pessoa (pair_limit), cada um com 429 e retry_after. Um envio de 5 minérios ou mais, ou com rubi, pede que o dono confirme que é ele: 403 com reason password_required, reauthentication_required (second_factor diz se um code serve), password_incorrect ou code_incorrect, e o mesmo pedido de novo com password ou code. Uma chave não confirma presença, então por chave só saem envios menores (confirmation_required). Mandar a mesma request_key de novo devolve o envio já feito, com replayed verdadeiro, sem mover nada; a mesma chave para outro envio é 409 (request_key_reused). Quem recebe é avisado e encontra um presente fechado na carteira.",
+          "Sends minerals to another account. All or nothing: if any is short, nothing moves. Answers 201 with id, username and replayed. The database decides every rule and refuses with the rule in error.reason: the sending account must be at least 7 days old (account_too_new, with available_at) with a confirmed email (email_unverified), and not suspended (account_suspended); the recipient cannot be yourself (cannot_send_to_self), have blocked you or been blocked (blocked), be suspended or be a private account that has not accepted you (recipient_unavailable). One send carries at most 10 minerals (too_many_minerals); when the balance is short, insufficient_balance names the mineral in mineral. In a rolling 24 hours: 10 sends (transfer_limit), 30 minerals in total (daily_limit) and 15 to the same person (pair_limit), each a 429 with retry_after. A send of 5 minerals or more, or with a ruby, asks its owner to confirm it is them: 403 with reason password_required, reauthentication_required (second_factor says whether a code would do), password_incorrect or code_incorrect, then the same request again with password or code. A key cannot confirm presence, so a key only makes the smaller sends (confirmation_required). Sending the same request_key again answers with the send already made, replayed true, and moves nothing; the same key for a different send is a 409 (request_key_reused). The recipient is notified and finds a wrapped gift in their wallet.",
+          "Envía minerales a otra cuenta. Todo o nada: si falta cualquiera, nada sale. Responde 201 con id, username y replayed. La base decide cada regla y rechaza con el motivo en error.reason: la cuenta que envía debe tener al menos 7 días (account_too_new, con available_at) y el correo confirmado (email_unverified), y no estar suspendida (account_suspended); quien recibe no puede ser uno mismo (cannot_send_to_self), haber bloqueado o sido bloqueado (blocked), estar suspendido o ser una cuenta privada que no te aceptó (recipient_unavailable). Cada envío lleva hasta 10 minerales (too_many_minerals); si falta saldo, insufficient_balance dice en mineral cuál faltó. En 24 horas corridas: 10 envíos (transfer_limit), 30 minerales en total (daily_limit) y 15 a la misma persona (pair_limit), cada uno con 429 y retry_after. Un envío de 5 minerales o más, o con rubí, pide que el dueño confirme que es él: 403 con reason password_required, reauthentication_required (second_factor dice si sirve un code), password_incorrect o code_incorrect, y la misma petición otra vez con password o code. Una clave no confirma presencia, así que por clave solo salen los envíos menores (confirmation_required). Enviar la misma request_key otra vez devuelve el envío ya hecho, con replayed verdadero, sin mover nada; la misma clave para otro envío es 409 (request_key_reused). Quien recibe recibe un aviso y encuentra un regalo cerrado en su cartera.",
         ],
         body: [
           {
@@ -4313,12 +4356,88 @@ curl {{siteUrl}}/api/v1/screenshots \\
             type: "object",
             required: true,
             note: [
-              "Um mineral para cada quantidade inteira acima de zero.",
-              "One mineral to each whole amount above zero.",
-              "Un mineral por cada cantidad entera mayor que cero.",
+              "Um mineral para cada quantidade inteira acima de zero, até 10 no total.",
+              "One mineral to each whole amount above zero, 10 at most in all.",
+              "Un mineral por cada cantidad entera mayor que cero, hasta 10 en total.",
             ],
           },
-          { name: "note", type: "string", note: upTo(280) },
+          {
+            name: "note",
+            type: "string",
+            note: [
+              "Opcional. Uma linha de até 140 caracteres, sem links.",
+              "Optional. One line of up to 140 characters, with no links.",
+              "Opcional. Una línea de hasta 140 caracteres, sin enlaces.",
+            ],
+          },
+          {
+            name: "request_key",
+            type: "string",
+            note: [
+              "Opcional, de 8 a 100 letras, dígitos, hífens ou sublinhados: torna o envio seguro de repetir. O cabeçalho Idempotency-Key também serve.",
+              "Optional, 8 to 100 letters, digits, hyphens or underscores: makes the send safe to retry. The Idempotency-Key header works too.",
+              "Opcional, de 8 a 100 letras, dígitos, guiones o guiones bajos: hace el envío seguro de repetir. La cabecera Idempotency-Key también sirve.",
+            ],
+          },
+          {
+            name: "password",
+            type: "string",
+            note: [
+              "Só quando um envio grande pede: a senha da conta.",
+              "Only when a large send asks for it: the account's password.",
+              "Solo cuando un envío grande lo pide: la contraseña de la cuenta.",
+            ],
+          },
+          {
+            name: "code",
+            type: "string",
+            note: [
+              "Só quando um envio grande pede, para uma conta sem senha com verificação em duas etapas: seis dígitos do app ou um código de recuperação.",
+              "Only when a large send asks for it, for an account with no password and two-factor on: six digits from the app or a recovery code.",
+              "Solo cuando un envío grande lo pide, para una cuenta sin contraseña y con verificación en dos pasos: seis dígitos de la app o un código de recuperación.",
+            ],
+          },
+        ],
+      },
+      {
+        method: "GET",
+        path: "/api/v1/minerals/transfers/allowance",
+        scope: "profile.read",
+        bucket: "read",
+        summary: [
+          "Antes de um envio: recipient (id, username, display_name, avatar_url, verified e created_at de quem receberia, para distinguir um nome parecido), allowance (reason diz por que nada pode sair agora, ou null, e available_at quando isso passa; per_transfer, confirm_from, day_minerals_left, day_transfers_left, pair_minerals_left e note_max) e wallet, o saldo de quem pergunta. É só uma orientação: o envio confere tudo de novo.",
+          "Before a send: recipient (id, username, display_name, avatar_url, verified and created_at of who would receive, to tell a lookalike name apart), allowance (reason says why nothing can be sent now, or null, and available_at when that lifts; per_transfer, confirm_from, day_minerals_left, day_transfers_left, pair_minerals_left and note_max) and wallet, the caller's balances. Advice only: the send checks everything again.",
+          "Antes de un envío: recipient (id, username, display_name, avatar_url, verified y created_at de quien recibiría, para distinguir un nombre parecido), allowance (reason dice por qué nada puede salir ahora, o null, y available_at cuándo pasa; per_transfer, confirm_from, day_minerals_left, day_transfers_left, pair_minerals_left y note_max) y wallet, el saldo de quien pregunta. Es solo una orientación: el envío lo comprueba todo otra vez.",
+        ],
+        query: [
+          {
+            name: "username",
+            type: "string",
+            required: true,
+            note: ["Quem receberia.", "Who would receive.", "Quién recibiría."],
+          },
+        ],
+      },
+      {
+        method: "POST",
+        path: "/api/v1/minerals/transfers/opened",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Abre presentes: marca transferências recebidas como abertas, uma vez só. Sem ids, abre todas; ids de outra pessoa não abrem nada. Responde opened, quantas ainda estavam fechadas. GET /minerals diz em opened_at quando cada uma foi aberta (null enquanto fechada).",
+          "Opens gifts: marks received transfers as opened, once. Without ids it opens them all; somebody else's ids open nothing. Answers opened, how many were still closed. GET /minerals says in opened_at when each was opened (null while closed).",
+          "Abre regalos: marca transferencias recibidas como abiertas, una sola vez. Sin ids, abre todas; los ids de otra persona no abren nada. Responde opened, cuántas seguían cerradas. GET /minerals dice en opened_at cuándo se abrió cada una (null mientras está cerrada).",
+        ],
+        body: [
+          {
+            name: "ids",
+            type: "string[]",
+            note: [
+              "Opcional, de 1 a 50 ids de transferência.",
+              "Optional, 1 to 50 transfer ids.",
+              "Opcional, de 1 a 50 ids de transferencia.",
+            ],
+          },
         ],
       },
     ],

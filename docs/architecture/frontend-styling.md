@@ -742,8 +742,8 @@ from what it holds (a clip or a shot about 400px, a session of one line
 the row). The server draws the columns and the browser draws the same
 ones, so the feed arrives in its final places and nothing is measured or
 moves when the page wakes. A post's place depends only on the posts before
-it, so "Carregar mais" (`LoadMoreActivity`, which draws the first page
-too) puts the next page under the shorter columns and moves nothing.
+it, so each page after the first (`LoadMoreActivity`, which draws the
+first page too) goes under the shorter columns and moves nothing.
 Narrower than 856px the columns are `contents` and `order` draws the posts
 in the feed's order, one column as before. The keyboard and a screen
 reader follow the markup, the left column's posts and then the right's:
@@ -984,6 +984,34 @@ since a 3:4 cover in rows that short was 13px wide and left two thirds of
 the frame bare. The card hands it its frame (`listPreviewFrameClass`),
 since the card imports it.
 
+Dragging in the editors (the tier list's covers and tiers, its pool and
+the pyramid, a list's cards, a bingo card's cells) runs on one engine,
+`components/shared/drag` (2026-12-05, after the owner's recording of the
+tier list: the page crawled up while the pointer rested at the edge, the
+ghost sat away from the pointer and over the header, and the drop landed
+on the line above). Pointer events, so a mouse, a pen and a finger take
+one path: a mouse or a pen drags after 5px, a finger after holding still
+for 320ms, so a swipe over the covers scrolls the page; a hold let go
+without moving opens the site's menu, as a long press did; on a grip made
+only for dragging (a tier's, a list card's) a finger drags as it moves.
+The ghost is a copy of the item in the body, on `--layer-float`, held at
+the point it was grabbed. Targets come from rectangles measured at the
+start and after a scroll, read once a frame (`drag-geometry.ts`,
+unit-tested): in a wrapped row the line the pointer is on is found first,
+then the place along it; the gap between two rows belongs to the nearer
+one. Where it lands is a line (a ring for a swap) drawn over the page, so
+nothing reflows while the pointer moves; the zone under it wears
+`data-drop-over` and the item `data-drag-source` (a tier list cover closes
+up, a tier or a card fades). Near an edge the page, or the scrolling box
+under the pointer, scrolls instantly (`behavior: "instant"`: the page's
+smooth `scroll-behavior` restarted a glide every frame), only towards
+where the pointer has headed, easing in over 400ms, then faster the closer
+and the longer. Let go away from every zone, or Esc, and it glides back.
+The keyboard: Space or Enter lifts a focused item, the arrows move it (up
+and down a line at a time, across zones), Space or Enter drops it, Esc
+puts it back, each said through a live region in three languages. Reduced
+motion drops the lift, the tilt and the glides.
+
 An empty pyramid says so as a pyramid (2026-10-31; it said "Tierlist
 vazia" under a chip reading "Pirâmide"): "Pirâmide vazia", "Nenhum jogo
 na pirâmide ainda." ("Empty pyramid", "Pirámide vacía") with the chip's
@@ -1085,9 +1113,10 @@ empty cell and "Adicionar jogos" is off, it says the card is full and what
 is left (`bingoEditorHint`): the owner moves or removes a game, a
 collaborator removes one they added, or is told none of them is theirs. Only the owner moves games, by
 pressing a game and then another cell (onto a game the two swap) or by
-dragging with a mouse or a pen; a finger does not drag, since over a card
-that is most of a phone's screen a drag would fight the page's scroll. A
-collaborator's view of the owner's picks is pictures. Each change is shown
+dragging it there: a mouse or a pen as it moves, a finger after holding
+the game for a moment (the shared drag engine's long press), so a swipe
+over the card, which is most of a phone's screen, still scrolls the page.
+A collaborator's view of the owner's picks is pictures. Each change is shown
 at once and written behind, queued with the list's other writes
 (`queueListSave`), and a refusal puts the card back and says why in the bar
 ("A cartela já tem 24 jogos."). The header's "Baixar" draws the card on
@@ -1279,6 +1308,81 @@ where a message goes and the two pages that already answer some questions
 about page's "Falar com a gente" lead here rather than to a `mailto:`; the
 other pages' addresses (safety reports, appeals, branding, the legal texts)
 keep theirs.
+
+## Lists: scrolling or pages
+
+Decided 2026-12-05 (the owner left it to us): a list either grows as the
+reader scrolls or is cut into numbered pages, by what the reader does with
+it, and every list of a kind behaves the same.
+
+- **It grows as you scroll** when it is a chronological feed or something
+  browsed by eye, where the position means nothing and people keep going:
+  activity feeds, a profile's reviews, journal and runs, followers and
+  following, notifications, the Galeria's shots and clips, drafts, GIF
+  results. The address names no page (`?page=7` on a feed would land a
+  shared link in the middle of nothing).
+- **It has numbered pages** when people sort it, filter it, jump around in
+  it, share where they are, or need to reach the footer under it: catalogue
+  and entity search, the library and its series, the moderation queue and
+  the audit log, settings lists, the lists index, and anything a search
+  engine indexes by page. The page is in the address with the filters
+  beside it, and any change but the page goes back to page 1.
+
+**The growing list** is one hook and one footer,
+`components/shared/infinite-list.tsx`: `useInfiniteList` takes the first page
+(from the server or `useApi`), how to read the next (a cursor or a page
+number, whichever the route takes) and how to name a row, and
+`InfiniteListFooter` sits under the rows. One request at a time; each row
+drawn once, so a page that overlaps the one before (rows arriving while
+somebody scrolls) adds nothing twice; a new key (the filters) or a first
+page read again starts over. The footer's observer asks for the next page
+1200px before the end is in view, and again after each page while the end
+is still near; it watches the window, or the scrolling box around the list
+inside a popup. "Carregar mais" stays under the rows for a keyboard, for a
+browser without the observer and for whoever gets there first, and keeps
+its focus while the page loads. Placeholder rows in the list's own layout
+(`skeleton`) stand where the page will arrive; a failure keeps every row
+loaded and offers "Tentar de novo"; once more than one page was read, the
+end says so ("Você chegou ao fim.", or `endNote`). The pages loaded and
+the scroll position are kept in `sessionStorage` by address and list
+(`infinite-list-memory.ts`) and given back only when the reader returns
+with back or forward, never on a link or a reload; a popup passes
+`keep: false`. Feeds that change while read page by cursor (activity,
+connections, notifications); the runs, drafts, the Galeria and KLIPY page
+by number, which can repeat a row (drawn once) but not lose one unless one
+is deleted meanwhile.
+
+**The numbered pager** is `components/shared/pagination.tsx` for a client
+list (`onGo` puts the page in the address) and `page-links.tsx` for a
+server list paged by `?page=`. One look: the pager's buttons are 40px,
+`border-edge` on `bg-raised`, the current page `bg-brand-wash`. On a phone
+the counter takes its own line and the row holds first and last as arrows
+around the page and its two neighbours, 216px at most; from 621px the
+counter, the words "Primeira" and "Última", two neighbours each side with
+the gaps, and the jump box share one line. Turning the page scrolls to the
+list's top: the nearest `data-pagination-scope` holds a
+`data-pagination-start`, kept below the sticky header by its scroll margin.
+
+| Page                                                                    | Before                                  | Now                                                  | Why                                                                                     |
+| ----------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| A game's logs (`game/[slug]/logs`)                                      | "Carregar mais" (`LoadMoreActivity`)    | grows as you scroll                                  | a feed, newest first                                                                    |
+| A profile's reviews, journal and activity blocks (`reviews/[username]`) | "Carregar mais" (`LoadMoreActivity`)    | grows as you scroll                                  | a feed; the profile's own files use `LoadMoreActivity` and follow it                    |
+| A profile's runs (`ProfileJourneys`)                                    | "Carregar mais", pages by number        | grows as you scroll                                  | browsed, not looked up                                                                  |
+| Followers and following (`u/[username]/connections`)                    | "Carregar mais", by date                | grows as you scroll; a search stays one answer of 60 | a list of people read top to bottom                                                     |
+| Notifications (the bell)                                                | the newest 40, nothing older            | grows as you scroll, by cursor                       | a feed; the API gained `before` and `next_cursor`                                       |
+| Galeria (`gallery/[username]`)                                          | numbered pages, `?page=` in the address | grows as you scroll; an old `?page=` is dropped      | pictures browsed by eye; the filters stay in the address                                |
+| Drafts (`drafts`)                                                       | "Carregar mais", by number              | grows as you scroll                                  | a short personal feed, newest first                                                     |
+| GIF picker (comments)                                                   | its own observer                        | the shared list in the picker's box, `keep: false`   | the same mechanics; a GIF on two pages is drawn once                                    |
+| Comments and replies                                                    | the whole thread                        | the whole thread                                     | the API answers a tree, sorted and anchored (`#comment-…`); paging it would break links |
+| Home feeds                                                              | a fixed shelf (18 posts)                | unchanged                                            | a sample with links to the full pages                                                   |
+| Catalogue and entity search (`search`)                                  | numbered                                | numbered, the shared look                            | sorted, filtered, shared by address                                                     |
+| Library and its series (`library/[username]`)                           | numbered                                | numbered, the shared look                            | large, sorted, filtered                                                                 |
+| Library copies                                                          | "Carregar mais", by cursor              | unchanged                                            | numbered pages need an offset on `/library/copies`; a follow-up                         |
+| Lists index (`lists/[username]`)                                        | "Carregar mais", by offset              | numbered, `?page=` read by the server too            | sorted, filtered, filed in folders                                                      |
+| Moderation queue and audit log (`moderation`)                           | numbered, no jump box                   | numbered, the shared look                            | staff jump around and come back                                                         |
+| A run's sessions (`journal/[id]`)                                       | server page links                       | server page links, the shared look                   | indexed by page; the address matters                                                    |
+| Awards index (`awards`)                                                 | "Carregar mais", by number              | unchanged in this pass                               | sorted and filtered, so numbered; its owner moves it                                    |
+| Settings: requests and blocked accounts                                 | "Carregar mais"                         | unchanged in this pass                               | a settings list, so numbered; its owner moves it                                        |
 
 ## Comment threads
 
