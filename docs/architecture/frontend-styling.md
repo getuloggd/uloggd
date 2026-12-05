@@ -1012,6 +1012,17 @@ and down a line at a time, across zones), Space or Enter drops it, Esc
 puts it back, each said through a live region in three languages. Reduced
 motion drops the lift, the tilt and the glides.
 
+The pool has a filter (2026-12-05, a friend of the owner's: "esconder
+coisa que ta no backlog ou no pausados", and "deletar a existencia de algo
+da pool ... tipo o chess.com"). "Filtrar", beside "Adicionar jogo", leaves
+out shelves of the editor's library (Backlog, Pausados, Abandonados, Lista
+de desejos, as the library's shelves mean them; `pool-filter.ts`), a
+choice kept in the browser for every board. A library game's context menu
+offers "Tirar da pool desta tierlist", which takes it out of this board's
+pool for this editor and leaves the library alone (`tierlist_pool_hidden`,
+0149); the same filter's last line shows those games again, dimmed and
+grey, and a click puts one back.
+
 An empty pyramid says so as a pyramid (2026-10-31; it said "Tierlist
 vazia" under a chip reading "Pirâmide"): "Pirâmide vazia", "Nenhum jogo
 na pirâmide ainda." ("Empty pyramid", "Pirámide vacía") with the chip's

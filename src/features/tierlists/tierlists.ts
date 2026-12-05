@@ -1,3 +1,4 @@
+import type { LibraryStatus } from "@/features/games/game-status";
 import type { TierShape } from "@/features/lists/lists-types";
 
 export type TierlistTier = {
@@ -13,6 +14,16 @@ export type TierlistTier = {
   capacity?: number | null;
 };
 
+/**
+ * Where a pool game stands in the editor's library, for the pool's filter
+ * to hide a shelf (the backlog, what is shelved). Only on the pool's games.
+ */
+export type TierlistPoolShelf = {
+  status: LibraryStatus;
+  backlog: boolean;
+  wishlist: boolean;
+};
+
 export type TierlistGame = {
   igdbId: number;
   slug: string;
@@ -20,6 +31,7 @@ export type TierlistGame = {
   coverUrl: string;
   fallbackUrl: string;
   releaseTimestamp: number | null;
+  shelf?: TierlistPoolShelf;
 };
 
 export type TierlistItem = TierlistGame & {
@@ -43,6 +55,12 @@ export type TierlistData = {
   items: TierlistItem[];
   /** Owner's library games not placed in any tier, the editor's pool. */
   pool: TierlistGame[];
+  /**
+   * The library games the editor took out of this board's pool (0149), so
+   * the editor can put them back. Absent from an answer of the build
+   * before it, and outside an editor's read.
+   */
+  hiddenPool?: TierlistGame[];
   /** Distinct games actually shown, after the library filter. */
   rankedCount: number;
 };

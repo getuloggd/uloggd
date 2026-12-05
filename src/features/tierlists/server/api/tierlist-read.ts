@@ -4,6 +4,7 @@ import { readRows } from "@/server/api/read";
 import { getGamesByIds, type Game } from "@/integrations/igdb/igdb";
 import { resolveGameCover } from "@/features/games/game-cover";
 import { series } from "@/features/series/server/api/series";
+import type { LibraryStatus } from "@/features/games/game-status";
 import { PYRAMID_ROWS, type TierShape } from "@/features/lists/lists-types";
 
 export type TierlistTier = {
@@ -19,6 +20,16 @@ export type TierlistTier = {
   capacity: number | null;
 };
 
+/**
+ * Where a pool game stands in the editor's library, for the pool's filter
+ * to hide a shelf (the backlog, what is shelved). Only on the pool's games.
+ */
+export type TierlistPoolShelf = {
+  status: LibraryStatus;
+  backlog: boolean;
+  wishlist: boolean;
+};
+
 export type TierlistGame = {
   igdbId: number;
   slug: string;
@@ -26,6 +37,7 @@ export type TierlistGame = {
   coverUrl: string;
   fallbackUrl: string;
   releaseTimestamp: number | null;
+  shelf?: TierlistPoolShelf;
 };
 
 export type TierlistItem = TierlistGame & {
@@ -47,11 +59,22 @@ export type TierlistData = {
   items: TierlistItem[];
   /** Owner's library games not placed in any tier, the editor's pool. */
   pool: TierlistGame[];
+  /**
+   * The library games the editor took out of this board's pool (0149), so
+   * the editor can put them back. Only in an editor's read (`includePool`).
+   */
+  hiddenPool?: TierlistGame[];
   /** Distinct games actually shown, after the library filter. */
   rankedCount: number;
 };
 
 type TierRow = { id: string; label: string; color: string; position: number };
+type PoolRow = {
+  igdb_id: number;
+  status: LibraryStatus;
+  backlog: boolean;
+  wishlist: boolean;
+};
 type ItemRow = {
   tier_id: string;
   igdb_id: number;
@@ -81,6 +104,7 @@ export async function getTierlist(
     { data: itemRows },
     { data: liveIds },
     poolResult,
+    hiddenResult,
   ] = await series(
     () =>
       readRows(
@@ -108,10 +132,20 @@ export async function getTierlist(
       // Only the owner sees the pool, and only the owner can read their own
       // full library under RLS.
       options.includePool
-        ? readRows(
+        ? readRows<PoolRow>(
             client,
-            "select igdb_id from public.user_games where profile_id = $1",
+            "select igdb_id, status, backlog, wishlist from public.user_games where profile_id = $1",
             [ownerId],
+          )
+        : Promise.resolve({ data: null as PoolRow[] | null }),
+    () =>
+      // What this editor took out of this board's pool (0149), private to
+      // them under its own policy.
+      options.includePool
+        ? readRows<{ igdb_id: number }>(
+            client,
+            "select igdb_id from public.tierlist_pool_hidden where list_id = $1 and profile_id = $2",
+            [listId, ownerId],
           )
         : Promise.resolve({ data: null as { igdb_id: number }[] | null }),
   );
@@ -129,17 +163,34 @@ export async function getTierlist(
       typeof row === "number" ? row : row.igdb_id,
     ),
   );
-  const libraryGames = (poolResult.data ?? []) as { igdb_id: number }[];
+  const libraryGames = poolResult.data ?? [];
+  const shelves = new Map(
+    libraryGames.map((game) => [
+      game.igdb_id,
+      {
+        status: game.status,
+        backlog: game.backlog,
+        wishlist: game.wishlist,
+      } satisfies TierlistPoolShelf,
+    ]),
+  );
+  const hiddenIds = new Set(
+    (hiddenResult.data ?? []).map((row) => row.igdb_id),
+  );
 
   const liveItems = items.filter((item) => libraryIds.has(item.igdb_id));
   const tieredIds = new Set(liveItems.map((item) => item.igdb_id));
-  const poolIds = options.includePool
+  const untiered = options.includePool
     ? libraryGames
         .map((game) => game.igdb_id)
         .filter((id) => !tieredIds.has(id))
     : [];
+  const poolIds = untiered.filter((id) => !hiddenIds.has(id));
+  const hiddenPoolIds = untiered.filter((id) => hiddenIds.has(id));
 
-  const allIds = [...new Set([...liveItems.map((i) => i.igdb_id), ...poolIds])];
+  const allIds = [
+    ...new Set([...liveItems.map((i) => i.igdb_id), ...untiered]),
+  ];
   const games = await getGamesByIds(allIds);
   const byId = new Map(games.map((game) => [game.id, game]));
   const toGame = (id: number, slug: string): TierlistGame | null => {
@@ -172,18 +223,23 @@ export async function getTierlist(
   });
   resolvedItems.sort((a, b) => a.position - b.position);
 
-  const pool = poolIds
-    .flatMap((id) => {
-      const game = byId.get(id);
-      return game ? [toGame(id, game.slug)!] : [];
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const poolOf = (ids: number[]) =>
+    ids
+      .flatMap((id) => {
+        const game = byId.get(id);
+        return game
+          ? [{ ...toGame(id, game.slug)!, shelf: shelves.get(id) }]
+          : [];
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  const pool = poolOf(poolIds);
 
   return {
     tierShape: shape,
     tiers,
     items: resolvedItems,
     pool,
+    ...(options.includePool ? { hiddenPool: poolOf(hiddenPoolIds) } : {}),
     rankedCount: new Set(resolvedItems.map((item) => item.igdbId)).size,
   };
 }

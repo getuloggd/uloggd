@@ -151,6 +151,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // Xbox: a sync claims the stored grant through claim_xbox_sync, and the
   // connection routes read public.xbox_accounts, all from the same file.
   { migration: "0148", function: "public.claim_xbox_sync(uuid)" },
+  // A tierlist pool: every editor read asks for the games its editor took
+  // out of the pool.
+  { migration: "0149", table: "public.tierlist_pool_hidden" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

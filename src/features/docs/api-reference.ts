@@ -2134,9 +2134,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.read",
         bucket: "read",
         summary: [
-          "O quadro de uma tierlist visível, com capas: tierShape (ROWS ou PYRAMID), tiers (id, label, color, position e capacity: numa pirâmide, k para a k-ésima faixa, contada por position e depois id; null em faixas, que não têm limite), items (cada jogo com tierId e position), pool e rankedCount. Ao contrário do resto da v1, esta resposta é em camelCase. pool=1 inclui, para quem edita, os jogos da própria biblioteca que não estão no quadro, e então cada item traz também fromCatalog: verdadeiro para um jogo posto a partir do catálogo, fora das bibliotecas de quem edita, que fica no quadro até alguém tirá-lo (devolvê-lo ao pool o tira). Uma lista que não é TIERLIST é 404.",
-          "A visible tier list's board, with covers: tierShape (ROWS or PYRAMID), tiers (id, label, color, position and capacity: on a pyramid, k for the k-th row, counted by position and then id; null on rows, which have no limit), items (each game with its tierId and position), pool and rankedCount. Unlike the rest of v1, this answer is camelCase. pool=1 adds, for an editor, the games of their own library that are not on the board, and each item then also carries fromCatalog: true for a game placed from the catalogue, outside the editors' libraries, which stays on the board until somebody takes it off (putting it back in the pool takes it off). A list that is not a TIERLIST is 404.",
-          "El tablero de una tierlist visible, con portadas: tierShape (ROWS o PYRAMID), tiers (id, label, color, position y capacity: en una pirámide, k para la k-ésima fila, contada por position y luego id; null en filas, que no tienen límite), items (cada juego con tierId y position), pool y rankedCount. A diferencia del resto de la v1, esta respuesta va en camelCase. pool=1 añade, para quien edita, los juegos de su propia biblioteca que no están en el tablero, y entonces cada elemento trae también fromCatalog: verdadero para un juego puesto desde el catálogo, fuera de las bibliotecas de quienes editan, que queda en el tablero hasta que alguien lo quite (devolverlo al pool lo quita). Una lista que no es TIERLIST es 404.",
+          "O quadro de uma tierlist visível, com capas: tierShape (ROWS ou PYRAMID), tiers (id, label, color, position e capacity: numa pirâmide, k para a k-ésima faixa, contada por position e depois id; null em faixas, que não têm limite), items (cada jogo com tierId e position), pool e rankedCount. Ao contrário do resto da v1, esta resposta é em camelCase. pool=1 inclui, para quem edita, os jogos da própria biblioteca que não estão no quadro, e então cada item traz também fromCatalog: verdadeiro para um jogo posto a partir do catálogo, fora das bibliotecas de quem edita, que fica no quadro até alguém tirá-lo (devolvê-lo ao pool o tira). Uma lista que não é TIERLIST é 404. Com pool=1, cada jogo da pool traz também shelf (status, backlog e wishlist na biblioteca de quem edita, para filtrar a pool por estante), e hiddenPool lista, do mesmo jeito, os jogos que essa pessoa tirou da pool deste quadro (PATCH /api/v1/lists/{id}/tiers/pool).",
+          "A visible tier list's board, with covers: tierShape (ROWS or PYRAMID), tiers (id, label, color, position and capacity: on a pyramid, k for the k-th row, counted by position and then id; null on rows, which have no limit), items (each game with its tierId and position), pool and rankedCount. Unlike the rest of v1, this answer is camelCase. pool=1 adds, for an editor, the games of their own library that are not on the board, and each item then also carries fromCatalog: true for a game placed from the catalogue, outside the editors' libraries, which stays on the board until somebody takes it off (putting it back in the pool takes it off). A list that is not a TIERLIST is 404. With pool=1, each pool game also carries shelf (status, backlog and wishlist in the editor's library, to filter the pool by shelf), and hiddenPool lists, the same way, the games that editor took out of this board's pool (PATCH /api/v1/lists/{id}/tiers/pool).",
+          "El tablero de una tierlist visible, con portadas: tierShape (ROWS o PYRAMID), tiers (id, label, color, position y capacity: en una pirámide, k para la k-ésima fila, contada por position y luego id; null en filas, que no tienen límite), items (cada juego con tierId y position), pool y rankedCount. A diferencia del resto de la v1, esta respuesta va en camelCase. pool=1 añade, para quien edita, los juegos de su propia biblioteca que no están en el tablero, y entonces cada elemento trae también fromCatalog: verdadero para un juego puesto desde el catálogo, fuera de las bibliotecas de quienes editan, que queda en el tablero hasta que alguien lo quite (devolverlo al pool lo quita). Una lista que no es TIERLIST es 404. Con pool=1, cada juego del pool trae también shelf (status, backlog y wishlist en la biblioteca de quien edita, para filtrar el pool por estante), y hiddenPool lista, igual, los juegos que esa persona quitó del pool de este tablero (PATCH /api/v1/lists/{id}/tiers/pool).",
         ],
         example: `{
   "data": {
@@ -2481,6 +2481,35 @@ export const RESOURCES: Resource[] = [
               "Cada jogo, com tier_id, igdb_id, game_slug e position. Um jogo cujo tier_id não está entre as faixas enviadas é ignorado em silêncio em vez de derrubar o salvamento. Qualquer jogo do catálogo entra: um que está na biblioteca do dono ou de um colaborador aparece enquanto estiver em alguma delas, e um que não está em nenhuma fica como escolha do catálogo até alguém tirá-lo do quadro. Até 1000.",
               "Each game, with a tier_id, an igdb_id, a game_slug and a position. A game whose tier_id is not among the rows sent is skipped quietly rather than failing the save. Any game in the catalog may go in: one in the owner's or a collaborator's library shows while it is in one of them, and one in none of them stays as a catalog pick until somebody takes it off the board. Up to 1000.",
               "Cada juego, con tier_id, igdb_id, game_slug y position. Un juego cuyo tier_id no está entre las filas enviadas se omite en silencio en vez de tumbar el guardado. Cualquier juego del catálogo entra: uno que está en la biblioteca del dueño o de un colaborador aparece mientras esté en alguna de ellas, y uno que no está en ninguna queda como elección del catálogo hasta que alguien lo quite del tablero. Hasta 1000.",
+            ],
+          },
+        ],
+      },
+      {
+        method: "PATCH",
+        path: "/api/v1/lists/{id}/tiers/pool",
+        scope: "lists.write",
+        bucket: "write",
+        summary: [
+          "Tira um jogo da sua pool nesta tierlist, ou o devolve. A pool é a sua própria biblioteca menos o que já está no quadro: o jogo continua na biblioteca, e só a sua pool deste quadro deixa de oferecê-lo. Só quem edita o quadro (o dono ou um colaborador), e só numa tierlist; repetir não muda nada. Responde igdb_id e hidden.",
+          "Takes a game out of your pool on this tierlist, or puts it back. The pool is your own library minus what is already on the board: the game stays in the library, and only your pool on this board stops offering it. Only somebody who edits the board (its owner or a collaborator), and only on a tierlist; repeating it changes nothing. Answers igdb_id and hidden.",
+          "Quita un juego de tu pool en esta tierlist, o lo devuelve. El pool es tu propia biblioteca menos lo que ya está en el tablero: el juego sigue en la biblioteca, y solo tu pool de este tablero deja de ofrecerlo. Solo quien edita el tablero (el dueño o un colaborador), y solo en una tierlist; repetirlo no cambia nada. Responde igdb_id y hidden.",
+        ],
+        body: [
+          {
+            name: "igdb_id",
+            type: "integer",
+            required: true,
+            note: ["O jogo.", "The game.", "El juego."],
+          },
+          {
+            name: "hidden",
+            type: "boolean",
+            required: true,
+            note: [
+              "true tira da pool; false devolve.",
+              "true takes it out of the pool; false puts it back.",
+              "true lo quita del pool; false lo devuelve.",
             ],
           },
         ],

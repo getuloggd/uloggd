@@ -15,6 +15,7 @@ import {
   Check,
   GripVertical,
   Layers3,
+  ListFilter,
   LoaderCircle,
   Pencil,
   Plus,
@@ -76,6 +77,12 @@ import type {
   TierlistGame,
   TierlistTier,
 } from "@/features/tierlists/tierlists";
+import {
+  POOL_SHELVES,
+  hiddenByShelf,
+  usePoolShelves,
+  type PoolShelf,
+} from "@/features/tierlists/pool-filter";
 import type { TierShape } from "@/features/lists/lists-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { eyebrowClass } from "@/components/ui/eyebrow";
@@ -239,6 +246,7 @@ export function TierlistEditor({
     const map = new Map<number, TierlistGame>();
     for (const item of initial.items) map.set(item.igdbId, item);
     for (const game of initial.pool) map.set(game.igdbId, game);
+    for (const game of initial.hiddenPool ?? []) map.set(game.igdbId, game);
     for (const game of extraGames) map.set(game.igdbId, game);
     return map;
   }, [initial, extraGames]);
@@ -310,6 +318,50 @@ export function TierlistEditor({
     [markDirty],
   );
   const poolSearchRef = useRef<HTMLInputElement>(null);
+
+  // The pool's filter: shelves of the editor's library it leaves out (the
+  // backlog, what is shelved), kept on this device for every board, and the
+  // games taken out of this board's pool for good (0149), kept in the
+  // database, which come back from the same menu.
+  const [hiddenShelves, toggleShelf] = usePoolShelves();
+  const [setAside, setSetAside] = useState<number[]>(() =>
+    (initial.hiddenPool ?? []).map((game) => game.igdbId),
+  );
+  const [showSetAside, setShowSetAside] = useState(false);
+  const setPoolHidden = useCallback(
+    async (igdbId: number, hidden: boolean) => {
+      const move = (hide: boolean) => {
+        setSetAside((current) =>
+          hide
+            ? [...current.filter((id) => id !== igdbId), igdbId]
+            : current.filter((id) => id !== igdbId),
+        );
+        setZones((current) => {
+          const pool = (current[POOL] ?? []).filter((id) => id !== igdbId);
+          return { ...current, [POOL]: hide ? pool : [igdbId, ...pool] };
+        });
+      };
+      move(hidden);
+      const { error: failed } = await settle(
+        api.patch(`/lists/${listId}/tiers/pool`, {
+          igdb_id: igdbId,
+          hidden,
+        }),
+      );
+      if (failed) {
+        move(!hidden);
+        setError(
+          tri(
+            lang,
+            "Não deu para mudar a pool. Tente de novo.",
+            "The pool could not be changed. Try again.",
+            "No se pudo cambiar el pool. Inténtalo de nuevo.",
+          ),
+        );
+      }
+    },
+    [listId, lang],
+  );
 
   const shortQuery = poolQuery.trim().length < 2;
 
@@ -647,10 +699,18 @@ export function TierlistEditor({
     const games = ids
       .map((id) => gamesById.get(id))
       .filter((game): game is TierlistGame => Boolean(game));
+    const shown = games.filter((game) => !hiddenByShelf(game, hiddenShelves));
     return query
-      ? games.filter((game) => game.name.toLocaleLowerCase().includes(query))
-      : games;
-  }, [zones, gamesById, poolQuery]);
+      ? shown.filter((game) => game.name.toLocaleLowerCase().includes(query))
+      : shown;
+  }, [zones, gamesById, poolQuery, hiddenShelves]);
+  const setAsideGames = useMemo(
+    () =>
+      setAside
+        .map((id) => gamesById.get(id))
+        .filter((game): game is TierlistGame => Boolean(game)),
+    [setAside, gamesById],
+  );
 
   return (
     <div
@@ -1015,6 +1075,14 @@ export function TierlistEditor({
               <Plus size={13} aria-hidden />
               {tri(lang, "Adicionar jogo", "Add a game", "Añadir juego")}
             </button>
+            <PoolFilterMenu
+              lang={lang}
+              hiddenShelves={hiddenShelves}
+              onShelf={toggleShelf}
+              setAsideCount={setAsideGames.length}
+              showSetAside={showSetAside}
+              onShowSetAside={setShowSetAside}
+            />
           </div>
           <label className="tierlist-pool-search">
             <Search size={14} aria-hidden />
@@ -1057,7 +1125,7 @@ export function TierlistEditor({
                 data-context-title={game.name}
                 onContextMenu={(event) => event.preventDefault()}
               >
-                {extraGames.some((extra) => extra.igdbId === game.igdbId) && (
+                {extraGames.some((extra) => extra.igdbId === game.igdbId) ? (
                   <button
                     type="button"
                     className="sr-only"
@@ -1070,6 +1138,20 @@ export function TierlistEditor({
                       "Quitar de la tierlist",
                     )}
                     onClick={() => dropExtra(game.igdbId)}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="sr-only"
+                    data-context-action="delete"
+                    tabIndex={-1}
+                    aria-label={tri(
+                      lang,
+                      "Tirar da pool desta tierlist",
+                      "Take out of this tierlist's pool",
+                      "Quitar del pool de esta tierlist",
+                    )}
+                    onClick={() => void setPoolHidden(game.igdbId, true)}
                   />
                 )}
                 <SafeImage
@@ -1085,6 +1167,46 @@ export function TierlistEditor({
               </span>
             </Tooltip>
           ))}
+          {showSetAside &&
+            setAsideGames.map((game) => (
+              <Tooltip
+                key={`aside-${game.igdbId}`}
+                label={tri(
+                  lang,
+                  `Devolver ${game.name} à pool`,
+                  `Put ${game.name} back in the pool`,
+                  `Devolver ${game.name} al pool`,
+                )}
+              >
+                <button
+                  type="button"
+                  data-ui
+                  data-pool-aside={game.igdbId}
+                  className={cn(
+                    tierCoverClass,
+                    "cursor-pointer border-0 p-0 opacity-45 grayscale transition-[opacity,filter] duration-(--motion-quick) hover:opacity-100 hover:grayscale-0 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright focus-visible:outline-solid motion-reduce:transition-none",
+                  )}
+                  aria-label={tri(
+                    lang,
+                    `Devolver ${game.name} à pool`,
+                    `Put ${game.name} back in the pool`,
+                    `Devolver ${game.name} al pool`,
+                  )}
+                  onClick={() => void setPoolHidden(game.igdbId, false)}
+                >
+                  <SafeImage
+                    src={game.coverUrl}
+                    fallbackSrc={game.fallbackUrl}
+                    alt=""
+                    width={84}
+                    height={112}
+                    unoptimized
+                    draggable={false}
+                    className={editCoverImageClass}
+                  />
+                </button>
+              </Tooltip>
+            ))}
           {!filteredPool.length &&
             !catalogMatches.length &&
             !searchingCatalog &&
@@ -1345,5 +1467,97 @@ function TierEditPanel({
         </button>
       </footer>
     </>
+  );
+}
+
+/**
+ * The pool's filter: shelves of the editor's library to leave out, and the
+ * games taken out of this board's pool, shown again dimmed so each can be
+ * put back with a click.
+ */
+function PoolFilterMenu({
+  lang,
+  hiddenShelves,
+  onShelf,
+  setAsideCount,
+  showSetAside,
+  onShowSetAside,
+}: {
+  lang: UiLang;
+  hiddenShelves: readonly PoolShelf[];
+  onShelf: (shelf: PoolShelf, on: boolean) => void;
+  setAsideCount: number;
+  showSetAside: boolean;
+  onShowSetAside: (on: boolean) => void;
+}) {
+  const labels: Record<PoolShelf, string> = {
+    BACKLOG: "Backlog",
+    ON_HOLD: tri(lang, "Pausados", "Shelved", "En pausa"),
+    DROPPED: tri(lang, "Abandonados", "Abandoned", "Abandonados"),
+    WISHLIST: uiText(lang).wishlist,
+  };
+  const mark = (on: boolean) =>
+    on ? (
+      <Check size={14} aria-hidden />
+    ) : (
+      <span aria-hidden className="size-3.5" />
+    );
+  const active = hiddenShelves.length + (showSetAside ? 1 : 0);
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button
+          type="button"
+          className="tierlist-pool-add"
+          data-pool-filter={active ? "" : undefined}
+        >
+          <ListFilter size={13} aria-hidden />
+          {tri(lang, "Filtrar", "Filter", "Filtrar")}
+          {active > 0 && <span className={tabCountClass()}>{active}</span>}
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="start"
+          sideOffset={6}
+          collisionPadding={12}
+        >
+          <DropdownMenu.Label>
+            {tri(
+              lang,
+              "Esconder da pool",
+              "Hide from the pool",
+              "Ocultar del pool",
+            )}
+          </DropdownMenu.Label>
+          {POOL_SHELVES.map((shelf) => {
+            const on = hiddenShelves.includes(shelf);
+            return (
+              <DropdownMenu.CheckboxItem
+                key={shelf}
+                checked={on}
+                onCheckedChange={(next) => onShelf(shelf, next)}
+              >
+                {mark(on)} {labels[shelf]}
+              </DropdownMenu.CheckboxItem>
+            );
+          })}
+          <DropdownMenu.Separator />
+          <DropdownMenu.CheckboxItem
+            checked={showSetAside}
+            disabled={!setAsideCount && !showSetAside}
+            onCheckedChange={(next) => onShowSetAside(next)}
+          >
+            {mark(showSetAside)}{" "}
+            {tri(
+              lang,
+              `Mostrar os tirados da pool (${setAsideCount})`,
+              `Show the ones taken out (${setAsideCount})`,
+              `Mostrar los quitados del pool (${setAsideCount})`,
+            )}
+          </DropdownMenu.CheckboxItem>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
