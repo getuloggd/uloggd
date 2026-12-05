@@ -10,6 +10,7 @@ import {
   heatmapTitle,
 } from "./blocks/chart-blocks";
 import { heatmapFrameClass, heatmapGridClass } from "./blocks/heatmap-classes";
+import { badgesTitle } from "./blocks/badges-block";
 import { GAMES_GRID, SHELF_FIT, gamesTitle } from "./blocks/games-block";
 import { cn } from "@/shared/utils/utils";
 import { CoverCardSkeleton } from "@/components/shared/cover-card-skeleton";
@@ -258,6 +259,23 @@ export function BlockSkeleton({
                 </span>
               ))}
             </span>
+          </div>
+        </Busy>
+      );
+    // The row of art, as many as the block shows, eight at most.
+    case "badges":
+      return (
+        <Busy>
+          <Title lang={lang} title={(l) => badgesTitle(block.config, l)} />
+          <div className="flex flex-wrap gap-3" aria-hidden>
+            {Array.from(
+              { length: Math.min(block.config.count, 8) },
+              (_, index) => (
+                <span key={index} className="grid place-items-center p-1">
+                  <span className="skeleton-block size-15 rounded-full" />
+                </span>
+              ),
+            )}
           </div>
         </Busy>
       );

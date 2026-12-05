@@ -390,12 +390,15 @@ test.describe("a profile drawn from its layout", () => {
         .evaluateAll((nodes) =>
           nodes.map((node) => node.getAttribute("data-layout-block")),
         );
-      // No public lists, so the lists block is left out entirely.
+      // No public lists, so the lists block is left out entirely. The
+      // badges block follows the recent games (0147): every account made
+      // before 2027 holds the early-member badge.
       expect(types).toEqual([
         "identity",
         "shortcuts",
         "showcase",
         "games",
+        "badges",
         "activity",
         "comments",
       ]);

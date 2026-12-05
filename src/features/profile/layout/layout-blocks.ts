@@ -136,6 +136,9 @@ export const GAME_SOURCES = [
   "selected",
 ] as const;
 
+/** How many badges the badge block shows, at most. */
+export const BADGE_BLOCK_LIMIT = { min: 4, max: 24 } as const;
+
 /** The windows the activity map can cover, in days. */
 export const HEATMAP_PERIODS = [30, 90, 180, 365] as const;
 export type HeatmapPeriod = (typeof HEATMAP_PERIODS)[number];
@@ -231,6 +234,14 @@ export const blockConfigs = {
   genres: z.strictObject({
     title,
     count: z.number().int().min(GENRE_LIMIT.min).max(GENRE_LIMIT.max),
+  }),
+  badges: z.strictObject({
+    title,
+    count: z
+      .number()
+      .int()
+      .min(BADGE_BLOCK_LIMIT.min)
+      .max(BADGE_BLOCK_LIMIT.max),
   }),
   text: z.strictObject({
     title,
@@ -342,6 +353,20 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
       variant: "tiles",
     }),
     style: plain,
+  },
+  badges: {
+    type: "badges",
+    category: "identity",
+    name: ["Insígnias", "Badges", "Insignias"],
+    description: [
+      "As insígnias que você conquistou no uloggd, com um link para todas.",
+      "The badges you earned on uloggd, with a link to all of them.",
+      "Las insignias que conseguiste en uloggd, con un enlace a todas.",
+    ],
+    max: 1,
+    required: false,
+    defaults: () => ({ title: "", count: 8 }),
+    style: framed,
   },
   showcase: {
     type: "showcase",
@@ -593,6 +618,7 @@ export const blockSchema = z.discriminatedUnion("type", [
   blockShape("comments"),
   blockShape("heatmap"),
   blockShape("genres"),
+  blockShape("badges"),
   blockShape("text"),
   blockShape("heading"),
   blockShape("divider"),

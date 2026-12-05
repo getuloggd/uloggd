@@ -142,8 +142,11 @@ test("the default layout asks exactly what the old profile asked", () => {
     .flatMap((section) => columnsOf(section))
     .flatMap((column) => column.blocks)
     .flatMap((one) => paths(blockRequests(one, bundle())));
+  // The badges joined the default layout on 2026-12-05: their one read
+  // sits between the games' and the activity's, as the block does.
   assert.deepEqual(asked, [
     "/profiles/Ana%20Maria/library?limit=12&games=1",
+    "/profiles/Ana%20Maria/badges",
     `/activity?profile=${PROFILE_ID}&limit=20`,
     "/profiles/Ana%20Maria/lists?visibility=PUBLIC&limit=5",
   ]);

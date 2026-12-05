@@ -144,6 +144,7 @@ async function main() {
       );
       const allowed = new Map([
         ["follows_notification_activity", "notify_follow_activity"],
+        ["badges_after_insert", "badges_after_follow"],
         ["rate_limit_follows", "rate_limit_follow"],
         ["require_mfa_for_mutation", "require_mfa_for_mutation"],
       ]);

@@ -92,6 +92,7 @@ export const LAYOUT_TEMPLATES: readonly LayoutTemplate[] = [
               blocks: [
                 block(id, "showcase"),
                 block(id, "games"),
+                block(id, "badges"),
                 block(id, "activity"),
                 block(id, "lists"),
                 block(id, "comments"),
@@ -121,6 +122,7 @@ export const LAYOUT_TEMPLATES: readonly LayoutTemplate[] = [
               block(id, "stats", {
                 metrics: ["library", "reviews", "diary", "lists"],
               }),
+              block(id, "badges"),
               block(id, "social", { variant: "list" }),
             ],
           },
@@ -212,6 +214,7 @@ export const LAYOUT_TEMPLATES: readonly LayoutTemplate[] = [
                 metrics: ["library", "reviews", "diary", "screenshots"],
                 variant: "inline",
               }),
+              block(id, "badges"),
               block(id, "screenshots", { count: 6 }),
               block(id, "lists", { count: 3 }),
             ],

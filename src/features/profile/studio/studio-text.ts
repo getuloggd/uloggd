@@ -450,6 +450,13 @@ export function emptyBlockText(lang: UiLang, block: ProfileBlock): string {
         "Your days show here once there are sessions, reviews or shots in the period.",
         "Tus días aparecen aquí cuando haya sesiones, reseñas o shots en el período.",
       );
+    case "badges":
+      return tri(
+        lang,
+        "Suas insígnias aparecem aqui quando você conquistar a primeira.",
+        "Your badges show here once you earn the first one.",
+        "Tus insignias aparecen aquí cuando consigas la primera.",
+      );
     case "genres":
       return tri(
         lang,

@@ -13,6 +13,7 @@ import {
   SpacerBlock,
   TextBlock,
 } from "./blocks/content-blocks";
+import { BadgesBlock } from "./blocks/badges-block";
 import { GenresBlock, HeatmapBlock } from "./blocks/chart-blocks";
 import { ActivityBlock, ListsBlock, ReviewsBlock } from "./blocks/feed-blocks";
 import { GamesBlock } from "./blocks/games-block";
@@ -46,6 +47,7 @@ export const BLOCK_VIEWS: {
   comments: CommentsBlock,
   heatmap: HeatmapBlock,
   genres: GenresBlock,
+  badges: BadgesBlock,
   text: TextBlock,
   heading: HeadingBlock,
   divider: DividerBlock,

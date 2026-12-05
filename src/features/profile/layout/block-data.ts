@@ -26,6 +26,8 @@ import type {
 } from "@/features/profile/profile-types";
 import type { ProfileSocial } from "@/features/profile/profile-social-types";
 import type { Game } from "@/integrations/igdb/igdb";
+import type { ProfileBadgesAnswer } from "@/features/badges/badge-types";
+import { badgeEntries, type BadgeEntry } from "@/features/badges/badge-view";
 
 /**
  * What each block reads, said once.
@@ -251,6 +253,16 @@ export type HeatmapBlockData = {
 
 export type GenresBlockData = TopGenresAnswer;
 
+/**
+ * The badge block: the latest badges earned, as many as it shows, and how
+ * many there are in all for its link. A badge moderation hid is not on the
+ * profile, not even for its owner (the badges page tells them).
+ */
+export type BadgesBlockData = {
+  badges: BadgeEntry[];
+  total: number;
+};
+
 const DAY_MS = 86_400_000;
 
 /** A YYYY-MM-DD date as a UTC midnight, for counting whole days. */
@@ -304,6 +316,7 @@ export type BlockDataMap = {
   comments: true;
   heatmap: HeatmapBlockData;
   genres: GenresBlockData;
+  badges: BadgesBlockData;
   text: string;
   heading: string;
   divider: true;
@@ -697,6 +710,28 @@ export const BLOCK_DATA: { [T in BlockType]: BlockLoader<T> } = {
         genres: answer.genres.slice(0, block.config.count),
         games: answer.games,
       };
+    },
+  },
+  // Optional: a replica still on the build before badges answers 404, and
+  // the block then draws nothing rather than failing the profile.
+  badges: {
+    requests: (_block, bundle) => ({
+      badges: {
+        path: `${profilePath(bundle)}/badges`,
+        base: "v1",
+        optional: true,
+      },
+    }),
+    shape: (block, answers) => {
+      const answer = (answers.badges as { data?: ProfileBadgesAnswer } | null)
+        ?.data;
+      if (!answer?.earned) return null;
+      const shown = badgeEntries(answer).earned.filter(
+        (entry) => !entry.hidden,
+      );
+      return shown.length
+        ? { badges: shown.slice(0, block.config.count), total: shown.length }
+        : null;
     },
   },
   image: {

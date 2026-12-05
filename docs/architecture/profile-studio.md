@@ -217,6 +217,7 @@ to the registry is a compile error until it can be drawn and edited.
 | `comments`    | 1   | the comment wall                                           |
 | `heatmap`     | 1   | activity per day, 30/90/180/365 days (`stats/days`)        |
 | `genres`      | 1   | genres of the games played, 3 to 8 (`stats/genres`)        |
+| `badges`      | 1   | the badges earned, newest first, 4 to 24 (`badges`)        |
 | `text`        | 8   | the owner's Markdown, through the showcase's sanitizer     |
 | `heading`     | 12  | plain text                                                 |
 | `divider`     | 12  | none                                                       |
@@ -266,6 +267,24 @@ session or a closed library counts nothing for a stranger. The readers are
   language, and a genre it does not know keeps the catalogue's name.
 
 Neither needed a migration: both read existing tables and the catalogue.
+
+### The badges
+
+The `badges` block (added 2026-12-05, under "Identidade") draws the badges
+the profile earned, newest first, as a grid of their art alone: four to a
+row in a narrow column, six from a block 448px wide and eight from 672px
+(`@md/block`, `@2xl/block`), with "Ver todas" to `/u/<username>/badges`
+in its heading row. Each opens the badge's dialog. Its configuration is a
+title and how many to show (4 to 24, 8 by default). It reads
+`GET /profiles/{username}/badges` as the visitor, as an optional request:
+a replica still on the build before badges answers 404 and the block draws
+nothing. A badge moderation hid is left out, even for the owner, whose
+badges page says so; a profile with no badge draws nothing, and the Studio
+draws its placeholder. The default layout carries it after the recent
+games, so every profile that never saved a layout gained it; the classic
+template does the same, and the sidebar and spotlight templates put it in
+their narrow column under the numbers. What a badge counts and how it is
+awarded is `badges.md`.
 
 ### Adding a block type
 

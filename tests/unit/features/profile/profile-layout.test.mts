@@ -83,6 +83,7 @@ test("the default layout is valid and reproduces the classic profile", () => {
     "shortcuts",
     "showcase",
     "recentgames",
+    "badges",
     "activity",
     "recentlists",
     "comments",

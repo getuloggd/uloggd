@@ -219,6 +219,7 @@ test.describe("profile studio", () => {
         "shortcuts",
         "showcase",
         "recentgames",
+        "badges",
         "activity",
         "recentlists",
         "comments",

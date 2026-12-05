@@ -153,6 +153,22 @@ const DRAWINGS: Record<BlockType, ReactNode> = {
       />
     </svg>
   ),
+  // Four stickers in a row under the heading, two of them earned.
+  badges: (
+    <span className="flex w-full flex-col gap-1">
+      <span className={cn(line, "w-1/2")} />
+      <span className="grid w-full grid-cols-4 gap-1">
+        {[accent, "bg-brand-bright/45", "bg-line-strong", "bg-line-strong"].map(
+          (fill, index) => (
+            <span
+              key={index}
+              className={cn("aspect-square rotate-45 rounded-[3px]", fill)}
+            />
+          ),
+        )}
+      </span>
+    </span>
+  ),
   text: <Lines widths={["w-full", "w-full", "w-5/6", "w-1/2"]} />,
   heading: (
     <span className="flex w-full flex-col gap-1">

@@ -672,6 +672,30 @@ function HeatmapForm(props: FormProps<"heatmap">) {
   );
 }
 
+function BadgesForm(props: FormProps<"badges">) {
+  const { lang } = props;
+  return (
+    <>
+      <TitleField
+        {...props}
+        placeholder={tri(lang, "Insígnias", "Badges", "Insignias")}
+      />
+      <CountStepper
+        {...props}
+        label={tri(lang, "Insígnias", "Badges", "Insignias")}
+      />
+      <p className="text-11 leading-normal text-muted">
+        {tri(
+          lang,
+          "As insígnias aparecem da mais recente para a mais antiga. Todas elas ficam na página de insígnias do seu perfil.",
+          "Badges show from the newest to the oldest. All of them are on your profile's badges page.",
+          "Las insignias aparecen de la más reciente a la más antigua. Todas están en la página de insignias de tu perfil.",
+        )}
+      </p>
+    </>
+  );
+}
+
 function GenresForm(props: FormProps<"genres">) {
   const { lang } = props;
   return (
@@ -913,6 +937,7 @@ export const BLOCK_FORMS: { [T in BlockType]: ComponentType<FormProps<T>> } = {
   comments: CommentsForm,
   heatmap: HeatmapForm,
   genres: GenresForm,
+  badges: BadgesForm,
   text: TextForm,
   heading: HeadingForm,
   divider: DividerForm,

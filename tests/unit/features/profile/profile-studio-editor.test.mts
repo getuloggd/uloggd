@@ -155,7 +155,14 @@ test("a target from dropTarget is a move the operation accepts", () => {
   const moved = ok(moveBlock(layout, "comments", target));
   assert.deepEqual(
     columnsOf(moved.sections[1])[0].blocks.map((block) => block.id),
-    ["comments", "showcase", "recentgames", "activity", "recentlists"],
+    [
+      "comments",
+      "showcase",
+      "recentgames",
+      "badges",
+      "activity",
+      "recentlists",
+    ],
   );
 });
 
