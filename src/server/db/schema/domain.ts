@@ -802,6 +802,7 @@ export const profiles = pgTable("profiles", {
   steamPlayingVisible: boolean("steam_playing_visible")
     .default(sql`true`)
     .notNull(),
+  xboxGamertag: text("xbox_gamertag"),
 });
 
 export const pushSubscriptions = pgTable("push_subscriptions", {

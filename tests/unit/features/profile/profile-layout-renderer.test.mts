@@ -73,6 +73,7 @@ function bundle(overrides: Partial<ProfileBundle> = {}): ProfileBundle {
       steam_id: null,
       steam_username: null,
       steam_playing_visible: false,
+      xbox_gamertag: null,
       profile_comment_scope: "EVERYONE",
       library_visibility: "PUBLIC",
     },

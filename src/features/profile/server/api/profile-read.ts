@@ -11,7 +11,7 @@ export const PROFILE_COLUMNS = `id,username,display_name,pronouns,bio,drawer,tho
   avatar_url,banner_url,created_at,verified,verified_at,is_private,
   youtube_username,instagram_username,twitter_username,twitch_username,
   twitch_live_visible,steam_id,steam_username,steam_playing_visible,
-  profile_comment_scope,library_visibility`;
+  xbox_gamertag,profile_comment_scope,library_visibility`;
 
 export const PROFILE_TARGET = `select id from public.profiles
   where lower(username) = lower($1)

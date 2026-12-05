@@ -29,6 +29,7 @@ export type PublicProfile = {
   steam_id: string | null;
   steam_username: string | null;
   steam_playing_visible: boolean;
+  xbox_gamertag: string | null;
   profile_comment_scope: CommentScope;
   library_visibility: Visibility;
 };

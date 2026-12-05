@@ -246,6 +246,9 @@
 .profile-social-links a[data-network="steam"] {
   background: #1b2838;
 }
+.profile-social-links a[data-network="xbox"] {
+  background: #107c10;
+}
 .profile-social-links a:hover {
   color: white;
   border-color: var(--control-hover-border);

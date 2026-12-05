@@ -154,6 +154,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // A tierlist pool: every editor read asks for the games its editor took
   // out of the pool.
   { migration: "0149", table: "public.tierlist_pool_hidden" },
+  // The profile's Xbox link: every profile read asks for xbox_gamertag,
+  // which the trigger from the same file keeps.
+  { migration: "0150", function: "private.mirror_xbox_gamertag()" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

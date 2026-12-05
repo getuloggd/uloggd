@@ -297,3 +297,45 @@ test(
     });
   },
 );
+
+test(
+  "the profile shows the linked Gamertag to everyone, and only while linked",
+  { skip },
+  async () => {
+    await withRollback(async (tx) => {
+      const id = await makeProfile(tx, { username: "xboxpublic" });
+      const gamertagOf = async () => {
+        await tx.become("anon");
+        const [row] = await tx.query<{ xbox_gamertag: string | null }>(
+          `select xbox_gamertag from public.profiles where id = $1`,
+          [id],
+        );
+        return row.xbox_gamertag;
+      };
+      assert.equal(await gamertagOf(), null);
+      await asBackend(tx, id);
+      assert.equal(await link(tx, id), null);
+      assert.equal(await gamertagOf(), "Major Nelson");
+      await asBackend(tx, id);
+      assert.equal(
+        await tx.attempt(
+          `select public.record_xbox_sync($1, $2, 'New Tag', null, null, null)`,
+          [id, XUID],
+        ),
+        null,
+      );
+      assert.equal(await gamertagOf(), "New Tag", "a rename stayed stale");
+      await tx.become("authenticated", id);
+      assert.equal(
+        await tx.attempt(
+          `update public.profiles set xbox_gamertag = 'Someone Else' where id = $1`,
+          [id],
+        ),
+        "42501",
+        "an account wrote its own Gamertag",
+      );
+      assert.equal(await tx.attempt(`select public.disconnect_xbox()`), null);
+      assert.equal(await gamertagOf(), null, "an unlinked Gamertag stayed");
+    });
+  },
+);

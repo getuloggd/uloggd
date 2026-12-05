@@ -2,7 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LayoutTemplate, Settings, Trophy } from "lucide-react";
 import { FaInstagram, FaXTwitter, FaYoutube } from "react-icons/fa6";
-import { SteamIcon, TwitchIcon } from "@/components/shared/provider-icons";
+import {
+  SteamIcon,
+  TwitchIcon,
+  XboxIcon,
+} from "@/components/shared/provider-icons";
 import { FollowButton } from "@/features/connections/components/follow-button";
 import { ProfileActions } from "@/features/profile/components/profile-actions";
 import { SendMinerals } from "@/features/wallet/components/send-minerals";
@@ -37,7 +41,7 @@ export function titleOr(title: string, fallback: string) {
 }
 
 export type SocialNetwork = {
-  network: "youtube" | "instagram" | "twitter" | "twitch" | "steam";
+  network: "youtube" | "instagram" | "twitter" | "twitch" | "steam" | "xbox";
   name: string;
   href: string;
   handle: string;
@@ -91,6 +95,16 @@ export function socialNetworks(profile: PublicProfile): SocialNetwork[] {
       href: `https://steamcommunity.com/profiles/${profile.steam_id}`,
       handle: profile.steam_username ?? profile.steam_id,
       icon: <SteamIcon size="1.125rem" aria-hidden />,
+    });
+  // Xbox.com's own profile page, addressed by the Gamertag the link stored
+  // (the classic one, which is the form that page answers to).
+  if (profile.xbox_gamertag)
+    links.push({
+      network: "xbox",
+      name: "Xbox",
+      href: `https://www.xbox.com/play/user/${encodeURIComponent(profile.xbox_gamertag)}`,
+      handle: profile.xbox_gamertag,
+      icon: <XboxIcon size="1.0625rem" aria-hidden />,
     });
   return links;
 }

@@ -103,6 +103,18 @@ marks the link `reconnect` and deletes that token, and only that one (a
 newer grant stored meanwhile stays); Reconectar runs the connect flow again. An outage changes
 nothing (`unavailable`).
 
+### On the public profile
+
+`public.xbox_accounts` is readable by its owner alone, since it holds the
+XUID and the link's state. The profile header shows the Gamertag beside
+Twitch and Steam from `profiles.xbox_gamertag` instead, a public column
+that a trigger (0150, `private.mirror_xbox_gamertag`) keeps in step with
+the link: set on connect and on a sync that renames, cleared on disconnect.
+No role writes it directly. The icon links to
+`https://www.xbox.com/play/user/<Gamertag>`, Xbox.com's own profile page,
+which asks the visitor to sign in and shows what that player's Xbox privacy
+settings allow.
+
 ## Limits of the Xbox API
 
 - Personal Microsoft accounts only. A work or school account cannot sign in.
