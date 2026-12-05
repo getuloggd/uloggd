@@ -27,7 +27,7 @@ import {
 } from "@/components/shared/page-sections";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 
-const SOURCE_URL = "https://github.com/uesleibros/uloggd/tree/main/qirvox";
+const SOURCE_URL = "https://github.com/getuloggd/uloggd/tree/main/qirvox";
 
 type Item = { icon: LucideIcon; title: string; body: string };
 

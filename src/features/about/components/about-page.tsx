@@ -44,7 +44,7 @@ import {
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
-const REPOSITORY_URL = "https://github.com/uesleibros/uloggd";
+const REPOSITORY_URL = "https://github.com/getuloggd/uloggd";
 const LEGACY_URL = "https://github.com/uesleibros/uloggd-legacy";
 
 type Item = { icon: LucideIcon; title: string; body: string; href?: string };

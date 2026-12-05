@@ -16,11 +16,11 @@
   </p>
 
   <p>
-    <a href="https://github.com/uesleibros/uloggd/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/uesleibros/uloggd/checks.yml?branch=main&amp;style=flat-square&amp;logo=githubactions&amp;logoColor=white&amp;label=checks" alt="Checks" /></a>
-    <a href="https://github.com/uesleibros/uloggd/actions/workflows/qirvox.yml"><img src="https://img.shields.io/github/actions/workflow/status/uesleibros/uloggd/qirvox.yml?branch=main&amp;style=flat-square&amp;logo=rust&amp;logoColor=white&amp;label=qirvox" alt="Qirvox" /></a>
-    <a href="https://github.com/uesleibros/uloggd/actions/workflows/deploy.yml"><img src="https://img.shields.io/github/actions/workflow/status/uesleibros/uloggd/deploy.yml?branch=main&amp;style=flat-square&amp;logo=githubactions&amp;logoColor=white&amp;label=deploy" alt="Deploy" /></a>
-    <a href="LICENSE"><img src="https://img.shields.io/github/license/uesleibros/uloggd?style=flat-square&amp;color=5865F2" alt="License: GPL-3.0" /></a>
-    <a href="https://github.com/uesleibros/uloggd/commits/main"><img src="https://img.shields.io/github/last-commit/uesleibros/uloggd/main?style=flat-square&amp;color=5865F2" alt="Last commit" /></a>
+    <a href="https://github.com/getuloggd/uloggd/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/getuloggd/uloggd/checks.yml?branch=main&amp;style=flat-square&amp;logo=githubactions&amp;logoColor=white&amp;label=checks" alt="Checks" /></a>
+    <a href="https://github.com/getuloggd/uloggd/actions/workflows/qirvox.yml"><img src="https://img.shields.io/github/actions/workflow/status/getuloggd/uloggd/qirvox.yml?branch=main&amp;style=flat-square&amp;logo=rust&amp;logoColor=white&amp;label=qirvox" alt="Qirvox" /></a>
+    <a href="https://github.com/getuloggd/uloggd/actions/workflows/deploy.yml"><img src="https://img.shields.io/github/actions/workflow/status/getuloggd/uloggd/deploy.yml?branch=main&amp;style=flat-square&amp;logo=githubactions&amp;logoColor=white&amp;label=deploy" alt="Deploy" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/getuloggd/uloggd?style=flat-square&amp;color=5865F2" alt="License: GPL-3.0" /></a>
+    <a href="https://github.com/getuloggd/uloggd/commits/main"><img src="https://img.shields.io/github/last-commit/getuloggd/uloggd/main?style=flat-square&amp;color=5865F2" alt="Last commit" /></a>
   </p>
 
   <p>
@@ -63,11 +63,12 @@ The interface is available in **Portuguese, English, and Spanish**, supports lig
 | **Library & copies**         | Track status, ratings, playtime, platforms, editions, storefronts, and ownership. Browse games and individual copies with search, filters, and pagination.                                                 |
 | **Journeys & playlog**       | Organize playthroughs, record sessions, and capture notes, progress, and screenshots while you play.                                                                                                       |
 | **Reviews & screenshots**    | Publish long-form reviews, rate individual aspects, and share galleries with spoiler controls.                                                                                                             |
-| **Collections & tier lists** | Build ordered collections and tier lists, personalize items, and organize lists into folders.                                                                                                              |
+| **Collections & tier lists** | Build ordered collections, tier lists, and bingo cards, personalize items, and organize lists into folders.                                                                                                |
 | **Series & statistics**      | Follow series completion, explore your library's composition, and review your gaming year.                                                                                                                 |
 | **Custom awards**            | Predict annual nominees or pick your own winners. Configure categories and rules, start from a preset, or limit eligibility to the current games in a chosen list. Editions can be liked and commented on. |
 | **Drafts**                   | Save a review, session, screenshot, list, tier list, or award as a draft and pick it up later from one page, filtered by kind.                                                                             |
-| **Community & profiles**     | Follow players, discover shared interests, comment, like posts, and personalize your profile. Earn minerals as you log, and send them to other players.                                                    |
+| **Community & profiles**     | Follow players, discover shared interests, comment, like posts, and personalize your profile. Earn minerals and badges as you log, and send minerals to other players.                                     |
+| **Connections**              | Link Steam, Twitch, and Xbox accounts and show them on your profile, with what you are playing on Steam or streaming on Twitch when you allow it.                                                          |
 | **Accounts & security**      | Sign in with email and password, Google, Discord, or Twitch. Protect the account with passkeys, authenticator codes, and recovery codes.                                                                   |
 | **Privacy & moderation**     | Manage content visibility and blocks, with reporting, moderation queues, audited decisions, and account sanctions.                                                                                         |
 | **Public API**               | Integrate through `/api/v1` using scoped API keys and a multilingual reference with request and response examples.                                                                                         |
@@ -103,7 +104,7 @@ The interface is available in **Portuguese, English, and Spanish**, supports lig
 ### 1. Install
 
 ```bash
-git clone https://github.com/uesleibros/uloggd.git
+git clone https://github.com/getuloggd/uloggd.git
 cd uloggd
 npm ci
 ```
@@ -152,23 +153,24 @@ Open [localhost:3000](http://localhost:3000).
 
 [`.env.example`](.env.example) contains the complete configuration template. Keep `.env.local` out of version control.
 
-| Configuration            | Variables                                                                                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Site origin              | `NEXT_PUBLIC_SITE_URL`, optional `CONTACT_EMAIL` and `SUPPORT_EMAIL`                                                                                               |
-| PostgreSQL               | `DATABASE_URL`, `DIRECT_URL`, optional `API_POOL_MAX`                                                                                                              |
-| Authentication           | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, optional `AGE_ASSERTION_SECRET` |
-| Authentication email     | `RESEND_API_KEY`, `AUTH_FROM_EMAIL` (a verified sender domain)                                                                                                     |
-| IGDB and Twitch sign-in  | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, optional `IGDB_REQUESTS_PER_SECOND`                                                                                    |
-| Catalog database         | `CATALOG_DATABASE_URL`, `CATALOG_DATABASE_CA_CERT`, `CATALOG_DATABASE_CLIENT_CERT`, `CATALOG_DATABASE_CLIENT_KEY`, `IGDB_WEBHOOK_SECRET`                           |
-| Redis catalog storage    | `REDIS_URL`, `REDIS_CA_CERT` or `REDIS_CA_CERT_PATH`                                                                                                               |
-| Game search              | optional `SEARCH_ENGINE` (`qirvox` or `postgres`), `SEARCH_SHADOW_SAMPLE`, `QIRVOX_DIR`                                                                            |
-| User media               | `SQUARE_BLOB_ENDPOINT`, `SQUARE_BLOB_REGION`, `SQUARE_BLOB_BUCKET`, `SQUARE_BLOB_ACCESS_KEY_ID`, `SQUARE_BLOB_SECRET_ACCESS_KEY`, `NEXT_PUBLIC_MEDIA_BASE_URL`     |
-| Turnstile                | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                                                           |
-| Steam                    | `STEAM_API_KEY`                                                                                                                                                    |
-| Web push                 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `PUSH_DISPATCH_SECRET`                                                   |
-| Backloggd partner import | `BACKLOGGD_PARTNER_USER_AGENT`, `BACKLOGGD_PARTNER_HEADER_NAME`, `BACKLOGGD_PARTNER_HEADER_VALUE`                                                                  |
-| Runtime and memory       | optional `WEB_CONCURRENCY`, `MEMORY_LIMIT_MB`, `WORKER_HEAP_MB`, `WORKER_RSS_LIMIT_MB`, `ULOGGD_CACHE_MB`                                                          |
-| Replica identity         | `ULOGGD_INSTANCE_ID`, `ULOGGD_SQUARE_CLUSTER`: written by the deploy, metadata only, empty locally                                                                 |
+| Configuration            | Variables                                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Site origin              | `NEXT_PUBLIC_SITE_URL`, optional `CONTACT_EMAIL` and `SUPPORT_EMAIL`                                                                                                |
+| PostgreSQL               | `DATABASE_URL`, `DIRECT_URL`, optional `API_POOL_MAX`                                                                                                               |
+| Authentication           | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, optional `AGE_ASSERTION_SECRET`  |
+| Authentication email     | `RESEND_API_KEY`, `AUTH_FROM_EMAIL` (a verified sender domain)                                                                                                      |
+| IGDB and Twitch sign-in  | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, optional `IGDB_REQUESTS_PER_SECOND`                                                                                     |
+| Catalog database         | `CATALOG_DATABASE_URL`, `CATALOG_DATABASE_CA_CERT`, `CATALOG_DATABASE_CLIENT_CERT`, `CATALOG_DATABASE_CLIENT_KEY`, `IGDB_WEBHOOK_SECRET`                            |
+| Redis catalog storage    | `REDIS_URL`, `REDIS_CA_CERT` or `REDIS_CA_CERT_PATH`                                                                                                                |
+| Game search              | optional `SEARCH_ENGINE` (`qirvox` or `postgres`), `SEARCH_SHADOW_SAMPLE`, `QIRVOX_DIR`                                                                             |
+| User media               | `SQUARE_BLOB_ENDPOINT`, `SQUARE_BLOB_REGION`, `SQUARE_BLOB_BUCKET`, `SQUARE_BLOB_ACCESS_KEY_ID`, `SQUARE_BLOB_SECRET_ACCESS_KEY`, `NEXT_PUBLIC_MEDIA_BASE_URL`      |
+| Turnstile                | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                                                                                                            |
+| Steam                    | `STEAM_API_KEY`                                                                                                                                                     |
+| Xbox account linking     | `XBOX_CLIENT_ID`, `XBOX_CERTIFICATE`, `XBOX_PRIVATE_KEY`, `XBOX_TOKEN_KEYS`, optional `XBOX_PREVIOUS_CERTIFICATE`, `XBOX_PREVIOUS_PRIVATE_KEY`, `XBOX_REDIRECT_URI` |
+| Web push                 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `PUSH_DISPATCH_SECRET`                                                    |
+| Backloggd partner import | `BACKLOGGD_PARTNER_USER_AGENT`, `BACKLOGGD_PARTNER_HEADER_NAME`, `BACKLOGGD_PARTNER_HEADER_VALUE`                                                                   |
+| Runtime and memory       | optional `WEB_CONCURRENCY`, `MEMORY_LIMIT_MB`, `WORKER_HEAP_MB`, `WORKER_RSS_LIMIT_MB`, `ULOGGD_CACHE_MB`                                                           |
+| Replica identity         | `ULOGGD_INSTANCE_ID`, `ULOGGD_SQUARE_CLUSTER`: written by the deploy, metadata only, empty locally                                                                  |
 
 **One specification.** [`scripts/deploy/production-env.mjs`](scripts/deploy/production-env.mjs) lists every production variable with its phase, secrecy and format. `npm run check:production-env` validates the build half; the deploy compares the replicas' runtime environments by hash, never printing a value.
 
@@ -182,7 +184,7 @@ Open [localhost:3000](http://localhost:3000).
 
 **OAuth callbacks.** Register `/api/auth/callback/google`, `/api/auth/callback/discord`, and `/api/auth/callback/twitch` under your `BETTER_AUTH_URL` origin. Public profiles start empty; provider names and photos are never copied into them automatically. See [authentication operations](docs/operations/self-hosted-auth.md).
 
-Integration setup: [media storage](docs/operations/square-blob-media.md) · [catalog cache](docs/operations/igdb-series-performance.md) · [web push](docs/operations/web-push.md) · [Backloggd imports](docs/operations/backloggd-import.md).
+Integration setup: [media storage](docs/operations/square-blob-media.md) · [catalog cache](docs/operations/igdb-series-performance.md) · [web push](docs/operations/web-push.md) · [Xbox linking](docs/operations/xbox-live.md) · [Backloggd imports](docs/operations/backloggd-import.md).
 
 ## Architecture
 
@@ -274,7 +276,9 @@ Run packaging in a Bash environment. [`scripts/deploy/package-square.sh`](script
 
 The [Deploy workflow](.github/workflows/deploy.yml) validates the application, builds the artifact once, and rolls it out to every replica in turn, waiting for each to report healthy on the new commit before the next. It runs on pushes to `main` and can also be triggered manually. Replicas, configuration drift and rollback are in [Horizontal scaling](docs/operations/horizontal-scaling.md).
 
-Configure the repository secrets required by the workflow, including `SQUARE_TOKEN`, `SQUARE_APPLICATION_IDS` (one application id per line; the older single `SQUARE_APPLICATION_ID` still works), the public build variables, and IGDB credentials. Configure runtime database, cache, authentication, and storage secrets in the Square Cloud application environment.
+Configure the repository secrets the workflow checks before it builds: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `SQUARE_TOKEN` and `SQUARE_APPLICATION_IDS` (one application id per line; the older single `SQUARE_APPLICATION_ID` still works). `NEXT_PUBLIC_MEDIA_BASE_URL` and `ULOGGD_RUNTIME_ENV` are optional. The repository variable `ULOGGD_DEPLOY_HOLD=true` builds without deploying. Configure runtime database, cache, authentication, and storage secrets in the Square Cloud application environment.
+
+The same checks and deploy also run from a Windows workstation with `npm run ci:local` and `npm run deploy:local`; see [Local CI and deploy](docs/operations/local-ci-and-deploy.md).
 
 Database migrations are managed separately from code deployment. Apply compatible schema changes with `npm run db:apply` before deploying code that requires them. Backup, restore, and moving to another PostgreSQL host are covered in [authentication and PostgreSQL operations](docs/operations/self-hosted-auth.md).
 

@@ -14,7 +14,7 @@ import { SystemStatusLink } from "./system-status-link";
 import { Tooltip } from "@/components/ui/tooltip";
 import { instanceInfo } from "@/server/runtime/instance";
 
-const REPOSITORY_URL = "https://github.com/uesleibros/uloggd";
+const REPOSITORY_URL = "https://github.com/getuloggd/uloggd";
 
 /** A column's links: the footer's grey, the accent on hover. */
 const linkClass =
