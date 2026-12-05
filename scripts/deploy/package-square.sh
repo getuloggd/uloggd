@@ -43,8 +43,13 @@ for env_file in "${out}/.next/standalone"/.env*; do
 done
 cp -R "${root}/.next/static" "${out}/.next/standalone/.next/static"
 
+# The standalone output already has a public directory, so copying the
+# folder itself would land it inside as public/public (served at /public/...)
+# and leave the dot folders out of the root: /.well-known/ answered 404 in
+# production. Copy what public holds, dot entries included, into it instead.
 if [ -d "${root}/public" ]; then
-  cp -R "${root}/public" "${out}/.next/standalone/public"
+  mkdir -p "${out}/.next/standalone/public"
+  cp -R "${root}/public/." "${out}/.next/standalone/public/"
 fi
 
 cp "${root}/server.js" "${out}/server.js"

@@ -44,6 +44,7 @@ src/integrations/igdb/igdb-client.js
 .next/standalone/node_modules/@smithy/core/dist-cjs/index.js
 .next/standalone/.next/static
 .next/standalone/public
+.next/standalone/public/.well-known/microsoft-identity-association.json
 .next/standalone/node_modules/@img/sharp-linux-x64/lib
 .next/standalone/qirvox/node/index.js
 .next/standalone/qirvox/node/qirvox.linux-x64-gnu.node
