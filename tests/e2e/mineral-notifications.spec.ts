@@ -22,6 +22,12 @@ test("a real mineral transfer opens the recipient wallet and never looks like a 
       "insert into public.mineral_grants(profile_id,level,mineral) values($1,2,'COPPER')",
       [sender.id],
     );
+    // A week old: a newer account is refused before anything else (0146).
+    await fixtureQuery(
+      sender,
+      "update public.profiles set created_at = now() - interval '30 days' where id = $1",
+      [sender.id],
+    );
     await signIn(context, sender);
     const sent = await context.request.post("/api/v1/minerals/transfers", {
       data: { username: recipient.username, items: { COPPER: 1 } },
@@ -61,6 +67,20 @@ test("a real mineral transfer opens the recipient wallet and never looks like a 
           .locator(`a[href="/${lang}/u/${sender.username}"]`),
       ).toBeVisible();
     }
+    // The transfer waits wrapped at the top of the wallet, opens once, and
+    // stays opened on the next visit.
+    await page.goto(`/en/wallet/${recipient.username}`);
+    const gift = page.locator("[data-gift]");
+    await expect(gift).toHaveCount(1);
+    await gift.getByRole("button", { name: "Open", exact: true }).click();
+    await expect(page.locator('[data-gift-state="opened"]')).toContainText(
+      "sent you 1 mineral",
+    );
+    await page.reload();
+    await expect(
+      page.getByRole("region", { name: "History", exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("[data-gift]")).toHaveCount(0);
     expect(errors).toEqual([]);
     await context.clearCookies();
     await page.goto("/pt-BR");

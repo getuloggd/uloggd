@@ -14,7 +14,9 @@ import {
 import { buttonClass } from "@/components/ui/button";
 import { LoadError } from "@/components/ui/load-error";
 import { Tooltip } from "@/components/ui/tooltip";
+import { statusPillClass } from "@/components/ui/status-pill";
 import { tabBarClass, tabClass, tabCountClass } from "@/components/ui/tabs";
+import { Avatar } from "@/components/shared/avatar";
 import { EmptyState } from "@/components/shared/empty-state";
 import { sectionTitleClass } from "@/components/shared/page-sections";
 import { RelativeTime } from "@/components/shared/relative-time";
@@ -23,6 +25,7 @@ import {
   mineralTileClass,
   mineralTint,
 } from "@/features/wallet/components/mineral-art";
+import { MineralGifts } from "@/features/wallet/components/mineral-gifts";
 import { NextDraw } from "@/features/wallet/components/next-draw";
 import { HistoryBodySkeleton } from "@/features/wallet/components/wallet-skeletons";
 import {
@@ -60,6 +63,7 @@ import {
   walletSectionLeadClass,
 } from "@/features/wallet/wallet-classes";
 import {
+  closedGifts,
   filterHistory,
   HISTORY_MORE,
   HISTORY_PAGE,
@@ -177,6 +181,11 @@ export function WalletWorkspace({
     () => historyEntries(grants, transfers),
     [grants, transfers],
   );
+  // Only on the owner's own wallet, where the transfers were read at all.
+  const gifts = useMemo(
+    () => (canClaim ? closedGifts(transfers, profileId) : []),
+    [canClaim, transfers, profileId],
+  );
   const visible = filterHistory(entries, show);
   const months = historyMonths(visible.slice(0, limit), lang);
   const counts = historyCounts(grants, transfers);
@@ -187,6 +196,23 @@ export function WalletWorkspace({
         className={walletCollectionSlotClass}
         aria-labelledby="wallet-collection"
       >
+        {/* What arrived since the last visit, still wrapped, above what it
+            already added to: it is news, so it comes in once the history is
+            read rather than holding a place for something that is rarely
+            there. */}
+        <MineralGifts
+          gifts={gifts}
+          lang={lang}
+          onOpened={(ids) =>
+            setTransfers((current) =>
+              current.map((transfer) =>
+                ids.includes(transfer.id)
+                  ? { ...transfer, opened_at: new Date().toISOString() }
+                  : transfer,
+              ),
+            )
+          }
+        />
         <header className={walletSectionHeadClass}>
           <h2 id="wallet-collection" className={sectionTitleClass}>
             <Gem size={17} aria-hidden />
@@ -496,7 +522,12 @@ function HistoryRow({
   const display = outgoing
     ? transfer.recipient_display_name
     : transfer.sender_display_name;
+  const avatar = outgoing
+    ? transfer.recipient_avatar_url
+    : transfer.sender_avatar_url;
   const Arrow = outgoing ? ArrowUpRight : ArrowDownLeft;
+  // Received and still wrapped at the top of the wallet.
+  const wrapped = !outgoing && transfer.opened_at === null;
   return (
     <li
       className={cn(
@@ -505,16 +536,29 @@ function HistoryRow({
           "transition-colors duration-(--motion-quick) hover:bg-hover",
       )}
     >
+      {/* The other person's face, which says who at a glance where a name
+          can be copied, with the direction in a ring over its corner as a
+          notification draws what happened. */}
       <span
-        className={cn(
-          historyTileClass,
-          outgoing
-            ? "border-line bg-inset text-dim"
-            : "border-brand/25 bg-brand-wash text-brand-bright",
-        )}
+        className={cn(historyTileClass, "relative border-transparent")}
         aria-hidden
       >
-        <Arrow size={18} />
+        <Avatar
+          person={{
+            username,
+            display_name: display,
+            avatar_url: avatar ?? null,
+          }}
+          size="lg"
+        />
+        <span
+          className={cn(
+            "absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full border-2 border-panel",
+            outgoing ? "bg-inset text-dim" : "bg-brand text-white",
+          )}
+        >
+          <Arrow size={11} />
+        </span>
       </span>
       <strong className={historyTitleClass}>
         {outgoing
@@ -538,10 +582,24 @@ function HistoryRow({
         lang={lang}
       />
       <span className={historySubClass}>
-        <span className={cn("min-w-0 truncate", transfer.note && "text-dim")}>
-          {transfer.note
-            ? `“${transfer.note}”`
-            : tri(lang, "Transferência", "Transfer", "Transferencia")}
+        <span className="flex min-w-0 items-center gap-1.5">
+          {wrapped && (
+            <span className={statusPillClass({ tone: "brand" })}>
+              {tri(
+                lang,
+                "Presente fechado",
+                "Unopened gift",
+                "Regalo sin abrir",
+              )}
+            </span>
+          )}
+          <span className={cn("min-w-0 truncate", transfer.note && "text-dim")}>
+            {transfer.note
+              ? `“${transfer.note}”`
+              : outgoing
+                ? tri(lang, "Você enviou", "You sent", "Enviaste")
+                : tri(lang, "Você recebeu", "You received", "Recibiste")}
+          </span>
         </span>
         <span className={historyChipsClass}>
           {(transfer.items ?? []).map((item) => (

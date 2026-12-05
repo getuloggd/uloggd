@@ -33,11 +33,33 @@ export type WalletTransfer = {
   sender_display_name: string | null;
   recipient_username: string | null;
   recipient_display_name: string | null;
+  // Since 0146. Optional, so an answer from the build before still reads.
+  /** When the recipient unwrapped it; null while it waits as a gift. */
+  opened_at?: string | null;
+  /** The sender proved it was them (a large send). */
+  confirmed?: boolean;
+  sender_avatar_url?: string | null;
+  recipient_avatar_url?: string | null;
 };
 
 export type HistoryEntry =
   | { kind: "grant"; at: string; grant: WalletGrant }
   | { kind: "transfer"; at: string; transfer: WalletTransfer };
+
+/**
+ * What arrived and was not unwrapped yet, oldest first, so the wallet hands
+ * the gifts over in the order they came. Only what the owner received: a
+ * send of their own is never a gift to them. An answer without `opened_at`
+ * (the build before 0146) has no gifts at all.
+ */
+export function closedGifts(transfers: WalletTransfer[], profileId: string) {
+  return transfers
+    .filter(
+      (transfer) =>
+        transfer.recipient_id === profileId && transfer.opened_at === null,
+    )
+    .sort((a, b) => moment(a.created_at) - moment(b.created_at));
+}
 
 /** What the history shows: everything, the draws, or the transfers. */
 export type HistoryFilter = "all" | "grant" | "transfer";

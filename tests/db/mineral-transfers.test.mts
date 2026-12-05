@@ -19,7 +19,12 @@ async function withMinerals(
   mineral: string,
   count: number,
 ) {
-  const id = await makeProfile(tx, { username: name });
+  // Old enough to send (a week, `private.mineral_transfer_rules`): these
+  // tests are about balances, and a new account is refused before any.
+  const id = await makeProfile(tx, {
+    username: name,
+    created_at: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+  });
   await tx.query(
     `insert into public.mineral_grants (profile_id, level, mineral)
      select $1, i + 1, $2::public."MineralKind" from generate_series(1, $3) as i`,
