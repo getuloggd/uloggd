@@ -169,6 +169,16 @@ const handleSelector = (group: string, id: string) =>
   `[data-drag-handle=${quote(`${group}:${id}`)}]`;
 const zonesSelector = (group: string) =>
   `[data-drop-zone][data-drop-group=${quote(group)}]`;
+/**
+ * The group's zones under the root, the root included: a list's grid is both
+ * the root and its one zone, and querySelectorAll never returns the element
+ * it is called on, so the grid found no zone and every drop went home.
+ */
+const zonesIn = (root: HTMLElement, group: string) => {
+  const selector = zonesSelector(group);
+  const inside = [...root.querySelectorAll<HTMLElement>(selector)];
+  return root.matches(selector) ? [root, ...inside] : inside;
+};
 
 const idOf = (element: HTMLElement) =>
   element.dataset.dragItem ?? element.dataset.dropSlot ?? "";
@@ -368,9 +378,10 @@ function createController(setActive: (drag: ActiveDrag | null) => void) {
     if (groupOf(group).indicator !== false)
       current.indicator = createIndicator(mode === "swap" ? "box" : "line");
     source.setAttribute("data-drag-source", "");
-    current.zones = [
-      ...root_.querySelectorAll<HTMLElement>(zonesSelector(group)),
-    ].map((element) => ({ element, clippers: clippersOf(element) }));
+    current.zones = zonesIn(root_, group).map((element) => ({
+      element,
+      clippers: clippersOf(element),
+    }));
     current.scrollers = [
       ...new Set(
         current.zones.flatMap((zone) => zone.clippers.filter(scrollsY)),
@@ -734,17 +745,15 @@ function createController(setActive: (drag: ActiveDrag | null) => void) {
   function keyboardZones(group: string): KeyboardZone[] {
     const root_ = root();
     if (!root_) return [];
-    return [...root_.querySelectorAll<HTMLElement>(zonesSelector(group))].map(
-      (zone) => ({
-        id: zone.dataset.dropZone ?? "",
-        axis: (zone.dataset.dropAxis as DropAxis) ?? "flow",
-        positions: [
-          ...zone.querySelectorAll<HTMLElement>(positionsSelector(group)),
-        ]
-          .map((one) => ({ id: idOf(one), rect: rectOf(one) }))
-          .filter((one) => shown(one.rect)),
-      }),
-    );
+    return zonesIn(root_, group).map((zone) => ({
+      id: zone.dataset.dropZone ?? "",
+      axis: (zone.dataset.dropAxis as DropAxis) ?? "flow",
+      positions: [
+        ...zone.querySelectorAll<HTMLElement>(positionsSelector(group)),
+      ]
+        .map((one) => ({ id: idOf(one), rect: rectOf(one) }))
+        .filter((one) => shown(one.rect)),
+    }));
   }
 
   function finishKeyboard(commit: boolean) {
