@@ -252,10 +252,10 @@ test("a layer drawn with React's createPortal holds no popup it would cover", as
     "src/features/wallet/components/mineral-notices.tsx": "notice",
     // The studio's drag line and ghost: they follow the pointer, nothing opens.
     "src/features/profile/studio/studio-workspace.tsx": "drag",
-    // A tier list's drag ghost.
-    "src/features/tierlists/components/tierlist-editor.tsx": "drag",
-    // A bingo card's drag ghost: the cover under the owner's mouse.
-    "src/features/bingo/components/bingo-editor.tsx": "drag",
+    // The tier list's, the lists' and the bingo card's ghost and drop line
+    // are no React portal: the shared drag engine draws them in the body
+    // as plain copies (`components/shared/drag/drag-layer.ts`), inert, so
+    // nothing can open from them.
   };
   const found: string[] = [];
   for (const file of await filesUnder("src", /\.tsx?$/)) {

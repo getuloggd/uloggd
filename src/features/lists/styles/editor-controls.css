@@ -647,24 +647,12 @@
 .ranked-list-item[data-dragged] {
   transform: scale(0.97);
 }
-@keyframes list-drop-indicator-in {
-  from {
-    opacity: 0;
-    transform: scaleY(0.4);
-  }
-}
-.ranked-list-item[data-drop-before]::before,
-.ranked-list-item[data-drop-after]::after {
-  animation: list-drop-indicator-in var(--motion-quick) var(--ease-out) both;
-}
 .list-add-game-row {
   animation: catalog-chip-in var(--motion-quick) var(--ease-out) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .list-items-grid .ranked-list-item,
   .ranked-list-item,
-  .ranked-list-item[data-drop-before]::before,
-  .ranked-list-item[data-drop-after]::after,
   .list-add-game-row,
   .journey-day-editor,
   .journey-day-sheet,
@@ -864,23 +852,6 @@
 }
 .ranked-list-item[data-dragged] {
   opacity: 0.45;
-}
-.ranked-list-item[data-drop-before]::before,
-.ranked-list-item[data-drop-after]::after {
-  position: absolute;
-  z-index: 5;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--brand-blurple);
-  content: "";
-}
-.ranked-list-item[data-drop-before]::before {
-  left: -8px;
-}
-.ranked-list-item[data-drop-after]::after {
-  right: -8px;
 }
 .list-item-owner-tools {
   display: flex;

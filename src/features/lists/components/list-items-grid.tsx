@@ -12,9 +12,13 @@ import { useStill } from "@/shared/hooks/use-still";
 import { EASE_OUT, MOTION_MS, SPRING } from "@/shared/constants/motion";
 import { useRouter } from "next/navigation";
 import { api } from "@/shared/api/api-client";
-import { useEffect, useRef, useState } from "react";
-import { edgeScrollDelta } from "@/shared/utils/edge-scroll";
+import { useRef, useState } from "react";
 import type { ComponentProps } from "react";
+import {
+  dragItem,
+  dropZone,
+  useDragEngine,
+} from "@/components/shared/drag/use-drag-engine";
 import type { Game } from "@/integrations/igdb/igdb";
 import { QuickGameCard } from "@/features/library/components/quick-game-card";
 import { ListItemTools } from "./list-item-tools";
@@ -100,7 +104,6 @@ export function ListItemsGrid({
   viewerEnabled: boolean;
   initialById: Record<number, QuickGameInitial>;
 }) {
-  const pt = lang === "pt-BR";
   const router = useRouter();
   const [localItems, setLocalItems] = useState(items);
   const [prevItems, setPrevItems] = useState(items);
@@ -108,98 +111,23 @@ export function ListItemsGrid({
     setPrevItems(items);
     setLocalItems(items);
   }
-  const [drag, setDrag] = useState<{
-    index: number;
-    insertIndex: number;
-  } | null>(null);
   const [pending, setPending] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<typeof drag>(null);
-  const pointerRef = useRef({ x: 0, y: 0 });
-  const rafRef = useRef(0);
 
-  useEffect(() => {
-    dragRef.current = drag;
-  }, [drag]);
-
-  useEffect(
-    () => () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    },
-    [],
-  );
-
-  function slotFromPoint(clientX: number, clientY: number) {
-    const target = document
-      .elementFromPoint(clientX, clientY)
-      ?.closest<HTMLElement>("[data-item-index]");
-    if (!target) return null;
-    const index = Number(target.dataset.itemIndex);
-    if (!Number.isInteger(index)) return null;
-    const rect = target.getBoundingClientRect();
-    const after = clientX - rect.left > rect.width / 2;
-    return index + (after ? 1 : 0);
-  }
-
-  function headerBottom() {
-    const header = document.querySelector<HTMLElement>(".content-header");
-    return header ? header.getBoundingClientRect().bottom : 0;
-  }
-
-  function applyPointerPosition(x: number, y: number) {
-    const current = dragRef.current;
-    if (!current) return;
-    const slot = slotFromPoint(x, Math.max(y, headerBottom() + 6));
-    if (slot !== null && slot !== current.insertIndex) {
-      const next = { index: current.index, insertIndex: slot };
-      dragRef.current = next;
-      setDrag(next);
-    }
-  }
-
-  // When the pointer entered an edge band, and the last frame's time.
-  const edgeRef = useRef({ since: 0, frame: 0 });
-
-  function autoScroll(now: number) {
-    if (!dragRef.current) {
-      rafRef.current = 0;
-      edgeRef.current = { since: 0, frame: 0 };
-      return;
-    }
-    const { x, y } = pointerRef.current;
-    const elapsed = now - (edgeRef.current.frame || now);
-    edgeRef.current.frame = now;
-    const delta = edgeScrollDelta({
-      y,
-      top: headerBottom(),
-      bottom: window.innerHeight,
-      heldMs: edgeRef.current.since ? now - edgeRef.current.since : 0,
-      elapsedMs: elapsed || 16,
-    });
-    if (delta) {
-      edgeRef.current.since ||= now;
-      window.scrollBy(0, delta);
-      applyPointerPosition(x, y);
-    } else edgeRef.current.since = 0;
-    rafRef.current = requestAnimationFrame(autoScroll);
-  }
-
-  function trackPointer(x: number, y: number) {
-    pointerRef.current = { x, y };
-    if (!rafRef.current) rafRef.current = requestAnimationFrame(autoScroll);
-  }
-
-  function stopDragging() {
-    dragRef.current = null;
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    rafRef.current = 0;
-    setDrag(null);
-  }
-
-  async function drop(fromIndex: number, insertIndex: number) {
-    const finalIndex = insertIndex > fromIndex ? insertIndex - 1 : insertIndex;
-    if (finalIndex === fromIndex) return;
-    const next = [...localItems];
+  /**
+   * Moves an item to `finalIndex` on screen and writes it. Only a failure
+   * needs the server's word on the order; a success is already on screen,
+   * and asking for the whole page again after every drag made each one wait
+   * for the list, its covers and the library.
+   */
+  async function reorder(
+    before: ListGridItem[],
+    itemId: string,
+    finalIndex: number,
+  ) {
+    const fromIndex = before.findIndex((one) => one.id === itemId);
+    if (fromIndex < 0 || finalIndex === fromIndex) return;
+    const next = [...before];
     const [moved] = next.splice(fromIndex, 1);
     next.splice(finalIndex, 0, moved);
     setLocalItems(next);
@@ -209,14 +137,52 @@ export function ListItemsGrid({
         position: finalIndex,
       });
     } catch {
-      // Only a failure needs the server's word on the order; a success is
-      // already on screen, and asking for the whole page again after every
-      // drag made each one wait for the list, its covers and the library.
-      setLocalItems(localItems);
+      setLocalItems(before);
       router.refresh();
     }
     setPending(false);
   }
+
+  // The order when an item was lifted from the keyboard: the arrows move it
+  // on screen only, and Space writes it once, from here, or Esc goes back.
+  const beforeDrag = useRef<ListGridItem[] | null>(null);
+  const { active, handle } = useDragEngine({
+    rootRef: gridRef,
+    lang,
+    groups: { item: { touch: "immediate" } },
+    name: (drag) =>
+      games[localItems.find((one) => one.id === drag.id)?.igdbId ?? -1]?.name ??
+      "",
+    where: (_, { index, count }) =>
+      tri(
+        lang,
+        `Posição ${index + 1} de ${count}`,
+        `Position ${index + 1} of ${count}`,
+        `Posición ${index + 1} de ${count}`,
+      ),
+    onStart: () => {
+      beforeDrag.current = localItems;
+    },
+    onKeyboardMove: ({ id, target }) =>
+      setLocalItems((current) => {
+        const from = current.findIndex((one) => one.id === id);
+        if (from < 0) return current;
+        const next = [...current];
+        const [moved] = next.splice(from, 1);
+        next.splice(target.index, 0, moved);
+        return next;
+      }),
+    onDrop: ({ id, target, via }) =>
+      void reorder(
+        via === "keyboard" ? (beforeDrag.current ?? localItems) : localItems,
+        id,
+        target.index,
+      ),
+    onCancel: ({ via }) => {
+      if (via === "keyboard" && beforeDrag.current)
+        setLocalItems(beforeDrag.current);
+    },
+  });
 
   // Owner tools only while the list is being edited, which is a change of
   // address rather than a new page from the server (see useListEditing).
@@ -256,28 +222,20 @@ export function ListItemsGrid({
         ref={gridRef}
         className="library-grid list-items-grid"
         data-mode={ranked ? "ranked" : "collection"}
-        data-reordering={drag ? "" : undefined}
-        onPointerMove={(event) => {
-          if (!drag) return;
-          trackPointer(event.clientX, event.clientY);
-          applyPointerPosition(event.clientX, event.clientY);
-        }}
-        onPointerUp={() => {
-          if (!drag) return;
-          const { index, insertIndex } = drag;
-          stopDragging();
-          void drop(index, insertIndex);
-        }}
-        onPointerCancel={stopDragging}
+        data-reordering={active ? "" : undefined}
+        {...dropZone("item", "items")}
       >
         <AnimatePresence initial={false}>
           {localItems.map((item, index) => {
             const game = games[item.igdbId];
             if (!game) return null;
-            const isDragged = drag?.index === index;
-            const showBefore = drag && !isDragged && drag.insertIndex === index;
-            const showAfter =
-              drag && !isDragged && drag.insertIndex === index + 1;
+            // Held by a pointer, it stays where it was, faded, while a line
+            // shows where it will go; lifted from the keyboard it moves with
+            // the arrows, ringed, and the others slide around it.
+            const isDragged =
+              active?.via === "pointer" && active.id === item.id;
+            const isLifted =
+              active?.via === "keyboard" && active.id === item.id;
             return (
               // `layout` is why this is Motion rather than a CSS transition: the
               // rows that did not move still have to slide when one is removed or
@@ -300,10 +258,12 @@ export function ListItemsGrid({
                         },
                       }
                 }
-                className="ranked-list-item"
+                className="ranked-list-item data-lifted:outline-2 data-lifted:outline-offset-4 data-lifted:outline-brand data-lifted:outline-solid"
                 key={item.id}
                 data-item-index={index}
+                {...dragItem("item", item.id)}
                 data-dragged={isDragged || undefined}
+                data-lifted={isLifted || undefined}
                 data-mark={item.mark_mode ?? undefined}
                 data-mark-color={item.mark_color ?? undefined}
                 // A named colour comes from the tokens, so each theme decides
@@ -315,8 +275,6 @@ export function ListItemsGrid({
                       : {}),
                   } as React.CSSProperties
                 }
-                data-drop-before={showBefore || undefined}
-                data-drop-after={showAfter || undefined}
               >
                 {ranked && (
                   // Only the podium carries a medal; past third the badge stays
@@ -330,24 +288,18 @@ export function ListItemsGrid({
                     type="button"
                     className="list-item-drag-handle"
                     data-motion="none"
-                    aria-label={
-                      pt
-                        ? `Arrastar ${game.name} para reordenar`
-                        : `Drag ${game.name} to reorder`
-                    }
-                    onPointerDown={(event) => {
-                      event.preventDefault();
-                      gridRef.current?.setPointerCapture(event.pointerId);
-                      const next = { index, insertIndex: index };
-                      dragRef.current = next;
-                      setDrag(next);
-                      trackPointer(event.clientX, event.clientY);
-                    }}
+                    aria-label={tri(
+                      lang,
+                      `Arrastar ${game.name} para reordenar`,
+                      `Drag ${game.name} to reorder`,
+                      `Arrastrar ${game.name} para reordenar`,
+                    )}
+                    {...handle("item", item.id)}
                   >
                     <GripVertical size={14} />
                   </button>
                 )}
-                <div className="list-item-cover">
+                <div className="list-item-cover" data-drag-ghost>
                   <QuickGameCard
                     game={game}
                     initial={initialById[item.igdbId] ?? null}

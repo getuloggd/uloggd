@@ -5,11 +5,6 @@
   gap: 16px;
   touch-action: pan-y;
 }
-.tierlist-editor[data-dragging] {
-  touch-action: none;
-  cursor: grabbing;
-  user-select: none;
-}
 /* A plain action bar at the top of the editor, no sticky, no blur; it scrolls
    with the board like a normal form header. */
 .tierlist-editor-bar {
@@ -37,34 +32,6 @@
 .tierlist-rows {
   display: grid;
   gap: 8px;
-}
-.tierlist-cover-drag {
-  cursor: grab;
-  touch-action: none;
-  /* Long-pressing a cover on a phone must start a drag, not pop the browser's
-     "save image / open in new tab" callout. */
-  -webkit-touch-callout: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.tierlist-cover-drag img {
-  -webkit-touch-callout: none;
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.tierlist-cover-drag[data-dragging="true"] {
-  opacity: 0.3;
-}
-.tierlist-cover[data-drop-before] {
-  outline: 2px solid var(--brand-blurple);
-  outline-offset: 2px;
-}
-.tierlist-drop-tail {
-  width: 3px;
-  align-self: stretch;
-  border-radius: 2px;
-  background: var(--brand-blurple);
 }
 .tierlist-add-tier {
   display: inline-flex;
@@ -192,48 +159,11 @@
   overflow-y: auto;
   padding: 10px;
   background: var(--console-inset);
-  transition: background-color var(--motion-quick) var(--ease-out);
 }
-.tierlist-pool-games[data-active] {
+.tierlist-pool-games[data-drop-over] {
   background: var(--brand-blurple-wash);
   outline: 1px solid var(--brand-blurple);
   outline-offset: -1px;
-}
-/* Follows the pointer from document.body; the offset centres it on the finger,
-   and pointer-events:none keeps it out of elementFromPoint hit-testing. */
-.tierlist-ghost {
-  position: fixed;
-  z-index: 320;
-  pointer-events: none;
-  transform: translate(-50%, -50%) rotate(-3deg);
-}
-.tierlist-ghost-cover {
-  display: block;
-  border-radius: 5px;
-  overflow: hidden;
-  opacity: 0.92;
-}
-.tierlist-ghost-cover img {
-  display: block;
-  width: 84px;
-  height: 112px;
-  object-fit: cover;
-}
-.tierlist-ghost-tier {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  font: 700 1rem var(--interface-font-family);
-  opacity: 0.95;
-}
-.tierlist-ghost-tier small {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 22%);
-  font-size: 0.6875rem;
-  font-weight: 600;
 }
 .tierlist-dialog-overlay {
   position: fixed;

@@ -4,8 +4,6 @@ import { api, ApiError, settle } from "@/shared/api/api-client";
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { edgeScrollDelta } from "@/shared/utils/edge-scroll";
-import { createPortal } from "react-dom";
 import * as Dialog from "@/components/ui/dialog";
 import { rootVeilClass } from "@/components/ui/dialog-skin";
 import { cn } from "@/shared/utils/utils";
@@ -51,6 +49,8 @@ import {
   pyramidPlacesClass,
   pyramidRowClass,
   tierColorStyle,
+  tierCoverClass,
+  tierCoverImageClass,
   tierEditorBarClass,
   tierEditLabelClass,
   tierEditRowClass,
@@ -83,6 +83,15 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { iconButtonClass } from "@/components/ui/button";
 import { PyramidCount, TierCount } from "./tierlist-board";
 import { queueListSave } from "@/features/lists/list-saves";
+import {
+  dragItem,
+  dropHit,
+  dropSlot,
+  dropZone,
+  useDragEngine,
+  type DragDrop,
+} from "@/components/shared/drag/use-drag-engine";
+import type { DropTarget } from "@/components/shared/drag/drag-geometry";
 
 // "pool" or "tier:<id>", the zone a game currently sits in.
 const POOL = "pool";
@@ -91,18 +100,39 @@ const tierZone = (id: string) => `tier:${id}`;
 /**
  * A tier being edited is the board's row with its tools after the games
  * (`tierEditRowClass`, which its placeholder draws too). The tier being
- * dragged reads as lifted, not faded away, while the rows reflow live
- * around it.
+ * dragged stays where it is, faded, while a line between the rows shows
+ * where it will go: moving rows of fifty covers around under the pointer
+ * shifted the whole page at every one it passed. Lifted from the keyboard
+ * it is ringed, and moves as the arrows move it.
  */
 const editRowClass = cn(
   tierEditRowClass,
-  "transition-[box-shadow,opacity] duration-(--motion-quick)",
-  "data-dragging:relative data-dragging:z-2 data-dragging:opacity-90 data-dragging:outline-2 data-dragging:outline-offset-2 data-dragging:outline-brand data-dragging:outline-solid",
+  "data-drag-source:opacity-55",
+  "data-lifted:relative data-lifted:z-2 data-lifted:outline-2 data-lifted:outline-offset-2 data-lifted:outline-brand data-lifted:outline-solid",
 );
-/** The drop zone: the board's covers, lit in the accent while a game is over it. */
+/**
+ * The drop zone: the board's covers, lit in the accent while a game is over
+ * the row, at once (a fade here trailed behind the pointer).
+ */
 const editGamesClass = cn(
   tierGamesClass,
-  "transition-colors duration-(--motion-quick) data-active:bg-brand-wash data-active:outline-1 data-active:-outline-offset-1 data-active:outline-brand data-active:outline-solid",
+  "data-drop-over:bg-brand-wash data-drop-over:outline-1 data-drop-over:-outline-offset-1 data-drop-over:outline-brand data-drop-over:outline-solid",
+);
+/**
+ * A cover that can be dragged, in a tier or in the pool. While it is
+ * dragged its place closes up (`hidden`): the ghost is the cover, and a
+ * faded copy left behind read as a second one. A finger scrolls over it
+ * until it holds it (`touch-manipulation`, the drag engine's long press).
+ */
+const editCoverClass = cn(
+  tierCoverClass,
+  "cursor-grab touch-manipulation select-none [-webkit-touch-callout:none] data-drag-source:hidden",
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright focus-visible:outline-solid",
+  "data-lifted:outline-2 data-lifted:outline-offset-2 data-lifted:outline-brand data-lifted:outline-solid",
+);
+const editCoverImageClass = cn(
+  tierCoverImageClass,
+  "pointer-events-none select-none [-webkit-touch-callout:none]",
 );
 const editToolClass = iconButtonClass({ size: "sm" });
 
@@ -130,8 +160,9 @@ const editPyramidPlacesClass = cn(
 );
 const editPyramidCoverClass = cn(
   pyramidCoverClass,
-  "cursor-grab touch-none select-none [-webkit-touch-callout:none] transition-opacity duration-(--motion-quick)",
-  "data-[dragging=true]:opacity-30 data-pushed:opacity-45",
+  "cursor-grab touch-manipulation select-none [-webkit-touch-callout:none] transition-opacity duration-(--motion-quick)",
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright focus-visible:outline-solid",
+  "data-drag-source:opacity-30 data-pushed:opacity-45 data-lifted:outline-2 data-lifted:outline-offset-2 data-lifted:outline-brand data-lifted:outline-solid",
   "data-drop-before:outline-2 data-drop-before:outline-offset-2 data-drop-before:outline-brand data-drop-before:outline-solid",
 );
 const editPyramidImageClass = cn(
@@ -142,11 +173,6 @@ const editPyramidEmptyClass = cn(
   pyramidEmptyClass,
   "transition-colors duration-(--motion-quick) data-target:border-solid data-target:border-brand data-target:bg-brand-wash",
 );
-
-type Drag =
-  | { kind: "game"; igdbId: number; zone: string }
-  | { kind: "tier"; tierId: string }
-  | null;
 
 function newId() {
   return crypto.randomUUID();
@@ -234,13 +260,6 @@ export function TierlistEditor({
     return pyramid ? withPyramid(next, initial.tiers, capacities) : next;
   });
 
-  const [drag, setDrag] = useState<Drag>(null);
-  const [dropTarget, setDropTarget] = useState<{
-    zone: string;
-    index: number;
-  } | null>(null);
-  const [ghost, setGhost] = useState<{ x: number; y: number } | null>(null);
-
   const [poolQuery, setPoolQuery] = useState("");
   const catalogSearch = useCatalogSearch(poolQuery);
   const { results: catalog, loading: searchingCatalog } = catalogSearch;
@@ -317,219 +336,135 @@ export function TierlistEditor({
     [markDirty],
   );
 
-  // Live references the rAF auto-scroll loop reads without re-subscribing. The
-  // drag handlers also set dragRef imperatively so the loop sees a drag the
-  // same frame it starts; these effects keep the refs honest afterwards.
-  const dragRef = useRef<Drag>(null);
-  const tiersRef = useRef(tiers);
-  const pointerRef = useRef({ x: 0, y: 0 });
-  const rafRef = useRef(0);
-  // The tier order at the moment a tier drag began, so live reordering is
-  // always derived from a stable base instead of a mutating one (no jitter).
-  const baseTiersRef = useRef<TierlistTier[]>([]);
+  // ── Dragging ─────────────────────────────────────────────────────────
+  // The shared drag engine (`components/shared/drag`) draws the ghost, the
+  // line and the scroll, and says where things are; the editor only moves
+  // what was dropped. Covers are the "game" group, in the tiers and the
+  // pool; the tiers themselves are the "tier" group.
+  //
+  // The board as it was when a drag began, which Esc after keyboard moves
+  // goes back to (a pyramid's pushes cannot be undone one by one).
+  const beforeDrag = useRef<{
+    tiers: TierlistTier[];
+    zones: Record<string, number[]>;
+  } | null>(null);
+  // A pyramid draws its own drop: the cover it goes before is ringed and
+  // the one a full row pushes down fades, from the target as it changes.
+  const [pyramidTarget, setPyramidTarget] = useState<DropTarget | null>(null);
 
-  useEffect(() => {
-    dragRef.current = drag;
-  }, [drag]);
-  useEffect(() => {
-    tiersRef.current = tiers;
-  }, [tiers]);
-  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
+  const tierLabelOf = (zone: string) =>
+    tiers.find((tier) => tierZone(tier.id) === zone)?.label ?? "";
 
-  // The sticky site header sits over the top of the viewport; sampling a point
-  // under it hits the header instead of a tier, which is what made the drop
-  // indicator flicker near the top. Every hit test is pushed below it.
-  function headerBottom() {
-    const header = document.querySelector<HTMLElement>(".content-header");
-    return header ? header.getBoundingClientRect().bottom : 0;
-  }
+  const { active, handle } = useDragEngine({
+    rootRef,
+    lang,
+    groups: {
+      game: { indicator: !pyramid },
+      tier: { touch: "immediate" },
+    },
+    name: (drag) =>
+      drag.group === "tier"
+        ? `Tier ${tierLabelOf(tierZone(drag.id))}`
+        : (gamesById.get(Number(drag.id))?.name ?? ""),
+    where: (drag, { zone, index, count }) => {
+      const place = tri(
+        lang,
+        `posição ${index + 1} de ${count}`,
+        `position ${index + 1} of ${count}`,
+        `posición ${index + 1} de ${count}`,
+      );
+      if (drag.group === "tier")
+        return place.charAt(0).toUpperCase() + place.slice(1);
+      const label = tierLabelOf(zone);
+      const where =
+        zone === POOL
+          ? tri(
+              lang,
+              "Fora das tiers",
+              "Outside the tiers",
+              "Fuera de las tiers",
+            )
+          : tri(
+              lang,
+              `Na tier ${label}`,
+              `In tier ${label}`,
+              `En la tier ${label}`,
+            );
+      return `${where}, ${place}`;
+    },
+    onStart: () => {
+      beforeDrag.current = { tiers, zones };
+    },
+    onTarget: pyramid ? (_, target) => setPyramidTarget(target) : undefined,
+    onDrop: (drop) => {
+      setPyramidTarget(null);
+      if (drop.via === "pointer") applyDrop(drop);
+    },
+    onKeyboardMove: applyDrop,
+    onCancel: (drag) => {
+      setPyramidTarget(null);
+      const before = beforeDrag.current;
+      if (drag.via !== "keyboard" || !before) return;
+      setTiers(before.tiers);
+      setZones(before.zones);
+      markDirty();
+    },
+  });
 
-  // ── Game drag ────────────────────────────────────────────────────────────
-  function gameTargetFromPoint(clientX: number, clientY: number) {
-    const sampleY = Math.max(clientY, headerBottom() + 6);
-    const zoneEl = document
-      .elementFromPoint(clientX, sampleY)
-      ?.closest<HTMLElement>("[data-zone]");
-    if (!zoneEl) return null;
-    const zone = zoneEl.dataset.zone!;
-    // A pyramid's empty places (`data-slot`) count as places after its
-    // covers, so a game let go over one lands at the end of the row.
-    const covers = [
-      ...zoneEl.querySelectorAll<HTMLElement>("[data-cover], [data-slot]"),
-    ].filter((cover) => cover.dataset.dragging !== "true");
-    if (!covers.length) return { zone, index: 0 };
-    // Nearest cover centre wins, then before/after by pointer x, robust when
-    // covers wrap onto several rows.
-    let best = 0;
-    let bestDist = Infinity;
-    covers.forEach((cover, index) => {
-      const rect = cover.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const dist = (cx - clientX) ** 2 + (cy - clientY) ** 2;
-      if (dist < bestDist) {
-        bestDist = dist;
-        const after = clientX > cx;
-        best = index + (after ? 1 : 0);
-      }
-    });
-    return { zone, index: best };
-  }
-
-  // Re-evaluates the drop for the current pointer position. Called on move and
-  // by the auto-scroll loop, so the indicator stays live even when the finger
-  // holds still at an edge while the page scrolls under it.
-  function applyMove(x: number, y: number) {
-    const current = dragRef.current;
-    if (!current) return;
-    if (current.kind === "game") {
-      // Keep the last valid target when the point resolves to nothing (over a
-      // gutter or the header) so the indicator never blinks off mid-drag.
-      const target = gameTargetFromPoint(x, y);
-      if (target) setDropTarget(target);
-    } else {
-      applyTierOrder(x, Math.max(y, headerBottom() + 6), current.tierId);
-    }
-  }
-
-  // Tiers reorder live as you drag, the rearrangement itself is the preview,
-  // the same way a real tier maker shows it. Derived from the frozen base order
-  // so passing a row back and forth never oscillates.
-  function applyTierOrder(x: number, y: number, tierId: string) {
-    const root = rootRef.current;
-    if (!root) return;
-    const base = baseTiersRef.current;
-    const dragged = base.find((tier) => tier.id === tierId);
-    if (!dragged) return;
-    const rows = [...root.querySelectorAll<HTMLElement>("[data-tier-row]")];
-    let index = 0;
-    for (const el of rows) {
-      if (el.dataset.tierRow === tierId) continue;
-      const rect = el.getBoundingClientRect();
-      if (y < rect.top + rect.height / 2) break;
-      index += 1;
-    }
-    const without = base.filter((tier) => tier.id !== tierId);
-    const next = [...without.slice(0, index), dragged, ...without.slice(index)];
-    const same =
-      tiersRef.current.length === next.length &&
-      tiersRef.current.every((tier, i) => tier.id === next[i].id);
-    if (same) return;
-    setTiers(next);
-    markDirty();
-  }
-
-  // When the pointer entered an edge band, and the last frame's time.
-  const edgeRef = useRef({ since: 0, frame: 0 });
-
-  function autoScroll(now: number) {
-    if (!dragRef.current) {
-      rafRef.current = 0;
-      edgeRef.current = { since: 0, frame: 0 };
+  function applyDrop({ group, id, target }: DragDrop) {
+    if (group === "tier") {
+      setTiers((current) => {
+        const dragged = current.find((tier) => tier.id === id);
+        if (!dragged) return current;
+        const next = current.filter((tier) => tier.id !== id);
+        next.splice(target.index, 0, dragged);
+        return next;
+      });
+      markDirty();
       return;
     }
-    const { x, y } = pointerRef.current;
-    // The top band starts below the sticky header so the page already scrolls
-    // by the time the finger reaches it (see edgeScrollDelta for the ramp).
-    const elapsed = now - (edgeRef.current.frame || now);
-    edgeRef.current.frame = now;
-    const dy = edgeScrollDelta({
-      y,
-      top: headerBottom(),
-      bottom: window.innerHeight,
-      heldMs: edgeRef.current.since ? now - edgeRef.current.since : 0,
-      elapsedMs: elapsed || 16,
-    });
-    if (dy !== 0) {
-      edgeRef.current.since ||= now;
-      window.scrollBy(0, dy);
-      applyMove(x, y);
-    } else edgeRef.current.since = 0;
-    rafRef.current = requestAnimationFrame(autoScroll);
+    moveGame(Number(id), target);
   }
 
-  function trackPointer(x: number, y: number) {
-    pointerRef.current = { x, y };
-    if (!rafRef.current) rafRef.current = requestAnimationFrame(autoScroll);
-  }
-
-  function onPointerMove(event: React.PointerEvent) {
-    if (!drag) return;
-    setGhost({ x: event.clientX, y: event.clientY });
-    trackPointer(event.clientX, event.clientY);
-    applyMove(event.clientX, event.clientY);
-  }
-
-  function moveGame(igdbId: number, from: string, to: string, index: number) {
+  function moveGame(igdbId: number, target: DropTarget) {
+    const to = target.zone;
     if (pyramid) {
       // Into a full row the game takes its place and pushes the row's last
-      // one down, row after row, past the bottom back to the pool.
+      // one down, row after row, past the bottom back to the pool. The
+      // index counts the row's empty places after its covers.
       setZones((current) =>
-        withPyramid(current, tiers, capacities, { igdbId, to, index }),
+        withPyramid(current, tiers, capacities, {
+          igdbId,
+          to,
+          index: target.index,
+        }),
       );
       markDirty();
       return;
     }
     setZones((current) => {
-      const next = { ...current };
-      const source = next[from].filter((id) => id !== igdbId);
-      const target = from === to ? source : [...(next[to] ?? [])];
-      // Dropping onto its own zone: the index was computed with the card still
-      // counted, so clamp against the shortened array.
-      const clamped = Math.min(index, target.length);
-      target.splice(clamped, 0, igdbId);
-      next[from] = source;
-      next[to] = target;
+      const next: Record<string, number[]> = {};
+      for (const [zone, ids] of Object.entries(current))
+        next[zone] = ids.filter((id) => id !== igdbId);
+      // Before the game it was dropped in front of, found by id: the pool
+      // on screen may be filtered by the search, so an index into what is
+      // shown is not an index into the pool.
+      const list = [...(next[to] ?? [])];
+      const before =
+        target.beforeId === null ? -1 : list.indexOf(Number(target.beforeId));
+      list.splice(before < 0 ? list.length : before, 0, igdbId);
+      next[to] = list;
       return next;
     });
     markDirty();
   }
 
-  function stopDrag() {
-    dragRef.current = null;
-    cancelAnimationFrame(rafRef.current);
-    rafRef.current = 0;
-    setDrag(null);
-    setDropTarget(null);
-    setGhost(null);
-  }
-
-  function endGameDrag() {
-    if (drag?.kind === "game" && dropTarget) {
-      moveGame(drag.igdbId, drag.zone, dropTarget.zone, dropTarget.index);
-    }
-    stopDrag();
-  }
-
-  function endTierDrag() {
-    // The order is already applied live; nothing to commit here.
-    stopDrag();
-  }
-
-  function startGameDrag(
-    event: React.PointerEvent,
-    igdbId: number,
-    zone: string,
-  ) {
-    event.preventDefault();
-    rootRef.current?.setPointerCapture(event.pointerId);
-    const next: Drag = { kind: "game", igdbId, zone };
-    dragRef.current = next;
-    setDrag(next);
-    setGhost({ x: event.clientX, y: event.clientY });
-    trackPointer(event.clientX, event.clientY);
-  }
-
-  function startTierDrag(event: React.PointerEvent, tierId: string) {
-    event.preventDefault();
-    rootRef.current?.setPointerCapture(event.pointerId);
-    baseTiersRef.current = tiers;
-    const next: Drag = { kind: "tier", tierId };
-    dragRef.current = next;
-    setDrag(next);
-    setGhost({ x: event.clientX, y: event.clientY });
-    trackPointer(event.clientX, event.clientY);
-  }
+  /** Lifted from the keyboard: ringed while the arrows move it. */
+  const lifted = (group: string, id: string | number) =>
+    (active?.via === "keyboard" &&
+      active.group === group &&
+      active.id === String(id)) ||
+    undefined;
 
   // ── Tier CRUD ──────────────────────────────────────────────────────────
   function addTier() {
@@ -675,10 +610,10 @@ export function TierlistEditor({
     payloadRef.current = payload;
   });
   useEffect(() => {
-    if (!dirty || saving || drag || error) return;
+    if (!dirty || saving || active || error) return;
     const timer = window.setTimeout(() => void saveRef.current(), 700);
     return () => window.clearTimeout(timer);
-  }, [dirty, saving, drag, error, tiers, zones]);
+  }, [dirty, saving, active, error, tiers, zones]);
   // Leaving the editor, for the board or for another page, used to drop a
   // change made in the moment before the autosave: unmounting cleared its
   // timer and nothing sent it. What has not been sent yet goes now, queued
@@ -717,66 +652,11 @@ export function TierlistEditor({
       : games;
   }, [zones, gamesById, poolQuery]);
 
-  const draggedGame = drag?.kind === "game" ? gamesById.get(drag.igdbId) : null;
-  const draggedTier =
-    drag?.kind === "tier"
-      ? tiers.find((tier) => tier.id === drag.tierId)
-      : null;
-  const draggedTierCount = draggedTier
-    ? (zones[tierZone(draggedTier.id)] ?? []).length
-    : 0;
-
-  // Portaled to the body so the fixed ghost is positioned against the viewport.
-  // The route wrapper keeps a residual transform from its enter animation, and
-  // a fixed child of a transformed element anchors to that element instead
-  // which is why the ghost drifted from the finger on mobile.
-  const ghostNode =
-    ghost && (draggedGame || draggedTier) ? (
-      <div
-        className="tierlist-ghost"
-        style={{ left: ghost.x, top: ghost.y }}
-        aria-hidden
-      >
-        {draggedGame ? (
-          <span className="tierlist-ghost-cover">
-            <SafeImage
-              src={draggedGame.coverUrl}
-              fallbackSrc={draggedGame.fallbackUrl}
-              alt=""
-              width={84}
-              height={112}
-              unoptimized
-              draggable={false}
-            />
-          </span>
-        ) : (
-          draggedTier && (
-            <span
-              className="tierlist-ghost-tier"
-              style={{
-                background: draggedTier.color,
-                color: readableInk(draggedTier.color),
-              }}
-            >
-              <b>{draggedTier.label}</b>
-              <small>{draggedTierCount}</small>
-            </span>
-          )
-        )}
-      </div>
-    ) : null;
-
   return (
     <div
       className="tierlist-editor"
       ref={rootRef}
-      data-dragging={drag ? drag.kind : undefined}
-      onPointerMove={onPointerMove}
-      onPointerUp={() => {
-        if (drag?.kind === "game") endGameDrag();
-        else if (drag?.kind === "tier") endTierDrag();
-      }}
-      onPointerCancel={stopDrag}
+      data-dragging={active ? active.group : undefined}
     >
       <div className={tierEditorBarClass}>
         <p>
@@ -847,12 +727,15 @@ export function TierlistEditor({
             const zone = tierZone(tier.id);
             const ids = zones[zone] ?? [];
             const capacity = capacities[row] ?? pyramidCapacity(row);
-            const held = drag?.kind === "game" ? drag.igdbId : null;
-            const isDropZone = held !== null && dropTarget?.zone === zone;
+            const held =
+              active?.via === "pointer" && active.group === "game"
+                ? Number(active.id)
+                : null;
+            const isDropZone = held !== null && pyramidTarget?.zone === zone;
             const others = ids.filter((id) => id !== held);
             const drop =
-              isDropZone && dropTarget
-                ? pyramidDrop(others.length, capacity, dropTarget.index)
+              isDropZone && pyramidTarget
+                ? pyramidDrop(others.length, capacity, pyramidTarget.index)
                 : null;
             const empty = Math.max(0, capacity - ids.length);
             return (
@@ -863,6 +746,7 @@ export function TierlistEditor({
                 data-tier-row={tier.id}
                 data-capacity={capacity}
                 data-zone={zone}
+                {...dropZone("game", zone)}
               >
                 <div className={pyramidLabelClass}>
                   <button
@@ -905,7 +789,12 @@ export function TierlistEditor({
                         <span
                           className={editPyramidCoverClass}
                           data-cover={igdbId}
-                          data-dragging={held === igdbId ? "true" : undefined}
+                          {...dragItem("game", igdbId)}
+                          {...handle("game", igdbId)}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={game.name}
+                          data-lifted={lifted("game", igdbId)}
                           data-drop-before={
                             (drop && place >= 0 && drop.place === place) ||
                             undefined
@@ -916,9 +805,6 @@ export function TierlistEditor({
                           }
                           data-context-kind="tierlist-item"
                           data-context-title={game.name}
-                          onPointerDown={(event) =>
-                            startGameDrag(event, igdbId, zone)
-                          }
                           onContextMenu={(event) => event.preventDefault()}
                         >
                           <button
@@ -953,6 +839,7 @@ export function TierlistEditor({
                       className={editPyramidEmptyClass}
                       key={place}
                       data-slot
+                      {...dropSlot("game", `${tier.id}:${place}`)}
                       data-target={
                         (place === 0 && drop?.place === others.length) ||
                         undefined
@@ -965,24 +852,27 @@ export function TierlistEditor({
           })}
         </div>
       ) : (
-        <div className="tierlist-rows">
+        <div
+          className="tierlist-rows"
+          {...dropZone("tier", "tiers", "vertical")}
+        >
           {tiers.map((tier) => {
             const zone = tierZone(tier.id);
             const ids = zones[zone] ?? [];
-            const isDropZone =
-              drag?.kind === "game" && dropTarget?.zone === zone;
             return (
               <div
                 className={editRowClass}
                 style={tierColorStyle(tier.color)}
                 key={tier.id}
                 data-tier-row={tier.id}
-                data-dragging={
-                  (drag?.kind === "tier" && drag.tierId === tier.id) ||
-                  undefined
-                }
+                {...dragItem("tier", tier.id)}
+                {...dropHit("game", zone)}
+                data-lifted={lifted("tier", tier.id)}
               >
-                <div className={cn(tierLabelClass, tierEditLabelClass)}>
+                <div
+                  className={cn(tierLabelClass, tierEditLabelClass)}
+                  data-drag-ghost
+                >
                   <button
                     type="button"
                     data-ui
@@ -993,7 +883,7 @@ export function TierlistEditor({
                       "Move tier",
                       "Mover tier",
                     )}
-                    onPointerDown={(event) => startTierDrag(event, tier.id)}
+                    {...handle("tier", tier.id)}
                     onContextMenu={(event) => event.preventDefault()}
                   >
                     <GripVertical size={14} aria-hidden />
@@ -1008,32 +898,27 @@ export function TierlistEditor({
                 <div
                   className={editGamesClass}
                   data-zone={zone}
-                  data-active={isDropZone || undefined}
+                  {...dropZone("game", zone)}
                 >
-                  {ids.map((igdbId, index) => {
+                  {ids.map((igdbId) => {
                     const game = gamesById.get(igdbId);
                     if (!game) return null;
-                    const showBefore =
-                      isDropZone && dropTarget?.index === index;
                     return (
                       // Wraps the existing span rather than the image, so the
                       // pointer handlers that drive the drag stay on the element
                       // that already had them and are merged, not replaced.
                       <Tooltip key={igdbId} label={game.name}>
                         <span
-                          className="tierlist-cover tierlist-cover-drag"
+                          className={editCoverClass}
                           data-cover={igdbId}
-                          data-dragging={
-                            drag?.kind === "game" && drag.igdbId === igdbId
-                              ? "true"
-                              : undefined
-                          }
-                          data-drop-before={showBefore || undefined}
+                          {...dragItem("game", igdbId)}
+                          {...handle("game", igdbId)}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={game.name}
+                          data-lifted={lifted("game", igdbId)}
                           data-context-kind="tierlist-item"
                           data-context-title={game.name}
-                          onPointerDown={(event) =>
-                            startGameDrag(event, igdbId, zone)
-                          }
                           onContextMenu={(event) => event.preventDefault()}
                         >
                           <button
@@ -1057,14 +942,12 @@ export function TierlistEditor({
                             height={112}
                             unoptimized
                             draggable={false}
+                            className={editCoverImageClass}
                           />
                         </span>
                       </Tooltip>
                     );
                   })}
-                  {isDropZone && dropTarget?.index === ids.length && (
-                    <span className="tierlist-drop-tail" aria-hidden />
-                  )}
                 </div>
                 <div className={tierEditToolsClass}>
                   <TierSortMenu
@@ -1157,25 +1040,21 @@ export function TierlistEditor({
         <div
           className={tierPoolGamesClass}
           data-zone={POOL}
-          data-active={
-            (drag?.kind === "game" && dropTarget?.zone === POOL) || undefined
-          }
+          {...dropZone("game", POOL)}
         >
           {filteredPool.map((game) => (
             <Tooltip key={game.igdbId} label={game.name}>
               <span
-                className="tierlist-cover tierlist-cover-drag"
+                className={editCoverClass}
                 data-cover={game.igdbId}
-                data-dragging={
-                  drag?.kind === "game" && drag.igdbId === game.igdbId
-                    ? "true"
-                    : undefined
-                }
+                {...dragItem("game", game.igdbId)}
+                {...handle("game", game.igdbId)}
+                role="button"
+                tabIndex={0}
+                aria-label={game.name}
+                data-lifted={lifted("game", game.igdbId)}
                 data-context-kind="tierlist-item"
                 data-context-title={game.name}
-                onPointerDown={(event) =>
-                  startGameDrag(event, game.igdbId, POOL)
-                }
                 onContextMenu={(event) => event.preventDefault()}
               >
                 {extraGames.some((extra) => extra.igdbId === game.igdbId) && (
@@ -1201,6 +1080,7 @@ export function TierlistEditor({
                   height={112}
                   unoptimized
                   draggable={false}
+                  className={editCoverImageClass}
                 />
               </span>
             </Tooltip>
@@ -1275,10 +1155,6 @@ export function TierlistEditor({
           </section>
         )}
       </div>
-
-      {ghostNode &&
-        typeof document !== "undefined" &&
-        createPortal(ghostNode, document.body)}
 
       <TierEditDialog
         tier={editingTier}

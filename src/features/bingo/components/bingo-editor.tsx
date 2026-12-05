@@ -2,8 +2,7 @@
 
 import { Check, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -39,28 +38,15 @@ import {
   BINGO_FREE_CELL,
   BINGO_GAMES,
 } from "@/features/lists/lists-types";
-import { SafeImage } from "@/features/media/components/safe-image";
 import { api, ApiError, settle } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-import { edgeScrollDelta } from "@/shared/utils/edge-scroll";
 import { cn } from "@/shared/utils/utils";
-
-type Drag = { from: number; over: number | null; x: number; y: number };
-
-/** The sticky site header, which a point sampled under it would hit. */
-function headerBottom() {
-  const header = document.querySelector<HTMLElement>(".content-header");
-  return header ? header.getBoundingClientRect().bottom : 0;
-}
-
-/** The cell under a point, if it can hold a game. */
-function cellAt(x: number, y: number) {
-  const target = document
-    .elementFromPoint(x, Math.max(y, headerBottom() + 6))
-    ?.closest<HTMLElement>("[data-bingo-cell]");
-  const cell = target ? Number(target.dataset.bingoCell) : Number.NaN;
-  return isGameCell(cell) ? cell : null;
-}
+import {
+  dragItem,
+  dropSlot,
+  dropZone,
+  useDragEngine,
+} from "@/components/shared/drag/use-drag-engine";
 
 /**
  * What the bar over the card says a press does now. On a full card there is
@@ -150,13 +136,12 @@ export function bingoEditorHint({
  *   owner or by whoever added it.
  * - Only the owner moves games, as only the owner orders a collection: with
  *   a game chosen, pressing another cell moves it there, or swaps the two
- *   (`place_bingo_cell`). A mouse or a pen can drag it there instead. A
- *   finger does not drag: over a card that is most of a phone's screen a
- *   drag would fight the page's scroll, so a finger moves a game by
- *   pressing it and then its new cell, which is also the keyboard's way.
+ *   (`place_bingo_cell`), which is also the keyboard's way. It can be
+ *   dragged there instead (the shared drag engine): a mouse or a pen as it
+ *   moves, a finger after holding the game for a moment, so a swipe over
+ *   the card, which is most of a phone's screen, still scrolls the page.
  *
- * `[data-bingo-cell]` is the specs' hook and the drag's target; no
- * stylesheet names it.
+ * `[data-bingo-cell]` is the specs' hook; no stylesheet names it.
  */
 export function BingoEditor({
   listId,
@@ -187,23 +172,13 @@ export function BingoEditor({
   });
   const [error, setError] = useState<string | null>(null);
   const [savedOnce, setSavedOnce] = useState(false);
-  const [drag, setDrag] = useState<Drag | null>(null);
 
   const root = useRef<HTMLDivElement>(null);
   const latest = useRef(cells);
-  const press = useRef<{ cell: number; x: number; y: number; id: number }>(
-    null,
-  );
-  const dragging = useRef<Drag | null>(null);
-  const pointer = useRef({ x: 0, y: 0 });
-  const frame = useRef(0);
-  const edge = useRef({ since: 0, frame: 0 });
-  const swallowClick = useRef(false);
   const placeholders = useRef(0);
   useEffect(() => {
     latest.current = cells;
   }, [cells]);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
   // Leaving while a write is out would lose it with the tab.
   useEffect(() => {
     if (!writing) return;
@@ -367,7 +342,6 @@ export function BingoEditor({
 
   /** A cell pressed: chosen, let go, moved onto, or filled. */
   function pressCell(cell: number) {
-    if (swallowClick.current) return;
     const game = cells[cell];
     if (chosen !== null) {
       if (cell === chosen) return setSelected(null);
@@ -378,81 +352,23 @@ export function BingoEditor({
     if (!game.pending && (isOwner || game.mine)) setSelected(cell);
   }
 
-  // ── Dragging, for the owner with a mouse or a pen ──────────────────────
-  function startPress(event: PointerEvent, cell: number) {
-    if (!isOwner || event.pointerType === "touch" || event.button !== 0) return;
-    press.current = {
-      cell,
-      x: event.clientX,
-      y: event.clientY,
-      id: event.pointerId,
-    };
-  }
+  // ── Dragging, for the owner ───────────────────────────────────────────
+  // A game goes onto another cell, which a ring shows, and the two swap or
+  // it moves into the empty one; the click the drag ends on presses nothing.
+  // The keyboard keeps its own way, pressing a game and then a cell.
+  const { active, handle } = useDragEngine({
+    rootRef: root,
+    lang,
+    disabled: !isOwner,
+    groups: { cell: { mode: "swap", keyboard: false } },
+    name: (drag) => cells[Number(drag.id)]?.name ?? "",
+    where: (drag) => cellPlaceLabel(Number(drag.id), lang),
+    onStart: () => setSelected(null),
+    onDrop: ({ id, target }) => {
+      if (target.overId !== null) void move(Number(id), Number(target.overId));
+    },
+  });
 
-  function track(x: number, y: number) {
-    const from = dragging.current?.from ?? press.current?.cell;
-    if (from === undefined) return;
-    const next = { from, over: cellAt(x, y), x, y };
-    dragging.current = next;
-    setDrag(next);
-  }
-
-  function autoScroll(now: number) {
-    if (!dragging.current) {
-      frame.current = 0;
-      edge.current = { since: 0, frame: 0 };
-      return;
-    }
-    const { x, y } = pointer.current;
-    const elapsed = now - (edge.current.frame || now);
-    edge.current.frame = now;
-    const delta = edgeScrollDelta({
-      y,
-      top: headerBottom(),
-      bottom: window.innerHeight,
-      heldMs: edge.current.since ? now - edge.current.since : 0,
-      elapsedMs: elapsed || 16,
-    });
-    if (delta) {
-      edge.current.since ||= now;
-      window.scrollBy(0, delta);
-      track(x, y);
-    } else edge.current.since = 0;
-    frame.current = requestAnimationFrame(autoScroll);
-  }
-
-  function onPointerMove(event: PointerEvent) {
-    const start = press.current;
-    if (!start || start.id !== event.pointerId) return;
-    const { clientX: x, clientY: y } = event;
-    if (!dragging.current) {
-      if (Math.hypot(x - start.x, y - start.y) < 6) return;
-      root.current?.setPointerCapture(event.pointerId);
-      setSelected(null);
-    }
-    pointer.current = { x, y };
-    track(x, y);
-    if (!frame.current) frame.current = requestAnimationFrame(autoScroll);
-  }
-
-  function finish(drop: boolean) {
-    const current = dragging.current;
-    press.current = null;
-    if (!current) return;
-    dragging.current = null;
-    cancelAnimationFrame(frame.current);
-    frame.current = 0;
-    setDrag(null);
-    // The click that ends a drag is not a press of the cell under it.
-    swallowClick.current = true;
-    window.setTimeout(() => {
-      swallowClick.current = false;
-    }, 0);
-    if (drop && current.over !== null && current.over !== current.from)
-      void move(current.from, current.over);
-  }
-
-  const dragged = drag ? cells[drag.from] : null;
   const hint =
     error ||
     bingoEditorHint({
@@ -467,14 +383,11 @@ export function BingoEditor({
     <div
       ref={root}
       data-bingo-editor
-      data-dragging={drag ? "" : undefined}
-      onPointerMove={onPointerMove}
-      onPointerUp={() => finish(true)}
-      onPointerCancel={() => finish(false)}
+      data-dragging={active ? "" : undefined}
       onKeyDown={(event) => {
         if (event.key === "Escape" && chosen !== null) setSelected(null);
       }}
-      className={cn("min-w-0", drag && "cursor-grabbing select-none")}
+      className={cn("min-w-0", active && "cursor-grabbing select-none")}
     >
       {/* What a press does now, or what went wrong, and the save state.
           Three lines kept on a phone and two wider, so the card under it
@@ -514,15 +427,12 @@ export function BingoEditor({
       </div>
 
       <div className={bingoCardClass}>
-        <div className={bingoGridClass}>
+        <div className={bingoGridClass} {...dropZone("cell", "card")}>
           {Array.from({ length: BINGO_CELLS }, (_, cell) => {
             if (cell === BINGO_FREE_CELL)
               return <BingoFreeCell key={cell} lang={lang} />;
             const game = cells[cell];
             const place = cellPlaceLabel(cell, lang);
-            const target = drag?.over === cell && drag.from !== cell;
-            const ring =
-              "ring-2 ring-brand-bright ring-offset-2 ring-offset-panel";
             if (!game)
               return (
                 <button
@@ -530,6 +440,7 @@ export function BingoEditor({
                   type="button"
                   data-ui
                   data-bingo-cell={cell}
+                  {...dropSlot("cell", cell)}
                   onClick={() => pressCell(cell)}
                   aria-label={
                     chosenGame && chosen !== null && isOwner
@@ -551,7 +462,6 @@ export function BingoEditor({
                     "grid cursor-pointer place-items-center border border-dashed border-line-strong text-muted",
                     "transition-colors duration-(--motion-quick) hover:border-brand-bright hover:bg-brand-wash hover:text-brand-tonal",
                     "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
-                    target && ring,
                   )}
                 >
                   <Plus className="size-5 sm:size-6" aria-hidden />
@@ -601,9 +511,12 @@ export function BingoEditor({
                   type="button"
                   data-ui
                   data-bingo-cell={cell}
+                  {...(isOwner && {
+                    ...dragItem("cell", cell),
+                    ...handle("cell", cell),
+                  })}
                   aria-pressed={chosen === cell}
                   onClick={() => pressCell(cell)}
-                  onPointerDown={(event) => startPress(event, cell)}
                   onContextMenu={(event) => {
                     if (isOwner) event.preventDefault();
                   }}
@@ -620,12 +533,11 @@ export function BingoEditor({
                   className={cn(
                     bingoCellClass,
                     "cursor-pointer bg-raised select-none [-webkit-touch-callout:none]",
-                    isOwner && "pointer-fine:cursor-grab",
+                    isOwner && "touch-manipulation pointer-fine:cursor-grab",
                     "transition-[opacity,box-shadow] duration-(--motion-quick)",
                     "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright",
                     "aria-pressed:ring-2 aria-pressed:ring-brand-bright aria-pressed:ring-offset-2 aria-pressed:ring-offset-panel",
-                    drag?.from === cell && "opacity-40",
-                    target && ring,
+                    "data-drag-source:opacity-40",
                   )}
                 >
                   <BingoCover game={game} />
@@ -698,37 +610,6 @@ export function BingoEditor({
         }}
         lang={lang}
       />
-
-      {/* The game under the pointer, drawn over the page: portaled to the
-          body so it is placed against the window, whatever transforms the
-          page's frames carry. */}
-      {drag &&
-        dragged &&
-        createPortal(
-          <span
-            className="pointer-events-none fixed z-(--layer-float) block w-21 -translate-1/2 rotate-[-3deg] overflow-hidden rounded-6 opacity-92 shadow-[0_12px_32px_rgb(0_0_0/0.45)]"
-            style={{ left: drag.x, top: drag.y }}
-            aria-hidden
-          >
-            {dragged.coverUrl ? (
-              <SafeImage
-                src={dragged.coverUrl}
-                fallbackSrc={dragged.fallbackUrl}
-                alt=""
-                width={84}
-                height={112}
-                unoptimized
-                draggable={false}
-                className="block h-28 w-21 object-cover"
-              />
-            ) : (
-              <span className="grid h-28 w-21 place-items-center bg-raised p-1 text-center text-11 font-semibold text-dim">
-                {dragged.name}
-              </span>
-            )}
-          </span>,
-          document.body,
-        )}
     </div>
   );
 }
