@@ -33,7 +33,8 @@ export type PushKind =
   | "moderation_list_removed"
   | "moderation_warning"
   | "moderation_suspended"
-  | "moderation_reinstated";
+  | "moderation_reinstated"
+  | "wishlist_release";
 
 type Copy = { pt: string; en: string; es: string };
 
@@ -150,6 +151,11 @@ const BODY: Record<PushKind, Copy> = {
     en: "Your account has been reinstated",
     es: "Tu cuenta fue restablecida",
   },
+  wishlist_release: {
+    pt: "Saiu hoje, e está na sua lista de desejos",
+    en: "Out today, and it is on your wishlist",
+    es: "Sale hoy, y está en tu lista de deseos",
+  },
 };
 
 /**
@@ -187,9 +193,11 @@ const SHOT_REMOVED: Copy = {
  * Notices from moderation, which are about the account rather than about
  * something somebody did to it. They are the whole sentence on their own: a
  * moderator's name or face never appears with one (a suspension should not
- * point at the person who decided it).
+ * point at the person who decided it). A wishlisted game's release is from
+ * nobody too.
  */
 const SYSTEM = new Set<PushKind>([
+  "wishlist_release",
   "moderation_comment_removed",
   "moderation_screenshot_removed",
   "moderation_review_removed",

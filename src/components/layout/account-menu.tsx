@@ -9,6 +9,7 @@ import { getMediaUrl } from "@/features/media/media-url";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { avatarInitial } from "@/features/profile/avatar";
 import {
+  CalendarDays,
   ChevronDown,
   FilePen,
   Settings,
@@ -297,6 +298,12 @@ export function AccountMenu({
               <Link href={`/${lang}/drafts`} onClick={onNavigate}>
                 <FilePen size={16} />
                 {tri(lang, "Rascunhos", "Drafts", "Borradores")}
+              </Link>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item asChild>
+              <Link href={`/${lang}/releases`} onClick={onNavigate}>
+                <CalendarDays size={16} />
+                {tri(lang, "Lançamentos", "Releases", "Lanzamientos")}
               </Link>
             </DropdownMenu.Item>
             {staff && (

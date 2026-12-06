@@ -65,7 +65,8 @@ export const INBOX_QUERY = `
            else false
          end as comment_gif,
          post_comment.content_type as post_parent_kind,
-         coalesce(liked_review.igdb_id, liked_shot.igdb_id, liked_entry.igdb_id)
+         coalesce(notification.target_igdb_id, liked_review.igdb_id,
+                  liked_shot.igdb_id, liked_entry.igdb_id)
            as target_igdb_id,
          coalesce(parent_review.public_id, parent_list.public_id,
                   parent_entry.public_id, parent_shot.public_id,

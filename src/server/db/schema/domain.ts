@@ -574,6 +574,9 @@ export const notificationPreferences = pgTable("notification_preferences", {
   screenshotsEnabled: boolean("screenshots_enabled")
     .default(sql`true`)
     .notNull(),
+  releasesEnabled: boolean("releases_enabled")
+    .default(sql`true`)
+    .notNull(),
   journalLikesEnabled: boolean("journal_likes_enabled")
     .default(sql`true`)
     .notNull(),
@@ -587,6 +590,8 @@ export const notifications = pgTable("notifications", {
   kind: text("kind").notNull(),
   targetId: uuid("target_id"),
   targetTitle: text("target_title"),
+  // The game a release notice is about (0152).
+  targetIgdbId: integer("target_igdb_id"),
   createdAt: timestamp("created_at", {
     precision: 6,
     withTimezone: true,

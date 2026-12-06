@@ -19,6 +19,7 @@ import { cn } from "@/shared/utils/utils";
 import {
   Bell,
   BellOff,
+  CalendarCheck,
   CheckCheck,
   Gem,
   Heart,
@@ -298,6 +299,7 @@ type Preferences = {
   comments_enabled: boolean;
   screenshots_enabled: boolean;
   journal_likes_enabled: boolean;
+  releases_enabled: boolean;
 };
 const defaultPreferences: Preferences = {
   follows_enabled: true,
@@ -306,6 +308,7 @@ const defaultPreferences: Preferences = {
   comments_enabled: true,
   screenshots_enabled: true,
   journal_likes_enabled: true,
+  releases_enabled: true,
 };
 
 /**
@@ -595,6 +598,7 @@ export function NotificationCenter({
                     ["comments_enabled", labels.comments],
                     ["screenshots_enabled", labels.screenshots],
                     ["journal_likes_enabled", labels.journalLikes],
+                    ["releases_enabled", labels.releases],
                   ] as const
                 ).map(([key, label]) => (
                   <label
@@ -681,21 +685,24 @@ export function NotificationCenter({
                   const moderation = MODERATION_KINDS.has(item.kind)
                     ? moderationCopy(item.kind, lang)
                     : null;
+                  const release = item.kind === "wishlist_release";
                   const Icon = moderation
                     ? moderation.icon
-                    : item.kind === "mineral_transfer"
-                      ? Gem
-                      : item.kind === "follow"
-                        ? UserPlus
-                        : item.kind === "list_collaborator"
-                          ? Users
-                          : item.kind === "profile_comment" ||
-                              item.kind === "screenshot_comment" ||
-                              item.kind === "post_comment"
-                            ? MessageCircle
-                            : item.kind.endsWith("_like")
-                              ? Heart
-                              : Bell;
+                    : release
+                      ? CalendarCheck
+                      : item.kind === "mineral_transfer"
+                        ? Gem
+                        : item.kind === "follow"
+                          ? UserPlus
+                          : item.kind === "list_collaborator"
+                            ? Users
+                            : item.kind === "profile_comment" ||
+                                item.kind === "screenshot_comment" ||
+                                item.kind === "post_comment"
+                              ? MessageCircle
+                              : item.kind.endsWith("_like")
+                                ? Heart
+                                : Bell;
                   const content = (
                     <>
                       <span className="relative grid size-10.5 place-items-center rounded-full border border-control bg-inset text-12 font-[650] text-fg [&>img]:size-full [&>img]:rounded-full [&>img]:object-cover">
@@ -725,6 +732,16 @@ export function NotificationCenter({
                                 )}
                               </strong>{" "}
                               {moderation.line}
+                            </>
+                          ) : release ? (
+                            <>
+                              <strong>{end.words}</strong>{" "}
+                              {tri(
+                                lang,
+                                "saiu hoje, e está na sua lista de desejos",
+                                "is out today, and it is on your wishlist",
+                                "sale hoy, y está en tu lista de deseos",
+                              )}
                             </>
                           ) : (
                             <>

@@ -115,6 +115,16 @@ function pathOf(row: Row) {
   }
 }
 
+/**
+ * Where a notice goes once the games it names are known: a wishlisted
+ * game's release opens the game's page, which only the catalogue can name.
+ */
+function gamePathOf(row: Row, slugs: Map<number, string>) {
+  if (row.kind !== "wishlist_release") return pathOf(row);
+  const slug = slugs.get(Number(row.target_igdb_id));
+  return slug ? `game/${slug}` : null;
+}
+
 const POST_KINDS = new Set(["review", "list", "diary", "award"]);
 
 /**
@@ -145,7 +155,7 @@ function commentPathOf(row: Row, path: string | null) {
 
 const PREFERENCES = `follows_enabled, review_likes_enabled,
   list_likes_enabled, comments_enabled, screenshots_enabled,
-  journal_likes_enabled`;
+  journal_likes_enabled, releases_enabled`;
 
 export const GET = apiRoute({
   scope: "profile.read",
@@ -188,15 +198,14 @@ export const GET = apiRoute({
             .filter((id) => Number.isInteger(id) && id > 0),
         ),
       ];
-      const names = new Map(
-        (gameIds.length
-          ? await getGamesByIds(gameIds).catch(() => [])
-          : []
-        ).map((game) => [game.id, game.name]),
-      );
+      const games = gameIds.length
+        ? await getGamesByIds(gameIds).catch(() => [])
+        : [];
+      const names = new Map(games.map((game) => [game.id, game.name]));
+      const slugs = new Map(games.map((game) => [game.id, game.slug]));
       return {
         data: rows.map((row) => {
-          const path = pathOf(row);
+          const path = gamePathOf(row, slugs);
           return {
             id: row.id,
             kind: row.kind,

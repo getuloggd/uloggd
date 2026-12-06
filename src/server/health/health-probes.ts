@@ -160,6 +160,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // The community's time to finish: the game page and /games/stats read
   // public.game_completion_times, which the community rebuild fills.
   { migration: "0151", table: "public.game_completion_times" },
+  // Release notices: the catalogue worker calls notify_wishlist_releases,
+  // and the inbox reads the notice's game column, both from the same file.
+  { migration: "0152", function: "private.notify_wishlist_releases(jsonb)" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

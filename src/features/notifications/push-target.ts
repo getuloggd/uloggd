@@ -10,7 +10,9 @@ import {
   diaryEntries,
   profileComments,
   contentComments,
+  notifications,
 } from "@/server/db/schema/domain";
+import { getGamesByIds } from "@/integrations/igdb/igdb";
 import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import { commentHref, postPath } from "@/features/comments/comment-paths";
 import type { PushKind } from "./push-copy";
@@ -31,6 +33,8 @@ import type { PushKind } from "./push-copy";
  * opens the wrong page is a nuisance; one that fails to open is a lost message.
  */
 type Notification = {
+  /** The notice's own id, which a release notice reads its game from. */
+  id?: string;
   kind: PushKind;
   actor_id: string | null;
   target_id: string | null;
@@ -109,8 +113,18 @@ async function publicId(
  */
 export async function pushTargetGameId(
   database: DomainDatabase,
-  notification: Pick<Notification, "kind" | "target_id">,
+  notification: Pick<Notification, "id" | "kind" | "target_id">,
 ): Promise<number | null> {
+  // A release notice names its game itself (0152).
+  if (notification.kind === "wishlist_release") {
+    if (!notification.id) return null;
+    const [row] = await database
+      .select({ igdbId: notifications.targetIgdbId })
+      .from(notifications)
+      .where(eq(notifications.id, notification.id))
+      .limit(1);
+    return row?.igdbId ?? null;
+  }
   const model =
     notification.kind === "review_like"
       ? reviews
@@ -292,5 +306,15 @@ export async function resolvePushTarget(
       // The one moderation notice with somewhere to go, and the only page a
       // suspended account is allowed to open anyway.
       return `/${lang}/suspended`;
+
+    case "wishlist_release": {
+      // The game's page, where it can be bought, logged or taken off the
+      // wishlist.
+      const gameId = await pushTargetGameId(database, notification);
+      const [game] = gameId
+        ? await getGamesByIds([gameId]).catch(() => [])
+        : [];
+      return game?.slug ? `/${lang}/game/${game.slug}` : feed;
+    }
   }
 }

@@ -20,6 +20,8 @@
  *   --embeds-verify       check each embed still answers
  *   --layout-media        release layout images nobody placed in a week
  *                         (main database; the worker runs it once a day)
+ *   --wishlist-releases   tell people a game on their wishlist came out
+ *                         (main database; the worker runs it once an hour)
  *
  * One runner per catalog database at a time (a Redis lease). Writes only
  * counts to stdout; failures write the stack to a private file.
@@ -63,6 +65,7 @@ import {
 } from "../../src/features/catalog/sync/igdb-documents";
 import type { CatalogDocument } from "../../src/integrations/igdb/catalog-document";
 import { releaseStaleLayoutMedia } from "../../src/server/media/layout-media-release";
+import { notifyWishlistReleases } from "../../src/features/library/server/wishlist-release-job";
 
 nextEnv.loadEnvConfig(process.cwd(), true);
 globalThis.uloggdCatalogueCli = true;
@@ -411,6 +414,34 @@ async function runLayoutMediaRelease() {
   }
 }
 
+async function runWishlistReleases() {
+  stage = "wishlist-releases";
+  // As the layout media release: the main database as the backend role,
+  // the function being granted to it alone (0152), once an hour under the
+  // lease, and safe to repeat (one notice per person and game).
+  const main = new Client({
+    ...postgresConnection(
+      process.env,
+      process.env.DIRECT_URL ? "DIRECT_URL" : "DATABASE_URL",
+    ),
+    connectionTimeoutMillis: 10000,
+  });
+  main.on("error", () => console.warn("[wishlist-releases] connection lost"));
+  await main.connect();
+  try {
+    await main.query(
+      "set role uloggd_backend; set time zone 'UTC'; set statement_timeout='60s'; set lock_timeout='8s'",
+    );
+    report.wishlistReleases = await notifyWishlistReleases(main, database);
+    await markJob(
+      "job:wishlist-releases",
+      report.wishlistReleases as Record<string, unknown>,
+    );
+  } finally {
+    await main.end();
+  }
+}
+
 try {
   await redis.connect().catch(() => {});
   // Every replica's launcher starts this worker. Without the lease there is
@@ -466,6 +497,16 @@ try {
     (worker && (await due("job:community", 15 * 60_000)))
   )
     await runCommunity();
+  if (
+    flag("wishlist-releases") ||
+    (worker && (await due("job:wishlist-releases", 3600_000)))
+  )
+    await runWishlistReleases().catch((error: unknown) => {
+      report.wishlistReleases = { failed: true };
+      console.warn(
+        `[wishlist-releases] failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
   if (flag("relevance-rebuild")) await runRelevanceRebuild();
   if (flag("backfill-local")) await runBackfillLocal();
   if (flag("backfill-columns")) await runBackfillColumns();

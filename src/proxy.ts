@@ -103,6 +103,8 @@ const knownSegments = new Set([
   "drafts",
   "explore",
   "moderation",
+  // The wishlist's release calendar, signed in only.
+  "releases",
   "settings",
   // Profile Studio: the owner's own layout editor, signed in only.
   "studio",

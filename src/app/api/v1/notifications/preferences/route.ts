@@ -11,6 +11,7 @@ const SWITCHES = [
   "comments_enabled",
   "screenshots_enabled",
   "journal_likes_enabled",
+  "releases_enabled",
 ] as const;
 
 /**

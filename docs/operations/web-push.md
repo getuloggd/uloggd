@@ -52,6 +52,24 @@ The launcher polls every five seconds, backs off during outages, prunes expired
 completed jobs and stops its pool on shutdown. Database leases allow another
 launcher to resume after a crash.
 
+### Wishlist releases
+
+The owner approved, on 2026-12-06, a notice when a game on someone's wishlist
+comes out, beside the `/releases` calendar. The catalogue worker runs
+`--wishlist-releases` once an hour under its lease
+(`src/features/library/server/wishlist-release-job.ts`). It reads from the
+catalogue the games whose `first_release_date` fell between 48 and 12 hours
+ago, which makes it noon UTC on release day onwards. It leaves out year and
+quarter placeholders (31 March, 30 June, 30 September, 31 December:
+`isExactReleaseDay`), and passes the rest to
+`private.notify_wishlist_releases` (0152). That function writes a
+`wishlist_release` notice from nobody, with the game's name as
+`target_title` and its id in `target_igdb_id`, for everyone with the game on
+the wishlist. It skips banned accounts and those who turned off
+`releases_enabled`, and goes through the ordinary outbox. The ledger
+`private.wishlist_release_notices` keeps it to once per person and game,
+including after the notice is deleted. The push opens the game's page.
+
 ## Verification and diagnosis
 
 Enable push in Settings, accept the browser permission and trigger an ordinary
