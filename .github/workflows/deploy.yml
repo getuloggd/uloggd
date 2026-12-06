@@ -21,6 +21,7 @@ jobs:
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
       NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
       NEXT_PUBLIC_MEDIA_BASE_URL: ${{ secrets.NEXT_PUBLIC_MEDIA_BASE_URL || 'https://media.uloggd.com' }}
+      NEXT_PUBLIC_KLIPY_APP_KEY: ${{ secrets.NEXT_PUBLIC_KLIPY_APP_KEY }}
       TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
       TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
     steps:
@@ -60,6 +61,11 @@ jobs:
           if [ -n "${ULOGGD_E2E:-}" ]; then
             echo "::error::ULOGGD_E2E is set; the harness routes and catalogue fixtures must never ship"
             exit 1
+          fi
+          # Optional for the build, but without it the comment forms lose
+          # their GIF button, so say so instead of shipping it silently.
+          if [ -z "${NEXT_PUBLIC_KLIPY_APP_KEY:-}" ]; then
+            echo "::warning::NEXT_PUBLIC_KLIPY_APP_KEY is empty: this build has no GIF button in comments"
           fi
           echo "build environment complete"
 

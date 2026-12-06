@@ -304,6 +304,8 @@ NEXT_PUBLIC_TURNSTILE_SITE_KEY=
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=
 # Optional; https://media.uloggd.com when unset, as in the workflow.
 NEXT_PUBLIC_MEDIA_BASE_URL=
+# Optional, but without it the comment forms have no GIF button.
+NEXT_PUBLIC_KLIPY_APP_KEY=
 TWITCH_CLIENT_ID=
 TWITCH_CLIENT_SECRET=
 # Optional: a dotenv file with the canonical runtime environment, merged into
