@@ -37,7 +37,8 @@ export function BadgeGrid({
                   aria-label={name}
                   aria-haspopup="dialog"
                   onClick={() => setOpen(entry)}
-                  className="grid cursor-pointer place-items-center rounded-12 border-0 bg-transparent p-1 transition-transform duration-(--motion-quick) ease-out hover:-translate-y-0.5 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  data-ui
+                  className="grid cursor-pointer place-items-center rounded-12 border-0 bg-transparent p-1 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-brand-bright"
                 >
                   <BadgeArt badge={entry.badge} size={60} />
                 </button>

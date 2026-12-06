@@ -28,7 +28,7 @@
   margin-inline: calc((var(--verified-mark) - var(--verified-box)) / 2);
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: transparent;
   color: var(--brand-blurple-bright);
   line-height: 1;

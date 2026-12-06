@@ -118,6 +118,7 @@ export function VerifiedBadge({
     <button
       className="verified-badge"
       type="button"
+      data-ui
       aria-label={tri(
         lang,
         "Saiba mais sobre esta conta verificada",
