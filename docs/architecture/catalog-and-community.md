@@ -492,7 +492,7 @@ journeys + session people + 0.5*lists))`.
   `playtime_minutes` of the libraries that mark the game COMPLETED, counting
   only libraries shown to everyone on accounts that are not private, and only
   from five people on, so nobody's own time can be read back. The game page
-  shows it as "Na uloggd" in the time-to-beat chart, beside IGDB's times and
+  shows it as "No uloggd" in the time-to-beat chart, beside IGDB's times and
   on their scale, with its own note under IGDB's.
 
 The `community` job projects the result into `catalog.community_signals` so the

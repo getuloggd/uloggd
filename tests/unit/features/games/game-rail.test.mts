@@ -177,11 +177,11 @@ test("uloggd's own median is a row on IGDB's scale, with its own note", () => {
       lang: "pt-BR",
     }),
   );
-  assert.match(markup, /<\/svg>Na uloggd<\/dt>/);
+  assert.match(markup, /<\/svg>No uloggd<\/dt>/);
   assert.match(markup, /Com base em 3 registros na IGDB\./);
   assert.match(
     markup,
-    /Na uloggd: mediana de 7 pessoas que marcaram como jogado\./,
+    /No uloggd: mediana de 7 pessoas que marcaram como jogado\./,
   );
 });
 

@@ -102,7 +102,7 @@ export function communityTimeSource(players: number, lang: UiLang) {
   const n = players.toLocaleString(lang);
   return tri(
     lang,
-    `Na uloggd: mediana de ${n} pessoas que marcaram como jogado.`,
+    `No uloggd: mediana de ${n} pessoas que marcaram como jogado.`,
     `On uloggd: the median of ${n} people who marked it played.`,
     `En uloggd: la mediana de ${n} personas que lo marcaron como jugado.`,
   );

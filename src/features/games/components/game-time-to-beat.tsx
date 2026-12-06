@@ -25,7 +25,7 @@ function rowName(key: TimeToBeatRow["key"], lang: UiLang) {
   if (key === "normally")
     return tri(lang, "Com extras", "With extras", "Con extras");
   if (key === "community")
-    return tri(lang, "Na uloggd", "On uloggd", "En uloggd");
+    return tri(lang, "No uloggd", "On uloggd", "En uloggd");
   return "100%";
 }
 
