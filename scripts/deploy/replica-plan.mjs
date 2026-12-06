@@ -144,6 +144,27 @@ export function replicaReady(health, commit) {
   return { ready: true, reason: health.status };
 }
 
+/**
+ * The migration lock: which of the commit's db/migrations versions the
+ * product database lacks, from the ledger a replica still serving reports
+ * (`migrations` in /api/health/replica). The replicas share one database, so
+ * the first that reports a ledger speaks for all of them. None reports one
+ * (every replica down, or a build older than the lock) and the lock cannot
+ * check: the deploy goes on, and the first replica's `databaseSchema` still
+ * holds it there.
+ */
+export function migrationLock(needed, answers) {
+  const ledger = answers.find((answer) =>
+    Array.isArray(answer?.migrations),
+  )?.migrations;
+  if (!ledger) return { checked: false, missing: [] };
+  const applied = new Set(ledger.map(String));
+  return {
+    checked: true,
+    missing: needed.filter((version) => !applied.has(version)),
+  };
+}
+
 /** Whether every replica reports the same build: version drift, by commit. */
 export function versionDrift(reports) {
   const commits = new Map();

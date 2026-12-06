@@ -6,6 +6,7 @@ import {
   HEALTH_TIMEOUT_MS,
 } from "@/server/health/health-check";
 import {
+  appliedMigrations,
   authDatabaseAnswers,
   catalogAnswers,
   catalogSchemaAnswers,
@@ -34,10 +35,26 @@ async function answers(probe: () => Promise<unknown>) {
   }
 }
 
+/** The ledger's versions, or null when the database does not say in time. */
+async function ledger() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      appliedMigrations().catch(() => null),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), HEALTH_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * This replica's health, build and identity (replica-health.ts): read by
  * the rolling deploy on each application's own address, and by operators.
- * Cheap: one indexed read per database, a Redis lookup and, until each
+ * Cheap: one indexed read per database, the migration ledger's versions
+ * (read by the next deploy, never a check), a Redis lookup and, until each
  * database has what this build needs, one system catalogue read on it, all
  * with a deadline; no IGDB, no warm cache needed. The first answer also
  * loads the uloggd-media module, whose self test decodes two built-in clips
@@ -47,17 +64,25 @@ async function answers(probe: () => Promise<unknown>) {
  */
 export async function GET() {
   const search = catalogSearchStatus();
-  const [database, databaseSchema, catalog, catalogSchema, redis, clips] =
-    await Promise.all([
-      answers(authDatabaseAnswers),
-      answers(databaseSchemaAnswers),
-      answers(catalogAnswers),
-      answers(catalogSchemaAnswers),
-      process.env.REDIS_URL
-        ? answers(() => catalogRedis().hmGet("{uloggd:health}:probe", ["x"]))
-        : Promise.resolve(null),
-      answers(() => loadMediaNative()),
-    ]);
+  const [
+    database,
+    databaseSchema,
+    catalog,
+    catalogSchema,
+    redis,
+    clips,
+    migrations,
+  ] = await Promise.all([
+    answers(authDatabaseAnswers),
+    answers(databaseSchemaAnswers),
+    answers(catalogAnswers),
+    answers(catalogSchemaAnswers),
+    process.env.REDIS_URL
+      ? answers(() => catalogRedis().hmGet("{uloggd:health}:probe", ["x"]))
+      : Promise.resolve(null),
+    answers(() => loadMediaNative()),
+    ledger(),
+  ]);
   const checks = {
     database,
     databaseSchema,
@@ -83,6 +108,9 @@ export async function GET() {
           }
         : null,
       build,
+      // Read by the next deploy before it uploads (replicas.mjs): never a
+      // check, so a ledger that does not answer leaves the status alone.
+      migrations,
       instance: { id: instance.id, cluster: instance.cluster },
       uptimeSeconds: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),

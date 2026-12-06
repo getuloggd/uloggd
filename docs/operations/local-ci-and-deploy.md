@@ -164,8 +164,35 @@ neither bundler draws a metric-matched fallback for it.
 A build that needs a migration ships after it: the owner runs `db:migrate`
 or `catalog:migrate` first, and the migration is written so the build still
 running keeps working against it. Neither the deploy script nor the workflow
-reads a database; what checks the order on a deploy is the first replica's
-own health.
+connects to a database. Two checks hold the order: the migration lock before
+anything is uploaded, and the first replica's own health after.
+
+#### The migration lock (from 0154)
+
+`/api/health/replica` reports `migrations`: the versions in the product
+database's ledger (`uloggd_migrations.schema_migrations`), read as
+`uloggd_backend` through `private.applied_migrations()`, which hands out the
+versions and nothing else; `null` when the database does not answer in
+time. It is never a check: it does not change the replica's status.
+
+`node scripts/deploy/replicas.mjs migrations` reads every replica's health,
+takes the first ledger reported (one database behind them all), and compares
+it with the versions of `db/migrations` in the checkout it runs from. A
+version the ledger lacks, a gap included, stops it with `the product database
+lacks migration 0155 of this commit: run db:apply first. No replica was
+touched.` and exit 1. The workflow runs it right after `npm ci`, before the
+build, `deploy.ps1` right after the clean tree check, and `replicas.mjs
+deploy` runs it again before its first upload. After `db:apply`, run the
+workflow (or `deploy:local`) again.
+
+When no replica reports a ledger (every replica down, or all on a build
+before 0154, as on the first deploy that carries it) it prints a warning and
+lets the deploy go on: refusing would also refuse the deploy that repairs
+them. The first replica's `databaseSchema` below still holds that deploy.
+The lock reads the checkout, not the artifact: redeploying an older artifact
+with `ULOGGD_EXPECTED_COMMIT` from a newer checkout is checked against the
+newer migrations, so check out that commit first. Catalogue migrations
+(`catalog:migrate`) are outside the lock; `catalogSchema` below covers them.
 
 `/api/health/replica` reports `checks.catalogSchema`: whether the catalogue
 has every table the build writes (`CATALOG_TABLES` in

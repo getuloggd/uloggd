@@ -14,7 +14,11 @@
  *                        value. Exits 1 on drift.
  *   env-export <id> <f>  one replica's environment to a local file (0600),
  *                        for seeding the canonical secret; prints nothing
- *   deploy <archive>     a rolling deploy of one artifact to every replica
+ *   migrations           whether the product database has every migration
+ *                        of this checkout's db/migrations, from the ledger
+ *                        the replicas report; exits 1 when one is missing
+ *   deploy <archive>     the same check, then a rolling deploy of one
+ *                        artifact to every replica
  *   status               every replica's health and build (version drift)
  *
  * Square Cloud API (https://docs.squarecloud.app/en/api-reference):
@@ -31,10 +35,11 @@
  */
 import { createHash } from "node:crypto";
 import { openAsBlob } from "node:fs";
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { PRODUCTION_ENV } from "./production-env.mjs";
 import {
   compareEnvironments,
+  migrationLock,
   replicaIds,
   replicaReady,
   versionDrift,
@@ -138,6 +143,41 @@ async function health(replica) {
   }
 }
 
+/**
+ * The product migrations this commit carries: db/migrations of the checkout
+ * this script runs from, by version, as the migration runner numbers them.
+ */
+async function migrationVersions() {
+  const names = await readdir(new URL("../../db/migrations/", import.meta.url));
+  return names
+    .filter((name) => /^\d+_.+\.sql$/.test(name))
+    .map((name) => name.split("_", 1)[0])
+    .sort();
+}
+
+/**
+ * Migrations come first: before anything is uploaded, the replicas still
+ * serving report the product database's ledger, and a commit with a
+ * migration it lacks stops here with every replica untouched.
+ */
+async function checkMigrations(list) {
+  const needed = await migrationVersions().catch(() =>
+    fail("db/migrations cannot be read next to this script"),
+  );
+  const lock = migrationLock(needed, await Promise.all(list.map(health)));
+  if (!lock.checked) {
+    console.log(
+      "::warning::migrations not checked: no replica reports the migration ledger (every replica down, or a build older than the lock). The first replica's databaseSchema check still holds the deploy.",
+    );
+    return;
+  }
+  if (lock.missing.length)
+    fail(
+      `the product database lacks ${lock.missing.length === 1 ? "migration" : "migrations"} ${lock.missing.join(", ")} of this commit: run db:apply first. No replica was touched.`,
+    );
+  console.log(`migrations: all ${needed.length} of this commit are applied`);
+}
+
 async function plan() {
   const list = await replicas();
   console.log(`${list.length} replica(s), in deploy order:`);
@@ -192,6 +232,7 @@ async function deploy(archive) {
   for (const replica of list)
     if (!replica.domain)
       fail(`${replica.name} has no address to check its health on`);
+  await checkMigrations(list);
 
   let canonical = null;
   if (process.env.ULOGGD_RUNTIME_ENV?.trim()) {
@@ -328,6 +369,7 @@ async function status(list, expected = null) {
 
 if (command === "plan") await plan();
 else if (command === "env-check") await envCheck(await replicas());
+else if (command === "migrations") await checkMigrations(await replicas());
 else if (command === "env-export") {
   const [id, file] = process.argv.slice(3);
   if (!id || !file) fail("usage: replicas.mjs env-export <app id> <file>");
@@ -346,5 +388,5 @@ else if (command === "env-export") {
 else if (command === "status") await status();
 else
   fail(
-    "usage: replicas.mjs plan | env-check | env-export <id> <file> | deploy <archive> | status",
+    "usage: replicas.mjs plan | env-check | env-export <id> <file> | migrations | deploy <archive> | status",
   );

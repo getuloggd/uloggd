@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   compareEnvironments,
+  migrationLock,
   replicaIds,
   replicaReady,
   versionDrift,
@@ -295,6 +296,58 @@ test("a replica whose product database lacks this build's migration holds the de
     down({ database: true, catalog: true, catalogSchema: false }).reason,
     "down: the catalogue lacks a migration this build needs (catalog:migrate)",
   );
+});
+
+test("the migration lock names each version of the commit the ledger lacks", () => {
+  const needed = ["0152", "0153", "0154"];
+  const serving = {
+    status: "up",
+    migrations: ["0000", "0001", "0100", "0152", "0153"],
+  };
+  assert.deepEqual(migrationLock(needed, [serving]), {
+    checked: true,
+    missing: ["0154"],
+  });
+  assert.deepEqual(
+    migrationLock(needed, [
+      { ...serving, migrations: [...serving.migrations, "0154"] },
+    ]),
+    { checked: true, missing: [] },
+  );
+  // A gap is missing too, not only a version past the last applied one.
+  assert.deepEqual(migrationLock(needed, [{ migrations: ["0152", "0154"] }]), {
+    checked: true,
+    missing: ["0153"],
+  });
+});
+
+test("the migration lock reads the first replica that reports a ledger, and cannot check without one", () => {
+  const needed = ["0153", "0154"];
+  // One database behind every replica: a silent or older one is skipped.
+  assert.deepEqual(
+    migrationLock(needed, [
+      null,
+      { status: "up", build: { commit: "1111111111" } },
+      { status: "up", migrations: null },
+      { status: "up", migrations: ["0153"] },
+    ]),
+    { checked: true, missing: ["0154"] },
+  );
+  for (const answers of [
+    [],
+    [null],
+    [{ status: "up" }],
+    [{ migrations: null }],
+  ])
+    assert.deepEqual(migrationLock(needed, answers), {
+      checked: false,
+      missing: [],
+    });
+  // An empty ledger is an answer, and lacks everything.
+  assert.deepEqual(migrationLock(needed, [{ migrations: [] }]), {
+    checked: true,
+    missing: needed,
+  });
 });
 
 test("version drift lists which replica runs which build", () => {

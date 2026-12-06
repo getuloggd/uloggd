@@ -64,6 +64,40 @@ test(
 );
 
 test(
+  "the migration ledger reaches uloggd_backend as versions alone, and holds every db/migrations file",
+  { skip },
+  async () => {
+    const files = (await readdir(path.join(process.cwd(), "db/migrations")))
+      .filter((name) => /^\d+_.+\.sql$/.test(name))
+      .map((name) => name.split("_", 1)[0]);
+    await withRollback(async (tx) => {
+      await tx.query("set local role uloggd_backend");
+      const [row] = await tx.query<{ versions: string[] }>(
+        "select private.applied_migrations() as versions",
+      );
+      assert.ok(Array.isArray(row?.versions));
+      for (const version of files)
+        assert.ok(row.versions.includes(version), `ledger has ${version}`);
+      assert.deepEqual(row.versions, [...row.versions].sort());
+      // The function hands out versions, not the ledger itself.
+      await assert.rejects(
+        tx.query("select name from uloggd_migrations.schema_migrations"),
+        /permission denied/,
+      );
+    });
+    await withRollback(async (tx) => {
+      for (const role of ["uloggd_anon", "uloggd_authenticated"]) {
+        const [row] = await tx.query<{ allowed: boolean }>(
+          "select has_function_privilege($1, 'private.applied_migrations()', 'execute') as allowed",
+          [role],
+        );
+        assert.equal(row?.allowed, false, role);
+      }
+    });
+  },
+);
+
+test(
   "each sentinel resolves as uloggd_backend, and is created by its own migration and none before it",
   { skip },
   async () => {

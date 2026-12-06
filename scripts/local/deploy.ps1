@@ -8,7 +8,9 @@
   1. Loads the deploy configuration from .env.deploy.local (ignored by git)
      and checks it as the workflow's first step does.
   2. Refuses a working tree with uncommitted changes: the build reports
-     HEAD's commit, so it must be exactly HEAD.
+     HEAD's commit, so it must be exactly HEAD. Then the migration lock
+     (replicas.mjs migrations): a commit whose db/migrations has a version
+     the production ledger lacks stops here, before the build.
   3. npm run check:production-env.
   4. The CI checks (scripts/local/ci.ps1, without the app build, which the
      packager does) and the Linux Qirvox module, cross compiled.
@@ -96,6 +98,7 @@ Invoke-Step "clean working tree at $short" {
   $branch = (& git rev-parse --abbrev-ref HEAD).Trim()
   if ($branch -ne "main") { Write-Host "note: on branch $branch, not main" -ForegroundColor Yellow }
 }
+Invoke-Step "migrations applied in production (read-only)" { node scripts/deploy/replicas.mjs migrations }
 
 # 3-4. Checks -----------------------------------------------------------------
 Invoke-Step "check:production-env" { npm run check:production-env }

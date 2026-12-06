@@ -166,6 +166,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // Xbox presence: every profile read asks for xbox_playing_visible, and
   // Privacidade sets it through the function from the same file.
   { migration: "0153", function: "public.set_xbox_playing_visible(boolean)" },
+  // The migration lock: this route reports the ledger through
+  // applied_migrations, which the next deploy reads before uploading.
+  { migration: "0154", function: "private.applied_migrations()" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */
@@ -200,4 +203,22 @@ export async function databaseSchemaAnswers() {
   );
   databaseSchemaPresent = rows[0]?.present === true;
   return databaseSchemaPresent;
+}
+
+/**
+ * The versions in the product database's migration ledger, through the API
+ * pool as `uloggd_backend` (private.applied_migrations, migration 0154). The
+ * rolling deploy reads them from the replicas still serving and refuses to
+ * upload a commit whose db/migrations has a version missing here. Not
+ * cached: `db:apply` adds to it while the build runs.
+ */
+export async function appliedMigrations() {
+  const rows = await readWithDeadline(
+    apiPool(),
+    "select private.applied_migrations() as versions",
+    [],
+  );
+  const versions: unknown = rows[0]?.versions;
+  if (!Array.isArray(versions)) throw new Error("no migration ledger");
+  return versions.map(String);
 }

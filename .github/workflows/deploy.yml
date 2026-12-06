@@ -72,6 +72,18 @@ jobs:
 
       - run: npm ci
 
+      # The migration lock, before the build: the replicas still serving
+      # report the product database's ledger, and a commit whose
+      # db/migrations has a version it lacks stops here (run db:apply, then
+      # run the workflow again). replicas.mjs deploy checks again before it
+      # uploads.
+      - name: Check the product migrations are applied
+        env:
+          SQUARE_TOKEN: ${{ secrets.SQUARE_TOKEN }}
+          SQUARE_APPLICATION_IDS: ${{ secrets.SQUARE_APPLICATION_IDS }}
+          SQUARE_APPLICATION_ID: ${{ secrets.SQUARE_APPLICATION_ID }}
+        run: node scripts/deploy/replicas.mjs migrations
+
       # The values inlined into the one artifact every replica receives.
       - run: npm run check:production-env
 
