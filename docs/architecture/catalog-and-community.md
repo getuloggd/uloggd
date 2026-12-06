@@ -487,6 +487,13 @@ journeys + session people + 0.5*lists))`.
   normally; a sudden indie trends high; nothing older than 28 days counts.
 - **cold start**: a game nobody here has touched has no rating, popularity 0
   and trending 0. It is still found by search and ordered by its relevance tier.
+- **time to finish** (0151, 2026-12-06): `private.rebuild_game_completion_times()`,
+  run by the same job, writes `public.game_completion_times`: the median
+  `playtime_minutes` of the libraries that mark the game COMPLETED, counting
+  only libraries shown to everyone on accounts that are not private, and only
+  from five people on, so nobody's own time can be read back. The game page
+  shows it as "Na uloggd" in the time-to-beat chart, beside IGDB's times and
+  on their scale, with its own note under IGDB's.
 
 The `community` job projects the result into `catalog.community_signals` so the
 catalog database can rank without crossing databases. `GET /api/v1/games/stats`

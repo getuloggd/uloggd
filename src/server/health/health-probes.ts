@@ -157,6 +157,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // The profile's Xbox link: every profile read asks for xbox_gamertag,
   // which the trigger from the same file keeps.
   { migration: "0150", function: "private.mirror_xbox_gamertag()" },
+  // The community's time to finish: the game page and /games/stats read
+  // public.game_completion_times, which the community rebuild fills.
+  { migration: "0151", table: "public.game_completion_times" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

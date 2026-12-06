@@ -11,6 +11,8 @@ export type CommunityGameStats = {
   reviewCount: number;
   popularityScore: number;
   trendingScore: number;
+  /** uloggd's median time to finish, from five public libraries on. */
+  completion: { players: number; minutes: number } | null;
 };
 
 export async function getCommunityGameStats(
@@ -30,6 +32,8 @@ export async function getCommunityGameStats(
         review_count: number;
         popularity_score: number;
         trending_score: number;
+        completion_players: number | null;
+        completion_minutes: number | null;
       }[];
     }>("/games/stats?ids=" + ids.join(",")),
   );
@@ -45,6 +49,13 @@ export async function getCommunityGameStats(
         reviewCount: Number(row.review_count),
         popularityScore: Number(row.popularity_score),
         trendingScore: Number(row.trending_score),
+        completion:
+          row.completion_players && row.completion_minutes
+            ? {
+                players: Number(row.completion_players),
+                minutes: Number(row.completion_minutes),
+              }
+            : null,
       },
     ]),
   );

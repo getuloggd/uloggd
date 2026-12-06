@@ -817,7 +817,11 @@ export default async function GamePage({ params, searchParams }: Props) {
                   </p>
                 </section>
               )}
-              <GameTimeToBeat time={game.timeToBeat} lang={lang} />
+              <GameTimeToBeat
+                time={game.timeToBeat}
+                community={activity?.completion ?? null}
+                lang={lang}
+              />
               {similarGames.length > 0 && (
                 <section className="game-similar-rail game-surface">
                   <header>

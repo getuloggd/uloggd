@@ -10,8 +10,14 @@ export type TimeToBeat = {
   count: number;
 };
 
+/**
+ * uloggd's own time: the median playtime of the people who finished the
+ * game, from five public libraries on (public.game_completion_times).
+ */
+export type CommunityTime = { players: number; minutes: number };
+
 export type TimeToBeatRow = {
-  key: "hastily" | "normally" | "completely";
+  key: "hastily" | "normally" | "completely" | "community";
   seconds: number;
   /** The bar's length, a share of the longest time on the card. */
   percent: number;
@@ -21,17 +27,24 @@ const KEYS = ["hastily", "normally", "completely"] as const;
 
 /**
  * The rows of the "Tempo para zerar" chart: the times IGDB has, in the
- * order the card names them (Campanha, Com extras, 100%), each bar a share
- * of the longest of them, so the three are read on one scale. A time IGDB
- * does not have is left out rather than drawn as a dash or a zero bar, and
- * a game with none has no rows: the card says so instead.
+ * order the card names them (Campanha, Com extras, 100%), then uloggd's own
+ * median when the site has one, each bar a share of the longest of them, so
+ * all are read on one scale. A time that is missing is left out rather than
+ * drawn as a dash or a zero bar, and a game with none has no rows: the card
+ * says so instead.
  */
-export function timeToBeatRows(time: TimeToBeat | null): TimeToBeatRow[] {
-  if (!time) return [];
-  const known = KEYS.flatMap((key) => {
-    const seconds = time[key];
-    return seconds && seconds > 0 ? [{ key, seconds }] : [];
-  });
+export function timeToBeatRows(
+  time: TimeToBeat | null,
+  community: CommunityTime | null = null,
+): TimeToBeatRow[] {
+  const known: { key: TimeToBeatRow["key"]; seconds: number }[] = time
+    ? KEYS.flatMap((key) => {
+        const seconds = time[key];
+        return seconds && seconds > 0 ? [{ key, seconds }] : [];
+      })
+    : [];
+  if (community && community.minutes > 0)
+    known.push({ key: "community", seconds: community.minutes * 60 });
   const peak = Math.max(1, ...known.map((row) => row.seconds));
   return known.map((row) => ({
     ...row,
@@ -81,5 +94,16 @@ export function timeToBeatSource(count: number, lang: UiLang) {
     "Médias informadas pela IGDB.",
     "Averages reported by IGDB.",
     "Promedios informados por IGDB.",
+  );
+}
+
+/** Where uloggd's own row comes from, under the chart. */
+export function communityTimeSource(players: number, lang: UiLang) {
+  const n = players.toLocaleString(lang);
+  return tri(
+    lang,
+    `Na uloggd: mediana de ${n} pessoas que zeraram.`,
+    `On uloggd: the median of ${n} people who finished it.`,
+    `En uloggd: la mediana de ${n} personas que lo terminaron.`,
   );
 }

@@ -21,6 +21,12 @@ export async function rebuildCommunitySignals(
   } = await main.query<{ written: number }>(
     "select private.rebuild_game_community_stats() as written",
   );
+  // The median times to finish, from the same libraries (0151).
+  const {
+    rows: [{ timed }],
+  } = await main.query<{ timed: number }>(
+    "select private.rebuild_game_completion_times() as timed",
+  );
   const { rows } = await main.query<{
     igdb_id: number;
     rating_count: number;
@@ -58,6 +64,7 @@ export async function rebuildCommunitySignals(
     await client.query("commit");
     return {
       rebuilt: Number(written),
+      timed: Number(timed),
       projected: rows.length,
       removed: removed.rowCount ?? 0,
       durationMs: Date.now() - started,

@@ -1,9 +1,11 @@
-import { Clock3, Gauge, Play, Trophy } from "lucide-react";
+import { Clock3, Gauge, Play, Trophy, Users } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  communityTimeSource,
   timeToBeatLength,
   timeToBeatRows,
   timeToBeatSource,
+  type CommunityTime,
   type TimeToBeat,
   type TimeToBeatRow,
 } from "@/features/games/time-to-beat";
@@ -11,12 +13,19 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { GameRailHeader } from "./game-rail-header";
 import { gameRailNoteClass } from "./game-ui";
 
-const ICONS = { hastily: Gauge, normally: Play, completely: Trophy };
+const ICONS = {
+  hastily: Gauge,
+  normally: Play,
+  completely: Trophy,
+  community: Users,
+};
 
 function rowName(key: TimeToBeatRow["key"], lang: UiLang) {
   if (key === "hastily") return tri(lang, "Campanha", "Main story", "Campaña");
   if (key === "normally")
     return tri(lang, "Com extras", "With extras", "Con extras");
+  if (key === "community")
+    return tri(lang, "Na uloggd", "On uloggd", "En uloggd");
   return "100%";
 }
 
@@ -40,18 +49,22 @@ export const timeToBeatNameClass =
 export const timeToBeatBarClass = "block h-2 rounded-r-4 bg-brand-bright";
 
 /**
- * "Tempo para zerar" in the game page's rail: IGDB's three times as a small
- * bar chart, how many people sent them, and an empty state when IGDB has
- * none. Drawn on the server and never animated: it is part of the page.
+ * "Tempo para zerar" in the game page's rail: IGDB's three times and
+ * uloggd's own median as a small bar chart, where each comes from, and an
+ * empty state when there is none. Drawn on the server and never animated:
+ * it is part of the page.
  */
 export function GameTimeToBeat({
   time,
+  community = null,
   lang,
 }: {
   time: TimeToBeat | null;
+  community?: CommunityTime | null;
   lang: UiLang;
 }) {
-  const rows = timeToBeatRows(time);
+  const rows = timeToBeatRows(time, community);
+  const fromIgdb = rows.some((row) => row.key !== "community");
   return (
     <section
       className="game-surface"
@@ -94,9 +107,16 @@ export function GameTimeToBeat({
               );
             })}
           </dl>
-          <p className={gameRailNoteClass}>
-            {timeToBeatSource(time?.count ?? 0, lang)}
-          </p>
+          {fromIgdb && (
+            <p className={gameRailNoteClass}>
+              {timeToBeatSource(time?.count ?? 0, lang)}
+            </p>
+          )}
+          {community && community.minutes > 0 && (
+            <p className={gameRailNoteClass}>
+              {communityTimeSource(community.players, lang)}
+            </p>
+          )}
         </>
       ) : (
         <EmptyState

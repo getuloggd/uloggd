@@ -105,7 +105,7 @@ test("the duration card keeps its rows where the rail is narrow", async () => {
   const rail = page.slice(
     page.indexOf('<aside className="game-context-rail">'),
   );
-  const card = rail.indexOf("<GameTimeToBeat ");
+  const card = rail.search(/<GameTimeToBeat\s/);
   assert.ok(card > 0 && card < rail.indexOf("</aside>"));
   const chart = await readFile(
     "src/features/games/components/game-time-to-beat.tsx",

@@ -157,6 +157,45 @@ test("the chart is a list a screen reader reads as name and time", () => {
   assert.doesNotMatch(markup, /Duração ainda não disponível/);
 });
 
+test("uloggd's own median is a row on IGDB's scale, with its own note", () => {
+  const rows = timeToBeatRows(
+    { hastily: hours(10), normally: null, completely: hours(40), count: 3 },
+    { players: 7, minutes: 20 * 60 },
+  );
+  assert.deepEqual(
+    rows.map((row) => [row.key, row.percent]),
+    [
+      ["hastily", 25],
+      ["completely", 100],
+      ["community", 50],
+    ],
+  );
+  const markup = html(
+    createElement(GameTimeToBeat, {
+      time: { hastily: hours(10), normally: null, completely: null, count: 3 },
+      community: { players: 7, minutes: 12 * 60 },
+      lang: "pt-BR",
+    }),
+  );
+  assert.match(markup, /<\/svg>Na uloggd<\/dt>/);
+  assert.match(markup, /Com base em 3 registros na IGDB\./);
+  assert.match(markup, /Na uloggd: mediana de 7 pessoas que zeraram\./);
+});
+
+test("a game with only uloggd's time draws it, without IGDB's note", () => {
+  const markup = html(
+    createElement(GameTimeToBeat, {
+      time: null,
+      community: { players: 5, minutes: 95 },
+      lang: "en",
+    }),
+  );
+  assert.match(markup, /<\/svg>On uloggd<\/dt>/);
+  assert.match(markup, /On uloggd: the median of 5 people who finished it\./);
+  assert.doesNotMatch(markup, /IGDB/);
+  assert.doesNotMatch(markup, /border-dashed/);
+});
+
 test("a game without times draws the empty state, not three dashes", () => {
   const markup = html(
     createElement(GameTimeToBeat, { time: null, lang: "pt-BR" }),
@@ -220,7 +259,7 @@ test("every rail panel header centres its icon on its title, with no label over 
     ),
   );
   assert.match(rail, /data-game-rail="age"[\s\S]*?<GameRailHeader/);
-  assert.match(rail, /<GameTimeToBeat /);
+  assert.match(rail, /<GameTimeToBeat\s/);
   const time = await readFile(
     "src/features/games/components/game-time-to-beat.tsx",
     "utf8",
