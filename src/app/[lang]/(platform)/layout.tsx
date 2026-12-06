@@ -9,6 +9,7 @@ import { PlaySessionBar } from "@/features/play/components/play-session-bar";
 import { QuickCreateAction } from "@/components/layout/quick-create-action";
 import { HeaderSignIn } from "@/components/layout/header-sign-in";
 import { WalletHeaderLink } from "@/features/wallet/components/wallet-header-link";
+import { ReleasesHeaderLink } from "@/features/library/components/releases-header-link";
 import { WelcomeDialog } from "@/features/auth/components/welcome-dialog";
 import { WelcomeArt } from "@/features/auth/components/access-art-slots";
 import { E2E_ENABLED } from "@/server/testing/e2e";
@@ -88,6 +89,7 @@ async function AuthedHeaderTools({
                   : `/${lang}/lists`
               }
             />
+            <ReleasesHeaderLink lang={lang} />
             {/* Beside the bell on desktop too: what happened, and what you
                 have. The href needs the username, which the wallet routes are
                 keyed by. */}

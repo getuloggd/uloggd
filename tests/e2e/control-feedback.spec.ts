@@ -233,7 +233,9 @@ test("a card rating stays legible on the cover without repeating below it", asyn
       await expect(rating).toHaveCSS("color", "rgb(255, 224, 138)");
       await expect(rating).toHaveCSS("background-color", "rgba(7, 6, 9, 0.88)");
     }
-    const wallet = page.locator(".header-wallet-link:visible").first();
+    const wallet = page
+      .locator('.header-wallet-link[href*="/wallet/"]:visible')
+      .first();
     await wallet.hover();
     await expect(wallet).toHaveCSS("color", "rgb(121, 131, 245)");
   } finally {

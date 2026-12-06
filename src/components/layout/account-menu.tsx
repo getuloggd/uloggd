@@ -9,7 +9,6 @@ import { getMediaUrl } from "@/features/media/media-url";
 import * as DropdownMenu from "@/components/ui/dropdown-menu";
 import { avatarInitial } from "@/features/profile/avatar";
 import {
-  CalendarDays,
   ChevronDown,
   FilePen,
   Settings,
@@ -63,8 +62,9 @@ export type NavigationAccount = {
  * trade than the shortcut was worth.
  *
  * The menu keeps destinations that belong to the account itself. The wallet
- * remains a header action, while settings and moderation live here instead of
- * competing with the person's main navigation destinations. The other
+ * and the release calendar are header actions, while settings and moderation
+ * live here instead of competing with the person's main navigation
+ * destinations. The other
  * accounts in this browser are here too ("Mudar de conta",
  * `account-switcher.tsx`), above the ways out.
  */
@@ -298,12 +298,6 @@ export function AccountMenu({
               <Link href={`/${lang}/drafts`} onClick={onNavigate}>
                 <FilePen size={16} />
                 {tri(lang, "Rascunhos", "Drafts", "Borradores")}
-              </Link>
-            </DropdownMenu.Item>
-            <DropdownMenu.Item asChild>
-              <Link href={`/${lang}/releases`} onClick={onNavigate}>
-                <CalendarDays size={16} />
-                {tri(lang, "Lançamentos", "Releases", "Lanzamientos")}
               </Link>
             </DropdownMenu.Item>
             {staff && (
