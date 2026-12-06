@@ -2190,9 +2190,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.write",
         bucket: "write",
         summary: [
-          "Convida alguém para editar os jogos. Corpo: username. Só o dono; até 20 pessoas; contas bloqueadas não são encontradas. Colaboradores adicionam, removem, reordenam e marcam jogos; nome, visibilidade e exclusão continuam do dono.",
-          "Invites someone to edit the games. Body: username. Owner only; up to 20 people; blocked accounts are not found. Collaborators add, remove, reorder and mark games; name, visibility and deletion stay the owner's.",
-          "Invita a alguien a editar los juegos. Cuerpo: username. Solo el dueño; hasta 20 personas; las cuentas bloqueadas no se encuentran. Los colaboradores añaden, quitan, reordenan y marcan juegos; nombre, visibilidad y eliminación siguen siendo del dueño.",
+          "Convida alguém para editar os jogos. Corpo: username. Só o dono. Desde 2026-12-06 é um convite: a pessoa só colabora depois de aceitar (POST /api/v1/lists/invitations/{list_id}), e a resposta, a lista de quem colabora, só a inclui então. Igual a POST /api/v1/lists/{id}/invitations, que responde os convites pendentes. Até 20 pessoas contando os convites pendentes; 30 convites por dia, depois 429 rate_limited com retry_after; 409 conflict para quem já colabora; contas bloqueadas não são encontradas. Colaboradores adicionam, removem, reordenam e marcam jogos; nome, visibilidade e exclusão continuam do dono.",
+          "Invites someone to edit the games. Body: username. Owner only. Since 2026-12-06 this is an invitation: the person collaborates only after accepting it (POST /api/v1/lists/invitations/{list_id}), and the answer, the people who collaborate, includes them only then. The same as POST /api/v1/lists/{id}/invitations, which answers the pending invitations. Up to 20 people counting pending invitations; 30 invitations a day, then 429 rate_limited with retry_after; 409 conflict for somebody already collaborating; blocked accounts are not found. Collaborators add, remove, reorder and mark games; name, visibility and deletion stay the owner's.",
+          "Invita a alguien a editar los juegos. Cuerpo: username. Solo el dueño. Desde el 2026-12-06 es una invitación: la persona colabora solo después de aceptarla (POST /api/v1/lists/invitations/{list_id}), y la respuesta, la lista de quienes colaboran, la incluye solo entonces. Igual que POST /api/v1/lists/{id}/invitations, que responde las invitaciones pendientes. Hasta 20 personas contando las invitaciones pendientes; 30 invitaciones al día, luego 429 rate_limited con retry_after; 409 conflict para quien ya colabora; las cuentas bloqueadas no se encuentran. Los colaboradores añaden, quitan, reordenan y marcan juegos; nombre, visibilidad y eliminación siguen siendo del dueño.",
         ],
       },
       {
@@ -2204,6 +2204,96 @@ export const RESOURCES: Resource[] = [
           "Remove um colaborador: profile_id na query. O dono remove qualquer um; um colaborador remove a si mesmo para sair.",
           "Removes a collaborator: profile_id in the query. The owner removes anybody; a collaborator removes themselves to leave.",
           "Quita un colaborador: profile_id en la query. El dueño quita a cualquiera; un colaborador se quita a sí mismo para salir.",
+        ],
+      },
+      {
+        method: "GET",
+        path: "/api/v1/lists/{id}/invitations",
+        scope: "lists.read",
+        bucket: "read",
+        summary: [
+          "Os convites da lista que ainda esperam resposta, mais antigos primeiro: profile_id, username, display_name, avatar_url, verified, created_at e expires_at. Só o dono os vê; para qualquer outra pessoa a resposta é vazia. Um convite vence em 30 dias.",
+          "The list's invitations still waiting for an answer, oldest first: profile_id, username, display_name, avatar_url, verified, created_at and expires_at. Only the owner sees them; anybody else gets an empty answer. An invitation lapses after 30 days.",
+          "Las invitaciones de la lista que aún esperan respuesta, las más antiguas primero: profile_id, username, display_name, avatar_url, verified, created_at y expires_at. Solo el dueño las ve; para cualquier otra persona la respuesta está vacía. Una invitación caduca a los 30 días.",
+        ],
+      },
+      {
+        method: "POST",
+        path: "/api/v1/lists/{id}/invitations",
+        scope: "lists.write",
+        bucket: "write",
+        summary: [
+          "Convida alguém para editar os jogos: a pessoa recebe uma notificação e só colabora depois de aceitar. Só o dono. Convidar de novo quem já tem convite pendente não muda nada. Até 20 pessoas contando os convites pendentes (400 invalid_request); 30 convites por dia, depois 429 rate_limited com retry_after; 409 conflict para quem já colabora; 404 not_found para conta inexistente ou bloqueada em qualquer sentido. Responde 201 com os convites pendentes.",
+          "Invites someone to edit the games: they get a notification and collaborate only after accepting. Owner only. Inviting somebody already invited changes nothing. Up to 20 people counting pending invitations (400 invalid_request); 30 invitations a day, then 429 rate_limited with retry_after; 409 conflict for somebody already collaborating; 404 not_found for an account that does not exist or is blocked either way. Answers 201 with the pending invitations.",
+          "Invita a alguien a editar los juegos: recibe una notificación y colabora solo después de aceptar. Solo el dueño. Invitar de nuevo a quien ya tiene una invitación pendiente no cambia nada. Hasta 20 personas contando las invitaciones pendientes (400 invalid_request); 30 invitaciones al día, luego 429 rate_limited con retry_after; 409 conflict para quien ya colabora; 404 not_found para una cuenta que no existe o está bloqueada en cualquier sentido. Responde 201 con las invitaciones pendientes.",
+        ],
+        body: [
+          {
+            name: "username",
+            type: "string",
+            required: true,
+            note: [
+              "O @usuário de quem convidar, com ou sem @.",
+              "The @username to invite, with or without the @.",
+              "El @usuario a invitar, con o sin @.",
+            ],
+          },
+        ],
+      },
+      {
+        method: "DELETE",
+        path: "/api/v1/lists/{id}/invitations",
+        scope: "lists.write",
+        bucket: "write",
+        summary: [
+          "Cancela um convite pendente: profile_id na query. Só o dono. A notificação do convidado some junto. Responde os convites que continuam pendentes.",
+          "Takes back a pending invitation: profile_id in the query. Owner only. The invitee's notification goes with it. Answers the invitations still pending.",
+          "Cancela una invitación pendiente: profile_id en la query. Solo el dueño. La notificación de la persona invitada desaparece con ella. Responde las invitaciones que siguen pendientes.",
+        ],
+        query: [
+          {
+            name: "profile_id",
+            type: "uuid",
+            required: true,
+            note: [
+              "Quem foi convidado.",
+              "Who was invited.",
+              "A quién se invitó.",
+            ],
+          },
+        ],
+      },
+      {
+        method: "GET",
+        path: "/api/v1/lists/invitations",
+        scope: "lists.read",
+        bucket: "read",
+        summary: [
+          "Os convites para editar listas que esperam a conta, mais recentes primeiro: list_id, list_public_id, list_name, list_kind, invited_by (profile_id, username, display_name, avatar_url, verified), created_at e expires_at. Inclui listas privadas, que a conta só abre depois de aceitar. Convites vencidos ficam de fora.",
+          "The invitations to edit lists waiting on the account, newest first: list_id, list_public_id, list_name, list_kind, invited_by (profile_id, username, display_name, avatar_url, verified), created_at and expires_at. Includes private lists, which the account can open only after accepting. Expired invitations are left out.",
+          "Las invitaciones para editar listas que esperan a la cuenta, las más recientes primero: list_id, list_public_id, list_name, list_kind, invited_by (profile_id, username, display_name, avatar_url, verified), created_at y expires_at. Incluye listas privadas, que la cuenta solo abre después de aceptar. Las invitaciones caducadas quedan fuera.",
+        ],
+      },
+      {
+        method: "POST",
+        path: "/api/v1/lists/invitations/{id}",
+        scope: "lists.write",
+        bucket: "write",
+        summary: [
+          "Aceita o convite para a lista {id} (o uuid ou o public_id) e passa a colaborar: a lista aparece no perfil e o dono é avisado. Responde list_id, public_id e accepted_at. 404 not_found quando não há convite para responder (vencido, cancelado ou de outra pessoa); 400 invalid_request se a lista já está com 20 pessoas.",
+          "Accepts the invitation to list {id} (the uuid or the public_id) and starts collaborating: the list shows on the profile and the owner is told. Answers list_id, public_id and accepted_at. 404 not_found when there is no invitation to answer (expired, taken back or somebody else's); 400 invalid_request if the list already holds 20 people.",
+          "Acepta la invitación a la lista {id} (el uuid o el public_id) y empieza a colaborar: la lista aparece en el perfil y se avisa al dueño. Responde list_id, public_id y accepted_at. 404 not_found cuando no hay invitación que responder (caducada, cancelada o de otra persona); 400 invalid_request si la lista ya tiene 20 personas.",
+        ],
+      },
+      {
+        method: "DELETE",
+        path: "/api/v1/lists/invitations/{id}",
+        scope: "lists.write",
+        bucket: "write",
+        summary: [
+          "Recusa o convite para a lista {id} (o uuid ou o public_id). Ninguém é avisado; o convite só sai dos pendentes do dono. Responde list_id e declined.",
+          "Declines the invitation to list {id} (the uuid or the public_id). Nobody is told; the invitation only leaves the owner's pending ones. Answers list_id and declined.",
+          "Rechaza la invitación a la lista {id} (el uuid o el public_id). Nadie recibe aviso; la invitación solo sale de las pendientes del dueño. Responde list_id y declined.",
         ],
       },
       {
@@ -2403,6 +2493,11 @@ export const RESOURCES: Resource[] = [
             "duplicated_from é a lista da qual esta é uma cópia (POST /api/v1/lists/{id}/duplicate): { public_id, name, owner: { username, display_name } }. É null numa lista feita de outro jeito, quando o original foi apagado ou quem lê não pode mais vê-lo, e quando o original é do mesmo dono da cópia.",
             "duplicated_from is the list this one is a copy of (POST /api/v1/lists/{id}/duplicate): { public_id, name, owner: { username, display_name } }. It is null on a list made any other way, when the original was deleted or the reader can no longer see it, and when the copy's owner also owns the original.",
             "duplicated_from es la lista de la que esta es una copia (POST /api/v1/lists/{id}/duplicate): { public_id, name, owner: { username, display_name } }. Es null en una lista hecha de otra forma, cuando el original se borró o quien lee ya no puede verlo, y cuando el original es del mismo dueño de la copia.",
+          ],
+          [
+            "Para quem tem um convite pendente para a lista, invitation traz invited_by (username, display_name, avatar_url, verified) e expires_at; null nos outros casos.",
+            "For a reader with a pending invitation to the list, invitation carries invited_by (username, display_name, avatar_url, verified) and expires_at; null otherwise.",
+            "Para quien tiene una invitación pendiente a la lista, invitation trae invited_by (username, display_name, avatar_url, verified) y expires_at; null en los demás casos.",
           ],
         ),
       },
@@ -3653,9 +3748,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. Nos seis tipos sobre um comentário, comment_path é a página do próprio comentário, comment/<public_id>, onde ele aparece com o que responde e com o que o responde, por mais fundo que esteja na conversa; path continua sendo a página do item com a âncora #comment-<public_id>. comment_path vem null nos outros tipos, e sempre que path vem null. actor vem null nos avisos do próprio sistema e nos da moderação: eles nunca dizem qual pessoa da equipe agiu. Um aviso wishlist_release diz que um jogo da lista de desejos saiu: target_title é o nome do jogo e path a página dele, game/<slug>. Nos seis tipos cujo target_title é o começo de um comentário (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like e post_comment_like), ele vem como texto simples: as palavras do comentário sem as marcas do Markdown, cada spoiler como reticências e os blocos de código deixados de fora. Vem null quando nada legível sobra, como num comentário que é só um bloco de código ou só um GIF. Em profile_comment, screenshot_comment e post_comment, que avisam de um comentário ou de uma resposta, vem null também quando o comentário está marcado como spoiler, pelo autor ou pela moderação (uma marca posta depois tira o título das notificações já escritas), e quando o texto tem uma crase e duas barras verticais seguidas (||), porque aí é o código que decide o que é spoiler. As três curtidas vão para quem escreveu o comentário e mantêm o título. Nos mesmos seis tipos, comment_gif vem true quando o comentário tem um GIF, com palavras ou sem, lido do comentário como ele está agora: com ele, um target_title null de um comentário que é só um GIF pode ser mostrado como GIF, em vez de a frase acabar em nada. Vem false em todos os outros tipos, e quando o comentário foi removido ou quem lê não pode mais vê-lo. A lista vem em páginas: next_cursor diz onde a próxima começa (passe-o em before) e é null na última. Ele guarda a hora ao microssegundo e o id, então nenhuma notificação se repete ou some entre páginas, mesmo quando chegam novas enquanto se lê.",
-          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. On the six kinds about a comment, comment_path is the comment's own page, comment/<public_id>, where it is shown with what it answers and what answers it, however deep in the thread it sits; path stays the item's page with the #comment-<public_id> anchor. comment_path is null on the other kinds, and whenever path is null. actor is null on the system's own notices and moderation's: they never say which member of staff acted. A wishlist_release notice says a game on the wishlist came out: target_title is the game's name and path its page, game/<slug>. On the six kinds whose target_title is the start of a comment (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like and post_comment_like), it is plain text: the comment's words without the Markdown markers, each spoiler an ellipsis and code blocks left out. It is null when nothing readable is left, as for a comment that is only a code block or only a GIF. On profile_comment, screenshot_comment and post_comment, which tell of a comment or a reply, it is also null when the comment is marked as a spoiler, by its author or by moderation (a mark set later takes the title off the notifications already written), and when its text holds a backtick and two pipes in a row (||), because its code then decides what a spoiler is. The three likes go to the comment's author and keep their title. On the same six kinds, comment_gif is true when the comment has a GIF, with words or without, read from the comment as it is now: with it, a null target_title on a comment that is only a GIF can be shown as a GIF rather than the sentence ending on nothing. It is false on every other kind, and when the comment has been removed or the reader may no longer see it. The inbox comes in pages: next_cursor says where the next one starts (pass it as before) and is null on the last. It carries the time to the microsecond and the id, so no notification repeats or goes missing between pages, even when new ones arrive while the inbox is read.",
-          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. En los seis tipos sobre un comentario, comment_path es la página del propio comentario, comment/<public_id>, donde aparece con lo que responde y con lo que le responde, por profundo que esté en la conversación; path sigue siendo la página del elemento con el ancla #comment-<public_id>. comment_path viene null en los otros tipos, y siempre que path viene null. actor viene null en los avisos del propio sistema y en los de moderación: nunca dicen qué persona del equipo actuó. Un aviso wishlist_release dice que un juego de la lista de deseos salió: target_title es el nombre del juego y path su página, game/<slug>. En los seis tipos cuyo target_title es el comienzo de un comentario (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like y post_comment_like), viene como texto plano: las palabras del comentario sin las marcas de Markdown, cada spoiler como puntos suspensivos y los bloques de código fuera. Viene null cuando no queda nada legible, como en un comentario que es solo un bloque de código o solo un GIF. En profile_comment, screenshot_comment y post_comment, que avisan de un comentario o una respuesta, viene null también cuando el comentario está marcado como spoiler, por su autor o por moderación (una marca puesta después quita el título de las notificaciones ya escritas), y cuando su texto tiene una comilla invertida y dos barras verticales seguidas (||), porque entonces es el código el que decide qué es spoiler. Los tres me gusta van a quien escribió el comentario y conservan su título. En los mismos seis tipos, comment_gif viene true cuando el comentario tiene un GIF, con palabras o sin ellas, leído del comentario tal como está ahora: con él, un target_title null de un comentario que es solo un GIF puede mostrarse como GIF, en vez de que la frase termine en nada. Viene false en todos los demás tipos, y cuando el comentario fue eliminado o quien lee ya no puede verlo. La lista llega en páginas: next_cursor dice dónde empieza la siguiente (pásalo en before) y es null en la última. Guarda la hora al microsegundo y el id, así que ninguna notificación se repite ni se pierde entre páginas, aunque lleguen nuevas mientras se lee.",
+          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. Nos seis tipos sobre um comentário, comment_path é a página do próprio comentário, comment/<public_id>, onde ele aparece com o que responde e com o que o responde, por mais fundo que esteja na conversa; path continua sendo a página do item com a âncora #comment-<public_id>. comment_path vem null nos outros tipos, e sempre que path vem null. actor vem null nos avisos do próprio sistema e nos da moderação: eles nunca dizem qual pessoa da equipe agiu. Um aviso wishlist_release diz que um jogo da lista de desejos saiu: target_title é o nome do jogo e path a página dele, game/<slug>. Nos seis tipos cujo target_title é o começo de um comentário (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like e post_comment_like), ele vem como texto simples: as palavras do comentário sem as marcas do Markdown, cada spoiler como reticências e os blocos de código deixados de fora. Vem null quando nada legível sobra, como num comentário que é só um bloco de código ou só um GIF. Em profile_comment, screenshot_comment e post_comment, que avisam de um comentário ou de uma resposta, vem null também quando o comentário está marcado como spoiler, pelo autor ou pela moderação (uma marca posta depois tira o título das notificações já escritas), e quando o texto tem uma crase e duas barras verticais seguidas (||), porque aí é o código que decide o que é spoiler. As três curtidas vão para quem escreveu o comentário e mantêm o título. Nos mesmos seis tipos, comment_gif vem true quando o comentário tem um GIF, com palavras ou sem, lido do comentário como ele está agora: com ele, um target_title null de um comentário que é só um GIF pode ser mostrado como GIF, em vez de a frase acabar em nada. Vem false em todos os outros tipos, e quando o comentário foi removido ou quem lê não pode mais vê-lo. A lista vem em páginas: next_cursor diz onde a próxima começa (passe-o em before) e é null na última. Ele guarda a hora ao microssegundo e o id, então nenhuma notificação se repete ou some entre páginas, mesmo quando chegam novas enquanto se lê. Um convite para editar uma lista chega como list_invitation, com invitation (list_id, para responder em /api/v1/lists/invitations/{list_id}, e pending, se ainda espera resposta; null nos outros tipos); o dono é avisado da aceitação com list_invitation_accepted.",
+          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. On the six kinds about a comment, comment_path is the comment's own page, comment/<public_id>, where it is shown with what it answers and what answers it, however deep in the thread it sits; path stays the item's page with the #comment-<public_id> anchor. comment_path is null on the other kinds, and whenever path is null. actor is null on the system's own notices and moderation's: they never say which member of staff acted. A wishlist_release notice says a game on the wishlist came out: target_title is the game's name and path its page, game/<slug>. On the six kinds whose target_title is the start of a comment (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like and post_comment_like), it is plain text: the comment's words without the Markdown markers, each spoiler an ellipsis and code blocks left out. It is null when nothing readable is left, as for a comment that is only a code block or only a GIF. On profile_comment, screenshot_comment and post_comment, which tell of a comment or a reply, it is also null when the comment is marked as a spoiler, by its author or by moderation (a mark set later takes the title off the notifications already written), and when its text holds a backtick and two pipes in a row (||), because its code then decides what a spoiler is. The three likes go to the comment's author and keep their title. On the same six kinds, comment_gif is true when the comment has a GIF, with words or without, read from the comment as it is now: with it, a null target_title on a comment that is only a GIF can be shown as a GIF rather than the sentence ending on nothing. It is false on every other kind, and when the comment has been removed or the reader may no longer see it. The inbox comes in pages: next_cursor says where the next one starts (pass it as before) and is null on the last. It carries the time to the microsecond and the id, so no notification repeats or goes missing between pages, even when new ones arrive while the inbox is read. An invitation to edit a list arrives as list_invitation, with invitation (list_id, to answer at /api/v1/lists/invitations/{list_id}, and pending, whether it still waits; null on other kinds); the owner hears of the acceptance as list_invitation_accepted.",
+          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. En los seis tipos sobre un comentario, comment_path es la página del propio comentario, comment/<public_id>, donde aparece con lo que responde y con lo que le responde, por profundo que esté en la conversación; path sigue siendo la página del elemento con el ancla #comment-<public_id>. comment_path viene null en los otros tipos, y siempre que path viene null. actor viene null en los avisos del propio sistema y en los de moderación: nunca dicen qué persona del equipo actuó. Un aviso wishlist_release dice que un juego de la lista de deseos salió: target_title es el nombre del juego y path su página, game/<slug>. En los seis tipos cuyo target_title es el comienzo de un comentario (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like y post_comment_like), viene como texto plano: las palabras del comentario sin las marcas de Markdown, cada spoiler como puntos suspensivos y los bloques de código fuera. Viene null cuando no queda nada legible, como en un comentario que es solo un bloque de código o solo un GIF. En profile_comment, screenshot_comment y post_comment, que avisan de un comentario o una respuesta, viene null también cuando el comentario está marcado como spoiler, por su autor o por moderación (una marca puesta después quita el título de las notificaciones ya escritas), y cuando su texto tiene una comilla invertida y dos barras verticales seguidas (||), porque entonces es el código el que decide qué es spoiler. Los tres me gusta van a quien escribió el comentario y conservan su título. En los mismos seis tipos, comment_gif viene true cuando el comentario tiene un GIF, con palabras o sin ellas, leído del comentario tal como está ahora: con él, un target_title null de un comentario que es solo un GIF puede mostrarse como GIF, en vez de que la frase termine en nada. Viene false en todos los demás tipos, y cuando el comentario fue eliminado o quien lee ya no puede verlo. La lista llega en páginas: next_cursor dice dónde empieza la siguiente (pásalo en before) y es null en la última. Guarda la hora al microsegundo y el id, así que ninguna notificación se repite ni se pierde entre páginas, aunque lleguen nuevas mientras se lee. Una invitación para editar una lista llega como list_invitation, con invitation (list_id, para responder en /api/v1/lists/invitations/{list_id}, y pending, si aún espera respuesta; null en los demás tipos); el dueño recibe la aceptación como list_invitation_accepted.",
         ],
         query: [
           {
@@ -4779,6 +4874,65 @@ curl {{siteUrl}}/api/v1/screenshots \\
         example: `{
   "data": { "on": "review", "id": "...", "liked": true, "like_count": 12 }
 }`,
+      },
+    ],
+  },
+  {
+    slug: "missions",
+    title: ["Missões", "Missions", "Misiones"],
+    blurb: [
+      'As missões diárias de quem chama: três por dia, as mesmas para todo mundo, num dia contado em America/Sao_Paulo (renovam à meia-noite de Brasília). Só o banco marca uma missão como feita, quando a escrita acontece (uma sessão no diário, um jogo na biblioteca, uma nota, um jogo numa lista); nenhuma rota aceita "concluí". Refazer a mesma coisa no mesmo dia não conta duas vezes, importações não contam, e escritas por chave de API contam como as do site. A sequência conta os dias com pelo menos uma missão feita; a cada 7 dias seguidos vem uma proteção (até 2), que cobre sozinha um dia perdido.',
+      "The caller's daily missions: three a day, the same for everybody, on a day counted in America/Sao_Paulo (they renew at midnight in Brasília). Only the database marks a mission done, when the write happens (a journal session, a game in the library, a rating, a game on a list); no route accepts \"I did it\". Doing the same thing again the same day does not count twice, imports do not count, and writes made with an API key count like the site's. The streak counts the days with at least one mission done; every 7 days in a row bring a protection (up to 2), which covers a missed day on its own.",
+      'Las misiones diarias de quien llama: tres por día, las mismas para todos, en un día contado en America/Sao_Paulo (se renuevan a la medianoche de Brasilia). Solo la base marca una misión como hecha, cuando ocurre la escritura (una sesión en el diario, un juego en la biblioteca, una nota, un juego en una lista); ninguna ruta acepta "la hice". Repetir lo mismo el mismo día no cuenta dos veces, las importaciones no cuentan y las escrituras con una clave de API cuentan como las del sitio. La racha cuenta los días con al menos una misión hecha; cada 7 días seguidos llega una protección (hasta 2), que cubre sola un día perdido.',
+    ],
+    endpoints: [
+      {
+        method: "GET",
+        path: "/api/v1/missions",
+        scope: "profile.read",
+        bucket: "read",
+        summary: [
+          "Hoje: day (AAAA-MM-DD em São Paulo), time_zone, resets_at (quando começam as do dia seguinte), daily (slug, position, goal, progress e done de cada uma das três), done e complete (quantas estão feitas e se todas estão) e streak (current, best, protections, protections_max e today, se hoje já conta). Um slug que o seu cliente não conhece pode aparecer: missões novas entram no catálogo sem mudar a resposta.",
+          "Today: day (YYYY-MM-DD in São Paulo), time_zone, resets_at (when the next day's begin), daily (slug, position, goal, progress and done of each of the three), done and complete (how many are done and whether all are) and streak (current, best, protections, protections_max and today, whether today already counts). A slug your client does not know may appear: new missions join the catalogue without changing the answer.",
+          "Hoy: day (AAAA-MM-DD en São Paulo), time_zone, resets_at (cuándo empiezan las del día siguiente), daily (slug, position, goal, progress y done de cada una de las tres), done y complete (cuántas están hechas y si lo están todas) y streak (current, best, protections, protections_max y today, si hoy ya cuenta). Puede aparecer un slug que tu cliente no conoce: las misiones nuevas entran al catálogo sin cambiar la respuesta.",
+        ],
+        example: `{
+  "data": {
+    "day": "2026-12-06",
+    "time_zone": "America/Sao_Paulo",
+    "resets_at": "2026-12-07T03:00:00.000Z",
+    "daily": [
+      { "slug": "log-session", "position": 1, "goal": 1, "progress": 1, "done": true },
+      { "slug": "add-game", "position": 2, "goal": 1, "progress": 0, "done": false },
+      { "slug": "add-to-list", "position": 3, "goal": 1, "progress": 0, "done": false }
+    ],
+    "done": 1,
+    "complete": false,
+    "streak": { "current": 8, "best": 12, "protections": 1, "protections_max": 2, "today": true }
+  }
+}`,
+      },
+      {
+        method: "GET",
+        path: "/api/v1/missions/history",
+        scope: "profile.read",
+        bucket: "read",
+        summary: [
+          "Um mês do calendário de missões: month, today e days, só os dias com algo a mostrar, cada um com done (quantas missões do dia foram feitas), complete (todas) e covered (um dia perdido que uma proteção cobriu).",
+          "A month of the mission calendar: month, today and days, only the days with something to show, each with done (how many of the day's missions were done), complete (all of them) and covered (a missed day a protection covered).",
+          "Un mes del calendario de misiones: month, today y days, solo los días con algo que mostrar, cada uno con done (cuántas misiones del día se hicieron), complete (todas) y covered (un día perdido que cubrió una protección).",
+        ],
+        query: [
+          {
+            name: "month",
+            type: "string",
+            note: [
+              "AAAA-MM. O mês corrente em São Paulo quando falta.",
+              "YYYY-MM. The current month in São Paulo when absent.",
+              "AAAA-MM. El mes en curso en São Paulo cuando falta.",
+            ],
+          },
+        ],
       },
     ],
   },

@@ -13,6 +13,7 @@ import { QuickCreateAction } from "./quick-create-action";
 import { RememberSignInMethod } from "@/features/auth/components/remember-sign-in-method";
 import { WalletHeaderLink } from "@/features/wallet/components/wallet-header-link";
 import { ReleasesHeaderLink } from "@/features/library/components/releases-header-link";
+import { MissionsHeaderLink } from "@/features/missions/components/missions-header-link";
 import { MineralNotices } from "@/features/wallet/components/mineral-notices";
 import { uiText } from "@/shared/i18n/ui-text";
 import { awardsLabel } from "@/features/awards/awards";
@@ -222,7 +223,7 @@ export function PlatformNavigation({
 
         <div className="mobile-header-actions">
           {/* First, as in the desktop header: the page's main action, then
-              the release calendar, the wallet and the bell. */}
+              the release calendar, the missions, the wallet and the bell. */}
           <QuickCreateAction
             lang={lang}
             enabled={isAuthenticated && !pending}
@@ -233,6 +234,7 @@ export function PlatformNavigation({
           {viewerId && (
             <>
               <ReleasesHeaderLink lang={lang} />
+              <MissionsHeaderLink lang={lang} />
               {/* Beside the bell: the two things someone checks on arrival are
                   what happened and what they have. */}
               <WalletHeaderLink lang={lang} userId={viewerId} />

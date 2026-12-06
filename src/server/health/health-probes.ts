@@ -169,6 +169,12 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // The migration lock: this route reports the ledger through
   // applied_migrations, which the next deploy reads before uploading.
   { migration: "0154", function: "private.applied_migrations()" },
+  // List invitations: inviting calls invite_list_collaborator, and the list
+  // and inbox reads ask for public.list_invitations, all from the same file.
+  { migration: "0155", function: "public.invite_list_collaborator(uuid,text)" },
+  // Missões: the missions route settles the day through settle_my_missions
+  // before reading public.mission_days, all from the same file.
+  { migration: "0156", function: "public.settle_my_missions()" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

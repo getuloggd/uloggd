@@ -102,6 +102,8 @@ const knownSegments = new Set([
   ...publicSegments,
   "drafts",
   "explore",
+  // Missões: the reader's own daily missions, signed in only.
+  "missions",
   "moderation",
   // The wishlist's release calendar, signed in only.
   "releases",

@@ -20,6 +20,7 @@ Start with [Project structure](architecture/project-structure.md) for code place
 | [Catalog and community](architecture/catalog-and-community.md) | What IGDB owns and what uloggd owns, relevance tiers, search order, community formulas, sync |
 | [Badges](architecture/badges.md)                               | What each badge counts, how the database awards it once across replicas, who may read it     |
 | [Minerals](architecture/minerals.md)                           | Earning, balances, the transfer threat model, thresholds, step-up and the gift               |
+| [Missions](architecture/missions.md)                           | The daily missions, how the database records them once, the São Paulo day and the streak     |
 
 ## Operations
 
