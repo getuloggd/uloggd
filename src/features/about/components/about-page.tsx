@@ -3,8 +3,6 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
-  ArrowUpRight,
-  Archive,
   Braces,
   Camera,
   ChartColumn,
@@ -45,7 +43,6 @@ import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
 const REPOSITORY_URL = "https://github.com/getuloggd/uloggd";
-const LEGACY_URL = "https://github.com/uesleibros/uloggd-legacy";
 
 type Item = { icon: LucideIcon; title: string; body: string; href?: string };
 
@@ -109,23 +106,6 @@ export function AboutPage({ lang }: { lang: UiLang }) {
         "Nenhum de nós tinha dinheiro para pagar infraestrutura. O site rodava na Vercel, o banco e o login ficavam no Supabase e as imagens dos usuários iam para o ImgChest.",
         "None of us had money for infrastructure. The site ran on Vercel, the database and sign-in lived on Supabase, and people's images went to ImgChest.",
         "Ninguno tenía dinero para pagar infraestructura. El sitio corría en Vercel, la base de datos y el inicio de sesión estaban en Supabase y las imágenes de los usuarios iban a ImgChest.",
-      ),
-      link: (
-        <a
-          className="inline-flex w-fit items-center gap-1.5 text-13 font-semibold text-brand-bright no-underline hover:underline"
-          href={LEGACY_URL}
-          target="_blank"
-          rel="noreferrer"
-          data-ui
-        >
-          <Archive size={14} aria-hidden />
-          {t(
-            "A versão antiga continua arquivada",
-            "The old version is still archived",
-            "La versión antigua sigue archivada",
-          )}
-          <ArrowUpRight size={14} aria-hidden />
-        </a>
       ),
     },
     {
