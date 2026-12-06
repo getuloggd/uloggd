@@ -215,6 +215,10 @@ find "${out}" -type f -name '*.map' -delete
 # tree, and nothing reads them after. Turbopack's come to 17 MiB of the
 # archive, which with them no longer fits the 100 MiB the API accepts.
 find "${out}/.next/standalone/.next" -type f -name '*.nft.json' -delete
+# npm's command shims: links on Linux (sharp's nested semver brought one,
+# which the check below refused on the runner), .cmd files on Windows. The
+# server runs none of them.
+find "${out}" -type d -path '*/node_modules/.bin' -prune -exec rm -rf {} +
 
 # No link anywhere in the tree (an archive drops a link, or keeps a path that
 # exists only on the builder), no hashed name the server cannot resolve, and
