@@ -224,13 +224,28 @@ export async function readXboxProfile(
   };
 }
 
-/** From a Microsoft access token to the player: steps 1 to 3. */
-export async function identifyXboxPlayer(
+/**
+ * From a Microsoft access token to the player, steps 1 to 3, keeping the XSTS
+ * token for a caller that asks Xbox something more with it (presence).
+ */
+export async function identifyXboxSession(
   accessToken: string,
-): Promise<XboxResult<XboxPlayer>> {
+): Promise<
+  XboxResult<{ player: XboxPlayer; xsts: XboxToken & { xuid: string } }>
+> {
   const user = await requestUserToken(accessToken);
   if (!user.ok) return user;
   const xsts = await requestXstsToken(user.value.token);
   if (!xsts.ok) return xsts;
-  return readXboxProfile(xsts.value);
+  const player = await readXboxProfile(xsts.value);
+  if (!player.ok) return player;
+  return { ok: true, value: { player: player.value, xsts: xsts.value } };
+}
+
+/** From a Microsoft access token to the player: steps 1 to 3. */
+export async function identifyXboxPlayer(
+  accessToken: string,
+): Promise<XboxResult<XboxPlayer>> {
+  const session = await identifyXboxSession(accessToken);
+  return session.ok ? { ok: true, value: session.value.player } : session;
 }

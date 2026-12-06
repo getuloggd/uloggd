@@ -43,4 +43,5 @@ export type Profile = {
   /** Same arrangement as Twitch, proved through Steam's own sign-in. */
   steam_id: string | null;
   steam_username: string | null;
+  xbox_gamertag: string | null;
 };

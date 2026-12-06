@@ -2,7 +2,10 @@ import "server-only";
 import { redeemMicrosoftGrant } from "@/integrations/xbox/microsoft-oauth";
 import { openToken, sealToken } from "@/integrations/xbox/token-seal";
 import { xboxConfig } from "@/integrations/xbox/xbox-config";
-import { identifyXboxPlayer } from "@/integrations/xbox/xbox-services";
+import {
+  identifyXboxSession,
+  type XboxToken,
+} from "@/integrations/xbox/xbox-services";
 import { logIntegrationFailure } from "@/server/logging/server-log";
 import type { XboxSyncOutcome } from "../xbox-connection";
 import {
@@ -12,6 +15,7 @@ import {
 } from "./xbox-connection";
 
 type Owner = { id: string; mfaVerified: boolean; passkeyVerified?: boolean };
+type XboxSession = XboxToken & { xuid: string };
 
 /**
  * Reads the player again with the stored grant: the refresh token is
@@ -24,23 +28,34 @@ type Owner = { id: string; mfaVerified: boolean; passkeyVerified?: boolean };
  * stays until its owner removes it or connects again.
  */
 export async function syncXbox(owner: Owner): Promise<XboxSyncOutcome> {
+  return (await refreshXbox(owner)).outcome;
+}
+
+/**
+ * The sync, also handing back the XSTS token it got on the way, which the
+ * profile's presence keeps (sealed, in Redis) until it lapses.
+ */
+export async function refreshXbox(
+  owner: Owner,
+): Promise<{ outcome: XboxSyncOutcome; xsts?: XboxSession }> {
+  const outcome = (value: XboxSyncOutcome) => ({ outcome: value });
   const config = xboxConfig();
-  if (!config) return "unavailable";
+  if (!config) return outcome("unavailable");
 
   // Taken atomically: of two replicas syncing at once, one redeems the
   // refresh token and the other answers as if it had just been done.
   const claim = await claimXboxSync(owner);
-  if (claim.outcome === "busy") return "recent";
+  if (claim.outcome === "busy") return outcome("recent");
   if (claim.outcome === "missing" || !claim.sealed_token) {
     await markXboxReconnect(owner, null);
-    return "reconnect";
+    return outcome("reconnect");
   }
   const failedToken = claim.sealed_token;
   const refreshToken = openToken(config.tokenKeys, failedToken, owner.id);
   if (!refreshToken) {
     // No configured key opens it (a key removed too early).
     await markXboxReconnect(owner, failedToken);
-    return "reconnect";
+    return outcome("reconnect");
   }
 
   const tokens = await redeemMicrosoftGrant(config, {
@@ -50,18 +65,20 @@ export async function syncXbox(owner: Owner): Promise<XboxSyncOutcome> {
   if (!tokens.ok) {
     if (tokens.failure === "expired") {
       await markXboxReconnect(owner, failedToken);
-      return "reconnect";
+      return outcome("reconnect");
     }
-    return tokens.failure === "unavailable" ? "unavailable" : "failed";
+    return outcome(tokens.failure === "unavailable" ? "unavailable" : "failed");
   }
 
-  const player = await identifyXboxPlayer(tokens.value.accessToken);
-  if (!player.ok)
-    return player.failure === "unavailable"
-      ? "unavailable"
-      : player.failure === "refused"
-        ? "refused"
-        : "failed";
+  const session = await identifyXboxSession(tokens.value.accessToken);
+  if (!session.ok)
+    return outcome(
+      session.failure === "unavailable"
+        ? "unavailable"
+        : session.failure === "refused"
+          ? "refused"
+          : "failed",
+    );
 
   // Microsoft may or may not rotate the refresh token; whichever is current
   // is sealed again, so a retired sealing key stops being needed.
@@ -69,12 +86,12 @@ export async function syncXbox(owner: Owner): Promise<XboxSyncOutcome> {
   try {
     await recordXboxSync(
       owner,
-      player.value,
+      session.value.player,
       sealToken(config.tokenKeys, next, owner.id),
     );
   } catch (error) {
     logIntegrationFailure("xbox/sync-record", error);
-    return "failed";
+    return outcome("failed");
   }
-  return "synced";
+  return { outcome: "synced", xsts: session.value.xsts };
 }

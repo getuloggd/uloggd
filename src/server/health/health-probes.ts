@@ -163,6 +163,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // Release notices: the catalogue worker calls notify_wishlist_releases,
   // and the inbox reads the notice's game column, both from the same file.
   { migration: "0152", function: "private.notify_wishlist_releases(jsonb)" },
+  // Xbox presence: every profile read asks for xbox_playing_visible, and
+  // Privacidade sets it through the function from the same file.
+  { migration: "0153", function: "public.set_xbox_playing_visible(boolean)" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

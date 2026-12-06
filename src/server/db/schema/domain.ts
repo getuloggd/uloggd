@@ -808,6 +808,9 @@ export const profiles = pgTable("profiles", {
     .default(sql`true`)
     .notNull(),
   xboxGamertag: text("xbox_gamertag"),
+  xboxPlayingVisible: boolean("xbox_playing_visible")
+    .default(sql`true`)
+    .notNull(),
 });
 
 export const pushSubscriptions = pgTable("push_subscriptions", {

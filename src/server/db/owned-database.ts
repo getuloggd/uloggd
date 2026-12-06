@@ -37,7 +37,9 @@ export function ownedDatabase<T>(
  * diary images and imports, in any state, for every command) and what its own
  * grants and functions allow. Use it only with an identity the server
  * established, never one taken from a request body: the session (account
- * deletion, the Steam, Twitch and Xbox callbacks, the Xbox sync), the media and import uploader,
+ * deletion, the Steam, Twitch and Xbox callbacks, the Xbox sync), the Xbox
+ * presence of a profile whose owner left it on (the same sync, for the
+ * profile's own account, docs/operations/xbox-live.md), the media and import uploader,
  * and a claimed push job's recipient (one removed screenshot's `media_kind`,
  * docs/operations/web-push.md). The callback runs fixed queries; a new caller
  * names itself here.

@@ -30,6 +30,7 @@ export type PublicProfile = {
   steam_username: string | null;
   steam_playing_visible: boolean;
   xbox_gamertag: string | null;
+  xbox_playing_visible: boolean;
   profile_comment_scope: CommentScope;
   library_visibility: Visibility;
 };

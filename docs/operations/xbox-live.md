@@ -115,6 +115,44 @@ No role writes it directly. The icon links to
 which asks the visitor to sign in and shows what that player's Xbox privacy
 settings allow.
 
+### Playing now
+
+Beside the handle, like Steam's, the profile shows the game its Xbox player
+has on screen: `XboxPlayingPresence` (features/profile) asks
+`getXboxPlaying` (features/connections/server/xbox-presence.ts) only when
+`profiles.xbox_gamertag` is set and its owner left
+`profiles.xbox_playing_visible` on (0153, on by default, Privacidade turns
+it off through `set_xbox_playing_visible`). Its own Suspense boundary, no
+reserved space, and any failure is no chip.
+
+- **Which token.** Presence is
+  `GET userpresence.xboxlive.com/users/xuid(<xuid>)` (the default answer,
+  devices and titles)
+  (contract 3) with the profile owner's own XSTS token, so Xbox answers for
+  them whatever their Xbox privacy settings show strangers; uloggd's switch
+  is the one that decides. The visitor's account plays no part.
+- **Where the token comes from.** Only the stored grant mints one, and
+  minting one is a sync: `refreshXbox` (the same code as Sincronizar, under
+  the same `claim_xbox_sync` minute) redeems and rotates the refresh token,
+  runs the Xbox steps, records the Gamertag and hands back the XSTS token.
+  It runs through `backendOwnedDatabase` with the profile's own account as
+  the identity, a caller that file names.
+- **What is kept, and where.** Redis only, because there are several
+  replicas: the XSTS token, sealed with `XBOX_TOKEN_KEYS` for that account,
+  until five minutes before its `NotAfter` (about sixteen hours), and the
+  answer for two minutes (an hour after a `reconnect` or `refused`, so a
+  broken link is not asked on every view). A fifteen-second lease lets one
+  replica ask while the others draw nothing; a process holds one request
+  per account. Xbox refusing the token (401, 403) drops it. Without Redis
+  nothing is shown, rather than redeeming the grant on every page view.
+  Linking (again, perhaps another player) forgets both keys; unlinking
+  clears the Gamertag, so nothing is asked.
+- **What counts as playing.** `playingTitle` (xbox-presence-title.ts): an
+  online record, a title that is active and on screen (`full`, `fill`,
+  `snapped`, a full one first), not Home (750323071) or the Xbox app.
+  Values are compared without case, as Xbox's samples and answers differ.
+  The chip links to the player's page on Xbox.com.
+
 ## Limits of the Xbox API
 
 - Personal Microsoft accounts only. A work or school account cannot sign in.
@@ -129,7 +167,8 @@ settings allow.
   the documented profile endpoint to confirm it. Moving to an own relying
   party later means configuring it in Partner Center and decrypting its
   tokens with the relying party's certificate; the rest stays.
-- Achievements and the library are not read (not in scope).
+- Achievements and the library are not read (not in scope); presence is,
+  for the profile chip (above).
 
 ## Microsoft Entra setup
 

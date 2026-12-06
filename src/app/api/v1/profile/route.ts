@@ -15,7 +15,8 @@ const COLUMNS = `id, username, display_name, bio, pronouns, avatar_url, banner_u
   library_visibility, content_comment_scope, profile_comment_scope,
   custom_cover_scope, steam_playing_visible, twitch_live_visible, drawer,
   username_changed_at,youtube_username,instagram_username,twitter_username,
-  twitch_username,steam_id,steam_username,created_at, updated_at`;
+  twitch_username,steam_id,steam_username,xbox_gamertag,xbox_playing_visible,
+  created_at, updated_at`;
 
 /** Who may see a profile at all. Narrower than Visibility: never PRIVATE. */
 const AUDIENCES = ["EVERYONE", "FOLLOWERS"] as const;
@@ -136,6 +137,12 @@ const SWITCHES: Switch[] = [
     call: "set_steam_playing_visible",
     argument: "visible",
     read: (body) => optionalBool(body, "steam_playing_visible"),
+  },
+  {
+    field: "xbox_playing_visible",
+    call: "set_xbox_playing_visible",
+    argument: "visible",
+    read: (body) => optionalBool(body, "xbox_playing_visible"),
   },
   {
     field: "twitch_live_visible",

@@ -11,5 +11,6 @@ export type SettingsProfile = Profile & {
   is_private: boolean;
   twitch_live_visible: boolean;
   steam_playing_visible: boolean;
+  xbox_playing_visible: boolean;
   username_changed_at: string | null;
 };

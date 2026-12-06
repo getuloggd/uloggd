@@ -27,6 +27,7 @@ export type BlockPlacement = {
  */
 export type BlockSlots = {
   steam?: ReactNode;
+  xbox?: ReactNode;
   twitch?: ReactNode;
 };
 

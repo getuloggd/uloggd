@@ -2,10 +2,12 @@ import { getLiveStream } from "@/integrations/twitch/twitch";
 import { getSteamPlayer } from "@/integrations/steam/steam";
 import { TwitchLiveCard } from "@/features/connections/components/twitch-live-card";
 import { SteamPlayingCard } from "@/features/connections/components/steam-playing-card";
+import { XboxPlayingCard } from "@/features/connections/components/xbox-playing-card";
+import { getXboxPlaying } from "@/features/connections/server/xbox-presence";
 import type { UiLang } from "@/shared/i18n/ui-text";
 
 /**
- * What somebody is doing on Twitch and Steam right this minute.
+ * What somebody is doing on Twitch, Steam and Xbox right this minute.
  *
  * Two components rather than one because they render in different places on
  * the profile, and each is its own async boundary on purpose: both call an
@@ -53,5 +55,29 @@ export async function SteamPlayingPresence({
       steamId={player.steamId}
       lang={lang}
     />
+  );
+}
+
+/**
+ * Asked only for a linked Gamertag whose owner left the switch on. The
+ * profile's own account is the one whose Xbox grant is used, never the
+ * visitor's (features/connections/server/xbox-presence.ts).
+ */
+export async function XboxPlayingPresence({
+  profileId,
+  gamertag,
+  visible,
+  lang,
+}: {
+  profileId: string;
+  gamertag: string | null;
+  visible: boolean;
+  lang: UiLang;
+}) {
+  if (!gamertag || !visible) return null;
+  const playing = await getXboxPlaying(profileId);
+  if (!playing) return null;
+  return (
+    <XboxPlayingCard game={playing.name} gamertag={gamertag} lang={lang} />
   );
 }

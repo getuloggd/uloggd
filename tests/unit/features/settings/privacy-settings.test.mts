@@ -50,6 +50,8 @@ function render(overrides: Record<string, unknown> = {}) {
       initialTwitchLive: true,
       initialSteamConnected: false,
       initialSteamPlaying: true,
+      initialXboxConnected: false,
+      initialXboxPlaying: true,
       initialRequests: [],
       initialBlocked: [
         {

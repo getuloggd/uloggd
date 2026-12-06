@@ -9,6 +9,7 @@ import {
 } from "@/features/connections/connect-state";
 import type { XboxConnectResult } from "@/features/connections/xbox-connection";
 import { connectXbox } from "@/features/connections/server/xbox-connection";
+import { forgetXboxPresence } from "@/features/connections/server/xbox-presence";
 import { claimXboxState } from "@/features/connections/server/xbox-state";
 import { hasLocale } from "@/shared/i18n/dictionaries";
 import { redeemMicrosoftGrant } from "@/integrations/xbox/microsoft-oauth";
@@ -114,5 +115,6 @@ export async function GET(request: NextRequest) {
     : null;
   const { error: failure } = await connectXbox(user, player.value, sealed);
   if (failure) return finish(failure.code === "23505" ? "taken" : "failed");
+  await forgetXboxPresence(user.id);
   return finish("connected");
 }

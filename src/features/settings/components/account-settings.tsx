@@ -410,6 +410,8 @@ export function AccountSettings({
             initialTwitchLive={profile.twitch_live_visible ?? true}
             initialSteamConnected={Boolean(profile.steam_id)}
             initialSteamPlaying={profile.steam_playing_visible ?? true}
+            initialXboxConnected={Boolean(profile.xbox_gamertag)}
+            initialXboxPlaying={profile.xbox_playing_visible ?? true}
             initialRequests={followRequests}
             initialBlocked={blockedProfiles}
             initialRequestsFetched={requestsFetchedCount}

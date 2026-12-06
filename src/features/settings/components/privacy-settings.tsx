@@ -35,7 +35,11 @@ import {
   dialogPopupClass,
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
-import { SteamIcon, TwitchIcon } from "@/components/shared/provider-icons";
+import {
+  SteamIcon,
+  TwitchIcon,
+  XboxIcon,
+} from "@/components/shared/provider-icons";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { SearchSubmit } from "@/features/search/components/search-submit";
@@ -280,6 +284,7 @@ type Field =
   | "contentScope"
   | "twitch"
   | "steam"
+  | "xbox"
   | "requests"
   | "blocked";
 
@@ -293,6 +298,8 @@ export function PrivacySettings({
   initialTwitchLive,
   initialSteamConnected,
   initialSteamPlaying,
+  initialXboxConnected,
+  initialXboxPlaying,
   initialRequests,
   initialBlocked,
   initialRequestsFetched,
@@ -317,6 +324,8 @@ export function PrivacySettings({
   initialTwitchLive: boolean;
   initialSteamConnected: boolean;
   initialSteamPlaying: boolean;
+  initialXboxConnected: boolean;
+  initialXboxPlaying: boolean;
   initialRequests: FollowRequest[];
   initialBlocked: Person[];
   initialRequestsFetched: number;
@@ -338,6 +347,7 @@ export function PrivacySettings({
   const [isPrivate, setIsPrivate] = useState(initialPrivate);
   const [twitchLive, setTwitchLive] = useState(initialTwitchLive);
   const [steamPlaying, setSteamPlaying] = useState(initialSteamPlaying);
+  const [xboxPlaying, setXboxPlaying] = useState(initialXboxPlaying);
   const ownProfile = useApi<{ data: { library_visibility: Visibility } }>(
     initialLibraryVisibility ? null : "/profile",
   );
@@ -575,6 +585,15 @@ export function PrivacySettings({
     setSteamPlaying(next);
     await saveField("steam", { steam_playing_visible: next }, () =>
       setSteamPlaying(previous),
+    );
+  }
+
+  async function updateXboxPlaying(next: boolean) {
+    if (pending) return;
+    const previous = xboxPlaying;
+    setXboxPlaying(next);
+    await saveField("xbox", { xbox_playing_visible: next }, () =>
+      setXboxPlaying(previous),
     );
   }
 
@@ -1214,6 +1233,85 @@ export function PrivacySettings({
           />
         )}
         <FieldError text={errors.steam} />
+      </SettingsCard>
+
+      {/* The same choice for Xbox, kept apart from Steam's: a person may be
+          glad to show one platform's sessions and not the other's. */}
+      <SettingsCard
+        id="privacy-xbox-title"
+        icon={XboxIcon}
+        title={tri(
+          lang,
+          "O que você está jogando no Xbox",
+          "What you are playing on Xbox",
+          "A qué estás jugando en Xbox",
+        )}
+        description={
+          initialXboxConnected
+            ? tri(
+                lang,
+                "Quando você estiver em um jogo no Xbox, seu perfil mostra qual é. Desligar mantém a conexão e a Gamertag no perfil.",
+                "While you are in a game on Xbox, your profile shows which one. Turning this off keeps the connection and the Gamertag on your profile.",
+                "Mientras estés en un juego en Xbox, tu perfil muestra cuál. Desactivarlo mantiene la conexión y la Gamertag en el perfil.",
+              )
+            : tri(
+                lang,
+                "Quando você estiver em um jogo no Xbox, seu perfil mostra qual é.",
+                "While you are in a game on Xbox, your profile shows which one.",
+                "Mientras estés en un juego en Xbox, tu perfil muestra cuál.",
+              )
+        }
+      >
+        {initialXboxConnected ? (
+          <SettingsSwitchRow
+            title={
+              xboxPlaying
+                ? tri(
+                    lang,
+                    "Seu perfil mostra o que você está jogando no Xbox",
+                    "Your profile shows what you are playing on Xbox",
+                    "Tu perfil muestra a qué estás jugando en Xbox",
+                  )
+                : tri(
+                    lang,
+                    "Seu perfil não mostra o que você está jogando no Xbox",
+                    "Your profile does not show what you are playing on Xbox",
+                    "Tu perfil no muestra a qué estás jugando en Xbox",
+                  )
+            }
+            busy={spinner("xbox")}
+            control={
+              <Switch
+                checked={xboxPlaying}
+                disabled={Boolean(pending)}
+                aria-label={tri(
+                  lang,
+                  "Mostrar o que estou jogando no Xbox",
+                  "Show what I am playing on Xbox",
+                  "Mostrar a qué estoy jugando en Xbox",
+                )}
+                onCheckedChange={(checked) => void updateXboxPlaying(checked)}
+              />
+            }
+          />
+        ) : (
+          <NotConnected
+            text={tri(
+              lang,
+              "Nenhuma conta Xbox conectada.",
+              "No Xbox account connected.",
+              "Ninguna cuenta de Xbox conectada.",
+            )}
+            action={tri(
+              lang,
+              "Conectar o Xbox",
+              "Connect Xbox",
+              "Conectar Xbox",
+            )}
+            lang={lang}
+          />
+        )}
+        <FieldError text={errors.xbox} />
       </SettingsCard>
 
       <SettingsCard

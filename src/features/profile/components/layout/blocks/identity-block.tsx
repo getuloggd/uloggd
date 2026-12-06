@@ -287,6 +287,7 @@ function IdentityHero({
                 </p>
                 <Joined bundle={bundle} lang={lang} />
                 {live.steam}
+                {live.xbox}
               </div>
             </div>
           </div>
@@ -416,6 +417,7 @@ function IdentityCompact({
           >
             <Joined bundle={bundle} lang={lang} />
             {live.steam}
+            {live.xbox}
           </div>
         </div>
         {profile.thought && (

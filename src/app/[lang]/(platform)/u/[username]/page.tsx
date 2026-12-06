@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense, type CSSProperties } from "react";
 import {
   SteamPlayingPresence,
+  XboxPlayingPresence,
   TwitchLivePresence,
 } from "@/features/profile/components/profile-presence";
 import { RecordView } from "@/features/games/components/record-view";
@@ -258,7 +259,7 @@ export default async function ProfilePage({ params }: Props) {
         media={media}
         bundle={bundle}
         lang={lang}
-        // Live presence asks Twitch and Steam, so each is its own boundary
+        // Live presence asks Twitch, Steam and Xbox, so each is its own boundary
         // with nothing reserved: the profile never waits on a decoration.
         // Twitch is only asked when there is a channel and its owner agreed
         // to be surfaced.
@@ -268,6 +269,16 @@ export default async function ProfilePage({ params }: Props) {
               <SteamPlayingPresence
                 steamId={profile.steam_id}
                 visible={Boolean(profile.steam_playing_visible)}
+                lang={lang}
+              />
+            </Suspense>
+          ),
+          xbox: profile.xbox_gamertag && profile.xbox_playing_visible && (
+            <Suspense fallback={null}>
+              <XboxPlayingPresence
+                profileId={profile.id}
+                gamertag={profile.xbox_gamertag}
+                visible={Boolean(profile.xbox_playing_visible)}
                 lang={lang}
               />
             </Suspense>
