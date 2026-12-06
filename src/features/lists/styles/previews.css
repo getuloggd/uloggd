@@ -6,7 +6,10 @@
    says the whole card is a link. */
 @media (max-width: 620px) {
   .lists-row {
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    grid-template-columns: repeat(
+      var(--block-fill, auto-fill),
+      minmax(160px, var(--block-track, 1fr))
+    );
     gap: 24px 16px;
   }
 }

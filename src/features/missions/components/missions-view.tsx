@@ -8,6 +8,7 @@ import {
   ListPlus,
   NotebookPen,
   PenLine,
+  ShoppingBag,
   Snowflake,
   Star,
   type LucideIcon,
@@ -33,6 +34,7 @@ import type {
 import { MissionChallenges } from "./mission-challenges";
 import { MissionFollowing } from "./mission-following";
 import { MissionReset } from "./mission-reset";
+import { MissionRepairOffer, MissionReroll } from "./mission-shop";
 import { missionsCardClass, missionsGridClass } from "./missions-header";
 
 const FAMILY_ICONS: Record<MissionFamily, LucideIcon> = {
@@ -74,9 +76,22 @@ export function MissionsView({
     const known = findMission(mission.slug);
     return known ? [{ ...mission, known }] : [];
   });
+  // The swap shows only while it can be bought now: one a day, by an
+  // account the mineral rules trust, with the copper for it.
+  const reroll =
+    missions.shop && !missions.shop.reroll.used && !missions.shop.reroll.reason
+      ? missions.shop.reroll
+      : null;
   return (
     <div className={missionsGridClass}>
       <section aria-labelledby="missions-today" className="grid min-w-0 gap-3">
+        {missions.shop && (
+          <MissionRepairOffer
+            lang={lang}
+            today={missions.day}
+            offer={missions.shop.repair}
+          />
+        )}
         <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="missions-today" className={sectionTitleClass}>
             {tri(
@@ -126,8 +141,18 @@ export function MissionsView({
                   )}
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <h3 className="m-0 text-15 font-semibold text-pretty text-fg">
+                  <h3 className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-15 font-semibold text-pretty text-fg">
                     {say(lang, mission.known.name)}
+                    {mission.rerolled && (
+                      <span className={statusPillClass({})}>
+                        {tri(
+                          lang,
+                          "Trocada hoje",
+                          "Swapped today",
+                          "Cambiada hoy",
+                        )}
+                      </span>
+                    )}
                   </h3>
                   <p className="m-0 text-13 leading-5 text-pretty text-dim">
                     {say(lang, mission.known.rule)}
@@ -138,13 +163,23 @@ export function MissionsView({
                     {tri(lang, "Feita", "Done", "Hecha")}
                   </span>
                 ) : (
-                  <Link
-                    href={missionHref(lang, mission.known.place)}
-                    className={buttonClass({ tone: "neutral", size: "sm" })}
-                    data-ui
-                  >
-                    {tri(lang, "Fazer", "Do it", "Hacer")}
-                  </Link>
+                  <div className="flex flex-none flex-col items-stretch gap-1.5 sm:flex-row sm:items-center">
+                    <Link
+                      href={missionHref(lang, mission.known.place)}
+                      className={buttonClass({ tone: "neutral", size: "sm" })}
+                      data-ui
+                    >
+                      {tri(lang, "Fazer", "Do it", "Hacer")}
+                    </Link>
+                    {reroll && (
+                      <MissionReroll
+                        lang={lang}
+                        position={mission.position}
+                        name={say(lang, mission.known.name)}
+                        offer={reroll}
+                      />
+                    )}
+                  </div>
                 )}
               </li>
             );
@@ -238,6 +273,24 @@ function StreakCard({
               `${streak.protections} de ${streak.protections_max}`,
             )}
           </dd>
+          {streak.bought && (
+            <dd
+              className="m-0 flex items-center gap-1.5 text-12 text-dim"
+              data-bought-protections={streak.bought.held}
+            >
+              <ShoppingBag
+                size={13}
+                aria-hidden
+                className="text-brand-bright"
+              />
+              {tri(
+                lang,
+                `+${streak.bought.held} de ${streak.bought.max} comprada`,
+                `+${streak.bought.held} of ${streak.bought.max} bought`,
+                `+${streak.bought.held} de ${streak.bought.max} comprada`,
+              )}
+            </dd>
+          )}
         </div>
       </dl>
       <p className="m-0 mt-3 text-12 leading-5 text-muted">
@@ -248,6 +301,31 @@ function StreakCard({
           `Cada ${PROTECTION_EVERY} días seguidos ganas una protección, hasta ${streak.protections_max}. Cubre sola un día sin misión.`,
         )}
       </p>
+      {streak.bought && (
+        <p className="m-0 mt-2 text-12 leading-5 text-muted">
+          {streak.bought.held > 0 && !streak.bought.ready
+            ? tri(
+                lang,
+                "A comprada fica para a próxima semana: uma cobertura comprada por semana. ",
+                "The bought one waits for next week: one bought cover a week. ",
+                "La comprada queda para la próxima semana: una cobertura comprada por semana. ",
+              )
+            : null}
+          <Link
+            href={`/${lang}/shop`}
+            className="font-semibold text-brand-bright underline-offset-2 hover:underline"
+          >
+            {streak.bought.held > 0
+              ? tri(lang, "Ver na Loja", "See in the shop", "Ver en la Tienda")
+              : tri(
+                  lang,
+                  "Comprar uma proteção extra na Loja",
+                  "Buy an extra protection in the shop",
+                  "Comprar una protección extra en la Tienda",
+                )}
+          </Link>
+        </p>
+      )}
     </section>
   );
 }

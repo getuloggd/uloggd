@@ -1,10 +1,12 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import {
-  missionStreak,
+  missionStreakDetail,
   PROTECTION_MAX,
   type MissionDayRow,
+  type StreakPurchases,
 } from "@/features/missions/mission-streak";
+import type { MineralKind } from "@/features/wallet/minerals";
 import { isChallengeKind } from "@/features/missions/challenge-catalogue";
 import { ApiFailure } from "@/server/api/route";
 import type {
@@ -13,9 +15,11 @@ import type {
   MissionFollowingAnswer,
   MissionFollowingPerson,
   MissionHistoryAnswer,
+  MissionHistoryDay,
   MissionRewards,
   MissionRewardWait,
   MissionsAnswer,
+  MissionShopOffers,
 } from "@/features/missions/mission-types";
 
 /**
@@ -45,6 +49,101 @@ async function days(client: PoolClient, profileId: string) {
     [profileId],
   );
   return rows;
+}
+
+/**
+ * The caller's bought protections and repaired days, which the streak
+ * counts (migration 0163). Owner-readable rows.
+ */
+async function purchases(
+  client: PoolClient,
+  profileId: string,
+): Promise<StreakPurchases> {
+  const [{ rows: protections }, { rows: repairs }] = await Promise.all([
+    client.query<{ id: string; acquired_on: string; used_on: string | null }>(
+      `select id::text as id, acquired_on::text as acquired_on, used_on::text as used_on
+         from public.shop_protections
+        where profile_id = $1`,
+      [profileId],
+    ),
+    client.query<{ day: string }>(
+      "select day::text as day from public.mission_repairs where profile_id = $1",
+      [profileId],
+    ),
+  ]);
+  return { protections, repairs: repairs.map((row) => row.day) };
+}
+
+/**
+ * The reroll and the repair as the page offers them, from the shop's own
+ * catalogue (`shop_catalogue`, which says why each cannot be bought) and
+ * the repair offer (`my_mission_streak_extras`).
+ */
+async function shopOffers(client: PoolClient): Promise<{
+  offers: MissionShopOffers;
+  bought: { held: number; max: number; ready: boolean };
+}> {
+  const [{ rows: items }, { rows: extras }] = await Promise.all([
+    client.query<{
+      slug: string;
+      mineral: MineralKind;
+      price: number;
+      reason: string | null;
+      available_at: Date | null;
+    }>(
+      "select slug, mineral, price, reason, available_at from public.shop_catalogue()",
+    ),
+    client.query<{
+      bought_held: number;
+      bought_max: number | null;
+      bought_ready: boolean;
+      rerolled: boolean;
+      repair_day: string | null;
+      repair_restored: number | null;
+      repair_until: Date | null;
+      repair_reason: string | null;
+      repair_available_at: Date | null;
+    }>(
+      `select bought_held, bought_max, bought_ready, rerolled,
+              repair_day::text as repair_day, repair_restored, repair_until,
+              repair_reason, repair_available_at
+         from public.my_mission_streak_extras()`,
+    ),
+  ]);
+  const item = (slug: string) =>
+    items.find((row) => row.slug === slug) ?? {
+      mineral: "COPPER" as MineralKind,
+      price: 1,
+      reason: "unknown_item",
+      available_at: null,
+    };
+  const reroll = item("mission-reroll");
+  const repair = item("streak-repair");
+  const extra = extras[0];
+  return {
+    offers: {
+      reroll: {
+        mineral: reroll.mineral,
+        price: reroll.price,
+        used: extra?.rerolled ?? false,
+        reason: reroll.reason,
+      },
+      repair: {
+        mineral: repair.mineral,
+        price: repair.price,
+        day: extra?.repair_day ?? null,
+        restored: extra?.repair_restored ?? null,
+        until: extra?.repair_until?.toISOString() ?? null,
+        reason: extra ? extra.repair_reason : "no_break",
+        available_at: extra?.repair_available_at?.toISOString() ?? null,
+      },
+    },
+    bought: {
+      held: extra?.bought_held ?? 0,
+      max: extra?.bought_max ?? 1,
+      ready: extra?.bought_ready ?? false,
+    },
+  };
 }
 
 /**
@@ -141,36 +240,33 @@ export async function readMissions(
   profileId: string,
 ): Promise<MissionsAnswer> {
   const today = await settle(client);
+  // The caller's own three: a mission swapped today in its place, counting
+  // only what was done after the swap (migration 0163).
   const { rows: daily } = await client.query<{
     slug: string;
-    position: string;
+    position: number;
     goal: number;
-    progress: string;
+    progress: number;
+    rerolled: boolean;
   }>(
-    `select ord.slug, ord.position, m.goal,
-            (select count(*)
-               from public.mission_progress pr
-              where pr.profile_id = $1 and pr.day = p.day and pr.slug = ord.slug
-            ) as progress
-       from public.mission_days_plan p
-      cross join lateral unnest(p.slugs) with ordinality as ord(slug, position)
-       join public.missions m on m.slug = ord.slug
-      where p.day = $2
-      order by ord.position`,
-    [profileId, today.day],
+    `select slug, position, goal, progress, rerolled
+       from public.my_mission_plan()`,
   );
-  const missions = daily.map((row) => {
-    const progress = Number(row.progress);
-    return {
-      slug: row.slug,
-      position: Number(row.position),
-      goal: row.goal,
-      progress,
-      done: progress >= row.goal,
-    };
-  });
+  const missions = daily.map((row) => ({
+    slug: row.slug,
+    position: Number(row.position),
+    goal: row.goal,
+    progress: Number(row.progress),
+    done: Number(row.progress) >= row.goal,
+    rerolled: row.rerolled,
+  }));
   const done = missions.filter((mission) => mission.done).length;
-  const streak = missionStreak(await days(client, profileId), today.day);
+  const [rows, bought, shop] = await Promise.all([
+    days(client, profileId),
+    purchases(client, profileId),
+    shopOffers(client),
+  ]);
+  const streak = missionStreakDetail(rows, today.day, bought);
   return {
     day: today.day,
     time_zone: "America/Sao_Paulo",
@@ -184,7 +280,9 @@ export async function readMissions(
       protections: streak.protections,
       protections_max: PROTECTION_MAX,
       today: streak.today,
+      bought: shop.bought,
     },
+    shop: shop.offers,
     challenges: await challenges(client),
     rewards: await rewards(client),
   };
@@ -252,9 +350,12 @@ export async function readMissionHistory(
     "select (now() at time zone 'America/Sao_Paulo')::date::text as day",
   );
   const shown = month ?? today.day.slice(0, 7);
-  const rows = await days(client, profileId);
-  const streak = missionStreak(rows, today.day);
-  const byDay = new Map(
+  const [rows, bought] = await Promise.all([
+    days(client, profileId),
+    purchases(client, profileId),
+  ]);
+  const streak = missionStreakDetail(rows, today.day, bought);
+  const byDay = new Map<string, MissionHistoryDay>(
     rows
       .filter((row) => row.day.startsWith(shown))
       .map((row) => [
@@ -267,9 +368,16 @@ export async function readMissionHistory(
         },
       ]),
   );
-  for (const day of streak.covered)
+  streak.covered.forEach((day, index) => {
     if (day.startsWith(shown))
-      byDay.set(day, { day, done: 0, complete: false, covered: true });
+      byDay.set(day, {
+        day,
+        done: 0,
+        complete: false,
+        covered: true,
+        covered_by: streak.coveredBy[index],
+      });
+  });
   return {
     month: shown,
     today: today.day,

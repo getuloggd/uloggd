@@ -29,6 +29,8 @@ import {
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ShareButton } from "@/components/shared/share-button";
+import { YearImageDownload } from "@/features/profile/components/year-image-download";
+import type { YearImageModel } from "@/features/profile/export/year-image-layout";
 import { eyebrowClass } from "@/components/ui/eyebrow";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -416,6 +418,82 @@ export default async function YearWrappedPage({ params }: Props) {
     `${name}'s ${year} in games`,
     `${year} en juegos de ${name}`,
   );
+  const topGameMeta = topGame
+    ? [
+        (minutesByGame.get(topGame.id) ?? 0) >= 60
+          ? playtimeHours(minutesByGame.get(topGame.id) ?? 0, lang)
+          : null,
+        (sessionsByGame.get(topGame.id) ?? 0) > 0
+          ? plural(
+              sessionsByGame.get(topGame.id) ?? 0,
+              tri(lang, "sessão", "session", "sesión"),
+              tri(lang, "sessões", "sessions", "sesiones"),
+              lang,
+            )
+          : null,
+        finishedIds.has(topGame.id)
+          ? tri(lang, "Finalizado", "Finished", "Terminado")
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  // The picture "Baixar imagem" draws: the headline numbers, the game of
+  // the year and the finished shelf, as this page shows them to this reader.
+  const imageModel: YearImageModel = {
+    eyebrow: tri(lang, "Retrospectiva", "Year in review", "Resumen del año"),
+    title: tri(
+      lang,
+      `${year} em jogos`,
+      `${year} in games`,
+      `${year} en juegos`,
+    ),
+    person: { displayName: profile.display_name, username: profile.username },
+    figures: [
+      { label: t.games, value: playedIds.length.toLocaleString(lang) },
+      {
+        label: tri(lang, "Finalizados", "Finished", "Terminados"),
+        value: finishedIds.size.toLocaleString(lang),
+      },
+      ...(totalMinutes > 0
+        ? [
+            {
+              label: tri(
+                lang,
+                "Tempo registrado",
+                "Time logged",
+                "Tiempo registrado",
+              ),
+              value: playtimeHours(totalMinutes, lang),
+            },
+          ]
+        : []),
+    ],
+    topGame: topGame
+      ? {
+          label: tri(lang, "Jogo do ano", "Game of the year", "Juego del año"),
+          name: topGame.name,
+          url: resolveGameCover(topGame.coverUrl, null),
+          meta: topGameMeta,
+        }
+      : null,
+    finished: finishedGames.length
+      ? {
+          label: tri(
+            lang,
+            `Finalizados em ${year}`,
+            `Finished in ${year}`,
+            `Terminados en ${year}`,
+          ),
+          games: finishedGames.map((game) => ({
+            name: game.name,
+            url: resolveGameCover(game.coverUrl, null),
+          })),
+          total: finishedIds.size,
+        }
+      : null,
+    path: `/u/${profile.username}/year/${year}`,
+  };
 
   return (
     <main className={cn(profileSubpageClass, "year-wrapped")}>
@@ -453,13 +531,26 @@ export default async function YearWrappedPage({ params }: Props) {
             <ChevronRight size={16} />
           </span>
         )}
-        <ShareButton
-          title={shareTitle}
-          text={shareText}
-          label={t.share}
-          copiedLabel={t.linkCopied}
-          lang={lang}
-        />
+        {/* The share and the picture: under the year on a phone, half the
+            row each, and at the row's end from 621px. */}
+        <div className="flex basis-full gap-2.5 sm:ml-auto sm:basis-auto">
+          <ShareButton
+            className="flex-1 sm:flex-none"
+            title={shareTitle}
+            text={shareText}
+            label={t.share}
+            copiedLabel={t.linkCopied}
+            lang={lang}
+          />
+          {!isEmpty && (
+            <YearImageDownload
+              className="flex-1 sm:flex-none"
+              name={shareTitle}
+              model={imageModel}
+              lang={lang}
+            />
+          )}
+        </div>
       </div>
       {isEmpty ? (
         <EmptyState
@@ -664,29 +755,7 @@ export default async function YearWrappedPage({ params }: Props) {
                   </span>
                   <span className="year-top-copy">
                     <strong>{topGame.name}</strong>
-                    <small>
-                      {[
-                        (minutesByGame.get(topGame.id) ?? 0) >= 60
-                          ? playtimeHours(
-                              minutesByGame.get(topGame.id) ?? 0,
-                              lang,
-                            )
-                          : null,
-                        (sessionsByGame.get(topGame.id) ?? 0) > 0
-                          ? plural(
-                              sessionsByGame.get(topGame.id) ?? 0,
-                              tri(lang, "sessão", "session", "sesión"),
-                              tri(lang, "sessões", "sessions", "sesiones"),
-                              lang,
-                            )
-                          : null,
-                        finishedIds.has(topGame.id)
-                          ? tri(lang, "Finalizado", "Finished", "Terminado")
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </small>
+                    <small>{topGameMeta}</small>
                   </span>
                 </Link>
               </section>

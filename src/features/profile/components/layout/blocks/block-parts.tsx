@@ -13,10 +13,14 @@ import { SendMinerals } from "@/features/wallet/components/send-minerals";
 import type { PublicProfile } from "@/features/profile/profile-types";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import type { ProfileBundle } from "@/features/profile/layout/block-data";
+import { cn } from "@/shared/utils/utils";
+import { ALIGNED_ROW } from "../layout-grid";
 
 /**
  * The heading over a part of the profile, the one every section of it has
  * always worn, with an optional link at the end of the row ("Ver todas").
+ * The title takes the rest of the row, so the block's alignment moves it
+ * within that room and the link keeps the end.
  */
 export function BlockTitle({
   title,
@@ -27,7 +31,7 @@ export function BlockTitle({
 }) {
   return (
     <div className="social-section-title">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <h2 className="truncate">{title}</h2>
       </div>
       {action}
@@ -130,7 +134,7 @@ export function SocialIcons({
   if (!links.length) return null;
   return (
     <nav
-      className="profile-social-links"
+      className={cn("profile-social-links", ALIGNED_ROW)}
       style={flush ? { marginTop: 0 } : undefined}
       aria-label={
         label ?? tri(lang, "Redes sociais", "Social networks", "Redes sociales")

@@ -1,7 +1,12 @@
 import type { CSSProperties, ComponentPropsWithoutRef } from "react";
-import type { ProfileLayout } from "@/features/profile/layout/layout-blocks";
+import {
+  drawnBlockStyle,
+  type BlockType,
+  type ProfileLayout,
+} from "@/features/profile/layout/layout-blocks";
 import type { ResolvedImage } from "@/features/profile/layout/block-data";
 import {
+  blockBorder,
   imageSourceKey,
   type BlockStyle,
   type BlockVisibility,
@@ -270,10 +275,11 @@ export function blockVisibilityClass(visibility: BlockVisibility) {
   );
 }
 
+/** The surface's fill and corners; its line is the border's (`blockBorder`). */
 const SURFACE: Record<BlockStyle["surface"], string> = {
   none: "",
-  panel: "rounded-12 border border-line bg-panel",
-  outline: "rounded-12 border border-line",
+  panel: "rounded-12 bg-panel",
+  outline: "rounded-12",
 };
 
 const PADDING: Record<BlockStyle["padding"], string> = {
@@ -283,11 +289,43 @@ const PADDING: Record<BlockStyle["padding"], string> = {
   lg: "p-5 @3xl/profile:p-8",
 };
 
+/**
+ * Alignment is text-align for words, and for whatever is laid out in rows a
+ * set of variables the views read: `--block-x` is where a row's items go
+ * (`ALIGNED_ROW`, `ALIGNED_COLUMN`); `--block-fill` and `--block-track`
+ * turn a grid's auto-fill tracks, which keep empty columns at the end, into
+ * only as many tracks as it has items, each at its least width, so the group
+ * itself can move (the grids write `repeat(var(--block-fill,auto-fill),
+ * minmax(<least>,var(--block-track,1fr)))`); `--block-ms` and `--block-me`
+ * are the inline margins of one box narrower than its block (`ALIGNED_BOX`).
+ * `safe` keeps a row that overflows (a sliding shelf) at its start. Start
+ * sets nothing, so every view keeps its own layout there.
+ */
 const ALIGN: Record<BlockStyle["align"], string> = {
   start: "",
-  center: "text-center",
-  end: "text-end",
+  center:
+    "text-center [--block-x:safe_center] [--block-fill:auto-fit] [--block-track:0px] [--block-ms:auto]",
+  end: "text-end [--block-x:safe_end] [--block-fill:auto-fit] [--block-track:0px] [--block-ms:auto] [--block-me:0px]",
 };
+
+/**
+ * A flex or grid row whose items follow the block's alignment. Written as
+ * arbitrary properties: Tailwind generates no `justify-[...]` or
+ * `items-[...]` from a variable.
+ */
+export const ALIGNED_ROW = "[justify-content:var(--block-x,normal)]";
+
+/** A column of items that each take their own width and follow it. */
+export const ALIGNED_COLUMN = "[align-items:var(--block-x,normal)]";
+
+/** One box narrower than its block, placed by the block's alignment. */
+export const ALIGNED_BOX = "ms-[var(--block-ms,0px)] me-[var(--block-me,auto)]";
+
+/**
+ * Cards keep their own reading alignment: a centred block moves its cards,
+ * it does not centre the words inside each of them.
+ */
+export const UNALIGNED = "text-start";
 
 const HEIGHT: Record<BlockStyle["height"], string> = {
   auto: "",
@@ -297,13 +335,17 @@ const HEIGHT: Record<BlockStyle["height"], string> = {
   xl: "min-h-96",
 };
 
-/** none keeps the surface's own corners; the rest replace them (later classes win in `cn`). */
+/**
+ * none keeps the surface's own corners; the rest replace them (later classes
+ * win in `cn`) and say the radius in `--block-radius`, for a view whose
+ * picture is the block's own edge (the image).
+ */
 const RADIUS: Record<BlockStyle["radius"], string> = {
   none: "",
-  sm: "rounded-6",
-  md: "rounded-12",
-  lg: "rounded-16",
-  xl: "rounded-[24px]",
+  sm: "rounded-6 [--block-radius:var(--radius-6)]",
+  md: "rounded-12 [--block-radius:var(--radius-12)]",
+  lg: "rounded-16 [--block-radius:var(--radius-16)]",
+  xl: "rounded-[24px] [--block-radius:24px]",
 };
 
 const BORDER: Record<BlockStyle["border"], string> = {
@@ -340,7 +382,7 @@ export function blockFrameClass(
     ALIGN[style.align],
     HEIGHT[style.height],
     RADIUS[style.radius],
-    BORDER[style.border],
+    BORDER[blockBorder(style)],
     ELEVATION[style.shadow],
     blockVisibilityClass(visibility),
   );
@@ -431,29 +473,30 @@ export function LayoutBlockFrame({
   block,
   images,
   className,
-  style,
+  style: inline,
   ...props
 }: Div & {
   block: {
     id: string;
-    type: string;
+    type: BlockType;
     style: BlockStyle;
     visibility: BlockVisibility;
   };
   images?: ResolvedImages;
 }) {
-  const tone = backgroundTone(block.style.background, images);
+  const style = drawnBlockStyle(block.type, block.style);
+  const tone = backgroundTone(style.background, images);
   return (
     <div
       data-layout-block={block.type}
       {...backgroundToneProps(tone)}
       {...props}
       className={cn(
-        blockFrameClass(block.style, block.visibility),
+        blockFrameClass(style, block.visibility),
         tone && TONED_CLASS,
         className,
       )}
-      style={{ ...blockFrameStyle(block.style, images), ...style }}
+      style={{ ...blockFrameStyle(style, images), ...inline }}
     />
   );
 }

@@ -26,12 +26,14 @@ import {
   METRICS,
   SHORTCUTS,
   blockConfigs,
+  blockStyleApplies,
   type BlockOf,
   type BlockType,
 } from "@/features/profile/layout/layout-blocks";
 import type { LayoutMediaMap } from "@/features/profile/layout/block-data";
 import {
   LAYOUT_LIMITS,
+  blockBorder,
   type BlockStyle,
 } from "@/features/profile/layout/profile-layout";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -818,17 +820,22 @@ function SpacerForm({ block, lang, update }: FormProps<"spacer">) {
 const BLOCK_RADII = ["none", "sm", "md", "lg", "xl"] as const;
 
 /**
- * A block's look, whatever its type: its surface and spacing as before, and
- * what schema 2 added (a background picture of its own, corners, a border
- * and a shadow). Its text is always the theme's colour.
+ * A block's look: its surface and spacing as before, and what schema 2
+ * added (a background picture of its own, corners, a border and a shadow).
+ * Its text is always the theme's colour. Every control does what it says on
+ * every type that shows it: a field a type has no use for is left out
+ * (`blockStyleApplies`), and an outline, being its line, offers no "none"
+ * border (`blockBorder`).
  */
 export function BlockStyleForm({
+  type,
   style,
   lang,
   media,
   pickImage,
   onChange,
 }: {
+  type: BlockType;
   style: BlockStyle;
   lang: UiLang;
   media?: LayoutMediaMap;
@@ -862,16 +869,18 @@ export function BlockStyleForm({
         ]}
         onChange={(padding) => onChange({ padding })}
       />
-      <Segmented
-        label={tri(lang, "Alinhamento", "Alignment", "Alineación")}
-        value={style.align}
-        options={[
-          { value: "start", label: uiText(lang).start },
-          { value: "center", label: tri(lang, "Centro", "Centre", "Centro") },
-          { value: "end", label: tri(lang, "Fim", "End", "Final") },
-        ]}
-        onChange={(align) => onChange({ align })}
-      />
+      {blockStyleApplies(type, "align") && (
+        <Segmented
+          label={tri(lang, "Alinhamento", "Alignment", "Alineación")}
+          value={style.align}
+          options={[
+            { value: "start", label: uiText(lang).start },
+            { value: "center", label: tri(lang, "Centro", "Centre", "Centro") },
+            { value: "end", label: tri(lang, "Fim", "End", "Final") },
+          ]}
+          onChange={(align) => onChange({ align })}
+        />
+      )}
       <Segmented
         label={tri(lang, "Altura mínima", "Minimum height", "Altura mínima")}
         value={style.height}
@@ -887,14 +896,22 @@ export function BlockStyleForm({
       <CornersField
         value={style.radius}
         corners={BLOCK_RADII}
+        surfaceCorner="none"
         lang={lang}
         onChange={(radius) => onChange({ radius })}
       />
       <Segmented
         label={tri(lang, "Borda", "Border", "Borde")}
-        value={style.border}
+        value={blockBorder(style)}
         options={[
-          { value: "none", label: tri(lang, "Nenhuma", "None", "Ninguno") },
+          ...(style.surface === "outline"
+            ? []
+            : [
+                {
+                  value: "none" as const,
+                  label: tri(lang, "Nenhuma", "None", "Ninguno"),
+                },
+              ]),
           { value: "subtle", label: tri(lang, "Sutil", "Subtle", "Sutil") },
           { value: "strong", label: tri(lang, "Forte", "Strong", "Fuerte") },
         ]}

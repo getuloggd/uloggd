@@ -330,6 +330,8 @@ export async function resolvePushTarget(
     // Missões, where the day's missions are done and rewards claimed.
     case "mission_streak_risk":
     case "mission_reward":
+    // A gift from the shop: the protection sits beside the earned ones.
+    case "shop_gift":
       return `/${lang}/missions`;
   }
 }

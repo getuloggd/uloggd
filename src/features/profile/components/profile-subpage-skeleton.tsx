@@ -62,7 +62,10 @@ export function ProfileSubpageSkeleton({
                 <span className="skeleton-block size-8.5 rounded-9" />
                 <span className="skeleton-block h-4 w-11.5 rounded-4" />
                 <span className="skeleton-block size-8.5 rounded-9" />
-                <span className="skeleton-block ml-auto h-10 w-28 rounded-8 max-sm:basis-full sm:h-9.5" />
+                <span className="flex basis-full gap-2.5 sm:ml-auto sm:basis-auto">
+                  <span className="skeleton-block h-10 flex-1 rounded-8 sm:h-9.5 sm:w-28 sm:flex-none" />
+                  <span className="skeleton-block h-10 flex-1 rounded-8 sm:h-9.5 sm:w-32 sm:flex-none" />
+                </span>
               </div>
             )}
             {/* The headline card at the page's height: a year's eyebrow, its

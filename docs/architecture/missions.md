@@ -102,6 +102,12 @@ so two replicas racing on midnight agree, and the row is never changed after:
 switching a mission off changes the days still to come, not today. No job
 writes it.
 
+Since 0163 a person can swap one of their three a day in the shop
+(`shop.md`, "Reroll"): `public.my_mission_plan()` answers the shared three
+with the swapped position replaced, and `private.refresh_mission_days`
+counts each person against their own plan, the new mission only from what
+was recorded after the swap.
+
 ## Recording
 
 Only the database marks a mission done; no route accepts "I did it". As the
@@ -170,6 +176,13 @@ same number on every replica and no job keeps it.
 It is called the mission streak so it is not mistaken for the `streak-7`
 badge, which counts sessions by `played_on`.
 
+Since 0163 the shop adds bought protections and repairs (`shop.md`, "The
+streak with purchases"): earned protections are spent first, then a repair
+of the day, then a bought one; at most one bought cover a São Paulo week;
+a covered day never grows the streak. `missionStreakDetail` and
+`private.mission_streak_detail` hold that rule, and
+`private.mission_streak` answers from the latter with its old signature.
+
 ## Challenges (0158)
 
 `public.mission_challenges` is the calendar: a slug (`week-2026-11-30`,
@@ -203,7 +216,8 @@ completion (`mission_challenge_completions`) is written the first time
 the period's rows, so a week finished on Sunday still pays when it is read
 on Monday), and never deleted: deleting the reviews afterwards does not take it
 back, as a badge is never revoked. Streak marks (`mission_streak_marks`, 7,
-30 and 100 days) are written the same way, the first time the database's
+30, 100 and, since 0162, 365 days) are written the same way, the first
+time the database's
 streak (`private.mission_streak`, the TS rule restated in SQL and held to it
 by `tests/db/mission-challenges.test.mts`) reaches them. Both are written by
 `private.record_mission_reached`, called from `settle_my_missions`, leave
@@ -290,8 +304,9 @@ while suspended (staff included, unlike a badge), and only with
 `profiles.mission_streak_visible` on. Somebody with no streak and nothing
 this week is left out; the caller never is. A deleted account has no profile
 and no follow left. Only people with a day done since the earlier of Monday
-and three days ago are counted (a streak alive has one: two protections
-cover two missed days and today is still open), so the cost follows the
+and a week ago are counted (0163; a streak alive has one: two earned
+protections and a bought one in each of two weeks cover four missed days
+and today is still open), so the cost follows the
 people active lately rather than everybody followed. The streak is
 `private.mission_streak`, the same count the rewards use.
 
@@ -306,11 +321,13 @@ through `PATCH /api/v1/profile` from Privacidade. Off, the streak is on no
 profile (the owner's included, so they see what visitors see) and in
 nobody's ranking; the owner still has it on `/missions`.
 
-On the profile the streak sits under the badges, in the badge block
-(`MissionStreakSummary`), drawn once the best is at least a day: a profile
-with no badge and a streak draws the block for the streak alone. A layout
-without the badge block shows no streak; that is the Studio's way to leave
-it out. On `/missions` the ranking is a card under the calendar.
+On the profile the streak sits in the header's achievements strip, beside
+the latest badges (`MissionStreakSummary`, the identity block's strip in
+`profile-studio.md`), drawn once the best is at least a day. The header is
+the one block every layout has, so every profile shows it in the same place
+and the switch is the only way to leave it out; the badge block, which used
+to carry it, no longer repeats it (2026-12-06). On `/missions` the ranking
+is a card under the calendar.
 
 ## The worker (0160)
 
@@ -335,6 +352,8 @@ skips its turn and that evening's risk notice may not go out (`web-push.md`).
 | `DELETE /api/v1/missions/challenges/{slug}` | `profile.write`, write | leaves one not completed                                                        |
 | `POST /api/v1/missions/rewards`             | `profile.write`, write | pays what is owed; again pays nothing; 403 with `reason` while it must wait     |
 | `GET /api/v1/missions/following`            | `profile.read`, read   | the caller among the people they follow, by streak and the week's missions      |
+| `POST /api/v1/missions/reroll`              | `profile.write`, write | swaps today's mission at `position` for 1 copper (0163, `shop.md`)              |
+| `POST /api/v1/missions/repair`              | `profile.write`, write | repairs the offered break for 1 gold (0163, `shop.md`)                          |
 
 All but the ranking answer only the caller's own; the ranking answers
 numbers about people the caller follows and may see. No new scope, so no
@@ -361,10 +380,17 @@ joined and completed it, with Participar or Sair; above them, when
 something is owed, a card with the draws ready and Receber, or why they
 wait. The page reads the API again after each of the three.
 
+Since 0163 (`shop.md`) a mission not yet done has Trocar (once a day, a
+confirmation with the price), a swapped one reads "Trocada hoje", a bought
+protection shows beside the earned ones with a link to the shop, and a
+break that can still be repaired shows a card above today's three, the
+first thing on the page on a phone too.
+
 ## Badges (0158)
 
-`mission_streak` (7, 30, 100), `weekly_challenges` (1, 10) and
-`monthly_challenges` (1, 6, 12) count the rows of `mission_streak_marks` and
+`mission_streak` (7, 30, 100, 365), `weekly_challenges` (1, 10, 25, 52)
+and `monthly_challenges` (1, 6, 12, 24; the new rungs since 0162) count
+the rows of `mission_streak_marks` and
 `mission_challenge_completions`, through `private.badge_events_sql` as every
 family does, awarded by triggers on those two tables (`badges.md`).
 
@@ -411,3 +437,14 @@ calls the functions, and its profile answer simply has no
 `/missions/following` as optional (a replica on the build before answers
 404 and the page leaves the card out), and the health probe asks for
 `public.mission_following_ranking()`.
+
+0163 is additive (`shop.md`, "Rolling compatibility"): `mission_streak`,
+`refresh_mission_days`, `notify_mission_streak_risk` and
+`mission_following_ranking` keep their signatures and columns. The build
+before it reads `GET /api/v1/missions` without the new fields and computes
+the streak on `/missions` without purchases, so a buyer sees there the
+streak and the three as they were before buying until the rollout ends;
+the profile, the ranking, the marks and the notices are counted in SQL and
+are right at once. The new build reads `rerolled`, `streak.bought`, `shop`
+and `covered_by` as optional, and the health probe asks for
+`public.buy_shop_item(text,uuid,text,integer)`.

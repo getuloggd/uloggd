@@ -256,12 +256,24 @@ export type GenresBlockData = TopGenresAnswer;
 /**
  * The badge block: the latest badges earned, as many as it shows, and how
  * many there are in all for its link. A badge moderation hid is not on the
- * profile, not even for its owner (the badges page tells them). Beside them
- * the mission streak, when its owner shows it and it has ever begun.
+ * profile, not even for its owner (the badges page tells them). The mission
+ * streak is the header's (`IdentityAchievements`), not the block's.
  */
 export type BadgesBlockData = {
   badges: BadgeEntry[];
   total: number;
+};
+
+/** How many badges the header's strip shows at most. */
+export const HEADER_BADGES = 5;
+
+/**
+ * The header's achievements strip: the latest badges (none moderation hid)
+ * and the mission streak, when its owner shows it and it has ever begun.
+ * Every profile has the header, so this is where the streak always is.
+ */
+export type IdentityAchievements = {
+  badges: BadgeEntry[];
   streak: { current: number; best: number } | null;
 };
 
@@ -473,6 +485,53 @@ export function shapeImageSource(
     veiled: false,
     sensitive: false,
   };
+}
+
+/**
+ * `/profiles/{username}/badges`, read as the viewer. Optional: a replica
+ * still on the build before badges answers 404, and what reads it then
+ * draws without the badges rather than failing the profile. The badge
+ * block and the header ask the same request, so a page asks it once.
+ */
+export function badgesRequest(bundle: ProfileBundle): BlockRequest {
+  return { path: `${profilePath(bundle)}/badges`, base: "v1", optional: true };
+}
+
+/** The badges a profile shows, newest first: none moderation hid. */
+function shownBadges(answer: unknown): BadgeEntry[] {
+  const data = (answer as { data?: ProfileBadgesAnswer } | null)?.data;
+  return data?.earned
+    ? badgeEntries(data).earned.filter((entry) => !entry.hidden)
+    : [];
+}
+
+/**
+ * The read behind the header's strip, or none when either side blocked the
+ * other: the header then tells nothing more about the account.
+ */
+export function achievementsRequest(
+  bundle: ProfileBundle,
+): BlockRequest | null {
+  return bundle.interactionBlocked ? null : badgesRequest(bundle);
+}
+
+/**
+ * The header's strip from the badges answer (null when that read failed)
+ * and the streak the profile read carried, or null when it has nothing:
+ * the header then draws no strip at all.
+ */
+export function shapeAchievements(
+  answer: unknown,
+  bundle: ProfileBundle,
+): IdentityAchievements | null {
+  if (bundle.interactionBlocked) return null;
+  const badges = shownBadges(answer).slice(0, HEADER_BADGES);
+  // Null from a profile that hides it or a reader who may not see it,
+  // absent from a replica on the build before 0161, and a best of 0 has
+  // never begun.
+  const streak = bundle.profile.mission_streak ?? null;
+  const shown = streak && streak.best > 0 ? streak : null;
+  return badges.length || shown ? { badges, streak: shown } : null;
 }
 
 function pickGame(game: Game | BlockGame): BlockGame {
@@ -714,32 +773,14 @@ export const BLOCK_DATA: { [T in BlockType]: BlockLoader<T> } = {
       };
     },
   },
-  // Optional: a replica still on the build before badges answers 404, and
-  // the block then draws nothing rather than failing the profile.
+  // A replica still on the build before badges answers 404, and the block
+  // then draws nothing rather than failing the profile.
   badges: {
-    requests: (_block, bundle) => ({
-      badges: {
-        path: `${profilePath(bundle)}/badges`,
-        base: "v1",
-        optional: true,
-      },
-    }),
-    shape: (block, answers, bundle) => {
-      const answer = (answers.badges as { data?: ProfileBadgesAnswer } | null)
-        ?.data;
-      const shown = answer?.earned
-        ? badgeEntries(answer).earned.filter((entry) => !entry.hidden)
-        : [];
-      // Null from a profile that hides it or a reader who may not see it,
-      // absent from a replica on the build before 0161.
-      const streak = bundle.profile.mission_streak ?? null;
-      const started = streak && streak.best > 0 ? streak : null;
-      return shown.length || started
-        ? {
-            badges: shown.slice(0, block.config.count),
-            total: shown.length,
-            streak: started,
-          }
+    requests: (_block, bundle) => ({ badges: badgesRequest(bundle) }),
+    shape: (block, answers) => {
+      const shown = shownBadges(answers.badges);
+      return shown.length
+        ? { badges: shown.slice(0, block.config.count), total: shown.length }
         : null;
     },
   },

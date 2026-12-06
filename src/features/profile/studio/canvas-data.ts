@@ -15,14 +15,17 @@ import type {
 } from "@/features/profile/layout/layout-blocks";
 import type { ImageSource } from "@/features/profile/layout/profile-layout";
 import {
+  achievementsRequest,
   blockRequests,
   imageSourceRequest,
   layoutBackgrounds,
   requestKey,
+  shapeAchievements,
   shapeBlockData,
   shapeImageSource,
   type BlockDataMap,
   type BlockRequest,
+  type IdentityAchievements,
   type ProfileBundle,
   type ResolvedImage,
 } from "@/features/profile/layout/block-data";
@@ -291,4 +294,27 @@ export function useCanvasBlockData<T extends BlockType>(
     [block, bundle],
   );
   return useShapedReads(named, shape);
+}
+
+/**
+ * The header's achievements strip on the canvas: the badge block's own
+ * request through the session's cache (one answer for both), shaped as the
+ * public renderer shapes it. Null while it loads and when there is nothing
+ * to show: the header draws without it, as on the public page.
+ */
+export function useCanvasAchievements(): IdentityAchievements | null {
+  const context = useContext(CanvasDataContext);
+  if (!context) throw new Error("useCanvasAchievements outside the canvas");
+  const { bundle } = context;
+  const named = useMemo((): [string, BlockRequest][] => {
+    const request = achievementsRequest(bundle);
+    return request ? [["badges", request]] : [];
+  }, [bundle]);
+  const shape = useCallback(
+    (answers: Record<string, unknown>) =>
+      shapeAchievements(answers.badges ?? null, bundle),
+    [bundle],
+  );
+  const state = useShapedReads(named, shape);
+  return state.status === "ready" ? state.data : null;
 }

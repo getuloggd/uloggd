@@ -3,6 +3,7 @@ import { ActivityStream } from "@/features/activity/components/activity-stream";
 import { ListPreviewCard } from "@/features/lists/components/list-preview-card";
 import { tri, uiText } from "@/shared/i18n/ui-text";
 import type { BlockViewProps } from "../block-types";
+import { UNALIGNED } from "../layout-grid";
 import { BlockTitle, titleOr } from "./block-parts";
 
 /** The link at the end of a block's heading, the one the lists always had. */
@@ -38,11 +39,13 @@ export function ActivityBlock({
   return (
     <section className="min-w-0">
       <BlockTitle title={activityTitle(block.config, lang)} />
-      <ActivityStream
-        entries={data}
-        lang={lang}
-        viewerId={bundle.viewerId ?? undefined}
-      />
+      <div className={UNALIGNED}>
+        <ActivityStream
+          entries={data}
+          lang={lang}
+          viewerId={bundle.viewerId ?? undefined}
+        />
+      </div>
     </section>
   );
 }
@@ -92,11 +95,13 @@ export function ReviewsBlock({
           />
         }
       />
-      <ActivityStream
-        entries={data}
-        lang={lang}
-        viewerId={bundle.viewerId ?? undefined}
-      />
+      <div className={UNALIGNED}>
+        <ActivityStream
+          entries={data}
+          lang={lang}
+          viewerId={bundle.viewerId ?? undefined}
+        />
+      </div>
     </section>
   );
 }

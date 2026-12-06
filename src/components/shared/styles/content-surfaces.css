@@ -397,10 +397,18 @@ and lists */
   margin-top: 36px;
 }
 /* Five at most, so they fill the width rather than wrapping to a second row
-   on a wide page. */
+   on a wide page. The tracks and the row's place read the profile block's
+   alignment (layout-grid.tsx, `ALIGN`), as `.lists-row`'s do: centred or
+   at the end, one track per card, moved as a group; the cards' own words
+   stay at the start. */
 .profile-lists-row {
-  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  grid-template-columns: repeat(
+    var(--block-fill, auto-fill),
+    minmax(196px, var(--block-track, 1fr))
+  );
+  justify-content: var(--block-x, normal);
   gap: 26px 20px;
+  text-align: start;
 }
 .profile-lists-all {
   flex: none;

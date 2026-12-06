@@ -162,15 +162,25 @@ const isObject = (value: unknown): value is Loose =>
 /**
  * Schema 1 to 2. Every section was a flow section; the sections and the
  * blocks gain the background and the block style gains its new fields, all
- * at "nothing"; and the image block's `screenshot` becomes a `source` of
- * that kind. Done loosely, on whatever is there: what is not an object is
- * left as it is for the strict parse to refuse.
+ * at "nothing" but a surface's border: a schema 1 panel or outline always
+ * drew its subtle line, and border none has meant no line since 2026-12-06,
+ * so it arrives as the subtle border it showed. The image block's
+ * `screenshot` becomes a `source` of that kind. Done loosely, on whatever
+ * is there: what is not an object is left as it is for the strict parse to
+ * refuse.
  */
 function upgradeFromOne(document: Loose): Loose {
   const block = (value: unknown) => {
     if (!isObject(value)) return value;
+    const surfaced =
+      isObject(value.style) &&
+      (value.style.surface === "panel" || value.style.surface === "outline");
     const style = isObject(value.style)
-      ? { ...BLOCK_STYLE_ADDITIONS, ...value.style }
+      ? {
+          ...BLOCK_STYLE_ADDITIONS,
+          ...(surfaced ? { border: "subtle" } : {}),
+          ...value.style,
+        }
       : value.style;
     let config = value.config;
     if (value.type === "image" && isObject(config) && !("source" in config)) {

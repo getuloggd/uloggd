@@ -44,7 +44,8 @@ export function pageBannerUrl(bundle: ProfileBundle, banner: boolean) {
 /**
  * Presence: Steam beside the handle (one short line about right now) and the
  * Twitch card under the header. Hidden when either side blocked the other,
- * along with everything else this account would be telling the viewer.
+ * along with everything else this account would be telling the viewer (the
+ * achievements strip included).
  */
 function presence(bundle: ProfileBundle, slots: BlockSlots | undefined) {
   return bundle.interactionBlocked ? {} : (slots ?? {});
@@ -150,6 +151,32 @@ function Joined({ bundle, lang }: { bundle: ProfileBundle; lang: UiLang }) {
       </span>
     </p>
   );
+}
+
+/**
+ * The achievements strip (`AchievementsStrip`), handed in by whoever reads
+ * it: the public renderer in a boundary of its own, so the header never
+ * waits on the badges, and the canvas from its session's answers. Until it
+ * arrives, and on a profile with nothing to show, the box is empty and
+ * hidden, so it leaves no gap. `data-centered` centres the strip's rows.
+ */
+function AchievementsSlot({
+  achievements,
+  centered = false,
+  className,
+}: {
+  achievements?: BlockSlots["achievements"];
+  centered?: boolean;
+  className?: string;
+}) {
+  return achievements ? (
+    <div
+      data-centered={centered || undefined}
+      className={cn("min-w-0 max-w-full empty:hidden", className)}
+    >
+      {achievements}
+    </div>
+  ) : null;
 }
 
 /** The Twitch card, when the owner is live, with the room it always had. */
@@ -291,6 +318,12 @@ function IdentityHero({
               </div>
             </div>
           </div>
+          {/* Its own row under the name, the whole width on a phone, where
+              this box is the header's grid and the row gap spaces it. */}
+          <AchievementsSlot
+            achievements={live.achievements}
+            className="col-span-full mt-2.5 max-[620px]:mt-0 @max-[30rem]/block:mt-0"
+          />
           {config.bio && profile.bio && (
             <RichText
               text={profile.bio}
@@ -420,6 +453,10 @@ function IdentityCompact({
             {live.xbox}
           </div>
         </div>
+        <AchievementsSlot
+          achievements={live.achievements}
+          centered={centered}
+        />
         {profile.thought && (
           <RichText
             text={profile.thought}

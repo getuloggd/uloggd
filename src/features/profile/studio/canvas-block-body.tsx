@@ -10,10 +10,15 @@ import type { BlockDataMap } from "@/features/profile/layout/block-data";
 import { BlockSkeleton } from "@/features/profile/components/layout/block-skeletons";
 import type { BlockPlacement } from "@/features/profile/components/layout/block-types";
 import { BlockView } from "@/features/profile/components/layout/block-views";
+import { AchievementsStrip } from "@/features/profile/components/layout/blocks/achievements-strip";
 import type { UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { BLOCK_ICONS } from "./block-icons";
-import { CanvasDataContext, type CanvasBlockData } from "./canvas-data";
+import {
+  CanvasDataContext,
+  useCanvasAchievements,
+  type CanvasBlockData,
+} from "./canvas-data";
 import { blockLabel, emptyBlockNote, emptyBlockText } from "./studio-text";
 
 /**
@@ -69,8 +74,26 @@ export function CanvasBlockBody({
       bundle={context.views[preview ? "preview" : "editing"]}
       lang={lang}
       placement={placement}
+      slots={
+        block.type === "identity"
+          ? { achievements: <CanvasAchievements lang={lang} /> }
+          : undefined
+      }
     />
   );
+}
+
+/** The header's achievements strip, from the session's answers. */
+function CanvasAchievements({ lang }: { lang: UiLang }) {
+  const context = useContext(CanvasDataContext);
+  const data = useCanvasAchievements();
+  return data && context ? (
+    <AchievementsStrip
+      data={data}
+      username={context.bundle.profile.username}
+      lang={lang}
+    />
+  ) : null;
 }
 
 /** The editor's stand-in for a block that has nothing to show yet. */

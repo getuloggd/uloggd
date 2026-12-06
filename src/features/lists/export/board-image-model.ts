@@ -1,3 +1,4 @@
+import { pictureFileName } from "@/components/shared/picture/picture-layout";
 import type { TierlistData } from "@/features/tierlists/tierlists";
 
 /**
@@ -149,13 +150,5 @@ export function tierlistImageModel(
  * and some refuse or mangle anything else.
  */
 export function boardImageFileName(name: string) {
-  const base = name
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80)
-    .replace(/-+$/, "");
-  return `${base || "uloggd"}.png`;
+  return pictureFileName(name);
 }

@@ -5,6 +5,7 @@ import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import type { ProfileBundle } from "@/features/profile/layout/block-data";
 import type { BlockViewProps } from "../block-types";
+import { ALIGNED_COLUMN, ALIGNED_ROW } from "../layout-grid";
 import {
   BlockTitle,
   SocialIcons,
@@ -29,7 +30,7 @@ export function SocialBlock({ block, bundle, lang }: BlockViewProps<"social">) {
     );
   return (
     <nav aria-label={title}>
-      <ul className="flex min-w-0 flex-col gap-1">
+      <ul className={cn("flex min-w-0 flex-col gap-1", ALIGNED_COLUMN)}>
         {socialNetworks(bundle.profile).map((link) => (
           <li key={link.network} className="min-w-0">
             <a
@@ -211,11 +212,7 @@ export function StatsBlock({ block, bundle, lang }: BlockViewProps<"stats">) {
         </ul>
       ) : (
         <ul
-          className={cn(
-            "flex min-w-0 flex-wrap gap-x-5 gap-y-2",
-            block.style.align === "center" && "justify-center",
-            block.style.align === "end" && "justify-end",
-          )}
+          className={cn("flex min-w-0 flex-wrap gap-x-5 gap-y-2", ALIGNED_ROW)}
         >
           {items.map((entry) => (
             <li key={entry.item}>

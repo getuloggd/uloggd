@@ -3,6 +3,7 @@ import type { GAME_SOURCES } from "@/features/profile/layout/layout-blocks";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import type { BlockViewProps } from "../block-types";
+import { ALIGNED_ROW, UNALIGNED } from "../layout-grid";
 import { BlockTitle, titleOr } from "./block-parts";
 
 const SOURCE_TITLES: Record<
@@ -33,12 +34,14 @@ export function gamesTitle(
  * covers the size of the screen: below that many, the covers shrink with the
  * column instead of the row losing one. Past it, a wider column holds more
  * covers of the same size. The 1.6rem leaves a hair more than the gaps (0.75rem
- * each) so rounding never turns three columns into two.
+ * each) so rounding never turns three columns into two. A centred or
+ * end-aligned block keeps only the tracks its covers fill, at that width,
+ * and moves them as a group (`ALIGN` in layout-grid.tsx).
  */
 export const GAMES_GRID: Record<"sm" | "md" | "lg", string> = {
-  sm: "grid-cols-[repeat(auto-fill,minmax(min(6.5rem,calc((100%_-_2.35rem)/4)),1fr))]",
-  md: "grid-cols-[repeat(auto-fill,minmax(min(8.25rem,calc((100%_-_1.6rem)/3)),1fr))]",
-  lg: "grid-cols-[repeat(auto-fill,minmax(min(10.5rem,calc((100%_-_0.85rem)/2)),1fr))]",
+  sm: "grid-cols-[repeat(var(--block-fill,auto-fill),minmax(min(6.5rem,calc((100%_-_2.35rem)/4)),var(--block-track,1fr)))]",
+  md: "grid-cols-[repeat(var(--block-fill,auto-fill),minmax(min(8.25rem,calc((100%_-_1.6rem)/3)),var(--block-track,1fr)))]",
+  lg: "grid-cols-[repeat(var(--block-fill,auto-fill),minmax(min(10.5rem,calc((100%_-_0.85rem)/2)),var(--block-track,1fr)))]",
 };
 
 /**
@@ -76,13 +79,20 @@ export function GamesBlock({ block, data, lang }: BlockViewProps<"games">) {
     return (
       <section className="profile-shelf">
         <BlockTitle title={gamesTitle(config, lang)} />
-        <div className={cn("cover-shelf", SHELF_FIT)}>{cards}</div>
+        <div className={cn("cover-shelf", SHELF_FIT, UNALIGNED)}>{cards}</div>
       </section>
     );
   return (
     <section className="min-w-0">
       <BlockTitle title={gamesTitle(config, lang)} />
-      <div className={cn("grid gap-x-3 gap-y-5", GAMES_GRID[config.size])}>
+      <div
+        className={cn(
+          "grid gap-x-3 gap-y-5",
+          GAMES_GRID[config.size],
+          ALIGNED_ROW,
+          UNALIGNED,
+        )}
+      >
         {cards}
       </div>
     </section>

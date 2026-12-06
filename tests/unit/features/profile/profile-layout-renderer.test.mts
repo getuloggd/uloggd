@@ -17,9 +17,12 @@ import { blockedLayout } from "@/features/profile/layout/blocked-layout.ts";
 import { validateLayout } from "@/features/profile/layout/layout-validation.ts";
 import {
   BLOCK_DATA,
+  HEADER_BADGES,
+  achievementsRequest,
   blockRequests,
   loadBlockData,
   requestKey,
+  shapeAchievements,
   shapeBlockData,
   shapeProfileBundle,
   type ProfileBundle,
@@ -435,29 +438,151 @@ test("blocks with nothing to show say so with null", () => {
   assert.equal(shapeBlockData(block("comments"), {}, bundle()), true);
 });
 
-test("the badge block carries the mission streak once it has begun, badges or not", () => {
-  const withStreak = (streak: { current: number; best: number } | null) =>
-    bundle({ profile: { ...bundle().profile, mission_streak: streak } });
+const withStreak = (streak: { current: number; best: number } | null) =>
+  bundle({ profile: { ...bundle().profile, mission_streak: streak } });
+
+/** A badges answer, newest first, with the slugs moderation hid. */
+function badgesAnswer(slugs: string[], hidden: string[] = []) {
+  return {
+    data: {
+      earned: slugs.map((slug, index) => ({
+        slug,
+        earned_at: new Date(Date.UTC(2026, 10, 30 - index)).toISOString(),
+        hidden: hidden.includes(slug),
+      })),
+      holders: {},
+      progress: null,
+    },
+  };
+}
+
+const EARNED = [
+  "followers-100",
+  "played-250",
+  "likes-received-100",
+  "followers-25",
+  "played-50",
+  "mutuals-3",
+  "followers-3",
+];
+
+test("the badge block leaves the mission streak to the header", () => {
   const none = { badges: { data: { earned: [] } } };
-  // A replica before 0161 answers no field at all, and a hidden one null.
-  assert.equal(shapeBlockData(block("badges"), none, bundle()), null);
-  assert.equal(shapeBlockData(block("badges"), none, withStreak(null)), null);
+  // A streak alone no longer draws the block: the header carries it.
   assert.equal(
-    shapeBlockData(block("badges"), none, withStreak({ current: 0, best: 0 })),
+    shapeBlockData(block("badges"), none, withStreak({ current: 3, best: 9 })),
     null,
   );
-  assert.deepEqual(
+  assert.equal(
     shapeBlockData(
       block("badges"),
       { badges: null },
       withStreak({ current: 0, best: 4 }),
     ),
-    { badges: [], total: 0, streak: { current: 0, best: 4 } },
+    null,
+  );
+  const shown = shapeBlockData(
+    block("badges", { count: 4 }),
+    { badges: badgesAnswer(EARNED, ["played-250"]) },
+    withStreak({ current: 3, best: 9 }),
+  );
+  assert.deepEqual(Object.keys(shown ?? {}).sort(), ["badges", "total"]);
+  assert.deepEqual(
+    shown?.badges.map((entry) => entry.badge.slug),
+    ["followers-100", "likes-received-100", "followers-25", "played-50"],
+  );
+  assert.equal(shown?.total, 6);
+});
+
+test("the header's strip asks the badge block's own request, once", () => {
+  const strip = achievementsRequest(bundle());
+  assert.ok(strip);
+  assert.equal(strip.optional, true);
+  assert.equal(
+    requestKey(strip),
+    requestKey(blockRequests(block("badges"), bundle()).badges),
+  );
+  // The header itself still reads nothing and draws in the first pass.
+  assert.deepEqual(blockRequests(block("identity"), bundle()), {});
+});
+
+test("the header's strip shows the latest badges, none moderation hid", () => {
+  const strip = shapeAchievements(
+    badgesAnswer(EARNED, ["played-250", "followers-25"]),
+    bundle(),
+  );
+  assert.equal(HEADER_BADGES, 5);
+  assert.deepEqual(
+    strip?.badges.map((entry) => entry.badge.slug),
+    [
+      "followers-100",
+      "likes-received-100",
+      "played-50",
+      "mutuals-3",
+      "followers-3",
+    ],
+  );
+  assert.ok(strip?.badges.every((entry) => !entry.hidden));
+  assert.equal(strip?.streak, null);
+  // Fewer than five: all of them, newest first. Slugs this build does not
+  // know are left out rather than drawn blank.
+  assert.deepEqual(
+    shapeAchievements(
+      badgesAnswer(["played-10", "no-such-badge", "followers-3"]),
+      bundle(),
+    )?.badges.map((entry) => entry.badge.slug),
+    ["played-10", "followers-3"],
+  );
+});
+
+test("the header's strip carries the streak only when shown and begun", () => {
+  const none = badgesAnswer([]);
+  // Begun, with badges or without.
+  assert.deepEqual(
+    shapeAchievements(none, withStreak({ current: 3, best: 9 })),
+    { badges: [], streak: { current: 3, best: 9 } },
   );
   assert.deepEqual(
-    shapeBlockData(block("badges"), none, withStreak({ current: 3, best: 9 })),
-    { badges: [], total: 0, streak: { current: 3, best: 9 } },
+    shapeAchievements(
+      badgesAnswer(["played-10"]),
+      withStreak({ current: 0, best: 4 }),
+    )?.streak,
+    { current: 0, best: 4 },
   );
+  // The switch off (or a reader who may not see it) answers null; a replica
+  // before 0161 answers no field; a best of 0 never began. Badges stay.
+  for (const hidden of [
+    withStreak(null),
+    bundle(),
+    withStreak({ current: 0, best: 0 }),
+  ]) {
+    assert.equal(shapeAchievements(none, hidden), null);
+    assert.deepEqual(
+      shapeAchievements(badgesAnswer(["played-10"]), hidden)?.streak,
+      null,
+    );
+  }
+  // The badges read failed (a replica before badges): the streak alone.
+  assert.deepEqual(
+    shapeAchievements(null, withStreak({ current: 5, best: 5 })),
+    { badges: [], streak: { current: 5, best: 5 } },
+  );
+});
+
+test("a profile with nothing to show, or behind a block, has no strip", () => {
+  assert.equal(shapeAchievements(badgesAnswer([]), bundle()), null);
+  assert.equal(shapeAchievements(null, withStreak(null)), null);
+  assert.equal(
+    shapeAchievements(badgesAnswer(["played-10"], ["played-10"]), bundle()),
+    null,
+  );
+  const blocked = bundle({
+    profile: { ...bundle().profile, mission_streak: { current: 3, best: 9 } },
+    viewerBlocked: true,
+    interactionBlocked: true,
+  });
+  assert.equal(achievementsRequest(blocked), null);
+  assert.equal(shapeAchievements(badgesAnswer(EARNED), blocked), null);
 });
 
 test("the shared profile data is shaped once for every block", () => {

@@ -507,7 +507,7 @@ test(
        select $1, 7000 + i, 'g-' || i, 'COMPLETED' from generate_series(1, 10) i`,
         [owner],
       );
-      const all = ["early-member", "played-10"];
+      const all = ["early-member", "played-1", "played-10"];
       assert.deepEqual(await slugsSeenBy(tx, owner, null), all);
       assert.deepEqual(await slugsSeenBy(tx, owner, stranger), all);
 
@@ -719,9 +719,10 @@ test(
         "42501",
       );
 
+      // reviews-1, reviews-5 and reviews-25 (migration 0162's ladder).
       await tx.become("authenticated", owner);
       assert.deepEqual(await tx.query("select public.claim_my_badges() as n"), [
-        { n: 1 },
+        { n: 3 },
       ]);
       assert.equal((await earned(tx, owner)).get("reviews-25"), at(25));
     });

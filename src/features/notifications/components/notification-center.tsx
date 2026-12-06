@@ -23,6 +23,7 @@ import {
   CheckCheck,
   Flame,
   Gem,
+  Gift,
   Heart,
   LoaderCircle,
   MessageCircle,
@@ -786,7 +787,9 @@ export function NotificationCenter({
                                     ? MessageCircle
                                     : item.kind.endsWith("_like")
                                       ? Heart
-                                      : Bell;
+                                      : item.kind === "shop_gift"
+                                        ? Gift
+                                        : Bell;
                   const content = (
                     <>
                       <span className="relative grid size-10.5 place-items-center rounded-full border border-control bg-inset text-12 font-[650] text-fg [&>img]:size-full [&>img]:rounded-full [&>img]:object-cover">
@@ -929,12 +932,20 @@ export function NotificationCenter({
                                                               : item.kind ===
                                                                   "award_like"
                                                                 ? labels.awardLike
-                                                                : tri(
-                                                                    lang,
-                                                                    "enviou uma atualização",
-                                                                    "sent an update",
-                                                                    "envió una actualización",
-                                                                  )}
+                                                                : item.kind ===
+                                                                    "shop_gift"
+                                                                  ? tri(
+                                                                      lang,
+                                                                      "te deu uma proteção de sequência",
+                                                                      "gave you a streak protection",
+                                                                      "te regaló una protección de racha",
+                                                                    )
+                                                                  : tri(
+                                                                      lang,
+                                                                      "enviou uma atualização",
+                                                                      "sent an update",
+                                                                      "envió una actualización",
+                                                                    )}
                               {end.colon && ":"}
                               {end.words && (
                                 <>

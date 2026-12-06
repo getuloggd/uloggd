@@ -1,0 +1,27 @@
+---
+title: Tienda
+icon: ShoppingBag
+description: Artículos para la racha de misiones, pagados con minerales.
+full: true
+---
+
+La Tienda vende artículos para la racha de misiones, pagados con los
+minerales de la cartera. El saldo se sigue calculando a partir de lo que
+entró y salió: las compras son una salida más, y solo la base cobra. Cada
+compra revisa el saldo del mineral del artículo, bloquea la cuenta para que
+dos compras a la vez no gasten el mismo mineral, y se puede repetir con
+seguridad: la misma request_key responde con la compra ya hecha, sin cobrar
+de nuevo.
+
+Compran las cuentas que pueden enviar minerales: correo confirmado, al menos
+7 días de cuenta y sin suspensión. Nada en la Tienda da minerales.
+
+La protección extra cubre sola un día sin misión, después de las
+protecciones ganadas, y solo desde el día en que se compró; se puede guardar
+una a la vez. Puede ser un regalo para alguien que te sigue de vuelta, que
+recibe el aviso shop_gift. El cambio de misión (uno por día) y la reparación
+de racha (una vez cada 30 días, hasta 48 horas después de la ruptura) se
+compran en el momento, en /missions/reroll y /missions/repair. Cada semana,
+de lunes a domingo en São Paulo, acepta como máximo una cobertura comprada.
+
+<Resource slug="shop" />

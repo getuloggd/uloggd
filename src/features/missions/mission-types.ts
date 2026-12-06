@@ -13,6 +13,8 @@ export type DailyMission = {
   /** Distinct targets recorded today, which may pass the goal. */
   progress: number;
   done: boolean;
+  /** Swapped in today with a mission reroll (since 0163). */
+  rerolled?: boolean;
 };
 
 export type MissionsAnswer = {
@@ -33,10 +35,44 @@ export type MissionsAnswer = {
     protections_max: number;
     /** Whether today already counts toward it. */
     today: boolean;
+    /**
+     * Protections bought in the shop (since 0163): held now, at most, and
+     * whether one would cover today if it ends with nothing done (one bought
+     * cover a week).
+     */
+    bought?: { held: number; max: number; ready: boolean };
   };
+  /** What the shop offers on this page (since 0163). */
+  shop?: MissionShopOffers;
   // Since 0158. Optional, so an answer from the build before still reads.
   challenges?: MissionChallenge[];
   rewards?: MissionRewards;
+};
+
+/** A price in the shop. */
+export type MissionShopPrice = { mineral: MineralKind; price: number };
+
+/**
+ * The reroll and the repair as the Missões page offers them. `reason` is
+ * null when the reader may buy it now, otherwise the shop's reason
+ * (`ShopReason`): trust, balance, or the item's own rule.
+ */
+export type MissionShopOffers = {
+  reroll: MissionShopPrice & {
+    /** Whether today's swap was used. */
+    used: boolean;
+    reason: string | null;
+  };
+  repair: MissionShopPrice & {
+    /** The missed day that broke the streak; null when nothing can be repaired. */
+    day: string | null;
+    /** How long the streak was. */
+    restored: number | null;
+    /** Until when it can be repaired. */
+    until: string | null;
+    reason: string | null;
+    available_at: string | null;
+  };
 };
 
 /** A weekly or monthly challenge running today, and the caller's place in it. */
@@ -128,6 +164,8 @@ export type MissionHistoryDay = {
   complete: boolean;
   /** A missed day a protection covered. */
   covered: boolean;
+  /** What covered it (since 0163): earned, bought, or a repair. */
+  covered_by?: "earned" | "bought" | "repair";
 };
 
 export type MissionHistoryAnswer = {

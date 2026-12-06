@@ -1190,6 +1190,42 @@ drawn at twice the points, or less when that passes 16 million pixels
 (`exportScale`), the most iOS Safari draws, so a board of a thousand games
 still comes out.
 
+**Pictures to post** (2026-12-06, for The Game Awards' week: an awards
+edition and a year in games as an image people post on X, Instagram and
+Reddit, each one carrying the site). What every downloaded picture shares
+moved out of the lists into `components/shared/picture`: the palette and
+the text rules (`picture-layout.ts`: `IMAGE_COLOR`, `wrapText`,
+`keepAsTyped`, `igdbCoverAt`, the formats and `fitRows`), the canvas
+(`picture-canvas.ts`: the typeface wait, covers six at a time with the
+10s timeout, the pen, a cover, the mark and the foot) and
+`PictureDownload`, the dialog. The board's picture is drawn with them
+and comes out as before. "Baixar imagem" ("Download image", "Descargar
+imagen") stands after "Compartilhar" on a published edition
+(`AwardImageDownload`, its word left to screen readers on a phone, as the
+board's "Baixar") and on a year that has anything in it
+(`YearImageDownload`; the toolbar's share and picture share a row under
+the year on a phone, half each, and sit at its end from 621px). Its dialog
+is the board's, with a choice of format above the well: a post (1080 by
+1350, 4:5) or a story (1080 by 1920, 9:16, with 250px kept clear top and
+bottom for the story's own header and reply bar). Both are drawn at their
+own pixels on the share cards' dark palette with the accent's light from
+the top corner, and end on the mark, "uloggd.com" and the page's path in
+the muted colour. An edition's (`features/awards/export`) opens on its
+kind and year in a pill ("Previsões · 2026" in the accent,
+"Meus vencedores · 2026" in gold), its name and "por Nome @usuario",
+then each category numbered with its winner or prediction and cover
+("Sem palpite" or "Sem vencedor" on a dashed tile when it has none): one
+column of large rows while they all fit, then two columns, then two
+smaller, and past that "+N categorias em uloggd.com/awards/<id>"
+(`fitAwardCategories`). A year's (`features/profile/export`) is
+"Retrospectiva", "2026 em jogos" and the person, the page's games,
+finished and logged time (`playtimeHours`) in cards, the game of the year
+edged in gold, and the finished shelf in whole rows (seven to a row in a
+post, five in a story), its last place "+N" when the year finished more
+(`fitFinishedTiles`). Each picture is drawn from the page's own data for
+this reader, the year's words and figures written by the page itself, so
+it can hold nothing the page did not show them.
+
 **Duplicating a list** (2026-11-26; the owner: "adiciona a feature de ter
 como duplicar lista no uloggd"). Every list's like and share row ends in a
 "..." (`ListMoreActions`, `features/lists/components/list-more-actions.tsx`,

@@ -52,6 +52,9 @@ const publicSegments = new Set([
   // bare /wallet shortcut stays authenticated below because it resolves the
   // viewer's own username.
   "wallet",
+  // The shop (Loja): a visitor sees the items and a way to sign in; buying
+  // is the API's to refuse.
+  "shop",
   // Public community documents are protected by their own row-level
   // visibility rules. Keeping the detail routes public lets shared links and
   // search crawlers reach PUBLIC posts while FOLLOWERS/private rows still

@@ -29,6 +29,7 @@ import { tri, uiText } from "@/shared/i18n/ui-text";
 import { slugTitle } from "@/shared/utils/slug-title";
 import { cn } from "@/shared/utils/utils";
 import type { BlockViewProps } from "../block-types";
+import { ALIGNED_ROW, UNALIGNED } from "../layout-grid";
 import { BlockTitle, titleOr } from "./block-parts";
 
 /**
@@ -37,9 +38,13 @@ import { BlockTitle, titleOr } from "./block-parts";
  * draw them.
  */
 export function galleryBlockListClass(strip: boolean) {
-  return strip
-    ? "flex snap-x snap-mandatory gap-3 overflow-x-auto [scrollbar-width:none]"
-    : "grid grid-cols-2 gap-3 @xl/block:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]";
+  return cn(
+    strip
+      ? "flex snap-x snap-mandatory gap-3 overflow-x-auto [scrollbar-width:none]"
+      : "grid grid-cols-2 gap-3 @xl/block:grid-cols-[repeat(var(--block-fill,auto-fill),minmax(12rem,var(--block-track,1fr)))]",
+    ALIGNED_ROW,
+    UNALIGNED,
+  );
 }
 
 export function galleryBlockTileClass(strip: boolean) {
@@ -230,8 +235,10 @@ const ASPECT = {
  */
 export function ImageBlock({ block, data, lang }: BlockViewProps<"image">) {
   const { aspect, fit, caption } = block.config;
+  // The picture is the block's own edge, so it takes the corners the owner
+  // chose for the block (`--block-radius`, set by the frame), 12px if none.
   const frame = cn(
-    "relative block overflow-hidden rounded-12 bg-raised",
+    "relative block overflow-hidden rounded-[var(--block-radius,var(--radius-12))] bg-raised",
     aspect !== "auto" && ASPECT[aspect],
   );
   const picture = (

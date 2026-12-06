@@ -200,6 +200,16 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // mission_following_ranking, and every profile read asks for
   // profile_mission_streak, from the same file.
   { migration: "0161", function: "public.mission_following_ranking()" },
+  // More badges: the build's catalogue names the slugs and families 0162
+  // seeds, awarded by the triggers it creates, such as this one.
+  { migration: "0162", function: "private.badges_after_collaboration()" },
+  // The shop: every purchase goes through buy_shop_item, and the missions
+  // page reads my_mission_plan and my_mission_streak_extras, all from the
+  // same file.
+  {
+    migration: "0163",
+    function: "public.buy_shop_item(text,uuid,text,integer)",
+  },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

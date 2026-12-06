@@ -2,7 +2,7 @@
 
 import { Download, LoaderCircle, Send, X } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@/components/ui/dialog";
 import {
   dialogActionClass,
@@ -16,6 +16,13 @@ import {
 } from "@/components/ui/dialog-skin";
 import { eyebrowClass } from "@/components/ui/eyebrow";
 import { LoadError } from "@/components/ui/load-error";
+import {
+  pictureImageClass,
+  pictureWellClass,
+  savePicture,
+  sendPicture,
+  useCanShareFiles,
+} from "@/components/shared/picture/picture-download";
 import type { TierlistResponse } from "@/features/activity/content-types";
 import { renderBoardImage } from "@/features/lists/export/board-image";
 import {
@@ -29,59 +36,13 @@ import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 
-const subscribe = () => () => undefined;
-
-let sharesFiles: boolean | undefined;
-
-/**
- * Whether this browser can hand a picture to the device's own sharing (a
- * phone's share sheet): asked once, of an empty PNG, since a browser that
- * shares files answers by the kind of file.
- */
-function canShareFiles() {
-  if (sharesFiles === undefined)
-    try {
-      sharesFiles =
-        typeof navigator.canShare === "function" &&
-        navigator.canShare({
-          files: [new File([], "uloggd.png", { type: "image/png" })],
-        });
-    } catch {
-      sharesFiles = false;
-    }
-  return sharesFiles;
-}
-
 type Drawn = { url: string; file: File; width: number; height: number };
 
-/**
- * The inset well the picture is shown on: one height whatever it holds,
- * the spinner, the picture or the error, so the dialog keeps its size when
- * the picture arrives. Centred on a desktop, the dialog grew from the
- * spinner's 240px to the picture's and "Baixar imagem" jumped 143px down
- * at 1440x900. The height is what the drawn picture was held to, 56% of
- * the window and 34rem at most, the well's padding inside it, so the
- * dialog stays in a 1280x720 window with a title on two lines (about 670
- * of its 688px) and a phone's sheet under its top with "Enviar" too
- * (about 800 of 824px at 390x844). Its one track is the box inside the
- * padding, which the picture's `max-h-full` and `max-w-full` are measured
- * against. It does not give way when the window is short: the dialog
- * scrolls, as it did.
- */
-export const boardPreviewWellClass =
-  "grid h-[min(56dvh,34rem)] min-w-0 flex-none grid-cols-1 grid-rows-1 place-items-center rounded-12 border border-line bg-inset p-2.5";
+/** The well every downloaded picture is shown on (`pictureWellClass`). */
+export const boardPreviewWellClass = pictureWellClass;
 
-/**
- * The picture in the well, contained and centred: as wide as the well when
- * it is wider than the well is (a tier list of two tiers at about 2.5:1 is
- * 578 by 231px on a desktop, the most the dialog has), as tall when it is
- * taller (a bingo card, 366 by 482px at 1440x900), never cropped and never
- * stretched. Edged in the well's own line: the picture's near-black is
- * the dark well's, and a wide picture with room above and below it read
- * as floating in a dark panel.
- */
-export const boardPreviewImageClass =
-  "block h-auto max-h-full w-auto max-w-full rounded-8 outline outline-line";
+/** The picture contained in it (`pictureImageClass`). */
+export const boardPreviewImageClass = pictureImageClass;
 
 type State =
   | { kind: "idle" }
@@ -128,7 +89,7 @@ export function BoardDownload({
   const [saved, setSaved] = useState(false);
   const run = useRef<AbortController | null>(null);
   const preview = useRef<string | null>(null);
-  const canSend = useSyncExternalStore(subscribe, canShareFiles, () => false);
+  const canSend = useCanShareFiles();
   const label = tri(lang, "Baixar", "Download", "Descargar");
   const fileName = boardImageFileName(name);
 
@@ -181,27 +142,8 @@ export function BoardDownload({
   }
 
   function save(image: Drawn) {
-    // An address of its own, revoked a while after the click: revoked in
-    // the same tick, some browsers dropped the download.
-    const url = URL.createObjectURL(image.file);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    link.hidden = true;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    savePicture(image.file);
     setSaved(true);
-  }
-
-  async function send(image: Drawn) {
-    if (!navigator.canShare?.({ files: [image.file] })) return;
-    try {
-      await navigator.share({ files: [image.file], title: name });
-    } catch {
-      // Dismissed, or the device refused: the picture is still here.
-    }
   }
 
   const ready = state.kind === "ready" ? state.image : null;
@@ -301,7 +243,7 @@ export function BoardDownload({
                 type="button"
                 className={dialogActionClass()}
                 disabled={!ready}
-                onClick={() => ready && void send(ready)}
+                onClick={() => ready && void sendPicture(ready.file, name)}
                 data-ui
               >
                 <Send size={16} aria-hidden />

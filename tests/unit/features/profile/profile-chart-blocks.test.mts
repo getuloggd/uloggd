@@ -23,6 +23,7 @@ import {
 } from "@/features/profile/components/layout/blocks/chart-blocks.tsx";
 import { heatmapLevel } from "@/features/profile/components/layout/blocks/heatmap-grid.tsx";
 import { BlockSkeleton } from "@/features/profile/components/layout/block-skeletons.tsx";
+import { ALIGNED_BOX } from "@/features/profile/components/layout/layout-grid.tsx";
 import {
   heatmapFrameClass,
   heatmapGridClass,
@@ -306,7 +307,9 @@ test("the map and its legend share one frame, which grows with the block up to a
   const frame = html.indexOf(heatmapFrameClass);
   assert.ok(frame > 0, "the frame");
   assert.ok(html.indexOf("Menos", frame) > frame, "the legend inside it");
-  assert.match(heatmapFrameClass, /\bmx-auto\b/);
+  // Where it sits is the block's alignment, and a new map is centred.
+  assert.ok(heatmapFrameClass.includes(ALIGNED_BOX));
+  assert.equal(BLOCKS.heatmap.style.align, "center");
   assert.match(heatmapFrameClass, /\bw-full\b/);
   const skeleton = renderToStaticMarkup(
     h(BlockSkeleton, { block: heatmap(), lang: "pt-BR" }),

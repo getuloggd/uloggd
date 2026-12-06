@@ -134,6 +134,8 @@ test("a schema 1 save is upgraded and stored as schema 2", () => {
       padding: "md",
       align: "center",
       height: "auto",
+      // A schema 1 panel drew its line; it keeps it as a border of its own.
+      border: "subtle",
     },
     config: {
       source: { kind: "screenshot", id: "AbCdEf123" },

@@ -666,8 +666,15 @@ header[data-context-actions] .profile-secondary-actions {
   padding: 1rem 0;
   border-block: 1px solid var(--shell-line);
 }
+/* The tracks and the row's place read the block's alignment (layout-grid.tsx,
+   `ALIGN`): left alone, as many 132px-or-wider tracks as fit; centred or at
+   the end, one 132px track per cover, moved as a group. */
 .profile-page .profile-shelf .cover-shelf {
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  grid-template-columns: repeat(
+    var(--block-fill, auto-fill),
+    minmax(132px, var(--block-track, 1fr))
+  );
+  justify-content: var(--block-x, normal);
   gap: 12px;
 }
 /* One row, as many covers as fit in it. A card is at least 132px plus the
@@ -1423,9 +1430,6 @@ a.year-step:hover {
 .year-step[data-disabled] {
   opacity: 0.4;
 }
-.year-toolbar .share-action-button {
-  margin-left: auto;
-}
 .year-hero-card,
 .year-panel {
   border: 1px solid var(--surface-border);
@@ -1705,10 +1709,6 @@ a.year-top-game:hover .year-top-copy strong {
 @media (max-width: 620px) {
   .year-toolbar {
     flex-wrap: wrap;
-  }
-  .year-toolbar .share-action-button {
-    flex: 1 0 100%;
-    margin-left: 0;
   }
   .year-columns {
     grid-template-columns: minmax(0, 1fr);

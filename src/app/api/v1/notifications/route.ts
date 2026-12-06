@@ -120,6 +120,9 @@ function pathOf(row: Row) {
       return row.entry_public_id ? `entry/${row.entry_public_id}` : null;
     case "mission_streak_risk":
     case "mission_reward":
+    // A gift from the shop is a streak protection: Missões shows it beside
+    // the earned ones.
+    case "shop_gift":
       return "missions";
     default:
       return null;

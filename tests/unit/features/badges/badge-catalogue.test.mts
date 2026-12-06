@@ -27,11 +27,15 @@ import { createBlock } from "@/features/profile/layout/layout-blocks.ts";
 /**
  * The badge catalogue as the interface knows it, held to the one the
  * database awards (migration 0147 and the migrations that added families
- * after it, such as 0158's Missões badges), and the helpers every badge
- * drawing shares.
+ * after it, such as 0158's Missões badges and 0162's ladders), and the
+ * helpers every badge drawing shares.
  */
 
-const BADGE_MIGRATIONS = ["0147_badges.sql", "0158_mission_challenges.sql"];
+const BADGE_MIGRATIONS = [
+  "0147_badges.sql",
+  "0158_mission_challenges.sql",
+  "0162_more_badges.sql",
+];
 
 async function migrationCatalogue() {
   const rows = new Map<
@@ -82,6 +86,41 @@ test("every badge is named and explained in three languages, without an em dash"
     assert.ok(BADGE_PICTURES.includes(badge.picture), badge.slug);
     if (badge.picture === "number") assert.ok(badge.label, badge.slug);
   }
+});
+
+test("no two badges share their art, and a ladder climbs", () => {
+  const looks = new Map<string, string>();
+  for (const badge of BADGES) {
+    const look = [badge.frame, badge.tone, badge.picture, badge.label].join(
+      "/",
+    );
+    assert.equal(looks.get(look), undefined, `${badge.slug} draws as ${look}`);
+    looks.set(look, badge.slug);
+  }
+  const families = new Map<string, typeof BADGES>();
+  for (const badge of BADGES)
+    families.set(badge.family, [...(families.get(badge.family) ?? []), badge]);
+  for (const [family, rungs] of families) {
+    if (rungs.length < 2 || family === "tenure") continue;
+    // Every rung of a ladder wears its number, and the art never steps down.
+    for (const [index, rung] of rungs.entries()) {
+      assert.ok(rung.banner, rung.slug);
+      assert.ok(rung.tier, rung.slug);
+      if (index > 0) {
+        assert.ok(rung.threshold > rungs[index - 1].threshold, rung.slug);
+        assert.ok(rung.tier! >= rungs[index - 1].tier!, rung.slug);
+      }
+    }
+    assert.equal(new Set(rungs.map((rung) => rung.frame)).size, 1, family);
+    assert.equal(new Set(rungs.map((rung) => rung.tone)).size, 1, family);
+  }
+  assert.equal(findBadge("hours-2500")?.banner, "2500h");
+  assert.equal(findBadge("hours-2500")?.threshold, 150000);
+  assert.deepEqual(findBadge("followers-1000")?.rule, [
+    "Ganhou 1.000+ seguidores",
+    "Gained 1,000+ followers",
+    "Consiguió 1.000+ seguidores",
+  ]);
 });
 
 test("the art draws every badge at the smallest and largest size, locked and not", () => {

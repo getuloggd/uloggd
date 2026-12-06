@@ -164,12 +164,29 @@ export const blockStyleSchema = z.strictObject({
   /** A minimum height, for blocks that should hold their place when short. */
   height: z.enum(["auto", "sm", "md", "lg", "xl"]),
   background: backgroundSchema.nullable(),
-  /** Corner radius; none keeps whatever the surface draws. */
+  /**
+   * Corner radius. none is the default, the surface's own corners (12px on a
+   * panel or an outline, square without one); the editor calls it that.
+   */
   radius: z.enum(["none", "sm", "md", "lg", "xl"]),
+  /** The border, over the surface's: none draws no border, even on a panel. */
   border: z.enum(["none", "subtle", "strong"]),
   shadow: z.enum(["none", "sm", "md", "lg"]),
 });
 export type BlockStyle = z.infer<typeof blockStyleSchema>;
+
+/**
+ * The border a block is drawn with. An outline is nothing but its line, so
+ * one with no border of its own keeps the subtle one rather than vanishing;
+ * the editor shows that value and offers no "none" beside an outline.
+ */
+export function blockBorder(
+  style: Pick<BlockStyle, "surface" | "border">,
+): BlockStyle["border"] {
+  return style.surface === "outline" && style.border === "none"
+    ? "subtle"
+    : style.border;
+}
 
 /** The style fields schema 2 added, as a schema 1 block receives them. */
 export const BLOCK_STYLE_ADDITIONS: Pick<

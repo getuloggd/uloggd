@@ -21,14 +21,17 @@ export type BlockPlacement = {
 };
 
 /**
- * Pieces only the server can draw, handed to the views that show them. Live
- * presence asks Twitch and Steam from the server; the editor's canvas leaves
- * these out and the header draws without them.
+ * Pieces read apart from the block, handed to the views that show them, so
+ * the header never waits on them. Live presence asks Twitch and Steam from
+ * the server; the editor's canvas leaves these out and the header draws
+ * without them. The achievements strip is the one the canvas fills too,
+ * from its own answers (`CanvasAchievements`).
  */
 export type BlockSlots = {
   steam?: ReactNode;
   xbox?: ReactNode;
   twitch?: ReactNode;
+  achievements?: ReactNode;
 };
 
 export type BlockViewProps<T extends BlockType> = {

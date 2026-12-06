@@ -262,6 +262,12 @@ const CORNER_NAMES: Record<Corner, readonly [string, string, string]> = {
   full: ["Círculo", "Circle", "Círculo"],
 };
 
+const SURFACE_CORNER_NAME = [
+  "Padrão da superfície",
+  "Surface default",
+  "Predeterminadas de la superficie",
+] as const;
+
 /** How far each corner bends in the glyph, of a 10-unit side. */
 const CORNER_BEND: Record<Exclude<Corner, "full">, number> = {
   none: 0,
@@ -273,11 +279,18 @@ const CORNER_BEND: Record<Exclude<Corner, "full">, number> = {
 
 /**
  * One corner of a box at a radius, from square to a quarter circle, the way
- * design tools draw a corner setting; a circle for "full".
+ * design tools draw a corner setting; a circle for "full", and a dashed
+ * middle bend for the default, which is whatever the box's surface draws.
  */
-function CornerGlyph({ corner }: { corner: Corner }) {
+function CornerGlyph({
+  corner,
+  surface,
+}: {
+  corner: Corner;
+  surface?: boolean;
+}) {
   if (corner === "full") return <Circle size={15} aria-hidden />;
-  const bend = CORNER_BEND[corner];
+  const bend = surface ? CORNER_BEND.md : CORNER_BEND[corner];
   const arc = bend ? `A${bend} ${bend} 0 0 1 ${3 + bend} 3` : "";
   return (
     <svg
@@ -289,6 +302,7 @@ function CornerGlyph({ corner }: { corner: Corner }) {
       strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
+      strokeDasharray={surface ? "2 2.5" : undefined}
       aria-hidden
     >
       <path d={`M3 13V${3 + bend}${arc}H13`} />
@@ -300,15 +314,20 @@ function CornerGlyph({ corner }: { corner: Corner }) {
  * A box's corners, from the set its type allows. Icons, with the words as
  * the tooltip and the accessible name: five words in a row do not fit a
  * panel at its narrowest, and a corner drawn says it better than a name.
+ * `surfaceCorner` is the value that means "the surface's own corners" (a
+ * block's radius none: 12px on a panel, square without one), named and
+ * drawn as the default rather than as square.
  */
 export function CornersField<T extends Corner>({
   value,
   corners,
+  surfaceCorner,
   lang,
   onChange,
 }: {
   value: T;
   corners: readonly T[];
+  surfaceCorner?: T;
   lang: UiLang;
   onChange: (value: T) => void;
 }) {
@@ -318,11 +337,14 @@ export function CornersField<T extends Corner>({
       value={value}
       compact
       options={corners.map((corner) => {
-        const [pt, en, es] = CORNER_NAMES[corner as Corner];
+        const surface = corner === surfaceCorner;
+        const [pt, en, es] = surface
+          ? SURFACE_CORNER_NAME
+          : CORNER_NAMES[corner as Corner];
         return {
           value: corner,
           label: tri(lang, pt, en, es),
-          icon: <CornerGlyph corner={corner} />,
+          icon: <CornerGlyph corner={corner} surface={surface} />,
         };
       })}
       onChange={onChange}

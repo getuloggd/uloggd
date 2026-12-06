@@ -10,6 +10,8 @@ import {
   ChevronDown,
   Gem,
   History,
+  Package,
+  ShoppingBag,
 } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import { LoadError } from "@/components/ui/load-error";
@@ -214,10 +216,34 @@ export function WalletWorkspace({
           }
         />
         <header className={walletSectionHeadClass}>
-          <h2 id="wallet-collection" className={sectionTitleClass}>
-            <Gem size={17} aria-hidden />
-            {tri(lang, "Coleção", "Collection", "Colección")}
-          </h2>
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <h2 id="wallet-collection" className={sectionTitleClass}>
+              <Gem size={17} aria-hidden />
+              {tri(lang, "Coleção", "Collection", "Colección")}
+            </h2>
+            {canClaim && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/${lang}/shop/inventory`}
+                  className={buttonClass({ tone: "quiet", size: "sm" })}
+                  data-wallet-inventory
+                  data-ui
+                >
+                  <Package size={14} aria-hidden />
+                  {tri(lang, "Inventário", "Inventory", "Inventario")}
+                </Link>
+                <Link
+                  href={`/${lang}/shop`}
+                  className={buttonClass({ tone: "neutral", size: "sm" })}
+                  data-wallet-shop
+                  data-ui
+                >
+                  <ShoppingBag size={14} aria-hidden />
+                  {tri(lang, "Loja", "Shop", "Tienda")}
+                </Link>
+              </div>
+            )}
+          </div>
           <p className={walletSectionLeadClass}>
             {tri(
               lang,

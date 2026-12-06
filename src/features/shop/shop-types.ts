@@ -1,0 +1,169 @@
+import type { MineralHolding, MineralKind } from "@/features/wallet/minerals";
+
+/**
+ * What the shop's routes answer (`/api/v1/shop`, `/shop/inventory`,
+ * `/shop/purchases`, `/missions/reroll`, `/missions/repair`). Plain
+ * serializable shapes, shared by the routes, the page and Missões.
+ */
+
+/** The items of phase 1, in the catalogue's order. */
+export const SHOP_ITEMS = [
+  "streak-protection",
+  "mission-reroll",
+  "streak-repair",
+] as const;
+
+export type ShopItemSlug = (typeof SHOP_ITEMS)[number];
+
+export function isShopItem(slug: string): slug is ShopItemSlug {
+  return (SHOP_ITEMS as readonly string[]).includes(slug);
+}
+
+/**
+ * Why something cannot be bought now, as the database says it. The trust
+ * reasons are the mineral rules' (`minerals.md`).
+ */
+export type ShopReason =
+  | "authentication_required"
+  | "account_suspended"
+  | "email_unverified"
+  | "account_too_new"
+  | "hold_limit"
+  | "recipient_hold_limit"
+  | "reroll_used"
+  | "mission_done"
+  | "no_other_mission"
+  | "no_break"
+  | "repair_recent"
+  | "week_covered"
+  | "insufficient_balance"
+  | "not_mutual"
+  | "blocked"
+  | "recipient_unavailable"
+  | "recipient_not_found"
+  | "cannot_gift_self"
+  | "gift_not_allowed"
+  | "gift_limit"
+  | "invalid_position"
+  | "unknown_item"
+  | "invalid_request_key"
+  | "request_key_reused"
+  | "purchase_isolation";
+
+/** One item in `GET /api/v1/shop`, with the reader's place in it. */
+export type ShopItem = {
+  slug: ShopItemSlug;
+  mineral: MineralKind;
+  price: number;
+  /** How many bought and not spent may be held; null for what is used at once. */
+  hold_max: number | null;
+  /** How many the reader holds now. */
+  held: number;
+  /** Null when the reader may buy it now. */
+  reason: ShopReason | null;
+  /** When a reason lifts on its own (a new account, the last repair). */
+  available_at: string | null;
+  /** Whether it can be given to somebody else. */
+  giftable: boolean;
+  /** Where it is used: bought here, or from the Missões page. */
+  bought_in: "shop" | "missions";
+};
+
+export type ShopAnswer = {
+  items: ShopItem[];
+  /** The reader's minerals; null for a visitor. */
+  balance: MineralHolding[] | null;
+  /**
+   * The item the shop features this São Paulo week (Monday to Sunday), the
+   * same for everybody, and when the week ends.
+   */
+  featured: { item: ShopItemSlug; ends_at: string };
+};
+
+export type ShopPerson = { username: string; display_name: string | null };
+
+/**
+ * The inventory's categories (`/shop/inventory`). Cosmetics are a later
+ * phase: the filter offers them and answers nothing yet.
+ */
+export const SHOP_CATEGORIES = [
+  "protections",
+  "repairs",
+  "rerolls",
+  "cosmetics",
+] as const;
+export type ShopCategory = (typeof SHOP_CATEGORIES)[number];
+
+/** The inventory's states. A gift received is a protection, held or spent. */
+export const INVENTORY_STATES = [
+  "available",
+  "used",
+  "gift_received",
+  "gift_sent",
+] as const;
+export type InventoryState = (typeof INVENTORY_STATES)[number];
+
+export const INVENTORY_SORTS = ["recent", "name"] as const;
+export type InventorySort = (typeof INVENTORY_SORTS)[number];
+
+/** Which item each category holds. */
+export const CATEGORY_ITEM: Record<
+  Exclude<ShopCategory, "cosmetics">,
+  ShopItemSlug
+> = {
+  protections: "streak-protection",
+  repairs: "streak-repair",
+  rerolls: "mission-reroll",
+};
+
+/** One thing in the reader's inventory. */
+export type ShopInventoryEntry = {
+  id: string;
+  item: ShopItemSlug;
+  category: Exclude<ShopCategory, "cosmetics">;
+  /** Held, spent, or given to somebody else. */
+  state: "available" | "used" | "gift_sent";
+  /** Bought by the reader, or received as a gift. */
+  source: "bought" | "gift";
+  /** When it was bought or received. */
+  acquired_at: string;
+  /** Who gave it (a gift received) or who received it (a gift sent). */
+  person: ShopPerson | null;
+  /** The mission day it acted on: the day covered, repaired or swapped. */
+  used_on: string | null;
+  /** What the reader paid; null for a gift received. */
+  paid: { mineral: MineralKind; price: number } | null;
+  /** For a repair: how long the streak it restored was. */
+  restored: number | null;
+  /** For a swap: the mission swapped out and the one swapped in. */
+  reroll: { from: string; to: string } | null;
+};
+
+export type InventoryCounts = Record<
+  "all" | ShopCategory | InventoryState,
+  number
+>;
+
+export type ShopInventoryAnswer = {
+  /** Protections held against their ceilings, and today's swap. */
+  summary: {
+    protections: {
+      earned: { held: number; max: number };
+      bought: { held: number; max: number };
+    };
+    reroll_used_today: boolean;
+  };
+  /** How many things fall under each category and state, unfiltered. */
+  counts: InventoryCounts;
+  entries: ShopInventoryEntry[];
+};
+
+/** What a purchase answers. */
+export type ShopReceipt = {
+  purchase_id: string;
+  item: ShopItemSlug;
+  /** The same request_key again: the purchase already made, nothing paid. */
+  replayed: boolean;
+  /** The recipient's username, for a gift. */
+  gift_to: string | null;
+};

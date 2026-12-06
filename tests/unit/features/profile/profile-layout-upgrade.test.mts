@@ -147,7 +147,8 @@ test("the schema is 2 and a stored schema 1 document is upgraded on read", () =>
   assert.equal(section.kind, "flow");
   assert.equal(section.background, null);
   const [identity, image, empty] = section.columns[0].blocks;
-  // The new style fields at "nothing"; the old ones as they were.
+  // The new style fields at "nothing", but the line a schema 1 panel always
+  // drew, now a border of its own; the old ones as they were.
   assert.deepEqual(image.style, {
     surface: "panel",
     padding: "md",
@@ -155,9 +156,10 @@ test("the schema is 2 and a stored schema 1 document is upgraded on read", () =>
     height: "auto",
     background: null,
     radius: "none",
-    border: "none",
+    border: "subtle",
     shadow: "none",
   });
+  assert.equal(identity.style.border, "none");
   assert.equal(identity.style.radius, "none");
   // The image's screenshot became a source of that kind, and nothing else moved.
   assert.equal(image.type, "image");

@@ -1,0 +1,27 @@
+---
+title: Shop
+icon: ShoppingBag
+description: Items for the mission streak, paid with minerals.
+full: true
+---
+
+The shop sells items for the mission streak, paid with the minerals in the
+wallet. The balance is still worked out from what came in and went out:
+purchases are one more way out, and only the database charges. Each
+purchase checks the balance of the item's mineral, locks the account so two
+purchases at once cannot spend the same mineral, and can be retried safely:
+the same request_key answers with the purchase already made and charges
+nothing again.
+
+Accounts that may send minerals can buy: a confirmed email, an account at
+least 7 days old and not suspended. Nothing in the shop earns minerals.
+
+The extra protection covers a day without a mission on its own, after the
+earned protections, and only from the day it was bought; one can be held at
+a time. It can be a gift to somebody who follows you back, who gets the
+shop_gift notice. The mission swap (once a day) and the streak repair (once
+every 30 days, up to 48 hours after the break) are bought on the spot, at
+/missions/reroll and /missions/repair. Each week, Monday to Sunday in São
+Paulo, takes at most one bought cover.
+
+<Resource slug="shop" />

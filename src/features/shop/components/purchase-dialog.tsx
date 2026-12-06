@@ -1,0 +1,308 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Check, Gift, ShoppingBag, X } from "lucide-react";
+import * as Dialog from "@/components/ui/dialog";
+import {
+  dialogActionClass,
+  dialogBackdropClass,
+  dialogCloseClass,
+  dialogDescriptionClass,
+  dialogFooterClass,
+  dialogHeaderClass,
+  dialogPopupClass,
+  dialogTitleClass,
+} from "@/components/ui/dialog-skin";
+import { buttonClass } from "@/components/ui/button";
+import { fieldClass, fieldLabelClass } from "@/components/ui/field";
+import { api } from "@/shared/api/api-client";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { say, SHOP_TEXT } from "@/features/shop/shop-catalogue";
+import type {
+  ShopAnswer,
+  ShopItem,
+  ShopReceipt,
+} from "@/features/shop/shop-types";
+import { ShopArt } from "./shop-art";
+import {
+  newRequestKey,
+  PriceTag,
+  priceText,
+  purchaseFailure,
+} from "./shop-parts";
+
+export function PurchaseDialog({
+  lang,
+  item,
+  balance,
+  mode,
+  disabled,
+  wide = false,
+}: {
+  lang: UiLang;
+  item: ShopItem;
+  balance: ShopAnswer["balance"];
+  mode: "self" | "gift";
+  disabled: boolean;
+  /** Across its row, as in the item's details on a phone. */
+  wide?: boolean;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [username, setUsername] = useState("");
+  const [failure, setFailure] = useState<string | null>(null);
+  const [done, setDone] = useState<ShopReceipt | null>(null);
+  const [requestKey, setRequestKey] = useState(newRequestKey);
+  const name = say(lang, SHOP_TEXT[item.slug].name);
+  const held =
+    balance?.find((holding) => holding.mineral === item.mineral)?.amount ?? 0;
+  const gift = mode === "gift";
+  const recipient = username.trim().replace(/^@/, "");
+
+  function confirm() {
+    setFailure(null);
+    startTransition(async () => {
+      try {
+        const { data } = await api.post<{ data: ShopReceipt }>(
+          "/shop/purchases",
+          {
+            item: item.slug,
+            quantity: 1,
+            gift_to: gift ? recipient : null,
+            request_key: requestKey,
+          },
+        );
+        setDone(data);
+        router.refresh();
+      } catch (error) {
+        setFailure(purchaseFailure(lang, error));
+      }
+    });
+  }
+
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (pending && !done) return;
+        setOpen(next);
+        if (next) {
+          setFailure(null);
+          setDone(null);
+          setUsername("");
+          setRequestKey(newRequestKey());
+        }
+      }}
+    >
+      <Dialog.Trigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          data-shop-action={mode}
+          className={buttonClass({
+            tone: gift ? "neutral" : "primary",
+            size: "md",
+            className: wide ? "flex-1" : undefined,
+          })}
+          data-ui
+        >
+          {gift ? (
+            <Gift size={15} aria-hidden />
+          ) : (
+            <ShoppingBag size={15} aria-hidden />
+          )}
+          {gift
+            ? tri(lang, "Presentear", "Gift", "Regalar")
+            : tri(lang, "Comprar", "Buy", "Comprar")}
+        </button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className={dialogBackdropClass()} />
+        <Dialog.Content
+          className={dialogPopupClass({ size: "sm" })}
+          data-shop-dialog={mode}
+        >
+          <div className={dialogHeaderClass}>
+            <div className="flex min-w-0 items-center gap-3">
+              <ShopArt item={item.slug} size={56} />
+              <div className="min-w-0">
+                <Dialog.Title className={dialogTitleClass}>
+                  {gift
+                    ? tri(
+                        lang,
+                        `Presentear ${name}`,
+                        `Gift ${name}`,
+                        `Regalar ${name}`,
+                      )
+                    : tri(
+                        lang,
+                        `Comprar ${name}`,
+                        `Buy ${name}`,
+                        `Comprar ${name}`,
+                      )}
+                </Dialog.Title>
+                <Dialog.Description className={dialogDescriptionClass}>
+                  {say(lang, SHOP_TEXT[item.slug].blurb)}
+                </Dialog.Description>
+              </div>
+            </div>
+            <Dialog.Close
+              data-ui
+              className={dialogCloseClass}
+              aria-label={uiText(lang).close}
+              disabled={pending && !done}
+            >
+              <X size={18} aria-hidden />
+            </Dialog.Close>
+          </div>
+          {done ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-10 border border-success/30 bg-success/10 p-3.5 text-13 text-fg"
+            >
+              <Check
+                size={17}
+                aria-hidden
+                className="mt-0.5 flex-none text-success"
+              />
+              <span>
+                {done.gift_to
+                  ? tri(
+                      lang,
+                      `Presente entregue para @${done.gift_to}. A pessoa foi avisada.`,
+                      `Gift delivered to @${done.gift_to}. They have been told.`,
+                      `Regalo entregado a @${done.gift_to}. Se le avisó.`,
+                    )
+                  : tri(
+                      lang,
+                      "Pronto. A proteção está guardada e cobre sozinha o próximo dia sem missão, depois das ganhas.",
+                      "Done. The protection is held and covers your next day without a mission on its own, after the earned ones.",
+                      "Listo. La protección está guardada y cubre sola tu próximo día sin misión, después de las ganadas.",
+                    )}
+              </span>
+            </div>
+          ) : (
+            <>
+              {gift && (
+                <label className={fieldLabelClass}>
+                  {tri(
+                    lang,
+                    "Para quem (alguém que segue você de volta)",
+                    "For whom (somebody who follows you back)",
+                    "Para quién (alguien que te sigue de vuelta)",
+                  )}
+                  <input
+                    className={fieldClass()}
+                    value={username}
+                    onChange={(event) => setUsername(event.target.value)}
+                    placeholder="@username"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={41}
+                    name="gift_to"
+                  />
+                </label>
+              )}
+              <dl className="m-0 grid gap-2 rounded-10 bg-inset p-3.5 text-13">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-dim">
+                    {tri(lang, "Preço", "Price", "Precio")}
+                  </dt>
+                  <dd className="m-0">
+                    <PriceTag
+                      lang={lang}
+                      mineral={item.mineral}
+                      price={item.price}
+                    />
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-dim">
+                    {tri(
+                      lang,
+                      "Depois da compra",
+                      "After buying",
+                      "Después de comprar",
+                    )}
+                  </dt>
+                  <dd className="m-0 font-semibold text-fg tabular-nums">
+                    {priceText(
+                      lang,
+                      item.mineral,
+                      Math.max(0, held - item.price),
+                    )}
+                  </dd>
+                </div>
+              </dl>
+              <p className="m-0 text-12 leading-5 text-muted">
+                {gift
+                  ? tri(
+                      lang,
+                      "A pessoa recebe um aviso e guarda a proteção dentro do mesmo limite: uma comprada por vez. Até 3 presentes a cada 24 horas.",
+                      "They get a notice and hold the protection within the same ceiling: one bought at a time. Up to 3 gifts every 24 hours.",
+                      "La persona recibe un aviso y guarda la protección dentro del mismo límite: una comprada a la vez. Hasta 3 regalos cada 24 horas.",
+                    )
+                  : tri(
+                      lang,
+                      "Os minérios saem da sua carteira e não voltam.",
+                      "The minerals leave your wallet for good.",
+                      "Los minerales salen de tu cartera y no vuelven.",
+                    )}
+              </p>
+              {failure && (
+                <p role="alert" className="m-0 text-13 text-danger">
+                  {failure}
+                </p>
+              )}
+            </>
+          )}
+          <div className={dialogFooterClass}>
+            {done ? (
+              <Dialog.Close
+                data-ui
+                className={dialogActionClass({ tone: "primary" })}
+              >
+                {uiText(lang).close}
+              </Dialog.Close>
+            ) : (
+              <>
+                <Dialog.Close
+                  data-ui
+                  className={dialogActionClass({ tone: "quiet" })}
+                  disabled={pending}
+                >
+                  {uiText(lang).cancel}
+                </Dialog.Close>
+                <button
+                  data-ui
+                  type="button"
+                  className={dialogActionClass({ tone: "primary" })}
+                  disabled={pending || (gift && recipient.length === 0)}
+                  onClick={confirm}
+                  data-shop-confirm
+                >
+                  {gift
+                    ? tri(
+                        lang,
+                        `Presentear por ${priceText(lang, item.mineral, item.price)}`,
+                        `Gift for ${priceText(lang, item.mineral, item.price)}`,
+                        `Regalar por ${priceText(lang, item.mineral, item.price)}`,
+                      )
+                    : tri(
+                        lang,
+                        `Comprar por ${priceText(lang, item.mineral, item.price)}`,
+                        `Buy for ${priceText(lang, item.mineral, item.price)}`,
+                        `Comprar por ${priceText(lang, item.mineral, item.price)}`,
+                      )}
+                </button>
+              </>
+            )}
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

@@ -233,6 +233,7 @@ function BlockProperties({
           {tri(lang, "Aparência", "Look", "Apariencia")}
         </h3>
         <BlockStyleForm
+          type={block.type}
           style={block.style}
           lang={lang}
           media={media}

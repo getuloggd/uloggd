@@ -18,7 +18,9 @@ import { tabCountClass } from "@/components/ui/tabs";
 import type { SHORTCUTS } from "@/features/profile/layout/layout-blocks";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import type { ProfileBundle } from "@/features/profile/layout/block-data";
+import { cn } from "@/shared/utils/utils";
 import type { BlockViewProps } from "../block-types";
+import { ALIGNED_ROW } from "../layout-grid";
 import { libraryShelf } from "./profile-blocks";
 import { ShortcutsRow } from "./shortcuts-row";
 
@@ -168,7 +170,10 @@ export function ShortcutsBlock({
     );
   return (
     <nav
-      className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2.5"
+      className={cn(
+        "grid grid-cols-[repeat(var(--block-fill,auto-fill),minmax(6.5rem,var(--block-track,1fr)))] gap-2.5",
+        ALIGNED_ROW,
+      )}
       aria-label={label}
     >
       {items.map((entry) => (

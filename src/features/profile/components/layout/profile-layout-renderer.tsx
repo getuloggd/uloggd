@@ -15,8 +15,10 @@ import {
 } from "@/features/profile/server/profile-layout-data";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import {
+  achievementsRequest,
   blockRequests,
   resolveLayoutBackgrounds,
+  shapeAchievements,
   shapeBlockData,
   type BlockDataMap,
   type LayoutMediaMap,
@@ -25,6 +27,7 @@ import {
 import { BlockSkeleton } from "./block-skeletons";
 import type { BlockPlacement, BlockSlots } from "./block-types";
 import { BlockView } from "./block-views";
+import { AchievementsStrip } from "./blocks/achievements-strip";
 import { LayoutLoadingStatus } from "./layout-loading-status";
 import {
   LayoutBlockFrame,
@@ -90,6 +93,30 @@ function BlockedNotice({ bundle, lang }: Pick<Shared, "bundle" | "lang">) {
       </div>
     </section>
   );
+}
+
+/**
+ * The header's achievements strip, read in a boundary of its own so the
+ * header draws in the first pass. The badges are the badge block's own
+ * request through the same cached reader, so a page with both asks once; a
+ * read that fails (a replica on the build before badges) leaves only the
+ * streak the profile read carried, or no strip.
+ */
+async function HeaderAchievements({
+  bundle,
+  lang,
+}: Pick<Shared, "bundle" | "lang">) {
+  const request = achievementsRequest(bundle);
+  if (!request) return null;
+  const answer = await readBlockRequest(request).catch(() => null);
+  const data = shapeAchievements(answer, bundle);
+  return data ? (
+    <AchievementsStrip
+      data={data}
+      username={bundle.profile.username}
+      lang={lang}
+    />
+  ) : null;
 }
 
 function Framed<T extends BlockType>({
@@ -179,7 +206,19 @@ export async function ProfileLayoutRenderer({
     bundle,
     readBlockRequest,
   );
-  const shared: Shared = { ...given, bundle, images };
+  const shared: Shared = {
+    ...given,
+    bundle,
+    images,
+    slots: {
+      ...given.slots,
+      achievements: (
+        <Suspense fallback={null}>
+          <HeaderAchievements bundle={bundle} lang={given.lang} />
+        </Suspense>
+      ),
+    },
+  };
   const blocked = bundle.interactionBlocked;
   const shown = blocked ? blockedLayout(layout) : layout;
   return (

@@ -74,6 +74,54 @@ first pass (`resolveLayoutBackgrounds`), because a frame cannot wait on a
 read of its own without holding back what it frames; a background the read
 cannot resolve draws nothing.
 
+### What a block's style does
+
+Every option the editor offers does what its label says on every type that
+shows it (the owner reported alignment and "no border" doing nothing;
+fixed 2026-12-06). The frame (`blockFrameClass` in `layout-grid.tsx`) owns
+all of it; `profile-block-style.test.mts` holds the rules.
+
+- **Surface** is the fill and the corners: a panel is `bg-panel` with 12px
+  corners, an outline the corners alone. Its line is the **border**'s:
+  none draws no line, on a panel too. An outline is nothing but its line, so
+  one stored with no border keeps the subtle one (`blockBorder`) and the
+  editor offers no "none" beside it. A framed block (social, badges, the
+  charts, text) is created with the subtle border written out, and a
+  schema 1 panel or outline is upgraded with it, so they look as they
+  always did.
+- **Radius** none is the surface's own corners (12px with a surface, square
+  without), and the editor names it so ("Padrão da superfície", "Surface
+  default", "Predeterminadas de la superficie", drawn dashed), not
+  "Retos". The other values replace the corners and say the radius in
+  `--block-radius`, which the image block's picture follows, since there
+  the picture is the block's edge.
+- **Alignment** is `text-align` for words, and for whatever is laid out in
+  rows a set of variables the views read: `--block-x` places a row's items
+  (`ALIGNED_ROW`: the shortcuts, the social icons, the inline numbers, the
+  game and gallery grids, the strips; `ALIGNED_COLUMN`: the social list),
+  `--block-fill` and `--block-track` turn a grid's auto-fill tracks into
+  only as many as it has items, at their least width, so the group moves as
+  one (the games grid and shelf, the gallery, the shortcuts grid, the lists
+  row), and `--block-ms`/`--block-me` place one box narrower than its
+  block (`ALIGNED_BOX`, the activity map). A block title
+  takes the rest of its row, so the title moves and "Ver todas" keeps the
+  end. Cards keep their own words at the start (`UNALIGNED`): a centred
+  block moves its cards rather than centring the text inside each. Start
+  sets nothing, so every view keeps its own layout there. Views that fill
+  their width (the stream of reviews and activity, the genre chart, the
+  number tiles, a picture) only move their title.
+- **Alignment is not offered** where it cannot apply (`blockStyleApplies`):
+  a divider, a spacer, the comment wall (a form as wide as its block), the
+  header, which its variant lays out (`centered`), and the activity map,
+  centred since 2026-12-02 while every stored map carries the old default
+  `start`, so offering the field would have moved every existing map. The
+  frame draws such a type with its own default whatever is stored
+  (`drawnBlockStyle`): a header stored as centred no longer half-centres
+  its bio, and a map stays centred.
+- Padding, minimum height, shadow and the background picture already
+  applied to every type; a view's own panels (the number tiles, the
+  showcase's body, a review card) stay opaque over a block's picture.
+
 There are no colours to pick for text or behind it (the owner's decision,
 after the first release offered them): a block and a background have no
 colour of their own, so every word on a profile is the theme's and reads in
@@ -203,7 +251,7 @@ to the registry is a compile error until it can be drawn and edited.
 
 | Type          | Max | Data                                                       |
 | ------------- | --- | ---------------------------------------------------------- |
-| `identity`    | 1   | the profile header; required, never hidden                 |
+| `identity`    | 1   | the profile header and its achievements; required          |
 | `shortcuts`   | 1   | the profile's workspaces with their counts                 |
 | `social`      | 1   | the profile's own social links                             |
 | `stats`       | 4   | counts from the profile summary                            |
@@ -268,6 +316,48 @@ session or a closed library counts nothing for a stranger. The readers are
 
 Neither needed a migration: both read existing tables and the catalogue.
 
+### The header and its achievements
+
+The `identity` block is the one every layout has (`required`, never hidden
+on any device): the name, the verified mark, the handle, the follow and block
+controls, in three shapes (`hero`, `card`, `centered`). It reads nothing of
+its own and draws in the first pass.
+
+Since 2026-12-06 it also carries a fixed achievements strip
+(`AchievementsStrip`), so every profile shows its achievements in the same
+place without anybody having to keep a removable block: the latest badges as
+small art (32px, each opening the badge's dialog, the badge block's
+`BadgeGrid` and `BadgeDialog`), the mission streak (the current days with a
+flame, the best in small type while it is above them, both in the hint), and
+"Ver todas" to `/u/<username>/badges` when there are badges. Five badges
+from a header 22rem wide, three in a narrower one (a phone, a sidebar card),
+and the row wraps under the name rather than overflowing. In the hero it is
+its own row under the name and the handle, the whole width on a phone; in
+the card and centred shapes, under the handle, centred in the latter. It has
+no setting and changes nothing stored: no schema, no migration.
+
+What it shows follows the badge block's and the streak's own rules
+(`shapeAchievements`, `block-data.ts`): the badges are the badge block's
+request, `GET /profiles/{username}/badges` as the visitor (`badgesRequest`),
+so the profile's visibility and blocks are the API's, and a badge moderation
+hid is left out, the owner's included. The streak is `mission_streak` from
+the profile read, which is null when `mission_streak_visible` is off (for
+the owner too) or the reader may not see it, absent from a replica before
+0161, and left out until its best is a day. With no badge and no streak
+there is no strip and no empty box. When either side blocked the other the
+strip is not asked for at all, as the header's presence is not.
+
+It is not part of the header's data: the public renderer hands it to the
+view as a slot (`BlockSlots.achievements`, like the live presence) in a
+Suspense boundary of its own, so the header never waits on the badges (for
+the owner that read also re-evaluates every badge family). The read goes
+through the same cached reader as the badge block, so a page with both asks
+once. A read that fails or answers 404 (a replica on an older build) leaves
+the streak alone, or no strip; the header draws either way. The Studio's
+canvas fills the same slot from its session's answers
+(`useCanvasAchievements`), sharing the badge block's answer too, so the
+editor and its preview show the strip the page will.
+
 ### The badges
 
 The `badges` block (added 2026-12-05, under "Identidade") draws the badges
@@ -280,7 +370,9 @@ title and how many to show (4 to 24, 8 by default). It reads
 a replica still on the build before badges answers 404 and the block draws
 nothing. A badge moderation hid is left out, even for the owner, whose
 badges page says so; a profile with no badge draws nothing, and the Studio
-draws its placeholder. The default layout carries it after the recent
+draws its placeholder. It carried the mission streak under the grid until
+the header's strip took it (2026-12-06): every profile has the header, so
+the line only repeated it. The default layout carries it after the recent
 games, so every profile that never saved a layout gained it; the classic
 template does the same, and the sidebar and spotlight templates put it in
 their narrow column under the numbers. What a badge counts and how it is

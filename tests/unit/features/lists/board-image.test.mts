@@ -21,20 +21,22 @@ import {
 import {
   BINGO_MEASURE,
   exportScale,
-  IMAGE_COLOR,
   IMAGE_MAX_PIXELS,
   IMAGE_MEASURE,
-  igdbCoverAt,
-  keepAsTyped,
   layoutBoardImage,
   mixColor,
   parseColor,
   ROWS_MEASURE,
   tierHex,
+} from "@/features/lists/export/board-image-layout";
+import {
+  IMAGE_COLOR,
+  igdbCoverAt,
+  keepAsTyped,
   wrapText,
   type Box,
   type Measure,
-} from "@/features/lists/export/board-image-layout";
+} from "@/components/shared/picture/picture-layout";
 import { OG_COLOR } from "@/server/seo/og-card";
 
 /**

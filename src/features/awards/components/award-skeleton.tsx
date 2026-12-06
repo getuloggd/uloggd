@@ -105,6 +105,7 @@ export function AwardDetailSkeleton() {
         <div className="list-detail-social">
           <span className="skeleton-block h-8 w-14 rounded-8" />
           <span className="skeleton-block h-8 w-28 rounded-8" />
+          <span className="skeleton-block h-8 w-9.5 rounded-8 sm:w-28" />
         </div>
       </header>
       <AwardCategoriesSkeleton />

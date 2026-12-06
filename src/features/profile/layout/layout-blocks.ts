@@ -285,7 +285,16 @@ const plain: BlockStyle = {
   height: "auto",
   ...BLOCK_STYLE_ADDITIONS,
 };
-const framed: BlockStyle = { ...plain, surface: "panel", padding: "md" };
+/**
+ * A panel with its line, written out: border none means none since
+ * 2026-12-06, so a framed block names the subtle border it always showed.
+ */
+const framed: BlockStyle = {
+  ...plain,
+  surface: "panel",
+  padding: "md",
+  border: "subtle",
+};
 
 export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
   identity: {
@@ -517,7 +526,8 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
     max: 1,
     required: false,
     defaults: () => ({ title: "", days: 90 }),
-    style: framed,
+    // Centred, as the map was drawn before it followed the alignment.
+    style: { ...framed, align: "center" },
   },
   genres: {
     type: "genres",
@@ -592,6 +602,47 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
 };
 
 export const BLOCK_TYPES = Object.keys(BLOCKS) as BlockType[];
+
+/**
+ * The style fields a type has no use for, which the editor leaves out and
+ * the frame ignores. Alignment: a divider's line and a spacer's room have
+ * nothing to align, the comment wall is a form as wide as its block, and the
+ * header is laid out by its own variant (`centered` is its centring). The
+ * activity map has been drawn centred since 2026-12-02 and every stored map
+ * carries the old default `start`, so letting alignment move it would
+ * shift every existing map; it stays centred.
+ */
+const UNSTYLED: Partial<Record<BlockType, readonly (keyof BlockStyle)[]>> = {
+  identity: ["align"],
+  comments: ["align"],
+  divider: ["align"],
+  spacer: ["align"],
+  heatmap: ["align"],
+};
+
+export function blockStyleApplies(type: BlockType, field: keyof BlockStyle) {
+  return !UNSTYLED[type]?.includes(field);
+}
+
+/**
+ * A block's style as it is drawn: what its type has no use for falls back to
+ * the type's own default, so a value stored before the editor hid the field
+ * (an aligned header, a map stored as `start`) cannot draw what the editor
+ * no longer shows.
+ */
+export function drawnBlockStyle(
+  type: BlockType,
+  style: BlockStyle,
+): BlockStyle {
+  const unused = UNSTYLED[type];
+  if (!unused) return style;
+  return {
+    ...style,
+    ...Object.fromEntries(
+      unused.map((field) => [field, BLOCKS[type].style[field]]),
+    ),
+  };
+}
 
 function blockShape<T extends BlockType>(type: T) {
   return z.strictObject({

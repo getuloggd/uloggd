@@ -20,9 +20,11 @@ kept in `public.mission_rewards`, one row per draw keyed so it never pays
 twice, only for accounts the sending rules trust (`missions.md`).
 
 A balance is never stored. `public.profile_minerals(target)` derives it:
-level draws and Missões draws, plus what was received, minus what was sent. So the two transfer
-tables are the ledger, and nobody writes them directly: only
-`public.transfer_minerals` inserts, as owner.
+level draws and Missões draws, plus what was received, minus what was sent,
+minus what was bought in the shop (0163). So the two transfer tables and
+`public.shop_purchases` are the ledger, and nobody writes them directly:
+only `public.transfer_minerals` and `public.buy_shop_item` insert, as
+owner.
 
 Because the curve climbs, minerals are scarce. When 0146 was written the
 busiest accounts in the test copy held 7, the median 1, and an active account
@@ -105,6 +107,16 @@ asked for less motion (`useStill`). The mark is in PostgreSQL, so the reveal
 plays once across devices and replicas. Transfers made before 0146 count as
 opened. The recipient is also notified (`mineral_transfer`, leading to their
 wallet), as before.
+
+## Spending: the shop
+
+Minerals are spent in the shop (`shop.md`, 0163) on consumables that help
+the mission streak, each priced in one mineral. A purchase follows the
+transfer's safety: the same lock order, READ COMMITTED only, a request key
+that never charges twice, and the same trust rule as sending
+(`private.mission_reward_wait_for`). A protection can be given to a mutual
+follow under the sending rules. Nothing converts one mineral into another
+or buys minerals back.
 
 ## Rolling compatibility
 

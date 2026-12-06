@@ -35,7 +35,14 @@
    column it lands in. */
 .lists-row {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  /* A profile block's alignment can ask for only as many tracks as cards,
+     moved as a group (layout-grid.tsx, `ALIGN`); unset, these are the
+     plain auto-fill tracks. */
+  grid-template-columns: repeat(
+    var(--block-fill, auto-fill),
+    minmax(230px, var(--block-track, 1fr))
+  );
+  justify-content: var(--block-x, normal);
   gap: 30px 22px;
 }
 .lists-row + .lists-row {

@@ -80,6 +80,8 @@ import {
 } from "@/features/awards/award-detail-classes";
 import { AwardSettings } from "./award-settings";
 import { AwardNomineePicker } from "./award-nominee-picker";
+import { AwardImageDownload } from "./award-image-download";
+import { awardImageModel } from "@/features/awards/export/award-image-layout";
 
 export function AwardDetail({
   initial,
@@ -398,6 +400,15 @@ export function AwardDetail({
                 )}
                 label={t.share}
                 copiedLabel={t.linkCopied}
+                lang={lang}
+              />
+              <AwardImageDownload
+                model={awardImageModel(
+                  doc,
+                  games,
+                  initial.author,
+                  saved.public_id,
+                )}
                 lang={lang}
               />
             </>

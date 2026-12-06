@@ -1,0 +1,339 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { ApiFailure } from "@/server/api/route";
+import { resolveUsername } from "@/features/connections/server/api/social";
+import type { MineralHolding, MineralKind } from "@/features/wallet/minerals";
+import {
+  isShopItem,
+  SHOP_ITEMS,
+  type InventoryCounts,
+  type ShopAnswer,
+  type ShopInventoryAnswer,
+  type ShopInventoryEntry,
+  type ShopItem,
+  type ShopItemSlug,
+  type ShopReason,
+  type ShopReceipt,
+} from "@/features/shop/shop-types";
+import {
+  inventorySearchTerms,
+  itemNameOrder,
+  type InventoryQuery,
+} from "@/features/shop/inventory-query";
+import type { UiLang } from "@/shared/i18n/ui-text";
+import { readShopRefusal } from "./shop-refusals";
+
+type Client = Pick<PoolClient, "query">;
+
+/** A database refusal of a purchase, in the API's own shape, or null. */
+export function shopRefusal(error: unknown) {
+  const refusal = readShopRefusal(error);
+  return refusal
+    ? new ApiFailure(refusal.code, refusal.said, refusal.extra)
+    : null;
+}
+
+/**
+ * The week's featured item: the catalogue in turn, one a week, counted
+ * from the Monday the shop opened, so every replica agrees.
+ */
+export function featuredItem(weekStartsOn: string): ShopItemSlug {
+  const weeks = Math.floor(
+    (Date.parse(`${weekStartsOn}T00:00:00Z`) -
+      Date.parse("2026-11-30T00:00:00Z")) /
+      (7 * 86_400_000),
+  );
+  const count = SHOP_ITEMS.length;
+  return SHOP_ITEMS[((weeks % count) + count) % count];
+}
+
+/**
+ * The catalogue with the reader's place in it (`public.shop_catalogue`):
+ * what each costs, what they hold, and why they cannot buy it now. A
+ * visitor gets the catalogue with `authentication_required` on every item.
+ * An item this build does not know is left out.
+ */
+export async function readShop(
+  client: Client,
+  signedIn: boolean,
+): Promise<ShopAnswer> {
+  const [{ rows }, balance, { rows: week }] = await Promise.all([
+    client.query<{
+      slug: string;
+      mineral: MineralKind;
+      price: number;
+      hold_max: number | null;
+      held: number;
+      reason: ShopReason | null;
+      available_at: Date | null;
+    }>(
+      `select slug, mineral, price, hold_max, held, reason, available_at
+         from public.shop_catalogue()`,
+    ),
+    signedIn
+      ? client
+          .query<{
+            mineral: MineralKind;
+            amount: string;
+            weight: number;
+            rank: number;
+          }>(
+            `select mineral, amount::text, weight, rank
+               from public.profile_minerals(private.current_profile_id())`,
+          )
+          .then(({ rows: held }) =>
+            held.map((row): MineralHolding => ({
+              mineral: row.mineral,
+              amount: Number(row.amount),
+              weight: row.weight,
+              rank: row.rank,
+            })),
+          )
+      : Promise.resolve(null),
+    client.query<{ starts_on: string; ends_at: Date }>(
+      `select (d - (extract(isodow from d)::integer - 1))::text as starts_on,
+              ((d - (extract(isodow from d)::integer - 1) + 7)::timestamp
+                at time zone 'America/Sao_Paulo') as ends_at
+         from (select (now() at time zone 'America/Sao_Paulo')::date as d) t`,
+    ),
+  ]);
+  const items: ShopItem[] = rows.flatMap((row) =>
+    isShopItem(row.slug)
+      ? [
+          {
+            slug: row.slug,
+            mineral: row.mineral,
+            price: row.price,
+            hold_max: row.hold_max,
+            held: row.held,
+            reason: row.reason,
+            available_at: row.available_at?.toISOString() ?? null,
+            giftable: row.slug === "streak-protection",
+            bought_in: row.slug === "streak-protection" ? "shop" : "missions",
+          },
+        ]
+      : [],
+  );
+  return {
+    items,
+    balance,
+    featured: {
+      item: featuredItem(week[0].starts_on),
+      ends_at: week[0].ends_at.toISOString(),
+    },
+  };
+}
+
+type InventoryCursor = { rank: number; at: string; id: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function encodeInventoryCursor(cursor: InventoryCursor) {
+  return Buffer.from(
+    JSON.stringify([cursor.rank, cursor.at, cursor.id]),
+    "utf8",
+  ).toString("base64url");
+}
+
+/** Nonsense is refused, so a broken link does not quietly start over. */
+export function decodeInventoryCursor(raw: string | null) {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+    if (Array.isArray(parsed) && parsed.length === 3) {
+      const [rank, at, id] = parsed;
+      if (
+        Number.isInteger(rank) &&
+        typeof at === "string" &&
+        !Number.isNaN(Date.parse(at)) &&
+        typeof id === "string" &&
+        UUID.test(id)
+      )
+        return { rank, at, id } as InventoryCursor;
+    }
+  } catch {
+    return invalidCursor();
+  }
+  return invalidCursor();
+}
+
+function invalidCursor(): never {
+  throw new ApiFailure("invalid_request", "cursor must be a next_cursor.");
+}
+
+type EntryRow = {
+  rank: number;
+  entry_id: string;
+  item: string;
+  category: ShopInventoryEntry["category"];
+  state: ShopInventoryEntry["state"];
+  gift_received: boolean;
+  at: Date;
+  at_text: string;
+  counterpart_username: string | null;
+  counterpart_display_name: string | null;
+  used_on: string | null;
+  mineral: MineralKind | null;
+  price: number | null;
+  restored: number | null;
+  reroll_from: string | null;
+  reroll_to: string | null;
+};
+
+/**
+ * One page of the reader's inventory, filtered as the page asks, with the
+ * protections held against their ceilings and the counts for the filters.
+ * Names (the search, the name sort) are matched in the reader's language.
+ */
+export async function readShopInventory(
+  client: Client,
+  {
+    query,
+    lang,
+    cursor,
+    limit,
+  }: {
+    query: InventoryQuery;
+    lang: UiLang;
+    cursor: InventoryCursor | null;
+    limit: number;
+  },
+): Promise<{ answer: ShopInventoryAnswer; next_cursor: string | null }> {
+  const search = inventorySearchTerms(lang, query.q);
+  const { rows } = await client.query<EntryRow>(
+    `select rank, entry_id, item, category, state, gift_received, at,
+            at::text as at_text, counterpart_username,
+            counterpart_display_name, used_on::text as used_on, mineral,
+            price, restored, reroll_from, reroll_to
+       from public.my_shop_inventory(
+         of_category => $1, in_state => $2, sort_by => $3, name_order => $4,
+         search_items => $5, search_missions => $6, search_user => $7,
+         after_rank => $8, after_at => $9::timestamptz, after_id => $10,
+         page_size => $11)`,
+    [
+      query.category,
+      query.state,
+      query.sort,
+      itemNameOrder(lang),
+      search?.items ?? null,
+      search?.missions ?? null,
+      search?.user ?? null,
+      cursor?.rank ?? null,
+      cursor?.at ?? null,
+      cursor?.id ?? null,
+      limit + 1,
+    ],
+  );
+  const { rows: summary } = await client.query<{
+    earned_held: number;
+    earned_max: number;
+    bought_held: number;
+    bought_max: number | null;
+    rerolled_today: boolean;
+    counts: InventoryCounts;
+  }>(
+    `select earned_held, earned_max, bought_held, bought_max, rerolled_today,
+            counts
+       from public.my_shop_inventory_summary()`,
+  );
+  const rest = rows.length > limit;
+  const page = rest ? rows.slice(0, limit) : rows;
+  const last = page[page.length - 1];
+  const head = summary[0];
+  return {
+    answer: {
+      summary: {
+        protections: {
+          earned: { held: head?.earned_held ?? 0, max: head?.earned_max ?? 2 },
+          bought: { held: head?.bought_held ?? 0, max: head?.bought_max ?? 1 },
+        },
+        reroll_used_today: head?.rerolled_today ?? false,
+      },
+      counts: head?.counts ?? {
+        all: 0,
+        protections: 0,
+        repairs: 0,
+        rerolls: 0,
+        cosmetics: 0,
+        available: 0,
+        used: 0,
+        gift_received: 0,
+        gift_sent: 0,
+      },
+      entries: page.flatMap((row) =>
+        isShopItem(row.item)
+          ? [
+              {
+                id: row.entry_id,
+                item: row.item,
+                category: row.category,
+                state: row.state,
+                source: row.gift_received ? "gift" : "bought",
+                acquired_at: row.at.toISOString(),
+                person: row.counterpart_username
+                  ? {
+                      username: row.counterpart_username,
+                      display_name: row.counterpart_display_name,
+                    }
+                  : null,
+                used_on: row.used_on,
+                paid:
+                  row.mineral && row.price !== null
+                    ? { mineral: row.mineral, price: row.price }
+                    : null,
+                restored: row.restored,
+                reroll:
+                  row.reroll_from && row.reroll_to
+                    ? { from: row.reroll_from, to: row.reroll_to }
+                    : null,
+              } satisfies ShopInventoryEntry,
+            ]
+          : [],
+      ),
+    },
+    next_cursor:
+      rest && last
+        ? encodeInventoryCursor({
+            rank: last.rank,
+            at: last.at_text,
+            id: last.entry_id,
+          })
+        : null,
+  };
+}
+
+export type PurchaseInput = {
+  item: ShopItemSlug;
+  /** A gift's recipient, by username. */
+  giftTo: string | null;
+  requestKey: string | null;
+  /** For a reroll: the place among today's missions, from 1. */
+  position: number | null;
+};
+
+/**
+ * One purchase, in the caller's transaction (`public.buy_shop_item`). The
+ * database decides everything: trust, balance, ceilings, the gift's rules.
+ */
+export async function buyShopItem(
+  client: Client,
+  input: PurchaseInput,
+): Promise<ShopReceipt> {
+  const recipient = input.giftTo
+    ? await resolveUsername(client, input.giftTo)
+    : null;
+  const { rows } = await client.query<{
+    purchase_id: string;
+    replayed: boolean;
+  }>(
+    `select purchase_id, replayed from public.buy_shop_item(
+       item => $1, gift_to => $2, request_key => $3, mission_position => $4)`,
+    [input.item, recipient, input.requestKey, input.position],
+  );
+  return {
+    purchase_id: rows[0].purchase_id,
+    item: input.item,
+    replayed: rows[0].replayed,
+    gift_to: input.giftTo,
+  };
+}

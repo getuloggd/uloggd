@@ -39,7 +39,8 @@ export type PushKind =
   | "moderation_reinstated"
   | "wishlist_release"
   | "mission_streak_risk"
-  | "mission_reward";
+  | "mission_reward"
+  | "shop_gift";
 
 type Copy = { pt: string; en: string; es: string };
 
@@ -185,6 +186,11 @@ const BODY: Record<PushKind, Copy> = {
     pt: "Você tem minérios para receber em Missões",
     en: "You have minerals to claim in Missions",
     es: "Tienes minerales por recibir en Misiones",
+  },
+  shop_gift: {
+    pt: "te deu uma proteção de sequência",
+    en: "gave you a streak protection",
+    es: "te regaló una protección de racha",
   },
 };
 

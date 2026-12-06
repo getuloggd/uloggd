@@ -3828,9 +3828,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. Nos seis tipos sobre um comentário, comment_path é a página do próprio comentário, comment/<public_id>, onde ele aparece com o que responde e com o que o responde, por mais fundo que esteja na conversa; path continua sendo a página do item com a âncora #comment-<public_id>. comment_path vem null nos outros tipos, e sempre que path vem null. actor vem null nos avisos do próprio sistema e nos da moderação: eles nunca dizem qual pessoa da equipe agiu. Um aviso wishlist_release diz que um jogo da lista de desejos saiu: target_title é o nome do jogo e path a página dele, game/<slug>. Nos seis tipos cujo target_title é o começo de um comentário (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like e post_comment_like), ele vem como texto simples: as palavras do comentário sem as marcas do Markdown, cada spoiler como reticências e os blocos de código deixados de fora. Vem null quando nada legível sobra, como num comentário que é só um bloco de código ou só um GIF. Em profile_comment, screenshot_comment e post_comment, que avisam de um comentário ou de uma resposta, vem null também quando o comentário está marcado como spoiler, pelo autor ou pela moderação (uma marca posta depois tira o título das notificações já escritas), e quando o texto tem uma crase e duas barras verticais seguidas (||), porque aí é o código que decide o que é spoiler. As três curtidas vão para quem escreveu o comentário e mantêm o título. Nos mesmos seis tipos, comment_gif vem true quando o comentário tem um GIF, com palavras ou sem, lido do comentário como ele está agora: com ele, um target_title null de um comentário que é só um GIF pode ser mostrado como GIF, em vez de a frase acabar em nada. Vem false em todos os outros tipos, e quando o comentário foi removido ou quem lê não pode mais vê-lo. A lista vem em páginas: next_cursor diz onde a próxima começa (passe-o em before) e é null na última. Ele guarda a hora ao microssegundo e o id, então nenhuma notificação se repete ou some entre páginas, mesmo quando chegam novas enquanto se lê. Um convite para editar uma lista chega como list_invitation, com invitation (list_id, para responder em /api/v1/lists/invitations/{list_id}, e pending, se ainda espera resposta; null nos outros tipos); o dono é avisado da aceitação com list_invitation_accepted. Quando um colaborador sai da lista, o dono recebe list_collaborator_left, com path na lista. Missões manda dois avisos sem actor, ambos com path missions e desligados juntos por missions_enabled: mission_streak_risk, entre 20h e 22h de Brasília, quando a sequência de missões de 3 dias ou mais acaba à meia-noite se nada for feito hoje e não resta proteção; e mission_reward, uma vez por prêmio, quando um desafio completado ou uma marca de sequência tem minérios para receber e a conta já pode recebê-los.",
-          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. On the six kinds about a comment, comment_path is the comment's own page, comment/<public_id>, where it is shown with what it answers and what answers it, however deep in the thread it sits; path stays the item's page with the #comment-<public_id> anchor. comment_path is null on the other kinds, and whenever path is null. actor is null on the system's own notices and moderation's: they never say which member of staff acted. A wishlist_release notice says a game on the wishlist came out: target_title is the game's name and path its page, game/<slug>. On the six kinds whose target_title is the start of a comment (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like and post_comment_like), it is plain text: the comment's words without the Markdown markers, each spoiler an ellipsis and code blocks left out. It is null when nothing readable is left, as for a comment that is only a code block or only a GIF. On profile_comment, screenshot_comment and post_comment, which tell of a comment or a reply, it is also null when the comment is marked as a spoiler, by its author or by moderation (a mark set later takes the title off the notifications already written), and when its text holds a backtick and two pipes in a row (||), because its code then decides what a spoiler is. The three likes go to the comment's author and keep their title. On the same six kinds, comment_gif is true when the comment has a GIF, with words or without, read from the comment as it is now: with it, a null target_title on a comment that is only a GIF can be shown as a GIF rather than the sentence ending on nothing. It is false on every other kind, and when the comment has been removed or the reader may no longer see it. The inbox comes in pages: next_cursor says where the next one starts (pass it as before) and is null on the last. It carries the time to the microsecond and the id, so no notification repeats or goes missing between pages, even when new ones arrive while the inbox is read. An invitation to edit a list arrives as list_invitation, with invitation (list_id, to answer at /api/v1/lists/invitations/{list_id}, and pending, whether it still waits; null on other kinds); the owner hears of the acceptance as list_invitation_accepted. When a collaborator leaves the list, the owner gets list_collaborator_left, with path at the list. Missions sends two notices with no actor, both with path missions and turned off together by missions_enabled: mission_streak_risk, between 20:00 and 22:00 in Brasília, when a mission streak of 3 days or more ends at midnight unless something is done today and no protection is left; and mission_reward, once per reward, when a completed challenge or a streak mark has minerals to claim and the account may already claim them.",
-          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. En los seis tipos sobre un comentario, comment_path es la página del propio comentario, comment/<public_id>, donde aparece con lo que responde y con lo que le responde, por profundo que esté en la conversación; path sigue siendo la página del elemento con el ancla #comment-<public_id>. comment_path viene null en los otros tipos, y siempre que path viene null. actor viene null en los avisos del propio sistema y en los de moderación: nunca dicen qué persona del equipo actuó. Un aviso wishlist_release dice que un juego de la lista de deseos salió: target_title es el nombre del juego y path su página, game/<slug>. En los seis tipos cuyo target_title es el comienzo de un comentario (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like y post_comment_like), viene como texto plano: las palabras del comentario sin las marcas de Markdown, cada spoiler como puntos suspensivos y los bloques de código fuera. Viene null cuando no queda nada legible, como en un comentario que es solo un bloque de código o solo un GIF. En profile_comment, screenshot_comment y post_comment, que avisan de un comentario o una respuesta, viene null también cuando el comentario está marcado como spoiler, por su autor o por moderación (una marca puesta después quita el título de las notificaciones ya escritas), y cuando su texto tiene una comilla invertida y dos barras verticales seguidas (||), porque entonces es el código el que decide qué es spoiler. Los tres me gusta van a quien escribió el comentario y conservan su título. En los mismos seis tipos, comment_gif viene true cuando el comentario tiene un GIF, con palabras o sin ellas, leído del comentario tal como está ahora: con él, un target_title null de un comentario que es solo un GIF puede mostrarse como GIF, en vez de que la frase termine en nada. Viene false en todos los demás tipos, y cuando el comentario fue eliminado o quien lee ya no puede verlo. La lista llega en páginas: next_cursor dice dónde empieza la siguiente (pásalo en before) y es null en la última. Guarda la hora al microsegundo y el id, así que ninguna notificación se repite ni se pierde entre páginas, aunque lleguen nuevas mientras se lee. Una invitación para editar una lista llega como list_invitation, con invitation (list_id, para responder en /api/v1/lists/invitations/{list_id}, y pending, si aún espera respuesta; null en los demás tipos); el dueño recibe la aceptación como list_invitation_accepted. Cuando un colaborador sale de la lista, el dueño recibe list_collaborator_left, con path en la lista. Misiones envía dos avisos sin actor, ambos con path missions y desactivados juntos por missions_enabled: mission_streak_risk, entre las 20:00 y las 22:00 de Brasilia, cuando una racha de misiones de 3 días o más termina a medianoche si no se hace nada hoy y no queda protección; y mission_reward, una vez por premio, cuando un desafío completado o una marca de racha tiene minerales por recibir y la cuenta ya puede recibirlos.",
+          "A caixa de entrada, mais recentes primeiro, com as preferências junto. Cada item traz path: o endereço para onde ele aponta, sem o prefixo de idioma, que é de quem lê e não da notificação (um shot é shot/<id> e um clip, clip/<id>). Vem null quando não há mais para onde ir (a publicação sumiu, ou quem lê não pode mais vê-la) e aí as palavras ficam sem link, em vez de apontarem para uma página que recusaria. Nos seis tipos sobre um comentário, comment_path é a página do próprio comentário, comment/<public_id>, onde ele aparece com o que responde e com o que o responde, por mais fundo que esteja na conversa; path continua sendo a página do item com a âncora #comment-<public_id>. comment_path vem null nos outros tipos, e sempre que path vem null. actor vem null nos avisos do próprio sistema e nos da moderação: eles nunca dizem qual pessoa da equipe agiu. Um aviso wishlist_release diz que um jogo da lista de desejos saiu: target_title é o nome do jogo e path a página dele, game/<slug>. Nos seis tipos cujo target_title é o começo de um comentário (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like e post_comment_like), ele vem como texto simples: as palavras do comentário sem as marcas do Markdown, cada spoiler como reticências e os blocos de código deixados de fora. Vem null quando nada legível sobra, como num comentário que é só um bloco de código ou só um GIF. Em profile_comment, screenshot_comment e post_comment, que avisam de um comentário ou de uma resposta, vem null também quando o comentário está marcado como spoiler, pelo autor ou pela moderação (uma marca posta depois tira o título das notificações já escritas), e quando o texto tem uma crase e duas barras verticais seguidas (||), porque aí é o código que decide o que é spoiler. As três curtidas vão para quem escreveu o comentário e mantêm o título. Nos mesmos seis tipos, comment_gif vem true quando o comentário tem um GIF, com palavras ou sem, lido do comentário como ele está agora: com ele, um target_title null de um comentário que é só um GIF pode ser mostrado como GIF, em vez de a frase acabar em nada. Vem false em todos os outros tipos, e quando o comentário foi removido ou quem lê não pode mais vê-lo. A lista vem em páginas: next_cursor diz onde a próxima começa (passe-o em before) e é null na última. Ele guarda a hora ao microssegundo e o id, então nenhuma notificação se repete ou some entre páginas, mesmo quando chegam novas enquanto se lê. Um convite para editar uma lista chega como list_invitation, com invitation (list_id, para responder em /api/v1/lists/invitations/{list_id}, e pending, se ainda espera resposta; null nos outros tipos); o dono é avisado da aceitação com list_invitation_accepted. Quando um colaborador sai da lista, o dono recebe list_collaborator_left, com path na lista. Missões manda dois avisos sem actor, ambos com path missions e desligados juntos por missions_enabled: mission_streak_risk, entre 20h e 22h de Brasília, quando a sequência de missões de 3 dias ou mais acaba à meia-noite se nada for feito hoje e não resta proteção; e mission_reward, uma vez por prêmio, quando um desafio completado ou uma marca de sequência tem minérios para receber e a conta já pode recebê-los. Um presente da Loja chega como shop_gift, com actor (quem deu) e path missions, sempre entregue, como mineral_transfer.",
+          "The inbox, newest first, with the preferences alongside. Each item carries path: where it points, without the language prefix, which belongs to the reader rather than to the notification (a shot is shot/<id> and a clip clip/<id>). It comes back null when there is nowhere left to go (the post is gone, or the reader may no longer see it) and the words then stand without a link, rather than pointing at a page that would refuse them. On the six kinds about a comment, comment_path is the comment's own page, comment/<public_id>, where it is shown with what it answers and what answers it, however deep in the thread it sits; path stays the item's page with the #comment-<public_id> anchor. comment_path is null on the other kinds, and whenever path is null. actor is null on the system's own notices and moderation's: they never say which member of staff acted. A wishlist_release notice says a game on the wishlist came out: target_title is the game's name and path its page, game/<slug>. On the six kinds whose target_title is the start of a comment (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like and post_comment_like), it is plain text: the comment's words without the Markdown markers, each spoiler an ellipsis and code blocks left out. It is null when nothing readable is left, as for a comment that is only a code block or only a GIF. On profile_comment, screenshot_comment and post_comment, which tell of a comment or a reply, it is also null when the comment is marked as a spoiler, by its author or by moderation (a mark set later takes the title off the notifications already written), and when its text holds a backtick and two pipes in a row (||), because its code then decides what a spoiler is. The three likes go to the comment's author and keep their title. On the same six kinds, comment_gif is true when the comment has a GIF, with words or without, read from the comment as it is now: with it, a null target_title on a comment that is only a GIF can be shown as a GIF rather than the sentence ending on nothing. It is false on every other kind, and when the comment has been removed or the reader may no longer see it. The inbox comes in pages: next_cursor says where the next one starts (pass it as before) and is null on the last. It carries the time to the microsecond and the id, so no notification repeats or goes missing between pages, even when new ones arrive while the inbox is read. An invitation to edit a list arrives as list_invitation, with invitation (list_id, to answer at /api/v1/lists/invitations/{list_id}, and pending, whether it still waits; null on other kinds); the owner hears of the acceptance as list_invitation_accepted. When a collaborator leaves the list, the owner gets list_collaborator_left, with path at the list. Missions sends two notices with no actor, both with path missions and turned off together by missions_enabled: mission_streak_risk, between 20:00 and 22:00 in Brasília, when a mission streak of 3 days or more ends at midnight unless something is done today and no protection is left; and mission_reward, once per reward, when a completed challenge or a streak mark has minerals to claim and the account may already claim them. A gift from the shop arrives as shop_gift, with actor (who gave it) and path missions, always delivered, like mineral_transfer.",
+          "La bandeja, las más recientes primero, con las preferencias al lado. Cada elemento trae path: adónde apunta, sin el prefijo de idioma, que es de quien lee y no de la notificación (un shot es shot/<id> y un clip, clip/<id>). Viene null cuando ya no hay adónde ir (la publicación desapareció, o quien lee ya no puede verla) y entonces las palabras quedan sin enlace, en vez de apuntar a una página que las rechazaría. En los seis tipos sobre un comentario, comment_path es la página del propio comentario, comment/<public_id>, donde aparece con lo que responde y con lo que le responde, por profundo que esté en la conversación; path sigue siendo la página del elemento con el ancla #comment-<public_id>. comment_path viene null en los otros tipos, y siempre que path viene null. actor viene null en los avisos del propio sistema y en los de moderación: nunca dicen qué persona del equipo actuó. Un aviso wishlist_release dice que un juego de la lista de deseos salió: target_title es el nombre del juego y path su página, game/<slug>. En los seis tipos cuyo target_title es el comienzo de un comentario (profile_comment, screenshot_comment, post_comment, profile_comment_like, screenshot_comment_like y post_comment_like), viene como texto plano: las palabras del comentario sin las marcas de Markdown, cada spoiler como puntos suspensivos y los bloques de código fuera. Viene null cuando no queda nada legible, como en un comentario que es solo un bloque de código o solo un GIF. En profile_comment, screenshot_comment y post_comment, que avisan de un comentario o una respuesta, viene null también cuando el comentario está marcado como spoiler, por su autor o por moderación (una marca puesta después quita el título de las notificaciones ya escritas), y cuando su texto tiene una comilla invertida y dos barras verticales seguidas (||), porque entonces es el código el que decide qué es spoiler. Los tres me gusta van a quien escribió el comentario y conservan su título. En los mismos seis tipos, comment_gif viene true cuando el comentario tiene un GIF, con palabras o sin ellas, leído del comentario tal como está ahora: con él, un target_title null de un comentario que es solo un GIF puede mostrarse como GIF, en vez de que la frase termine en nada. Viene false en todos los demás tipos, y cuando el comentario fue eliminado o quien lee ya no puede verlo. La lista llega en páginas: next_cursor dice dónde empieza la siguiente (pásalo en before) y es null en la última. Guarda la hora al microsegundo y el id, así que ninguna notificación se repite ni se pierde entre páginas, aunque lleguen nuevas mientras se lee. Una invitación para editar una lista llega como list_invitation, con invitation (list_id, para responder en /api/v1/lists/invitations/{list_id}, y pending, si aún espera respuesta; null en los demás tipos); el dueño recibe la aceptación como list_invitation_accepted. Cuando un colaborador sale de la lista, el dueño recibe list_collaborator_left, con path en la lista. Misiones envía dos avisos sin actor, ambos con path missions y desactivados juntos por missions_enabled: mission_streak_risk, entre las 20:00 y las 22:00 de Brasilia, cuando una racha de misiones de 3 días o más termina a medianoche si no se hace nada hoy y no queda protección; y mission_reward, una vez por premio, cuando un desafío completado o una marca de racha tiene minerales por recibir y la cuenta ya puede recibirlos. Un regalo de la Tienda llega como shop_gift, con actor (quien lo dio) y path missions, siempre entregado, como mineral_transfer.",
         ],
         query: [
           {
@@ -4962,9 +4962,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
     slug: "missions",
     title: ["Missões", "Missions", "Misiones"],
     blurb: [
-      'As missões diárias de quem chama: três por dia, as mesmas para todo mundo, num dia contado em America/Sao_Paulo (renovam à meia-noite de Brasília). Só o banco marca uma missão como feita, quando a escrita acontece (uma sessão no diário, um jogo na biblioteca, uma nota, um jogo numa lista, uma avaliação de pelo menos 80 caracteres, uma captura ou clipe na Galeria); nenhuma rota aceita "concluí". Refazer a mesma coisa no mesmo dia não conta duas vezes, importações não contam, e escritas por chave de API contam como as do site. A sequência conta os dias com pelo menos uma missão feita; a cada 7 dias seguidos vem uma proteção (até 2), que cobre sozinha um dia perdido. Há também um desafio por semana e um por mês; quem participa e completa recebe sorteios de minério, como os de nível, e as sequências de 7, 30 e 100 dias pagam um sorteio cada.',
-      "The caller's daily missions: three a day, the same for everybody, on a day counted in America/Sao_Paulo (they renew at midnight in Brasília). Only the database marks a mission done, when the write happens (a journal session, a game in the library, a rating, a game on a list, a review of at least 80 characters, a shot or clip in the Gallery); no route accepts \"I did it\". Doing the same thing again the same day does not count twice, imports do not count, and writes made with an API key count like the site's. The streak counts the days with at least one mission done; every 7 days in a row bring a protection (up to 2), which covers a missed day on its own. There is also a challenge a week and one a month; whoever joins and completes one earns mineral draws, like the level ones, and streaks of 7, 30 and 100 days pay one draw each.",
-      'Las misiones diarias de quien llama: tres por día, las mismas para todos, en un día contado en America/Sao_Paulo (se renuevan a la medianoche de Brasilia). Solo la base marca una misión como hecha, cuando ocurre la escritura (una sesión en el diario, un juego en la biblioteca, una nota, un juego en una lista, una reseña de al menos 80 caracteres, una captura o clip en la Galería); ninguna ruta acepta "la hice". Repetir lo mismo el mismo día no cuenta dos veces, las importaciones no cuentan y las escrituras con una clave de API cuentan como las del sitio. La racha cuenta los días con al menos una misión hecha; cada 7 días seguidos llega una protección (hasta 2), que cubre sola un día perdido. También hay un desafío por semana y uno por mes; quien participa y lo completa recibe sorteos de mineral, como los de nivel, y las rachas de 7, 30 y 100 días pagan un sorteo cada una.',
+      'As missões diárias de quem chama: três por dia, as mesmas para todo mundo, num dia contado em America/Sao_Paulo (renovam à meia-noite de Brasília). Só o banco marca uma missão como feita, quando a escrita acontece (uma sessão no diário, um jogo na biblioteca, uma nota, um jogo numa lista, uma avaliação de pelo menos 80 caracteres, uma captura ou clipe na Galeria); nenhuma rota aceita "concluí". Refazer a mesma coisa no mesmo dia não conta duas vezes, importações não contam, e escritas por chave de API contam como as do site. A sequência conta os dias com pelo menos uma missão feita; a cada 7 dias seguidos vem uma proteção (até 2), que cobre sozinha um dia perdido. Há também um desafio por semana e um por mês; quem participa e completa recebe sorteios de minério, como os de nível, e as sequências de 7, 30, 100 e 365 dias pagam um sorteio cada.',
+      "The caller's daily missions: three a day, the same for everybody, on a day counted in America/Sao_Paulo (they renew at midnight in Brasília). Only the database marks a mission done, when the write happens (a journal session, a game in the library, a rating, a game on a list, a review of at least 80 characters, a shot or clip in the Gallery); no route accepts \"I did it\". Doing the same thing again the same day does not count twice, imports do not count, and writes made with an API key count like the site's. The streak counts the days with at least one mission done; every 7 days in a row bring a protection (up to 2), which covers a missed day on its own. There is also a challenge a week and one a month; whoever joins and completes one earns mineral draws, like the level ones, and streaks of 7, 30, 100 and 365 days pay one draw each.",
+      'Las misiones diarias de quien llama: tres por día, las mismas para todos, en un día contado en America/Sao_Paulo (se renuevan a la medianoche de Brasilia). Solo la base marca una misión como hecha, cuando ocurre la escritura (una sesión en el diario, un juego en la biblioteca, una nota, un juego en una lista, una reseña de al menos 80 caracteres, una captura o clip en la Galería); ninguna ruta acepta "la hice". Repetir lo mismo el mismo día no cuenta dos veces, las importaciones no cuentan y las escrituras con una clave de API cuentan como las del sitio. La racha cuenta los días con al menos una misión hecha; cada 7 días seguidos llega una protección (hasta 2), que cubre sola un día perdido. También hay un desafío por semana y uno por mes; quien participa y lo completa recibe sorteos de mineral, como los de nivel, y las rachas de 7, 30, 100 y 365 días pagan un sorteo cada una.',
     ],
     endpoints: [
       {
@@ -4973,9 +4973,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Hoje: day (AAAA-MM-DD em São Paulo), time_zone, resets_at (quando começam as do dia seguinte), daily (slug, position, goal, progress e done de cada uma das três), done e complete (quantas estão feitas e se todas estão), streak (current, best, protections, protections_max e today, se hoje já conta), challenges (os desafios em andamento hoje: slug, period WEEK ou MONTH, kind, genre (num desafio GENRE, o gênero como o catálogo o chama; null nos outros), goal, starts_on, ends_on, reward_draws, joined, progress no período todo, participando ou não, completed e people, quantos participam e completaram, sem dizer quem) e rewards (ready, os sorteios alcançados e ainda não pagos; waiting, por que esperam, se esperam; available_at; e owed, cada prêmio com reward_key, source challenge ou streak, challenge, period, mark, draws e paid). Um slug ou um tipo de desafio que o seu cliente não conhece pode aparecer: missões novas entram no catálogo sem mudar a resposta.",
-          "Today: day (YYYY-MM-DD in São Paulo), time_zone, resets_at (when the next day's begin), daily (slug, position, goal, progress and done of each of the three), done and complete (how many are done and whether all are), streak (current, best, protections, protections_max and today, whether today already counts), challenges (those running today: slug, period WEEK or MONTH, kind, genre (on a GENRE challenge, the genre as the catalogue names it; null on the others), goal, starts_on, ends_on, reward_draws, joined, progress over the whole period whether joined or not, completed and people, how many joined and completed, never who) and rewards (ready, the draws reached and not paid yet; waiting, why they wait, if they do; available_at; and owed, each reward with reward_key, source challenge or streak, challenge, period, mark, draws and paid). A slug or a challenge kind your client does not know may appear: new missions join the catalogue without changing the answer.",
-          "Hoy: day (AAAA-MM-DD en São Paulo), time_zone, resets_at (cuándo empiezan las del día siguiente), daily (slug, position, goal, progress y done de cada una de las tres), done y complete (cuántas están hechas y si lo están todas), streak (current, best, protections, protections_max y today, si hoy ya cuenta), challenges (los desafíos en curso hoy: slug, period WEEK o MONTH, kind, genre (en un desafío GENRE, el género como lo llama el catálogo; null en los demás), goal, starts_on, ends_on, reward_draws, joined, progress en todo el período, participando o no, completed y people, cuántos participan y completaron, sin decir quién) y rewards (ready, los sorteos alcanzados y aún no pagados; waiting, por qué esperan, si esperan; available_at; y owed, cada premio con reward_key, source challenge o streak, challenge, period, mark, draws y paid). Puede aparecer un slug o un tipo de desafío que tu cliente no conoce: las misiones nuevas entran al catálogo sin cambiar la respuesta.",
+          "Hoje: day (AAAA-MM-DD em São Paulo), time_zone, resets_at (quando começam as do dia seguinte), daily (slug, position, goal, progress e done de cada uma das três), done e complete (quantas estão feitas e se todas estão), streak (current, best, protections, protections_max e today, se hoje já conta), challenges (os desafios em andamento hoje: slug, period WEEK ou MONTH, kind, genre (num desafio GENRE, o gênero como o catálogo o chama; null nos outros), goal, starts_on, ends_on, reward_draws, joined, progress no período todo, participando ou não, completed e people, quantos participam e completaram, sem dizer quem) e rewards (ready, os sorteios alcançados e ainda não pagos; waiting, por que esperam, se esperam; available_at; e owed, cada prêmio com reward_key, source challenge ou streak, challenge, period, mark, draws e paid). Um slug ou um tipo de desafio que o seu cliente não conhece pode aparecer: missões novas entram no catálogo sem mudar a resposta. Com a Loja, daily traz rerolled (a missão entrou hoje por uma troca e conta só o que foi feito depois dela), streak traz bought (held, max e ready: as proteções compradas guardadas e se uma cobriria hoje) e shop traz reroll (mineral, price, used, reason) e repair (mineral, price, day, restored, until, reason, available_at), com reason null quando dá para comprar agora.",
+          "Today: day (YYYY-MM-DD in São Paulo), time_zone, resets_at (when the next day's begin), daily (slug, position, goal, progress and done of each of the three), done and complete (how many are done and whether all are), streak (current, best, protections, protections_max and today, whether today already counts), challenges (those running today: slug, period WEEK or MONTH, kind, genre (on a GENRE challenge, the genre as the catalogue names it; null on the others), goal, starts_on, ends_on, reward_draws, joined, progress over the whole period whether joined or not, completed and people, how many joined and completed, never who) and rewards (ready, the draws reached and not paid yet; waiting, why they wait, if they do; available_at; and owed, each reward with reward_key, source challenge or streak, challenge, period, mark, draws and paid). A slug or a challenge kind your client does not know may appear: new missions join the catalogue without changing the answer. With the shop, daily carries rerolled (the mission came in today through a swap and counts only what was done after it), streak carries bought (held, max and ready: the bought protections held and whether one would cover today) and shop carries reroll (mineral, price, used, reason) and repair (mineral, price, day, restored, until, reason, available_at), with reason null when it can be bought now.",
+          "Hoy: day (AAAA-MM-DD en São Paulo), time_zone, resets_at (cuándo empiezan las del día siguiente), daily (slug, position, goal, progress y done de cada una de las tres), done y complete (cuántas están hechas y si lo están todas), streak (current, best, protections, protections_max y today, si hoy ya cuenta), challenges (los desafíos en curso hoy: slug, period WEEK o MONTH, kind, genre (en un desafío GENRE, el género como lo llama el catálogo; null en los demás), goal, starts_on, ends_on, reward_draws, joined, progress en todo el período, participando o no, completed y people, cuántos participan y completaron, sin decir quién) y rewards (ready, los sorteos alcanzados y aún no pagados; waiting, por qué esperan, si esperan; available_at; y owed, cada premio con reward_key, source challenge o streak, challenge, period, mark, draws y paid). Puede aparecer un slug o un tipo de desafío que tu cliente no conoce: las misiones nuevas entran al catálogo sin cambiar la respuesta. Con la Tienda, daily trae rerolled (la misión entró hoy por un cambio y cuenta solo lo que se hizo después), streak trae bought (held, max y ready: las protecciones compradas guardadas y si una cubriría hoy) y shop trae reroll (mineral, price, used, reason) y repair (mineral, price, day, restored, until, reason, available_at), con reason null cuando se puede comprar ahora.",
         ],
         example: `{
   "data": {
@@ -5016,9 +5016,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Um mês do calendário de missões: month, today e days, só os dias com algo a mostrar, cada um com done (quantas missões do dia foram feitas), complete (todas) e covered (um dia perdido que uma proteção cobriu).",
-          "A month of the mission calendar: month, today and days, only the days with something to show, each with done (how many of the day's missions were done), complete (all of them) and covered (a missed day a protection covered).",
-          "Un mes del calendario de misiones: month, today y days, solo los días con algo que mostrar, cada uno con done (cuántas misiones del día se hicieron), complete (todas) y covered (un día perdido que cubrió una protección).",
+          "Um mês do calendário de missões: month, today e days, só os dias com algo a mostrar, cada um com done (quantas missões do dia foram feitas), complete (todas) e covered (um dia perdido que uma proteção cobriu), com covered_by: earned (ganha), bought (comprada) ou repair (reparo).",
+          "A month of the mission calendar: month, today and days, only the days with something to show, each with done (how many of the day's missions were done), complete (all of them) and covered (a missed day a protection covered), with covered_by: earned, bought or repair.",
+          "Un mes del calendario de misiones: month, today y days, solo los días con algo que mostrar, cada uno con done (cuántas misiones del día se hicieron), complete (todas) y covered (un día perdido que cubrió una protección), con covered_by: earned (ganada), bought (comprada) o repair (reparación).",
         ],
         query: [
           {
@@ -5101,6 +5101,243 @@ curl {{siteUrl}}/api/v1/screenshots \\
     ]
   }
 }`,
+      },
+      {
+        method: "POST",
+        path: "/api/v1/missions/reroll",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Troca uma das missões de hoje, ainda não feita, por outra do conjunto, só para quem chama: o item mission-reroll da Loja, pago na hora (1 cobre). Uma vez por dia. A nova missão é fixa para a pessoa e o dia, e conta só o que for feito depois da troca; a trocada deixa de contar. Responde 201 com purchase_id, item, replayed e gift_to (null). Recusas com reason: mission_done, reroll_used, no_other_mission, invalid_position, insufficient_balance (com mineral) e as de confiança (account_too_new com available_at, email_unverified, account_suspended).",
+          "Swaps one of today's missions, not done yet, for another from the pool, for the caller alone: the shop's mission-reroll item, paid on the spot (1 copper). Once a day. The new mission is fixed for the person and the day, and counts only what is done after the swap; the one swapped out stops counting. Answers 201 with purchase_id, item, replayed and gift_to (null). Refusals carry reason: mission_done, reroll_used, no_other_mission, invalid_position, insufficient_balance (with mineral) and the trust ones (account_too_new with available_at, email_unverified, account_suspended).",
+          "Cambia una de las misiones de hoy, aún no hecha, por otra del conjunto, solo para quien llama: el artículo mission-reroll de la Tienda, pagado en el momento (1 cobre). Una vez por día. La nueva misión es fija para la persona y el día, y cuenta solo lo que se haga después del cambio; la cambiada deja de contar. Responde 201 con purchase_id, item, replayed y gift_to (null). Rechazos con reason: mission_done, reroll_used, no_other_mission, invalid_position, insufficient_balance (con mineral) y los de confianza (account_too_new con available_at, email_unverified, account_suspended).",
+        ],
+        body: [
+          {
+            name: "position",
+            type: "integer",
+            required: true,
+            note: [
+              "O lugar da missão entre as de hoje, a partir de 1 (position em GET /missions).",
+              "The mission's place among today's, from 1 (position in GET /missions).",
+              "El lugar de la misión entre las de hoy, desde 1 (position en GET /missions).",
+            ],
+          },
+          {
+            name: "request_key",
+            type: "string",
+            note: [
+              "Opcional, 8 a 100 letras, dígitos, hífens ou sublinhados (ou o cabeçalho Idempotency-Key). A mesma chave responde com a compra já feita, replayed true, sem cobrar de novo; a mesma chave para outra compra é conflict com reason request_key_reused.",
+              "Optional, 8 to 100 letters, digits, hyphens or underscores (or the Idempotency-Key header). The same key answers with the purchase already made, replayed true, and charges nothing again; the same key for another purchase is conflict with reason request_key_reused.",
+              "Opcional, 8 a 100 letras, dígitos, guiones o guiones bajos (o la cabecera Idempotency-Key). La misma llave responde con la compra ya hecha, replayed true, sin cobrar de nuevo; la misma llave para otra compra es conflict con reason request_key_reused.",
+            ],
+          },
+        ],
+        example: `{ "data": { "purchase_id": "...", "item": "mission-reroll", "replayed": false, "gift_to": null } }`,
+      },
+      {
+        method: "POST",
+        path: "/api/v1/missions/repair",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Restaura a sequência de missões que quebrou: o item streak-repair da Loja, pago na hora (1 ouro). Só uma sequência de 3 dias ou mais, quebrada ontem, ou anteontem com ontem feito (até 48 horas depois da quebra), uma vez a cada 30 dias, e numa semana sem outra cobertura comprada. O dia perdido fica coberto e a sequência segue sem crescer. GET /missions diz se há oferta em shop.repair. Recusas com reason: no_break, repair_recent (com available_at), week_covered, insufficient_balance e as de confiança.",
+          "Restores a mission streak that broke: the shop's streak-repair item, paid on the spot (1 gold). Only a streak of 3 days or more, broken yesterday, or the day before with yesterday done (up to 48 hours after the break), once every 30 days, and in a week with no other bought cover. The missed day is covered and the streak carries on without growing. GET /missions says whether there is an offer in shop.repair. Refusals carry reason: no_break, repair_recent (with available_at), week_covered, insufficient_balance and the trust ones.",
+          "Restaura la racha de misiones que se rompió: el artículo streak-repair de la Tienda, pagado en el momento (1 oro). Solo una racha de 3 días o más, rota ayer, o anteayer con ayer hecho (hasta 48 horas después de la ruptura), una vez cada 30 días, y en una semana sin otra cobertura comprada. El día perdido queda cubierto y la racha sigue sin crecer. GET /missions dice si hay oferta en shop.repair. Rechazos con reason: no_break, repair_recent (con available_at), week_covered, insufficient_balance y los de confianza.",
+        ],
+        body: [
+          {
+            name: "request_key",
+            type: "string",
+            note: [
+              "Opcional, 8 a 100 letras, dígitos, hífens ou sublinhados (ou o cabeçalho Idempotency-Key). A mesma chave responde com a compra já feita, replayed true, sem cobrar de novo; a mesma chave para outra compra é conflict com reason request_key_reused.",
+              "Optional, 8 to 100 letters, digits, hyphens or underscores (or the Idempotency-Key header). The same key answers with the purchase already made, replayed true, and charges nothing again; the same key for another purchase is conflict with reason request_key_reused.",
+              "Opcional, 8 a 100 letras, dígitos, guiones o guiones bajos (o la cabecera Idempotency-Key). La misma llave responde con la compra ya hecha, replayed true, sin cobrar de nuevo; la misma llave para otra compra es conflict con reason request_key_reused.",
+            ],
+          },
+        ],
+        example: `{ "data": { "purchase_id": "...", "item": "streak-repair", "replayed": false, "gift_to": null } }`,
+      },
+    ],
+  },
+  {
+    slug: "shop",
+    title: ["Loja", "Shop", "Tienda"],
+    blurb: [
+      "A Loja: itens para a sequência de missões, pagos com minérios. O saldo continua calculado (profile_minerals desconta as compras), e só o banco cobra: cada compra confere o saldo do minério do item, trava a conta e pode ser repetida com segurança por request_key. Só compram contas que as regras dos minérios aceitam (e-mail confirmado, 7 dias de conta, sem suspensão). A fase 1 tem três consumíveis: proteção extra (2 cobre; uma comprada guardada por vez, gasta depois das ganhas, no máximo uma cobertura comprada por semana), troca de missão (1 cobre, uma por dia, em POST /missions/reroll) e reparo de sequência (1 ouro, uma vez a cada 30 dias, em POST /missions/repair). Nada rende minérios.",
+      "The shop: items for the mission streak, paid with minerals. The balance is still derived (profile_minerals subtracts purchases), and only the database charges: each purchase checks the balance of the item's mineral, locks the account and can be retried safely with request_key. Only accounts the mineral rules trust can buy (a confirmed email, a 7-day-old account, not suspended). Phase 1 has three consumables: extra protection (2 copper; one bought held at a time, spent after the earned ones, at most one bought cover a week), mission swap (1 copper, once a day, at POST /missions/reroll) and streak repair (1 gold, once every 30 days, at POST /missions/repair). Nothing earns minerals.",
+      "La Tienda: artículos para la racha de misiones, pagados con minerales. El saldo sigue calculado (profile_minerals descuenta las compras), y solo la base cobra: cada compra revisa el saldo del mineral del artículo, bloquea la cuenta y se puede repetir con seguridad con request_key. Solo compran las cuentas que las reglas de los minerales aceptan (correo confirmado, 7 días de cuenta, sin suspensión). La fase 1 tiene tres consumibles: protección extra (2 cobre; una comprada guardada a la vez, gastada después de las ganadas, como máximo una cobertura comprada por semana), cambio de misión (1 cobre, uno por día, en POST /missions/reroll) y reparación de racha (1 oro, una vez cada 30 días, en POST /missions/repair). Nada da minerales.",
+    ],
+    endpoints: [
+      {
+        method: "GET",
+        path: "/api/v1/shop",
+        scope: "profile.read",
+        bucket: "read",
+        summary: [
+          "O catálogo: items, cada um com slug, mineral, price, hold_max (quantos comprados e não gastos se pode guardar; null para o que é usado na hora), held (quantos quem lê guarda), reason (por que não pode comprar agora; null quando pode), available_at, giftable e bought_in (shop, ou missions para o que se compra em Missões); balance, os minérios de quem lê; e featured, o item em destaque na semana de São Paulo (segunda a domingo), o mesmo para todos, com ends_at, quando a semana acaba. Aberto a visitantes, que recebem reason authentication_required em todo item e balance null.",
+          "The catalogue: items, each with slug, mineral, price, hold_max (how many bought and not spent may be held; null for what is used at once), held (how many the reader holds), reason (why the reader cannot buy it now; null when they can), available_at, giftable and bought_in (shop, or missions for what is bought in Missions); balance, the reader's minerals; and featured, the item featured this São Paulo week (Monday to Sunday), the same for everybody, with ends_at, when the week ends. Open to visitors, who get reason authentication_required on every item and a null balance.",
+          "El catálogo: items, cada uno con slug, mineral, price, hold_max (cuántos comprados y no gastados se pueden guardar; null para lo que se usa en el momento), held (cuántos guarda quien lee), reason (por qué no puede comprarlo ahora; null cuando puede), available_at, giftable y bought_in (shop, o missions para lo que se compra en Misiones); balance, los minerales de quien lee; y featured, el artículo destacado de la semana de São Paulo (lunes a domingo), el mismo para todos, con ends_at, cuando termina la semana. Abierto a visitantes, que reciben reason authentication_required en todo artículo y balance null.",
+        ],
+        example: `{
+  "data": {
+    "items": [
+      {
+        "slug": "streak-protection", "mineral": "COPPER", "price": 2, "hold_max": 1, "held": 0,
+        "reason": null, "available_at": null, "giftable": true, "bought_in": "shop"
+      },
+      {
+        "slug": "streak-repair", "mineral": "GOLD", "price": 1, "hold_max": null, "held": 0,
+        "reason": "no_break", "available_at": null, "giftable": false, "bought_in": "missions"
+      }
+    ],
+    "balance": [{ "mineral": "COPPER", "amount": 5, "weight": 45, "rank": 1 }],
+    "featured": { "item": "streak-protection", "ends_at": "2026-12-07T03:00:00.000Z" }
+  }
+}`,
+      },
+      {
+        method: "GET",
+        path: "/api/v1/shop/inventory",
+        scope: "profile.read",
+        bucket: "read",
+        summary: [
+          "O inventário de quem chama, uma página por vez: entries, cada coisa da Loja, com id, item, category (protections, repairs ou rerolls), state (available, guardada; used, gasta; gift_sent, dada a alguém), source (bought ou gift, recebida de presente), acquired_at, person (quem deu ou quem recebeu um presente; null fora disso), used_on (o dia de missão em que agiu: o dia coberto, reparado ou trocado), paid (mineral e price; null para um presente recebido), restored (num reparo, o tamanho da sequência) e reroll (from e to, as missões trocadas). Também summary (as proteções guardadas contra os tetos: earned e bought, cada uma com held e max, e reroll_used_today) e counts (quantas coisas há em cada categoria e estado, sem filtro). next_cursor leva à próxima página; null na última.",
+          "The caller's inventory, one page at a time: entries, each thing from the shop, with id, item, category (protections, repairs or rerolls), state (available, held; used, spent; gift_sent, given to somebody), source (bought, or gift for one received), acquired_at, person (who gave or who received a gift; null otherwise), used_on (the mission day it acted on: the day covered, repaired or swapped), paid (mineral and price; null for a gift received), restored (for a repair, how long the streak was) and reroll (from and to, the missions swapped). Also summary (the protections held against their ceilings: earned and bought, each with held and max, and reroll_used_today) and counts (how many things fall under each category and state, unfiltered). next_cursor leads to the next page; null on the last.",
+          "El inventario de quien llama, una página a la vez: entries, cada cosa de la Tienda, con id, item, category (protections, repairs o rerolls), state (available, guardada; used, gastada; gift_sent, dada a alguien), source (bought, o gift para una recibida de regalo), acquired_at, person (quien regaló o quien recibió un regalo; null fuera de eso), used_on (el día de misión en que actuó: el día cubierto, reparado o cambiado), paid (mineral y price; null para un regalo recibido), restored (en una reparación, cuánto medía la racha) y reroll (from y to, las misiones cambiadas). También summary (las protecciones guardadas frente a sus topes: earned y bought, cada una con held y max, y reroll_used_today) y counts (cuántas cosas hay en cada categoría y estado, sin filtro). next_cursor lleva a la página siguiente; null en la última.",
+        ],
+        query: [
+          {
+            name: "category",
+            type: "string",
+            note: [
+              "all (padrão), protections, repairs, rerolls ou cosmetics (nenhum ainda).",
+              "all (default), protections, repairs, rerolls or cosmetics (none yet).",
+              "all (por defecto), protections, repairs, rerolls o cosmetics (ninguno todavía).",
+            ],
+          },
+          {
+            name: "state",
+            type: "string",
+            note: [
+              "all (padrão), available, used, gift_received (proteções recebidas de presente, guardadas ou gastas) ou gift_sent.",
+              "all (default), available, used, gift_received (protections received as gifts, held or spent) or gift_sent.",
+              "all (por defecto), available, used, gift_received (protecciones recibidas de regalo, guardadas o gastadas) o gift_sent.",
+            ],
+          },
+          {
+            name: "sort",
+            type: "string",
+            note: [
+              "recent (padrão, a mais recente primeiro) ou name (pelo nome do item na língua de lang, depois a mais recente).",
+              "recent (default, newest first) or name (by the item's name in lang, then newest).",
+              "recent (por defecto, la más reciente primero) o name (por el nombre del artículo en lang, después la más reciente).",
+            ],
+          },
+          {
+            name: "q",
+            type: "string",
+            note: [
+              "Busca, até 40 caracteres: o nome de um item ou de uma missão trocada, na língua de lang, ou o nome de usuário de quem deu ou recebeu um presente.",
+              "A search, up to 40 characters: an item's name or a swapped mission's, in lang, or the username of who gave or received a gift.",
+              "Búsqueda, hasta 40 caracteres: el nombre de un artículo o de una misión cambiada, en lang, o el nombre de usuario de quien dio o recibió un regalo.",
+            ],
+          },
+          {
+            name: "lang",
+            type: "string",
+            note: [
+              "pt-BR, en (padrão) ou es: a língua dos nomes para sort=name e q.",
+              "pt-BR, en (default) or es: the language of names for sort=name and q.",
+              "pt-BR, en (por defecto) o es: el idioma de los nombres para sort=name y q.",
+            ],
+          },
+          {
+            name: "cursor",
+            type: "string",
+            note: [
+              "O next_cursor da página anterior, com os mesmos filtros.",
+              "The previous page's next_cursor, with the same filters.",
+              "El next_cursor de la página anterior, con los mismos filtros.",
+            ],
+          },
+          {
+            name: "limit",
+            type: "integer",
+            note: [
+              "1 a 50; padrão 20.",
+              "1 to 50; default 20.",
+              "1 a 50; por defecto 20.",
+            ],
+          },
+        ],
+        example: `{
+  "data": {
+    "summary": {
+      "protections": { "earned": { "held": 2, "max": 2 }, "bought": { "held": 1, "max": 1 } },
+      "reroll_used_today": false
+    },
+    "counts": {
+      "all": 3, "protections": 2, "repairs": 0, "rerolls": 1, "cosmetics": 0,
+      "available": 1, "used": 1, "gift_received": 0, "gift_sent": 1
+    },
+    "entries": [
+      {
+        "id": "...", "item": "streak-protection", "category": "protections", "state": "available",
+        "source": "bought", "acquired_at": "2026-12-06T18:20:00.000Z", "person": null, "used_on": null,
+        "paid": { "mineral": "COPPER", "price": 2 }, "restored": null, "reroll": null
+      }
+    ]
+  },
+  "next_cursor": null
+}`,
+      },
+      {
+        method: "POST",
+        path: "/api/v1/shop/purchases",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Compra uma proteção extra para quem chama ou de presente, e responde 201 com purchase_id, item, replayed e gift_to. O presente vai para alguém que segue quem chama de volta, sob as regras de envio de minérios (bloqueio dos dois lados, conta suspensa, perfil privado), até 3 a cada 24 horas, e chega como o aviso shop_gift. Recusas com reason: hold_limit, recipient_hold_limit, insufficient_balance (com mineral), not_mutual, blocked, recipient_unavailable, cannot_gift_self, gift_limit (429 com retry_after), request_key_reused e as de confiança (account_too_new com available_at, email_unverified, account_suspended).",
+          "Buys an extra protection for the caller or as a gift, and answers 201 with purchase_id, item, replayed and gift_to. A gift goes to somebody who follows the caller back, under the mineral sending rules (blocks either way, a suspended account, a private profile), up to 3 every 24 hours, and arrives as the shop_gift notice. Refusals carry reason: hold_limit, recipient_hold_limit, insufficient_balance (with mineral), not_mutual, blocked, recipient_unavailable, cannot_gift_self, gift_limit (429 with retry_after), request_key_reused and the trust ones (account_too_new with available_at, email_unverified, account_suspended).",
+          "Compra una protección extra para quien llama o de regalo, y responde 201 con purchase_id, item, replayed y gift_to. El regalo va a alguien que sigue de vuelta a quien llama, bajo las reglas de envío de minerales (bloqueo en los dos sentidos, cuenta suspendida, perfil privado), hasta 3 cada 24 horas, y llega como el aviso shop_gift. Rechazos con reason: hold_limit, recipient_hold_limit, insufficient_balance (con mineral), not_mutual, blocked, recipient_unavailable, cannot_gift_self, gift_limit (429 con retry_after), request_key_reused y los de confianza (account_too_new con available_at, email_unverified, account_suspended).",
+        ],
+        body: [
+          {
+            name: "item",
+            type: "string",
+            required: true,
+            note: [
+              "streak-protection. A troca e o reparo são comprados em POST /missions/reroll e /missions/repair.",
+              "streak-protection. The swap and the repair are bought at POST /missions/reroll and /missions/repair.",
+              "streak-protection. El cambio y la reparación se compran en POST /missions/reroll y /missions/repair.",
+            ],
+          },
+          {
+            name: "quantity",
+            type: "integer",
+            note: ["Opcional; só 1.", "Optional; only 1.", "Opcional; solo 1."],
+          },
+          {
+            name: "gift_to",
+            type: "string",
+            note: [
+              "Opcional: o nome de usuário de quem recebe o presente.",
+              "Optional: the username of whoever receives the gift.",
+              "Opcional: el nombre de usuario de quien recibe el regalo.",
+            ],
+          },
+          {
+            name: "request_key",
+            type: "string",
+            note: [
+              "Opcional, 8 a 100 letras, dígitos, hífens ou sublinhados (ou o cabeçalho Idempotency-Key). A mesma chave responde com a compra já feita, replayed true, sem cobrar de novo; a mesma chave para outra compra é conflict com reason request_key_reused.",
+              "Optional, 8 to 100 letters, digits, hyphens or underscores (or the Idempotency-Key header). The same key answers with the purchase already made, replayed true, and charges nothing again; the same key for another purchase is conflict with reason request_key_reused.",
+              "Opcional, 8 a 100 letras, dígitos, guiones o guiones bajos (o la cabecera Idempotency-Key). La misma llave responde con la compra ya hecha, replayed true, sin cobrar de nuevo; la misma llave para otra compra es conflict con reason request_key_reused.",
+            ],
+          },
+        ],
+        example: `{ "data": { "purchase_id": "...", "item": "streak-protection", "replayed": false, "gift_to": "ana" } }`,
       },
     ],
   },

@@ -1,0 +1,26 @@
+---
+title: Loja
+icon: ShoppingBag
+description: Itens para a sequência de missões, pagos com minérios.
+full: true
+---
+
+A Loja vende itens para a sequência de missões, pagos com os minérios da
+carteira. O saldo continua calculado a partir do que entrou e saiu: as
+compras são mais uma saída, e só o banco cobra. Cada compra confere o saldo
+do minério do item, trava a conta para que duas compras ao mesmo tempo não
+gastem o mesmo minério, e pode ser repetida com segurança: a mesma
+request_key responde com a compra já feita, sem cobrar de novo.
+
+Compram as contas que podem enviar minérios: e-mail confirmado, pelo menos
+7 dias de conta e sem suspensão. Nada na Loja rende minérios.
+
+A proteção extra cobre sozinha um dia sem missão, depois das proteções
+ganhas, e só a partir do dia em que foi comprada; dá para guardar uma por
+vez. Ela pode ser presente para alguém que segue você de volta, que recebe
+o aviso shop_gift. A troca de missão (uma por dia) e o reparo de sequência
+(uma vez a cada 30 dias, até 48 horas depois da quebra) são comprados na
+hora, em /missions/reroll e /missions/repair. Cada semana, de segunda a
+domingo em São Paulo, aceita no máximo uma cobertura comprada.
+
+<Resource slug="shop" />

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useScrollFade } from "@/shared/hooks/use-scroll-fade";
 import { cn } from "@/shared/utils/utils";
+import { ALIGNED_ROW } from "../layout-grid";
 
 /**
  * The row of shortcuts under the header (`.profile-stats`), which scrolls
@@ -20,7 +21,11 @@ export function ShortcutsRow({
 }) {
   const { ref, fade } = useScrollFade<HTMLElement>();
   return (
-    <nav ref={ref} className={cn("profile-stats", fade)} aria-label={label}>
+    <nav
+      ref={ref}
+      className={cn("profile-stats", ALIGNED_ROW, fade)}
+      aria-label={label}
+    >
       {children}
     </nav>
   );
