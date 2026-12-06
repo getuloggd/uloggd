@@ -106,7 +106,7 @@ const pt: Record<LegalDocument, LegalContent> = {
     title: "Política de Privacidade",
     intro:
       "Esta política explica quais dados o uloggd usa, para quê e quais escolhas você tem.",
-    updated: "Última atualização: 1 de dezembro de 2026",
+    updated: "Última atualização: 6 de dezembro de 2026",
     sections: [
       {
         title: "1. Dados tratados",
@@ -117,6 +117,7 @@ const pt: Record<LegalDocument, LegalContent> = {
           "Quando você escolhe carregar uma demo incorporada, o player do spawnd.gg é conectado e pode tratar endereço IP, dados técnicos, cookies e informações da sessão de jogo conforme os termos e a política do próprio spawnd. O player permanece bloqueado até essa ação explícita.",
           "Os GIFs dos comentários vêm do KLIPY. Quando você abre o seletor de GIFs, seu navegador se conecta direto ao KLIPY, que recebe seu endereço IP, dados técnicos do navegador, o idioma do site e os termos que você pesquisa. Ao publicar um comentário com GIF, seu navegador avisa o KLIPY de que aquele GIF foi compartilhado, junto com o termo pesquisado que levou a ele. Sempre que um comentário com GIF aparece na tela, inclusive para quem não entrou na conta, seu navegador carrega o GIF dos servidores do KLIPY, que recebem seu endereço IP e dados técnicos do navegador. O comentário guarda só a referência do GIF escolhido no KLIPY (endereços, título e dimensões), nunca o arquivo. O KLIPY trata esses dados conforme os próprios termos e a própria política de privacidade.",
           "Quando você solicita uma importação do Backloggd, enviamos ao serviço apenas a requisição necessária para ler a coleção pública indicada. Processamos somente links de jogos, validamos as correspondências com a IGDB e mantemos a prévia temporária pelo período necessário para sua confirmação; não coletamos credenciais, avaliações, notas ou diário do Backloggd.",
+          "Quando você conecta sua conta Xbox em Configurações > Conexões, você entra com sua conta Microsoft na própria Microsoft, e nunca recebemos sua senha. Guardamos o Gamertag, a imagem do perfil Xbox, o identificador do jogador no Xbox (XUID) e um token de atualização criptografado, usado para sincronizar o Gamertag e consultar sua presença no Xbox Live. O Gamertag aparece no seu perfil público, com um link para sua página no Xbox.com; o XUID, a imagem e o token não ficam públicos. Quando alguém abre seu perfil, consultamos o Xbox Live para mostrar o jogo que você tem na tela, como “jogando agora”, e guardamos essa resposta em cache por cerca de 2 minutos (até uma hora quando a conexão precisa ser refeita). Essa consulta usa sua própria autorização, então o que aparece segue essa opção do uloggd, não as configurações de privacidade do Xbox; você pode esconder o “jogando agora” em Configurações > Privacidade sem desconectar o Xbox. Ao desconectar em Configurações > Conexões, ou ao excluir sua conta, apagamos o vínculo, o XUID, o Gamertag, a imagem e o token, junto com a credencial temporária do Xbox e a resposta de presença guardadas em cache. A Microsoft trata os dados do login e do Xbox Live conforme os próprios termos e a própria política de privacidade.",
           "Usamos cookies de sessão necessários e armazenamento funcional conforme descrito na Política de Cookies. Não usamos atualmente analytics ou marketing.",
         ],
       },
@@ -309,7 +310,7 @@ const en: Record<LegalDocument, LegalContent> = {
     title: "Privacy Policy",
     intro:
       "This policy explains which data uloggd uses, why it is used, and the choices available to you.",
-    updated: "Last updated: December 1, 2026",
+    updated: "Last updated: December 6, 2026",
     sections: [
       {
         title: "1. Data we process",
@@ -320,6 +321,7 @@ const en: Record<LegalDocument, LegalContent> = {
           "When you choose to load an embedded demo, the spawnd.gg player connects and may process your IP address, technical data, cookies, and play-session information under spawnd's own terms and privacy policy. The player remains blocked until that explicit action.",
           "Comment GIFs come from KLIPY. When you open the GIF picker, your browser connects directly to KLIPY, which receives your IP address, technical browser data, the site's language, and the terms you search for. When you publish a comment with a GIF, your browser tells KLIPY that the GIF was shared, along with the search term that led to it. Whenever a comment with a GIF appears on screen, including for people who are not signed in, your browser loads the GIF from KLIPY's servers, which receive your IP address and technical browser data. The comment stores only a reference to the chosen GIF on KLIPY (its addresses, title, and dimensions), never the file. KLIPY processes this data under its own terms and privacy policy.",
           "When you request a Backloggd import, we send only the request needed to read the public collection you identify. We process game links only, validate matches against IGDB, and retain the temporary preview only as long as needed for your confirmation; we do not collect Backloggd credentials, reviews, notes, or journal data.",
+          "When you connect your Xbox account in Settings > Connections, you sign in with your Microsoft account on Microsoft's own site, and we never receive your password. We store your Gamertag, your Xbox profile picture, your Xbox player identifier (XUID), and an encrypted refresh token used to sync your Gamertag and check your Xbox Live presence. Your Gamertag appears on your public profile, with a link to your page on Xbox.com; the XUID, picture, and token are not public. When someone opens your profile, we check Xbox Live to show the game you have on screen as “playing now”, and we cache that answer for about 2 minutes (up to an hour when the connection needs to be redone). This check uses your own authorization, so what appears follows this uloggd setting, not your Xbox privacy settings; you can hide “playing now” in Settings > Privacy without disconnecting Xbox. When you disconnect in Settings > Connections, or delete your account, we delete the link, XUID, Gamertag, picture, and token, along with the temporary Xbox credential and presence answer kept in a cache. Microsoft processes sign-in and Xbox Live data under its own terms and privacy policy.",
           "We use necessary session cookies and functional storage as described in the Cookie Policy. We do not currently use analytics or marketing.",
         ],
       },

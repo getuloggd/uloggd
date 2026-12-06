@@ -62,12 +62,13 @@ export async function getXboxPlaying(
 
 /**
  * Forgets the kept token and answer, when the account links (again, perhaps
- * to another player): what was kept belongs to the previous link.
+ * to another player) or unlinks: what was kept belongs to the previous link.
+ * Never throws, since the link has already changed by the time it runs.
  */
 export async function forgetXboxPresence(profileId: string) {
-  const redis = sharedRedis();
-  if (!redis) return;
   try {
+    const redis = sharedRedis();
+    if (!redis) return;
     await redis.del([presenceKey(profileId), tokenKey(profileId)]);
   } catch (error) {
     logIntegrationFailure("xbox/presence-forget", error);

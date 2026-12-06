@@ -145,8 +145,9 @@ reserved space, and any failure is no chip.
   replica ask while the others draw nothing; a process holds one request
   per account. Xbox refusing the token (401, 403) drops it. Without Redis
   nothing is shown, rather than redeeming the grant on every page view.
-  Linking (again, perhaps another player) forgets both keys; unlinking
-  clears the Gamertag, so nothing is asked.
+  Linking (again, perhaps another player) and unlinking forget both keys
+  (best effort: a Redis failure never fails either), and unlinking clears
+  the Gamertag, so nothing is asked.
 - **What counts as playing.** `playingTitle` (xbox-presence-title.ts): an
   online record, a title that is active and on screen (`full`, `fill`,
   `snapped`, a full one first), not Home (750323071) or the Xbox app.
