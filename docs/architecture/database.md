@@ -239,6 +239,17 @@ them never enters a shared cache. `tests/db/viewer-game-sets.test.mts` runs the
 reader as the owner, a stranger and a follower who may read the library, a
 moderator, a blocked and a suspended account, and an anonymous reader.
 
+A game's page lists the people the viewer follows who have the game in a
+library or a review the viewer may read ("Quem você segue", `readGameFriends`
+in `src/features/games/server/game-friends.ts`). It runs in the viewer's own
+transaction and pins whose follows to `private.current_profile_id()`, so the
+library and review policies decide what shows: a library for followers or a
+public one, a review the viewer may read, nothing across a block either way.
+The library policy does not ask about suspensions while the profile page of a
+suspended account shows only its notice, so the reader leaves out the accounts
+`hidden_suspended_profiles()` names, as the people search does.
+`tests/db/game-friends.test.mts` holds each rule.
+
 ## Lists, tier lists, pyramids, bingo cards and copies
 
 `game_lists.kind` is COLLECTION, TIERLIST or BINGO (`game_lists_kind_check`),

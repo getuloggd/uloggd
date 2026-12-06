@@ -64,6 +64,10 @@ import {
 import { GameRailHeader } from "@/features/games/components/game-rail-header";
 import { GameAgeRatings } from "@/features/games/components/game-age-ratings";
 import { GameTimeToBeat } from "@/features/games/components/game-time-to-beat";
+import { GameFriendsPanel } from "@/features/games/components/game-friends";
+import { getGameFriends } from "@/features/games/server/game-friends";
+import type { GameFriends } from "@/features/games/game-friends";
+import { settleDatabase } from "@/server/db/settle-database";
 import {
   ageRatingView,
   orderAgeRatings,
@@ -159,6 +163,7 @@ export default async function GamePage({ params, searchParams }: Props) {
     communityRatings,
     copyResult,
     communityStats,
+    friendsResult,
   ] = await Promise.all([
     user ? getOwnAgeProfile() : Promise.resolve(null),
     user
@@ -186,7 +191,13 @@ export default async function GamePage({ params, searchParams }: Props) {
         )
       : Promise.resolve({ data: null, error: null }),
     getCommunityGameStats([game.id]),
+    // Who the viewer follows has this game, read as the viewer so their
+    // profiles' own rules decide. A signed-out visitor follows nobody.
+    user
+      ? settleDatabase(getGameFriends(user, game.id))
+      : Promise.resolve({ data: null, error: null }),
   ]);
+  const friends: GameFriends = friendsResult.data ?? { people: [], total: 0 };
   const activity = communityStats.get(game.id) ?? null;
   const communityRating = communityRatings.get(game.id) ?? null;
   const copies = copyResult.data?.data ?? [];
@@ -786,6 +797,11 @@ export default async function GamePage({ params, searchParams }: Props) {
               )}
             </div>
             <aside className="game-context-rail">
+              <GameFriendsPanel
+                friends={friends}
+                gameName={game.name}
+                lang={lang}
+              />
               {ageRatings.length > 0 && (
                 <section
                   className="game-surface"
