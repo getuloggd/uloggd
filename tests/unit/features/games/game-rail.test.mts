@@ -179,7 +179,10 @@ test("uloggd's own median is a row on IGDB's scale, with its own note", () => {
   );
   assert.match(markup, /<\/svg>Na uloggd<\/dt>/);
   assert.match(markup, /Com base em 3 registros na IGDB\./);
-  assert.match(markup, /Na uloggd: mediana de 7 pessoas que zeraram\./);
+  assert.match(
+    markup,
+    /Na uloggd: mediana de 7 pessoas que marcaram como jogado\./,
+  );
 });
 
 test("a game with only uloggd's time draws it, without IGDB's note", () => {
@@ -191,7 +194,10 @@ test("a game with only uloggd's time draws it, without IGDB's note", () => {
     }),
   );
   assert.match(markup, /<\/svg>On uloggd<\/dt>/);
-  assert.match(markup, /On uloggd: the median of 5 people who finished it\./);
+  assert.match(
+    markup,
+    /On uloggd: the median of 5 people who marked it played\./,
+  );
   assert.doesNotMatch(markup, /IGDB/);
   assert.doesNotMatch(markup, /border-dashed/);
 });
