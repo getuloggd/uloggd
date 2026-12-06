@@ -57,6 +57,33 @@ async function notices(tx: Tx, recipient: string, kind: string, list: string) {
   );
 }
 
+/** A collaboration made before 0155, added with no invitation. */
+async function legacyCollaborator(
+  tx: Tx,
+  list: string,
+  profile: string,
+  owner: string,
+) {
+  await tx.query("reset role");
+  await tx.query(
+    "insert into public.list_collaborators (list_id, profile_id, added_by) values ($1, $2, $3)",
+    [list, profile, owner],
+  );
+}
+
+/** Invited and accepted, the only way in since 0157. */
+async function share(
+  tx: Tx,
+  owner: string,
+  list: string,
+  username: string,
+  collaborator: string,
+) {
+  await invite(tx, owner, list, username);
+  await tx.become("authenticated", collaborator);
+  await tx.query("select public.accept_list_invitation($1)", [list]);
+}
+
 async function invite(tx: Tx, owner: string, list: string, username: string) {
   await tx.become("authenticated", owner);
   return tx.attempt("select public.invite_list_collaborator($1, $2)", [
@@ -306,17 +333,13 @@ test(
   { skip },
   async () => {
     await withRollback(async (tx) => {
-      const { owner, list } = await setup(tx);
+      const { owner, friend, list } = await setup(tx);
       assert.equal(await invite(tx, owner, list, "inviteowner"), "22023");
       assert.equal(
         await invite(tx, owner, list, "nobody_here_at_all"),
         "P0002",
       );
-      await tx.become("authenticated", owner);
-      await tx.query(
-        "select public.add_list_collaborator($1, 'invitefriend')",
-        [list],
-      );
+      await share(tx, owner, list, "invitefriend", friend);
       assert.equal(
         await invite(tx, owner, list, "invitefriend"),
         "55006",
@@ -381,12 +404,8 @@ test("pending invitations count towards the twenty", { skip }, async () => {
     const { owner, list } = await setup(tx);
     for (let n = 0; n < 10; n += 1) {
       await tx.query("reset role");
-      await makeProfile(tx, { username: `invitemember${n}` });
-      await tx.become("authenticated", owner);
-      await tx.query("select public.add_list_collaborator($1, $2)", [
-        list,
-        `invitemember${n}`,
-      ]);
+      const member = await makeProfile(tx, { username: `invitemember${n}` });
+      await legacyCollaborator(tx, list, member, owner);
     }
     for (let n = 0; n < 10; n += 1) {
       await tx.query("reset role");
@@ -439,48 +458,51 @@ test("a suspended account answers no invitation", { skip }, async () => {
 });
 
 for (const direction of ["owner blocks", "collaborator blocks"] as const) {
-  test(`a block ends the collaboration (${direction})`, { skip }, async () => {
-    await withRollback(async (tx) => {
-      const { owner, friend, list } = await setup(tx, "PRIVATE");
-      // The build before 0155 adds directly, and existing collaborations
-      // were made that way.
-      await tx.become("authenticated", owner);
-      await tx.query(
-        "select public.add_list_collaborator($1, 'invitefriend')",
-        [list],
-      );
-      assert.equal(await collaborates(tx, list, friend), true);
+  for (const origin of ["accepted", "from before 0155"] as const)
+    test(
+      `a block ends the collaboration (${direction}, ${origin})`,
+      { skip },
+      async () => {
+        await withRollback(async (tx) => {
+          const { owner, friend, list } = await setup(tx, "PRIVATE");
+          // Collaborations made before 0155 were added directly, with no
+          // invitation; they end the same way.
+          if (origin === "accepted")
+            await share(tx, owner, list, "invitefriend", friend);
+          else await legacyCollaborator(tx, list, friend, owner);
+          assert.equal(await collaborates(tx, list, friend), true);
 
-      const [blocker, blocked] =
-        direction === "owner blocks" ? [owner, friend] : [friend, owner];
-      await tx.become("authenticated", blocker);
-      await tx.query("select public.block_profile($1)", [blocked]);
+          const [blocker, blocked] =
+            direction === "owner blocks" ? [owner, friend] : [friend, owner];
+          await tx.become("authenticated", blocker);
+          await tx.query("select public.block_profile($1)", [blocked]);
 
-      assert.equal(
-        await collaborates(tx, list, friend),
-        false,
-        "the collaboration is gone",
-      );
-      await tx.become("authenticated", friend);
-      assert.equal(
-        (
-          await tx.query("select id from public.game_lists where id = $1", [
-            list,
-          ])
-        ).length,
-        0,
-        "the private list is out of reach",
-      );
-      assert.equal(
-        await tx.attempt(
-          "select public.add_game_to_list(target_list => $1, game_id => 7, game_slug => 'x')",
-          [list],
-        ),
-        "42501",
-        "and so are its games",
-      );
-    });
-  });
+          assert.equal(
+            await collaborates(tx, list, friend),
+            false,
+            "the collaboration is gone",
+          );
+          await tx.become("authenticated", friend);
+          assert.equal(
+            (
+              await tx.query("select id from public.game_lists where id = $1", [
+                list,
+              ])
+            ).length,
+            0,
+            "the private list is out of reach",
+          );
+          assert.equal(
+            await tx.attempt(
+              "select public.add_game_to_list(target_list => $1, game_id => 7, game_slug => 'x')",
+              [list],
+            ),
+            "42501",
+            "and so are its games",
+          );
+        });
+      },
+    );
 
   test(
     `a block ends a pending invitation (${direction})`,
@@ -520,11 +542,7 @@ test(
   async () => {
     await withRollback(async (tx) => {
       const { owner, friend, stranger, list } = await setup(tx);
-      await tx.become("authenticated", owner);
-      await tx.query(
-        "select public.add_list_collaborator($1, 'invitefriend')",
-        [list],
-      );
+      await share(tx, owner, list, "invitefriend", friend);
       await tx.become("authenticated", stranger);
       await tx.query("select public.block_profile($1)", [friend]);
       assert.equal(await collaborates(tx, list, friend), true);
@@ -533,22 +551,50 @@ test(
 );
 
 test(
-  "the previous build's calls keep working against 0155",
+  "adding somebody invites them since 0157, and the reads and removal stay",
   { skip },
   async () => {
     await withRollback(async (tx) => {
       const { owner, friend, list } = await setup(tx, "PRIVATE");
-      // POST /api/v1/lists/{id}/collaborators before 0155: a direct add.
+      // add_list_collaborator, which added at once until 0157, now invites:
+      // nobody collaborates until they accept.
       await tx.become("authenticated", owner);
-      const [added] = await tx.query<{
-        profile_id: string;
-        accepted_at: string | null;
-      }>("select (public.add_list_collaborator($1, 'invitefriend')).*", [list]);
-      assert.equal(added.profile_id, friend);
-      assert.equal(added.accepted_at, null, "no consent recorded for it");
-      const [notice] = await notices(tx, friend, "list_collaborator", list);
-      assert.equal(notice?.actor_id, owner, "the notice it always sent");
-      // Its GET, as the old route reads it.
+      const [added] = await tx.query<{ profile_id: string | null }>(
+        "select (public.add_list_collaborator($1, 'invitefriend')).profile_id",
+        [list],
+      );
+      assert.equal(added.profile_id, null, "no collaboration yet");
+      assert.equal(await invited(tx, list, friend), true);
+      assert.equal(await collaborates(tx, list, friend), false);
+      const [notice] = await notices(tx, friend, "list_invitation", list);
+      assert.equal(notice?.actor_id, owner, "the invitation's notice");
+      assert.deepEqual(
+        await notices(tx, friend, "list_collaborator", list),
+        [],
+      );
+      await tx.become("authenticated", friend);
+      assert.equal(
+        (
+          await tx.query("select id from public.game_lists where id = $1", [
+            list,
+          ])
+        ).length,
+        0,
+        "the private list stays closed",
+      );
+      await tx.become("authenticated", owner);
+      assert.equal(
+        await tx.attempt(
+          "select public.add_list_collaborator($1, 'inviteowner')",
+          [list],
+        ),
+        "22023",
+        "the invitation's refusals are its refusals",
+      );
+
+      // Accepted, the collaborators read and the removal work as before.
+      await tx.become("authenticated", friend);
+      await tx.query("select public.accept_list_invitation($1)", [list]);
       await tx.become("authenticated", owner);
       const people = await tx.query<{ username: string }>(
         `select c.profile_id, p.username, p.display_name, p.avatar_url, p.verified
@@ -568,9 +614,8 @@ test(
           ])
         ).length,
         1,
-        "the collaboration it made works",
+        "the collaboration works",
       );
-      // Its DELETE.
       await tx.become("authenticated", owner);
       await tx.query("select public.remove_list_collaborator($1, $2)", [
         list,
@@ -578,19 +623,23 @@ test(
       ]);
       assert.equal(await collaborates(tx, list, friend), false);
       assert.deepEqual(
-        await notices(tx, friend, "list_collaborator", list),
+        await notices(tx, owner, "list_invitation_accepted", list),
         [],
       );
 
-      // A direct add while an invitation waits answers it.
-      await invite(tx, owner, list, "invitefriend");
+      // A collaboration from before 0155 still answers the removal.
+      await legacyCollaborator(tx, list, friend, owner);
+      const [legacy] = await notices(tx, friend, "list_collaborator", list);
+      assert.equal(legacy?.actor_id, owner, "the notice it was given");
       await tx.become("authenticated", owner);
-      await tx.query(
-        "select public.add_list_collaborator($1, 'invitefriend')",
-        [list],
+      await tx.query("select public.remove_list_collaborator($1, $2)", [
+        list,
+        friend,
+      ]);
+      assert.deepEqual(
+        await notices(tx, friend, "list_collaborator", list),
+        [],
       );
-      assert.equal(await invited(tx, list, friend), false);
-      assert.deepEqual(await notices(tx, friend, "list_invitation", list), []);
     });
   },
 );

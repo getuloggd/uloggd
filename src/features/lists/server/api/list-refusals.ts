@@ -2,7 +2,8 @@ import "server-only";
 import { ApiFailure } from "@/server/api/route";
 
 /**
- * The refusals of a pyramid's board and a bingo card, as the API answers
+ * The refusals of a board (a pyramid's rules, a revision somebody else
+ * saved past) and a bingo card, as the API answers
  * them: the class the generic mapping would give, plus a `reason` the
  * interface turns into its own words in three languages, since the
  * database's message is one English sentence.
@@ -65,6 +66,15 @@ const KNOWN = new Map<
     },
   ],
   [
+    "40001:board changed",
+    {
+      code: "conflict",
+      reason: "board_changed",
+      said: "Somebody else saved this board since that revision was read.",
+      field: "revision",
+    },
+  ],
+  [
     "22023:not a bingo card",
     {
       code: "invalid_request",
@@ -84,15 +94,22 @@ const KNOWN = new Map<
 ]);
 
 export function listRefusal(error: unknown): ApiFailure | null {
-  const { code, message } = (error ?? {}) as {
+  const { code, message, hint } = (error ?? {}) as {
     code?: unknown;
     message?: unknown;
+    hint?: unknown;
   };
   if (typeof code !== "string" || typeof message !== "string") return null;
   const known = KNOWN.get(`${code}:${message.replace(/^[a-z_]+: /, "")}`);
   if (!known) return null;
+  // A board that moved on says where it is now (save_tierlist_at's HINT).
+  const revision =
+    known.reason === "board_changed" && typeof hint === "string"
+      ? Number(hint)
+      : NaN;
   return new ApiFailure(known.code, known.said, {
     reason: known.reason,
     ...(known.field ? { field: known.field } : {}),
+    ...(Number.isSafeInteger(revision) ? { revision } : {}),
   });
 }

@@ -212,6 +212,10 @@ test("a card the reader cannot read cannot be marked", { skip }, async () => {
     await tx.query("select public.add_list_collaborator($1, 'bingofriend')", [
       priv.id,
     ]);
+    // Adding is inviting (0157): the friend accepts.
+    await tx.become("authenticated", friend);
+    await tx.query("select public.accept_list_invitation($1)", [priv.id]);
+    await tx.become("authenticated", owner);
     const followers = await makeCard(tx, owner, {
       visibility: "FOLLOWERS",
       first: 7710,

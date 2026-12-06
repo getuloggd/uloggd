@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { isListSaving, whenListSaved } from "@/features/lists/list-saves";
 import { useApi } from "@/shared/hooks/use-api";
 import { LoadError } from "@/components/ui/load-error";
@@ -12,7 +13,7 @@ import {
 } from "./tierlist-board";
 import { TierlistEditor } from "./tierlist-editor";
 import type { TierlistResponse } from "@/features/activity/content-types";
-import type { UiLang } from "@/shared/i18n/ui-text";
+import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 
 type TierlistData = TierlistResponse["data"];
 
@@ -61,8 +62,13 @@ export function TierlistModes({
   const editing = isOwner && editRequested;
   const [seen, setSeen] = useState(editing);
   const [visits, setVisits] = useState({ edit: 0, view: 0 });
+  // Somebody else saved the board while this editor had it open (0157): it
+  // is read again and said so, until the reader closes the notice or leaves
+  // the editor.
+  const [changed, setChanged] = useState(false);
   if (seen !== editing) {
     setSeen(editing);
+    setChanged(false);
     setVisits((current) =>
       editing
         ? { ...current, edit: current.edit + 1 }
@@ -105,25 +111,72 @@ export function TierlistModes({
   );
 
   if (editing) {
+    const notice = changed && (
+      <div
+        className="mb-3 flex items-start justify-between gap-3 rounded-8 border border-warning/30 bg-warning/10 py-2 pr-1 pl-3 text-12 leading-[1.45] text-fg"
+        role="status"
+        data-board-changed
+      >
+        <p className="m-0 py-1">
+          <strong className="font-[650]">
+            {tri(
+              lang,
+              "Outra pessoa mudou este quadro.",
+              "Somebody else changed this board.",
+              "Otra persona cambió este tablero.",
+            )}
+          </strong>{" "}
+          {tri(
+            lang,
+            "Ele foi recarregado com a versão mais recente; refaça a sua última mudança.",
+            "It was reloaded with the latest version; make your last change again.",
+            "Se recargó con la versión más reciente; vuelve a hacer tu último cambio.",
+          )}
+        </p>
+        <button
+          type="button"
+          className="grid size-8 flex-none place-items-center rounded-6 text-dim hover:bg-hover hover:text-fg pointer-coarse:size-10"
+          onClick={() => setChanged(false)}
+          aria-label={uiText(lang).close}
+        >
+          <X size={14} aria-hidden />
+        </button>
+      </div>
+    );
     if (editor.error != null)
-      return <LoadError lang={lang} onRetry={editor.reload} />;
+      return (
+        <>
+          {notice}
+          <LoadError lang={lang} onRetry={editor.reload} />
+        </>
+      );
     const data = usesInitialEditor ? initial : editor.payload?.data;
     if (!data)
       return (
-        <TierlistSkeleton
-          shape={initial.tierShape}
-          editing
-          empty={!initial.items.length}
-        />
+        <>
+          {notice}
+          <TierlistSkeleton
+            shape={initial.tierShape}
+            editing
+            empty={!initial.items.length}
+          />
+        </>
       );
     return (
-      <TierlistEditor
-        key={visits.edit}
-        listId={listId}
-        initial={data}
-        shape={data.tierShape ?? initial.tierShape}
-        lang={lang}
-      />
+      <>
+        {notice}
+        <TierlistEditor
+          key={visits.edit}
+          listId={listId}
+          initial={data}
+          shape={data.tierShape ?? initial.tierShape}
+          lang={lang}
+          onBoardChanged={() => {
+            setChanged(true);
+            setVisits((current) => ({ ...current, edit: current.edit + 1 }));
+          }}
+        />
+      </>
     );
   }
 

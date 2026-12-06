@@ -282,6 +282,22 @@ visible as their list: their read policies read the list through its own
 policy (before 0142 they allowed only PUBLIC or the owner, and a follower of a
 followers-only board saw none of it).
 
+**Board revisions.** Two editors can have one board open, and a save replaces
+it whole, so the last one used to win without a word. Since 0157
+`game_lists.board_revision` counts a board's saves, and
+`save_tierlist_at(list, tiers, items, expected_revision)` saves only while the
+board is still at the revision its editor read: it locks the list's row, so
+two saves of a board run one after the other, refuses a stale revision with
+40001 `board changed` (the current revision in the HINT) without changing
+anything, and answers the new revision. A null revision saves whatever is
+there. `save_tierlist(list, tiers, items)`, the name the build before 0157
+called, is that save with no revision, and its saves move the revision on
+too. The board read (`getTierlist`) reads the revision before the board, so a
+save landing between the two reads makes the editor's next save refused
+rather than lost. Pyramids save the same way; a bingo card has no whole-board
+save (each change is one cell, refused with `cell taken` when it collides).
+`tests/db/tierlist-revision.test.mts` holds it.
+
 **Pyramids.** A tier list with `tier_shape` PYRAMID has exactly five rows, and
 the k-th from the top (by `position`, then `id`) holds at most k games, fifteen
 in all. The capacity is derived from the rank, never stored, and
@@ -407,13 +423,14 @@ A trigger on `blocks` (`forget_list_sharing`) removes, for any block in
 either direction, the blocked account from the blocker's lists and the blocker
 from theirs, with the invitations between them; 0155 removed the
 collaborations that blocks had already left standing. Rolling compatibility
-comes in two steps, as 0146's did: `add_list_collaborator` still adds directly
-for the build that ran before 0155, and the release after it turns that into
-an invitation or drops it.
+came in two steps, as 0146's did: 0155 kept `add_list_collaborator` adding
+directly for the build that ran before it, and 0157 made it an invitation
+(`invite_list_collaborator`, answering null, or the collaboration of somebody
+already collaborating), so nobody joins a list without accepting.
 
 `tests/db/tierlist-shapes.test.mts`, `bingo-marks.test.mts`,
 `list-integrity.test.mts`, `list-collaborators.test.mts`,
-`list-invitations.test.mts` and
+`list-invitations.test.mts`, `tierlist-revision.test.mts` and
 `duplicate-list.test.mts` cover every rule and refusal above as the owner, a
 collaborator, a follower, a stranger, a visitor, a blocked and a suspended
 account.

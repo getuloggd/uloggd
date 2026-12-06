@@ -19,6 +19,12 @@ export const dynamic = "force-dynamic";
  * A pyramid's rules are save_tierlist's too (five rows, the k-th holding at
  * most k games), and a save that breaks them changes nothing; its refusal
  * carries a `reason` the editor can put in its own words.
+ *
+ * Two editors can have the board open at once (0157). A save may send the
+ * `revision` it read (GET answers it); when somebody else saved since, it
+ * changes nothing and answers 409 conflict, reason board_changed, with the
+ * board's current revision. Every save answers the new revision. Without
+ * one, the save goes through whatever is there, as it always did.
  */
 export const PUT = apiRoute({
   scope: "lists.write",
@@ -33,6 +39,16 @@ export const PUT = apiRoute({
         "invalid_request",
         "tiers and items are both required, and both are lists.",
       );
+    const revision = body.revision ?? null;
+    if (
+      revision !== null &&
+      !(Number.isSafeInteger(revision) && (revision as number) >= 0)
+    )
+      throw new ApiFailure(
+        "invalid_request",
+        "revision must be a whole number of 0 or more.",
+        { field: "revision" },
+      );
 
     return await db(async (client) => {
       const { rows: lists } = await client.query<{ id: string; kind: string }>(
@@ -44,12 +60,20 @@ export const PUT = apiRoute({
       const list = lists[0];
       if (!list) throw new ApiFailure("not_found", "No list with that id.");
 
-      await client.query(
-        `select public.save_tierlist(
-           target_list => $1, tiers => $2::jsonb, items => $3::jsonb)`,
-        [list.id, JSON.stringify(body.tiers), JSON.stringify(body.items)],
+      const { rows } = await client.query<{ revision: string }>(
+        `select public.save_tierlist_at(
+           target_list => $1, tiers => $2::jsonb, items => $3::jsonb,
+           expected_revision => $4) as revision`,
+        [
+          list.id,
+          JSON.stringify(body.tiers),
+          JSON.stringify(body.items),
+          revision,
+        ],
       );
-      return { data: { id: list.id, saved: true } };
+      return {
+        data: { id: list.id, saved: true, revision: Number(rows[0].revision) },
+      };
     });
   },
 });

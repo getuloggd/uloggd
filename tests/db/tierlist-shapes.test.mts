@@ -496,6 +496,10 @@ test(
         "select public.add_list_collaborator($1, 'pyramidfriend')",
         [pyramid],
       );
+      // Adding is inviting (0157): the friend accepts.
+      await tx.become("authenticated", friend);
+      await tx.query("select public.accept_list_invitation($1)", [pyramid]);
+      await tx.become("authenticated", owner);
 
       await tx.become("authenticated", friend);
       assert.equal(

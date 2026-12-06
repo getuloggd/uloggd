@@ -66,6 +66,8 @@ export type TierlistData = {
   hiddenPool?: TierlistGame[];
   /** Distinct games actually shown, after the library filter. */
   rankedCount: number;
+  /** How many times the board has been saved (0157). */
+  revision: number;
 };
 
 type TierRow = { id: string; label: string; color: string; position: number };
@@ -100,12 +102,23 @@ export async function getTierlist(
   },
 ): Promise<TierlistData> {
   const [
+    { data: revisionRows },
     { data: tierRows },
     { data: itemRows },
     { data: liveIds },
     poolResult,
     hiddenResult,
   ] = await series(
+    () =>
+      // The board's revision (0157), read before the board: a save landing
+      // between the two reads leaves the revision behind the board, and the
+      // editor's next save is then refused and reloads, rather than
+      // overwriting a change it never saw.
+      readRows<{ board_revision: string }>(
+        client,
+        "select board_revision from public.game_lists where id = $1",
+        [listId],
+      ),
     () =>
       readRows(
         client,
@@ -241,6 +254,7 @@ export async function getTierlist(
     pool,
     ...(options.includePool ? { hiddenPool: poolOf(hiddenPoolIds) } : {}),
     rankedCount: new Set(resolvedItems.map((item) => item.igdbId)).size,
+    revision: Number(revisionRows?.[0]?.board_revision ?? 0),
   };
 }
 

@@ -63,4 +63,10 @@ export type TierlistData = {
   hiddenPool?: TierlistGame[];
   /** Distinct games actually shown, after the library filter. */
   rankedCount: number;
+  /**
+   * How many times the board has been saved (0157), which a save sends back
+   * so it is refused when somebody else saved in between. Absent from an
+   * answer of the build before it.
+   */
+  revision?: number;
 };

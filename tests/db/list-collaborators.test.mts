@@ -14,6 +14,21 @@ import { hasDatabase, makeProfile, withRollback } from "./harness.mts";
 const skip = hasDatabase ? false : "DIRECT_URL is not set";
 type Tx = Awaited<Parameters<Parameters<typeof withRollback>[0]>[0]>;
 
+/**
+ * Adding somebody is inviting them (0157), so a collaboration takes their
+ * acceptance; back as `then` afterwards, as the test was.
+ */
+async function accept(
+  tx: Tx,
+  list: string,
+  collaborator: string,
+  then: string,
+) {
+  await tx.become("authenticated", collaborator);
+  await tx.query("select public.accept_list_invitation($1)", [list]);
+  await tx.become("authenticated", then);
+}
+
 async function setup(tx: Tx, visibility = "PUBLIC") {
   const owner = await makeProfile(tx, { username: "sharedowner" });
   const friend = await makeProfile(tx, { username: "sharedfriend" });
@@ -37,6 +52,7 @@ test(
         "select public.add_list_collaborator($1, 'SharedFriend')",
         [list],
       );
+      await accept(tx, list, friend, owner);
       await tx.become("authenticated", friend);
       const [item] = await tx.query<{ added_by: string }>(
         "select * from public.add_game_to_list(target_list => $1, game_id => 1942, game_slug => 'the-witcher-3')",
@@ -86,6 +102,7 @@ test("the list itself stays the owner's", { skip }, async () => {
     await tx.query("select public.add_list_collaborator($1, 'sharedfriend')", [
       list,
     ]);
+    await accept(tx, list, friend, owner);
     await tx.become("authenticated", friend);
     assert.notEqual(
       await tx.attempt(
@@ -142,6 +159,7 @@ test(
         "select public.add_list_collaborator($1, 'sharedfriend')",
         [list],
       );
+      await accept(tx, list, friend, owner);
       await tx.become("authenticated", friend);
       assert.equal(
         (
@@ -238,6 +256,7 @@ test("a collaborator's pick stays on a shared tierlist", { skip }, async () => {
     await tx.query("select public.add_list_collaborator($1, 'sharedfriend')", [
       board.id,
     ]);
+    await accept(tx, board.id, friend, owner);
     await tx.become("authenticated", friend);
     const tier = "00000000-0000-4000-8000-000000000001";
     await tx.query("select public.save_tierlist($1, $2::jsonb, $3::jsonb)", [
@@ -283,6 +302,7 @@ test(
         "select public.add_list_collaborator($1, 'sharedfriend')",
         [board.id],
       );
+      await accept(tx, board.id, friend, owner);
       const tier = "00000000-0000-4000-8000-000000000001";
       await tx.query("select public.save_tierlist($1, $2::jsonb, $3::jsonb)", [
         board.id,
@@ -339,6 +359,7 @@ test(
         "select public.add_list_collaborator($1, 'sharedfriend')",
         [card.id],
       );
+      await accept(tx, card.id, friend, owner);
 
       await tx.become("authenticated", friend);
       const [first] = await tx.query<{
@@ -417,27 +438,71 @@ test(
     await withRollback(async (tx) => {
       const { owner, friend, list } = await setup(tx);
       await tx.become("authenticated", owner);
+      // Adding is inviting since 0157: one notice, however often it is sent.
       await tx.query(
         "select public.add_list_collaborator($1, 'sharedfriend')",
         [list],
       );
-      // Adding someone already there changes nothing, so no second notice.
       await tx.query(
         "select public.add_list_collaborator($1, 'sharedfriend')",
         [list],
       );
       await tx.become("authenticated", friend);
-      const notices = await tx.query<{
+      const invited = await tx.query<{
         actor_id: string;
         target_id: string;
         target_title: string;
       }>(
-        "select actor_id, target_id, target_title from public.notifications where kind = 'list_collaborator'",
+        "select actor_id, target_id, target_title from public.notifications where kind = 'list_invitation'",
       );
-      assert.deepEqual(notices, [
+      assert.deepEqual(invited, [
         { actor_id: owner, target_id: list, target_title: "Congresso Games" },
       ]);
-      // Leaving (or being removed) withdraws the invitation.
+      assert.equal(
+        (
+          await tx.query(
+            "select 1 from public.notifications where kind = 'list_collaborator'",
+          )
+        ).length,
+        0,
+        "nobody is added without accepting",
+      );
+      // Adding somebody who already collaborates answers the collaboration.
+      await accept(tx, list, friend, owner);
+      const [again] = await tx.query<{ profile_id: string | null }>(
+        "select (public.add_list_collaborator($1, 'sharedfriend')).profile_id",
+        [list],
+      );
+      assert.equal(again.profile_id, friend);
+      await tx.become("authenticated", friend);
+      assert.equal(
+        (
+          await tx.query(
+            "select 1 from public.notifications where kind = 'list_invitation'",
+          )
+        ).length,
+        0,
+        "accepting takes the invitation's notice",
+      );
+
+      // A collaboration from before 0155, added directly, kept the notice
+      // it was given; removing it takes that back.
+      await tx.query("reset role");
+      await tx.query(
+        "delete from public.list_collaborators where list_id = $1 and profile_id = $2",
+        [list, friend],
+      );
+      await tx.query(
+        "insert into public.list_collaborators (list_id, profile_id, added_by) values ($1, $2, $3)",
+        [list, friend, owner],
+      );
+      await tx.become("authenticated", friend);
+      assert.deepEqual(
+        await tx.query(
+          "select actor_id, target_id, target_title from public.notifications where kind = 'list_collaborator'",
+        ),
+        [{ actor_id: owner, target_id: list, target_title: "Congresso Games" }],
+      );
       await tx.query("select public.remove_list_collaborator($1, $2)", [
         list,
         friend,
@@ -461,6 +526,7 @@ test(
         "select public.add_list_collaborator($1, 'sharedfriend')",
         [list],
       );
+      await accept(tx, list, friend, owner);
       const [ownerPick] = await tx.query<{ id: string }>(
         "select * from public.add_game_to_list(target_list => $1, game_id => 10, game_slug => 'owner-pick')",
         [list],

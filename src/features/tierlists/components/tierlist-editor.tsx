@@ -181,6 +181,26 @@ const editPyramidEmptyClass = cn(
   "transition-colors duration-(--motion-quick) data-target:border-solid data-target:border-brand data-target:bg-brand-wash",
 );
 
+/**
+ * One save of the board, at the revision the editor holds when it goes, which
+ * then takes the revision the save answers.
+ */
+async function sendBoard(
+  listId: string,
+  body: object,
+  revision: { current: number | undefined },
+) {
+  const answer = await settle(
+    api.put<{ data: { revision?: number } }>(`/lists/${listId}/tiers`, {
+      ...body,
+      ...(revision.current === undefined ? {} : { revision: revision.current }),
+    }),
+  );
+  if (typeof answer.data?.revision === "number")
+    revision.current = answer.data.revision;
+  return answer;
+}
+
 function newId() {
   return crypto.randomUUID();
 }
@@ -223,9 +243,16 @@ export function TierlistEditor({
   initial,
   shape,
   lang,
+  onBoardChanged,
 }: {
   listId: string;
   initial: TierlistData;
+  /**
+   * Somebody else saved the board since this editor read it, and this save
+   * was refused (0157): the editor that holds this one reads the board again
+   * and says so.
+   */
+  onBoardChanged?: () => void;
   /**
    * A pyramid keeps its five rows where they are, each holding as many
    * games as its place (`pyramid.ts`): nothing adds, removes, moves or
@@ -278,6 +305,9 @@ export function TierlistEditor({
   const [error, setError] = useState<string | null>(null);
 
   const version = useRef(0);
+  // The board's revision as this editor last read or saved it (0157), sent
+  // with every save; absent from a server before it, which saves without.
+  const revision = useRef(initial.revision);
   const markDirty = useCallback(() => {
     version.current += 1;
     setDirty(true);
@@ -605,9 +635,11 @@ export function TierlistEditor({
     setError(null);
     const body = payload();
     // Queued behind any write to this list still on its way, and waited on
-    // by what reads the list back (`list-saves.ts`).
+    // by what reads the list back (`list-saves.ts`). The revision is read
+    // when the save goes, so one queued behind another sends the revision
+    // that one answered.
     const { error: saveError } = await queueListSave(listId, () =>
-      settle(api.put<{ data: unknown }>(`/lists/${listId}/tiers`, body)),
+      sendBoard(listId, body, revision),
     );
     if (saveError) {
       if (queuedVersion.current === sending) queuedVersion.current = -1;
@@ -616,6 +648,15 @@ export function TierlistEditor({
       // what was wrong with it; nothing of it was written.
       const refusal =
         saveError instanceof ApiError ? saveError.extra.reason : null;
+      // Somebody else saved in between: nothing of this was written, and
+      // the board is read again rather than this one forced over theirs.
+      if (refusal === "board_changed" && onBoardChanged) {
+        // Nothing left to send on the way out: it would be refused again.
+        queuedVersion.current = version.current;
+        setSaving(false);
+        onBoardChanged();
+        return;
+      }
       setError(
         refusal === "pyramid_row_full"
           ? tri(
@@ -681,9 +722,7 @@ export function TierlistEditor({
       if (versions.current === queued.current) return;
       const body = latest.current();
       queued.current = versions.current;
-      void queueListSave(listId, () =>
-        settle(api.put<{ data: unknown }>(`/lists/${listId}/tiers`, body)),
-      );
+      void queueListSave(listId, () => sendBoard(listId, body, revision));
     };
   }, [listId]);
   useEffect(() => {
