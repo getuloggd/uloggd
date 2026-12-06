@@ -196,6 +196,10 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // notification_preferences.missions_enabled, and the worker calls
   // notify_mission_rewards, from the same file.
   { migration: "0160", function: "private.notify_mission_rewards()" },
+  // Missões among the people one follows: the missions page reads
+  // mission_following_ranking, and every profile read asks for
+  // profile_mission_streak, from the same file.
+  { migration: "0161", function: "public.mission_following_ranking()" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

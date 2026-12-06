@@ -43,6 +43,7 @@ export function MissionsSkeleton() {
       <div className="grid gap-4">
         <span className="skeleton-block block h-44 rounded-12" />
         <span className="skeleton-block block h-80 rounded-12" />
+        <span className="skeleton-block block h-64 rounded-12" />
       </div>
     </div>
   );

@@ -10,6 +10,8 @@ import { ApiFailure } from "@/server/api/route";
 import type {
   ClaimedReward,
   MissionChallenge,
+  MissionFollowingAnswer,
+  MissionFollowingPerson,
   MissionHistoryAnswer,
   MissionRewards,
   MissionRewardWait,
@@ -272,5 +274,61 @@ export async function readMissionHistory(
     month: shown,
     today: today.day,
     days: [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day)),
+  };
+}
+
+/**
+ * The caller and the people they follow, by mission streak and then by the
+ * daily missions done this São Paulo week. The database decides who is in
+ * it (blocks, suspension, a profile closed to the caller, the streak switch
+ * off) and caps it at 20 rows and the caller's own.
+ */
+export async function readMissionFollowing(
+  client: PoolClient,
+): Promise<MissionFollowingAnswer> {
+  const [
+    {
+      rows: [today],
+    },
+    { rows },
+  ] = await Promise.all([
+    client.query<{ day: string; starts_on: string; ends_on: string }>(
+      `select d::text as day,
+              date_trunc('week', d::timestamp)::date::text as starts_on,
+              (date_trunc('week', d::timestamp)::date + 6)::text as ends_on
+         from (select (now() at time zone 'America/Sao_Paulo')::date as d) t`,
+    ),
+    client.query<{
+      place: number;
+      username: string | null;
+      display_name: string | null;
+      avatar_url: string | null;
+      streak: number;
+      week_done: number;
+      viewer: boolean;
+    }>(
+      `select place, username, display_name, avatar_url, streak, week_done, viewer
+         from public.mission_following_ranking()`,
+    ),
+  ]);
+  const people: MissionFollowingPerson[] = rows.flatMap((row) =>
+    row.username
+      ? [
+          {
+            place: row.place,
+            username: row.username,
+            display_name: row.display_name,
+            avatar_url: row.avatar_url,
+            streak: row.streak,
+            week_done: row.week_done,
+            you: row.viewer,
+          },
+        ]
+      : [],
+  );
+  return {
+    day: today.day,
+    week: { starts_on: today.starts_on, ends_on: today.ends_on },
+    people,
   };
 }

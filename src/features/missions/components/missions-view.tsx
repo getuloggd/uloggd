@@ -26,10 +26,12 @@ import {
 } from "@/features/missions/mission-catalogue";
 import { addDays, PROTECTION_EVERY } from "@/features/missions/mission-streak";
 import type {
+  MissionFollowingAnswer,
   MissionHistoryAnswer,
   MissionsAnswer,
 } from "@/features/missions/mission-types";
 import { MissionChallenges } from "./mission-challenges";
+import { MissionFollowing } from "./mission-following";
 import { MissionReset } from "./mission-reset";
 import { missionsCardClass, missionsGridClass } from "./missions-header";
 
@@ -52,18 +54,21 @@ function daysText(lang: UiLang, n: number) {
 
 /**
  * The Missões page's body: today's missions and under them the week's and
- * the month's challenges, and beside them from 1024px the streak and the
- * month's calendar. Draws only what the build knows: a
+ * the month's challenges, and beside them from 1024px the streak, the
+ * month's calendar and the ranking among the people the reader follows. Draws only what the build knows: a
  * mission a newer release added is left out until this build learns it.
  */
 export function MissionsView({
   lang,
   missions,
   history,
+  following = null,
 }: {
   lang: UiLang;
   missions: MissionsAnswer;
   history: MissionHistoryAnswer | null;
+  /** Null when it could not be read, or a replica on the build before. */
+  following?: MissionFollowingAnswer | null;
 }) {
   const daily = missions.daily.flatMap((mission) => {
     const known = findMission(mission.slug);
@@ -158,6 +163,7 @@ export function MissionsView({
       <div className="grid min-w-0 gap-4">
         <StreakCard lang={lang} streak={missions.streak} />
         {history && <MissionCalendar lang={lang} history={history} />}
+        {following && <MissionFollowing lang={lang} following={following} />}
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ import {
   Check,
   CheckCheck,
   Eye,
+  Flame,
   Info,
   LibraryBig,
   LoaderCircle,
@@ -285,6 +286,7 @@ type Field =
   | "twitch"
   | "steam"
   | "xbox"
+  | "missions"
   | "requests"
   | "blocked";
 
@@ -300,6 +302,7 @@ export function PrivacySettings({
   initialSteamPlaying,
   initialXboxConnected,
   initialXboxPlaying,
+  initialMissionStreak = true,
   initialRequests,
   initialBlocked,
   initialRequestsFetched,
@@ -326,6 +329,8 @@ export function PrivacySettings({
   initialSteamPlaying: boolean;
   initialXboxConnected: boolean;
   initialXboxPlaying: boolean;
+  /** Whether the profile and the people who follow you see your mission streak. */
+  initialMissionStreak?: boolean;
   initialRequests: FollowRequest[];
   initialBlocked: Person[];
   initialRequestsFetched: number;
@@ -348,6 +353,7 @@ export function PrivacySettings({
   const [twitchLive, setTwitchLive] = useState(initialTwitchLive);
   const [steamPlaying, setSteamPlaying] = useState(initialSteamPlaying);
   const [xboxPlaying, setXboxPlaying] = useState(initialXboxPlaying);
+  const [missionStreak, setMissionStreak] = useState(initialMissionStreak);
   const ownProfile = useApi<{ data: { library_visibility: Visibility } }>(
     initialLibraryVisibility ? null : "/profile",
   );
@@ -594,6 +600,15 @@ export function PrivacySettings({
     setXboxPlaying(next);
     await saveField("xbox", { xbox_playing_visible: next }, () =>
       setXboxPlaying(previous),
+    );
+  }
+
+  async function updateMissionStreak(next: boolean) {
+    if (pending) return;
+    const previous = missionStreak;
+    setMissionStreak(next);
+    await saveField("missions", { mission_streak_visible: next }, () =>
+      setMissionStreak(previous),
     );
   }
 
@@ -1312,6 +1327,56 @@ export function PrivacySettings({
           />
         )}
         <FieldError text={errors.xbox} />
+      </SettingsCard>
+
+      <SettingsCard
+        id="privacy-missions-title"
+        icon={Flame}
+        title={tri(
+          lang,
+          "Sequência de missões",
+          "Mission streak",
+          "Racha de misiones",
+        )}
+        description={tri(
+          lang,
+          "Seu perfil mostra sua sequência de missões e a melhor que você já fez, e quem segue você vê você no ranking de Missões. Desligar tira as duas coisas.",
+          "Your profile shows your mission streak and your best one, and the people who follow you see you in their Missions ranking. Turning this off takes away both.",
+          "Tu perfil muestra tu racha de misiones y la mejor que hiciste, y quienes te siguen te ven en su ranking de Misiones. Desactivarlo quita las dos cosas.",
+        )}
+      >
+        <SettingsSwitchRow
+          title={
+            missionStreak
+              ? tri(
+                  lang,
+                  "Sua sequência aparece no perfil e no ranking",
+                  "Your streak shows on your profile and in the ranking",
+                  "Tu racha aparece en el perfil y en el ranking",
+                )
+              : tri(
+                  lang,
+                  "Sua sequência não aparece no perfil nem no ranking",
+                  "Your streak does not show on your profile or in the ranking",
+                  "Tu racha no aparece en el perfil ni en el ranking",
+                )
+          }
+          busy={spinner("missions")}
+          control={
+            <Switch
+              checked={missionStreak}
+              disabled={Boolean(pending)}
+              aria-label={tri(
+                lang,
+                "Mostrar minha sequência de missões",
+                "Show my mission streak",
+                "Mostrar mi racha de misiones",
+              )}
+              onCheckedChange={(checked) => void updateMissionStreak(checked)}
+            />
+          }
+        />
+        <FieldError text={errors.missions} />
       </SettingsCard>
 
       <SettingsCard

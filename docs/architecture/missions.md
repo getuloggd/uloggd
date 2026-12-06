@@ -7,26 +7,30 @@ is the daily missions and the streak. Phase 2 (migration 0158) adds two
 daily missions, a challenge a week and one a month, rewards in minerals for
 completed challenges and streak marks, and three badge families. Phase 3
 (migration 0160) adds the two notices, the worker's hourly turn and
-challenges by genre.
+challenges by genre. Phase 4 (migration 0161) adds the ranking among the
+people somebody follows and the streak on the public profile; a per-person
+time zone was cut (see "The day").
 
 ## Where things live
 
-| Part                                   | Where                                                            |
-| -------------------------------------- | ---------------------------------------------------------------- |
-| What each mission counts, and its goal | `public.missions` (migration `0156_missions.sql`)                |
-| The day's three                        | `public.mission_days_plan`                                       |
-| Each occurrence                        | `public.mission_progress`                                        |
-| Each person's days                     | `public.mission_days`                                            |
-| Names, rules in words, where to do it  | `src/features/missions/mission-catalogue.ts`                     |
-| The streak                             | `src/features/missions/mission-streak.ts`, pure and unit-tested  |
-| The reads                              | `GET /api/v1/missions` and `/history` (`server/mission-read.ts`) |
-| The page                               | `app/[lang]/(platform)/missions`, `features/missions/components` |
-| The header icon                        | `features/missions/components/missions-header-link.tsx`          |
-| The challenges and who joined them     | `public.mission_challenges`, `_entries`, `_completions` (0158)   |
-| Streak marks reached                   | `public.mission_streak_marks`                                    |
-| Rewards paid, one row per draw         | `public.mission_rewards`                                         |
-| Challenge names and rules in words     | `src/features/missions/challenge-catalogue.ts`                   |
-| Join, leave, claim                     | `/api/v1/missions/challenges/{slug}`, `/api/v1/missions/rewards` |
+| Part                                   | Where                                                                |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| What each mission counts, and its goal | `public.missions` (migration `0156_missions.sql`)                    |
+| The day's three                        | `public.mission_days_plan`                                           |
+| Each occurrence                        | `public.mission_progress`                                            |
+| Each person's days                     | `public.mission_days`                                                |
+| Names, rules in words, where to do it  | `src/features/missions/mission-catalogue.ts`                         |
+| The streak                             | `src/features/missions/mission-streak.ts`, pure and unit-tested      |
+| The reads                              | `GET /api/v1/missions` and `/history` (`server/mission-read.ts`)     |
+| The page                               | `app/[lang]/(platform)/missions`, `features/missions/components`     |
+| The header icon                        | `features/missions/components/missions-header-link.tsx`              |
+| The challenges and who joined them     | `public.mission_challenges`, `_entries`, `_completions` (0158)       |
+| Streak marks reached                   | `public.mission_streak_marks`                                        |
+| Rewards paid, one row per draw         | `public.mission_rewards`                                             |
+| Challenge names and rules in words     | `src/features/missions/challenge-catalogue.ts`                       |
+| Join, leave, claim                     | `/api/v1/missions/challenges/{slug}`, `/api/v1/missions/rewards`     |
+| The ranking among people followed      | `public.mission_following_ranking()` (0161), `mission-following.tsx` |
+| The streak on a profile, its switch    | `public.profile_mission_streak`, `profiles.mission_streak_visible`   |
 
 ## The catalogue
 
@@ -78,8 +82,15 @@ row's `created_at` (an insert), or `now()` for a rating, which is an update.
 Dates the person types (`played_on`, `started_on`, `finished_on`) never
 decide it: a session logged today for yesterday counts today.
 
-A person's own time zone is a later phase: it needs a column on profiles and
-a limit on changing it, since moving across midnight would give an extra day.
+A person's own time zone was planned for phase 4 and cut (2026-12-06).
+Every day boundary is computed in SQL in America/Sao_Paulo: the day of an
+occurrence (`private.mission_day`), the streak (`private.mission_streak`),
+the day's three, the challenges' first and last days and the notices'
+20:00 to 22:00 window. A zone per person would have to reach all of them,
+and it needs a limit on changing it, since moving across midnight would
+gain an extra day (a streak kept with a mission done "yesterday" twice).
+Almost everybody is in Brazil, where São Paulo's day is the day. Revisit if
+a real share of members live elsewhere.
 
 ## The day's three
 
@@ -137,7 +148,9 @@ kept. It returns today.
 
 `mission_progress` and `mission_days` are read by their owner alone, under
 their policies; nobody else reads them, moderators included, since nothing
-there is content. The catalogue and the plans are public. Nobody writes any
+there is content. Since 0161 two definer functions answer numbers counted
+from `mission_days` about other people (the streak, the best one and the
+week's count), never the rows. The catalogue and the plans are public. Nobody writes any
 of them through a request: the recorder runs as the tables' owner.
 
 ## The streak
@@ -262,6 +275,43 @@ What was reached is written on read, so the reward turn first runs
 ended in the last week and anybody with a mission done in the last two
 days.
 
+## The ranking and the profile (0161)
+
+`public.mission_following_ranking()` answers the caller and the people they
+follow, ordered by current mission streak, then by daily missions done this
+week (`sum(mission_days.done)` from Monday to today, the São Paulo week),
+then by username: at most 20 rows, and the caller's own row besides when it
+falls below them, with its real place. There is no ranking of everybody (P12).
+
+Somebody followed is in it under the rules their badges are read with:
+`public.profile_visible` (a followers-only profile is open to whoever
+follows it), `public.author_hidden_from_viewer` (blocks either way), never
+while suspended (staff included, unlike a badge), and only with
+`profiles.mission_streak_visible` on. Somebody with no streak and nothing
+this week is left out; the caller never is. A deleted account has no profile
+and no follow left. Only people with a day done since the earlier of Monday
+and three days ago are counted (a streak alive has one: two protections
+cover two missed days and today is still open), so the cost follows the
+people active lately rather than everybody followed. The streak is
+`private.mission_streak`, the same count the rewards use.
+
+`public.profile_mission_streak(target)` is the current and best streak of
+one profile, a row or nothing under the same rules (here a suspended
+account is hidden through `author_hidden_from_viewer`, as its badges are).
+`GET /api/v1/profiles/{username}` answers it as `mission_streak`
+(`{ current, best }` or null). The switch is
+`profiles.mission_streak_visible`, on by default like the Steam, Xbox and
+Twitch presence switches, set with `public.set_mission_streak_visible`
+through `PATCH /api/v1/profile` from Privacidade. Off, the streak is on no
+profile (the owner's included, so they see what visitors see) and in
+nobody's ranking; the owner still has it on `/missions`.
+
+On the profile the streak sits under the badges, in the badge block
+(`MissionStreakSummary`), drawn once the best is at least a day: a profile
+with no badge and a streak draws the block for the streak alone. A layout
+without the badge block shows no streak; that is the Studio's way to leave
+it out. On `/missions` the ranking is a card under the calendar.
+
 ## The worker (0160)
 
 `runMissions` in `scripts/catalog/sync-catalog.mts` runs once an hour
@@ -284,9 +334,11 @@ skips its turn and that evening's risk notice may not go out (`web-push.md`).
 | `POST /api/v1/missions/challenges/{slug}`   | `profile.write`, write | joins a challenge running today; twice changes nothing                          |
 | `DELETE /api/v1/missions/challenges/{slug}` | `profile.write`, write | leaves one not completed                                                        |
 | `POST /api/v1/missions/rewards`             | `profile.write`, write | pays what is owed; again pays nothing; 403 with `reason` while it must wait     |
+| `GET /api/v1/missions/following`            | `profile.read`, read   | the caller among the people they follow, by streak and the week's missions      |
 
-All answer only the caller's own. No new scope, so no change to
-`api_keys_scopes_known`. The reference is `api-reference.ts` and
+All but the ranking answer only the caller's own; the ranking answers
+numbers about people the caller follows and may see. No new scope, so no
+change to `api_keys_scopes_known`. The reference is `api-reference.ts` and
 `content/docs/resources/missions*.mdx`.
 
 ## The interface
@@ -351,3 +403,11 @@ reaching its inbox reads as a generic update), never sends
 `missions_enabled`, and leaves the GENRE challenge out as a kind it does not
 know. The new build reads `missions_enabled`, so the health probe asks for
 `private.notify_mission_rewards()`.
+
+0161 is additive: a defaulted column on `profiles` and new functions; no
+signature or check changes. The build before it never reads the column or
+calls the functions, and its profile answer simply has no
+`mission_streak`. The new build reads `mission_streak` as optional and
+`/missions/following` as optional (a replica on the build before answers
+404 and the page leaves the card out), and the health probe asks for
+`public.mission_following_ranking()`.

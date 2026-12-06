@@ -359,9 +359,9 @@ export const BLOCKS: { [T in BlockType]: BlockDefinition<T> } = {
     category: "identity",
     name: ["Insígnias", "Badges", "Insignias"],
     description: [
-      "As insígnias que você conquistou no uloggd, com um link para todas.",
-      "The badges you earned on uloggd, with a link to all of them.",
-      "Las insignias que conseguiste en uloggd, con un enlace a todas.",
+      "As insígnias que você conquistou no uloggd, com um link para todas, e a sua sequência de missões.",
+      "The badges you earned on uloggd, with a link to all of them, and your mission streak.",
+      "Las insignias que conseguiste en uloggd, con un enlace a todas, y tu racha de misiones.",
     ],
     max: 1,
     required: false,

@@ -412,6 +412,7 @@ export function AccountSettings({
             initialSteamPlaying={profile.steam_playing_visible ?? true}
             initialXboxConnected={Boolean(profile.xbox_gamertag)}
             initialXboxPlaying={profile.xbox_playing_visible ?? true}
+            initialMissionStreak={profile.mission_streak_visible ?? true}
             initialRequests={followRequests}
             initialBlocked={blockedProfiles}
             initialRequestsFetched={requestsFetchedCount}

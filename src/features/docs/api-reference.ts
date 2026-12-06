@@ -653,6 +653,15 @@ export const RESOURCES: Resource[] = [
               "Quién ve la biblioteca: PUBLIC, FOLLOWERS o PRIVATE. Es del perfil, no de cada juego.",
             ],
           },
+          {
+            name: "mission_streak_visible",
+            type: "boolean",
+            note: [
+              "Verdadeiro (o padrão) mostra a sequência de missões no perfil e no ranking de quem segue você; falso tira dos dois.",
+              "True (the default) shows the mission streak on the profile and in the ranking of the people who follow you; false takes it off both.",
+              "Verdadero (por defecto) muestra la racha de misiones en el perfil y en el ranking de quienes te siguen; falso la quita de los dos.",
+            ],
+          },
         ],
       },
       {
@@ -4199,9 +4208,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Perfil publico e nome atual, incluindo aliases.",
-          "Public profile and canonical username, including aliases.",
-          "Perfil publico y nombre actual, incluidos alias.",
+          "Perfil publico e nome atual, incluindo aliases. mission_streak traz a sequência de missões em dias, com current e best; é null quando o dono a desligou em Privacidade ou quando quem lê não pode ver as insígnias do perfil (bloqueio, suspensão, perfil só para seguidores).",
+          "Public profile and canonical username, including aliases. mission_streak holds the mission streak in days, with current and best; it is null when the owner turned it off in Privacy or when the reader may not see the profile's badges (a block, a suspension, a followers-only profile).",
+          "Perfil publico y nombre actual, incluidos alias. mission_streak trae la racha de misiones en días, con current y best; es null cuando el dueño la apagó en Privacidad o cuando quien lee no puede ver las insignias del perfil (bloqueo, suspensión, perfil solo para seguidores).",
         ],
       },
       {
@@ -5022,6 +5031,33 @@ curl {{siteUrl}}/api/v1/screenshots \\
             ],
           },
         ],
+      },
+      {
+        method: "GET",
+        path: "/api/v1/missions/following",
+        scope: "profile.read",
+        bucket: "read",
+        summary: [
+          "Quem chama entre as pessoas que segue: day, week (starts_on e ends_on, a semana de São Paulo, de segunda a domingo) e people, em ordem de sequência de missões, depois de missões diárias feitas na semana, depois de username. Cada pessoa vem com place, username, display_name, avatar_url, streak, week_done e you (a linha de quem chama). No máximo 20 linhas, e a de quem chama além delas quando fica abaixo. Não há ranking de todo mundo: só entra quem você segue e pode ver, como as insígnias do perfil (bloqueios dos dois lados, contas suspensas e perfis só para seguidores que você não segue ficam de fora), quem não desligou a sequência em Privacidade e quem tem uma sequência ou missões na semana. Quem chama sempre aparece.",
+          "The caller among the people they follow: day, week (starts_on and ends_on, the São Paulo week, Monday to Sunday) and people, ordered by mission streak, then by daily missions done this week, then by username. Each person comes with place, username, display_name, avatar_url, streak, week_done and you (the caller's own row). At most 20 rows, and the caller's own besides when it falls below them. There is no ranking of everybody: only people you follow and may see are in it, as with a profile's badges (blocks either way, suspended accounts and followers-only profiles you do not follow are left out), who have not turned their streak off in Privacy, and who have a streak or missions this week. The caller is always in it.",
+          "Quien llama entre las personas que sigue: day, week (starts_on y ends_on, la semana de São Paulo, de lunes a domingo) y people, ordenadas por racha de misiones, luego por misiones diarias hechas en la semana, luego por username. Cada persona trae place, username, display_name, avatar_url, streak, week_done y you (la fila de quien llama). Como máximo 20 filas, y la de quien llama además cuando queda debajo. No hay ranking de todos: solo entran las personas que sigues y puedes ver, como las insignias del perfil (bloqueos en los dos sentidos, cuentas suspendidas y perfiles solo para seguidores que no sigues quedan fuera), que no apagaron la racha en Privacidad y que tienen una racha o misiones en la semana. Quien llama siempre aparece.",
+        ],
+        example: `{
+  "data": {
+    "day": "2026-12-06",
+    "week": { "starts_on": "2026-11-30", "ends_on": "2026-12-06" },
+    "people": [
+      {
+        "place": 1, "username": "ana", "display_name": "Ana", "avatar_url": null,
+        "streak": 12, "week_done": 9, "you": false
+      },
+      {
+        "place": 2, "username": "bruno", "display_name": null, "avatar_url": null,
+        "streak": 8, "week_done": 7, "you": true
+      }
+    ]
+  }
+}`,
       },
       {
         method: "POST",

@@ -256,11 +256,13 @@ export type GenresBlockData = TopGenresAnswer;
 /**
  * The badge block: the latest badges earned, as many as it shows, and how
  * many there are in all for its link. A badge moderation hid is not on the
- * profile, not even for its owner (the badges page tells them).
+ * profile, not even for its owner (the badges page tells them). Beside them
+ * the mission streak, when its owner shows it and it has ever begun.
  */
 export type BadgesBlockData = {
   badges: BadgeEntry[];
   total: number;
+  streak: { current: number; best: number } | null;
 };
 
 const DAY_MS = 86_400_000;
@@ -722,15 +724,22 @@ export const BLOCK_DATA: { [T in BlockType]: BlockLoader<T> } = {
         optional: true,
       },
     }),
-    shape: (block, answers) => {
+    shape: (block, answers, bundle) => {
       const answer = (answers.badges as { data?: ProfileBadgesAnswer } | null)
         ?.data;
-      if (!answer?.earned) return null;
-      const shown = badgeEntries(answer).earned.filter(
-        (entry) => !entry.hidden,
-      );
-      return shown.length
-        ? { badges: shown.slice(0, block.config.count), total: shown.length }
+      const shown = answer?.earned
+        ? badgeEntries(answer).earned.filter((entry) => !entry.hidden)
+        : [];
+      // Null from a profile that hides it or a reader who may not see it,
+      // absent from a replica on the build before 0161.
+      const streak = bundle.profile.mission_streak ?? null;
+      const started = streak && streak.best > 0 ? streak : null;
+      return shown.length || started
+        ? {
+            badges: shown.slice(0, block.config.count),
+            total: shown.length,
+            streak: started,
+          }
         : null;
     },
   },

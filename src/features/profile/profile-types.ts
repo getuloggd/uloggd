@@ -33,6 +33,12 @@ export type PublicProfile = {
   xbox_playing_visible: boolean;
   profile_comment_scope: CommentScope;
   library_visibility: Visibility;
+  /**
+   * The mission streak, in days: null when its owner turned it off or the
+   * reader may not see it. Since 0161; absent from a replica on the build
+   * before.
+   */
+  mission_streak?: { current: number; best: number } | null;
 };
 
 export type ProfileSummary = {

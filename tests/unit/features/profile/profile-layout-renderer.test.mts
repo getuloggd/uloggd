@@ -435,6 +435,31 @@ test("blocks with nothing to show say so with null", () => {
   assert.equal(shapeBlockData(block("comments"), {}, bundle()), true);
 });
 
+test("the badge block carries the mission streak once it has begun, badges or not", () => {
+  const withStreak = (streak: { current: number; best: number } | null) =>
+    bundle({ profile: { ...bundle().profile, mission_streak: streak } });
+  const none = { badges: { data: { earned: [] } } };
+  // A replica before 0161 answers no field at all, and a hidden one null.
+  assert.equal(shapeBlockData(block("badges"), none, bundle()), null);
+  assert.equal(shapeBlockData(block("badges"), none, withStreak(null)), null);
+  assert.equal(
+    shapeBlockData(block("badges"), none, withStreak({ current: 0, best: 0 })),
+    null,
+  );
+  assert.deepEqual(
+    shapeBlockData(
+      block("badges"),
+      { badges: null },
+      withStreak({ current: 0, best: 4 }),
+    ),
+    { badges: [], total: 0, streak: { current: 0, best: 4 } },
+  );
+  assert.deepEqual(
+    shapeBlockData(block("badges"), none, withStreak({ current: 3, best: 9 })),
+    { badges: [], total: 0, streak: { current: 3, best: 9 } },
+  );
+});
+
 test("the shared profile data is shaped once for every block", () => {
   const shaped = shapeProfileBundle(
     {

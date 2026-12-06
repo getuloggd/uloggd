@@ -814,6 +814,9 @@ export const profiles = pgTable("profiles", {
   xboxPlayingVisible: boolean("xbox_playing_visible")
     .default(sql`true`)
     .notNull(),
+  missionStreakVisible: boolean("mission_streak_visible")
+    .default(sql`true`)
+    .notNull(),
 });
 
 export const pushSubscriptions = pgTable("push_subscriptions", {

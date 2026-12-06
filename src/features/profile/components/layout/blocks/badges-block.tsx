@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BadgeGrid } from "@/features/badges/components/badge-grid";
 import { say } from "@/features/badges/badge-view";
+import { MissionStreakSummary } from "@/features/missions/components/mission-streak-summary";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import type { BlockViewProps } from "../block-types";
 import { BlockTitle, titleOr } from "./block-parts";
@@ -12,7 +13,8 @@ export function badgesTitle(config: { title: string }, lang: UiLang) {
 
 /**
  * The badges the profile earned, newest first, as a grid of their art with
- * "Ver todas" to the badges page. A profile with none draws nothing.
+ * "Ver todas" to the badges page, and under them the mission streak with
+ * its best. A profile with neither draws nothing.
  */
 export function BadgesBlock({
   block,
@@ -25,15 +27,24 @@ export function BadgesBlock({
       <BlockTitle
         title={badgesTitle(block.config, lang)}
         action={
-          <Link
-            className="profile-lists-all"
-            href={`/${lang}/u/${bundle.profile.username}/badges`}
-          >
-            {say("viewAll", lang)}
-          </Link>
+          data.badges.length > 0 && (
+            <Link
+              className="profile-lists-all"
+              href={`/${lang}/u/${bundle.profile.username}/badges`}
+            >
+              {say("viewAll", lang)}
+            </Link>
+          )
         }
       />
-      <BadgeGrid badges={data.badges} lang={lang} />
+      {data.badges.length > 0 && <BadgeGrid badges={data.badges} lang={lang} />}
+      {data.streak && (
+        <MissionStreakSummary
+          lang={lang}
+          streak={data.streak}
+          className={data.badges.length > 0 ? "mt-3" : undefined}
+        />
+      )}
     </section>
   );
 }

@@ -12,5 +12,7 @@ export type SettingsProfile = Profile & {
   twitch_live_visible: boolean;
   steam_playing_visible: boolean;
   xbox_playing_visible: boolean;
+  /** Since 0161: the mission streak on the profile and in the ranking. */
+  mission_streak_visible?: boolean;
   username_changed_at: string | null;
 };

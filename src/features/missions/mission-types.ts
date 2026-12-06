@@ -95,6 +95,33 @@ export type ClaimedReward = {
   mineral: MineralKind;
 };
 
+/** Somebody in `GET /api/v1/missions/following`, the reader included. */
+export type MissionFollowingPerson = {
+  /** From 1, by streak, then missions done this week, then username. */
+  place: number;
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  /** The current mission streak, in days. */
+  streak: number;
+  /** Daily missions done this week, Monday to today in São Paulo. */
+  week_done: number;
+  /** The reader's own row. */
+  you: boolean;
+};
+
+/**
+ * The reader and the people they follow, at most 20 rows and the reader's
+ * own besides when it falls below them.
+ */
+export type MissionFollowingAnswer = {
+  /** Today in America/Sao_Paulo. */
+  day: string;
+  /** The São Paulo week `week_done` counts, Monday to Sunday. */
+  week: { starts_on: string; ends_on: string };
+  people: MissionFollowingPerson[];
+};
+
 export type MissionHistoryDay = {
   day: string;
   done: number;
