@@ -365,7 +365,10 @@ async function CollectionBody({
   editable: boolean;
   /** Opened to be edited (`?edit=1`), which leaves the statistics out. */
   editing: boolean;
-  /** The owner orders the list; collaborators look after their own picks. */
+  /**
+   * The owner or an EDITOR orders the list; other collaborators look after
+   * their own picks.
+   */
   ownsList: boolean;
   viewerEnabled: boolean;
   lang: UiLang;
@@ -546,6 +549,7 @@ async function BingoBody({
   viewerMarks: string[];
   viewerStates: ListResponse["viewer_states"];
   canEdit: boolean;
+  /** The owner or an EDITOR (0159): moves cells and looks after every game. */
   isOwner: boolean;
   /** Opened to be edited (`?edit=1`). */
   editing: boolean;
@@ -626,6 +630,10 @@ export default async function ListPage({ params, searchParams }: Props) {
   // The owner and the people they invited edit the games; the list itself
   // (settings, publishing, deletion, who collaborates) stays the owner's.
   const canEdit = isOwner || Boolean(list.can_edit);
+  // The owner or an EDITOR (0159): sets the order, moves a card's cells and
+  // looks after every game. A replica before roles says nothing, so only the
+  // owner arranges there, as before.
+  const canArrange = isOwner || Boolean(list.can_arrange);
   const isEditing = canEdit && query.edit === "1";
   const collaborators = list.collaborators ?? [];
   const listHref = `/${lang}/lists/${list.public_id}`;
@@ -1009,7 +1017,7 @@ export default async function ListPage({ params, searchParams }: Props) {
             viewerMarks={response.viewer_marks ?? []}
             viewerStates={response.viewer_states ?? []}
             canEdit={canEdit}
-            isOwner={isOwner}
+            isOwner={canArrange}
             editing={isEditing}
             signedIn={Boolean(user)}
             lang={lang}
@@ -1197,7 +1205,7 @@ export default async function ListPage({ params, searchParams }: Props) {
           viewerStates={response.viewer_states ?? []}
           editable={canEdit}
           editing={isEditing}
-          ownsList={isOwner}
+          ownsList={canArrange}
           viewerEnabled={Boolean(user)}
           lang={lang}
         />

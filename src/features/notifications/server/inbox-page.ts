@@ -88,7 +88,8 @@ export const INBOX_QUERY = `
     left join public.game_lists liked_list
       on liked_list.id = notification.target_id
      and notification.kind in ('list_like', 'list_collaborator',
-                               'list_invitation', 'list_invitation_accepted')
+                               'list_invitation', 'list_invitation_accepted',
+                               'list_collaborator_left')
     left join public.list_invitations invitation
       on invitation.list_id = notification.target_id
      and invitation.profile_id = notification.recipient_id

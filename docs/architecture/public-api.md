@@ -399,6 +399,29 @@ invitations have routes of their own, all on the existing scopes and buckets:
 without), and `GET /notifications` gains `invitation` on the new
 `list_invitation` kind (`list_id`, `pending`); both are additive.
 
+### Roles on a shared list
+
+Since 0159 (`docs/architecture/database.md`, "Roles") a collaborator is a
+CONTRIBUTOR or an EDITOR, on the existing scopes and buckets:
+
+- `POST /lists/{id}/invitations` and `POST /lists/{id}/collaborators` take an
+  optional `role` (CONTRIBUTOR, the default, or EDITOR); inviting somebody
+  already invited with another role changes it. 400 for any other value.
+- `PATCH /lists/{id}/collaborators?profile_id=` with `{ "role" }`
+  (`lists.write`) changes a collaborator's role, the owner only, and answers
+  the collaborators. 404 for somebody not collaborating, 403 for anybody but
+  the owner.
+- Additive fields: `role` on each person of `GET /lists/{id}/collaborators`,
+  of `collaborators` in `GET /lists/{id}`, of `GET /lists/{id}/invitations`
+  and of `GET /lists/invitations`, and on `invitation` in `GET /lists/{id}`;
+  `can_arrange` in `GET /lists/{id}` (whether the reader sets the order:
+  the owner or an EDITOR), and `mine` on an item is true for every game an
+  EDITOR reads.
+- `GET /notifications` gains the `list_collaborator_left` kind (to the
+  owner, when a collaborator leaves through
+  `DELETE /lists/{id}/collaborators` with their own `profile_id`), pointing at
+  the list.
+
 ### Two editors on one board
 
 Since 0157 `GET /lists/{id}/tiers` answers `revision`, how many times the

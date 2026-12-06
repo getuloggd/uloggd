@@ -108,6 +108,7 @@ function pathOf(row: Row) {
     // offers to accept as the inbox does; a private one, nowhere yet.
     case "list_invitation":
     case "list_invitation_accepted":
+    case "list_collaborator_left":
       return row.list_public_id ? `lists/${row.list_public_id}` : null;
     case "award_like":
       return row.award_public_id ? `awards/${row.award_public_id}` : null;
@@ -117,6 +118,9 @@ function pathOf(row: Row) {
         : null;
     case "journal_like":
       return row.entry_public_id ? `entry/${row.entry_public_id}` : null;
+    case "mission_streak_risk":
+    case "mission_reward":
+      return "missions";
     default:
       return null;
   }
@@ -162,7 +166,7 @@ function commentPathOf(row: Row, path: string | null) {
 
 const PREFERENCES = `follows_enabled, review_likes_enabled,
   list_likes_enabled, comments_enabled, screenshots_enabled,
-  journal_likes_enabled, releases_enabled`;
+  journal_likes_enabled, releases_enabled, missions_enabled`;
 
 export const GET = apiRoute({
   scope: "profile.read",

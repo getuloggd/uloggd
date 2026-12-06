@@ -1,4 +1,5 @@
-import { jsonBody } from "@/server/api/body";
+import { jsonBody, optionalOneOf } from "@/server/api/body";
+import { LIST_ROLES } from "@/features/lists/list-invitations";
 import { HANDLE, LIST_ID, UUID, segmentBefore } from "@/server/api/path";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 import { readPendingInvitations } from "@/features/lists/server/api/list-invitations-read";
@@ -13,7 +14,9 @@ export const dynamic = "force-dynamic";
  * GET lists them; the database shows them to the owner alone, so anybody
  * else reads an empty list. POST invites one by username: up to 20 people
  * with the collaborators, 30 invitations a day, refused for somebody already
- * collaborating (409) or blocked either way (404). DELETE takes one back by
+ * collaborating (409) or blocked either way (404). role (CONTRIBUTOR, the
+ * default, or EDITOR) is what accepting makes them (0159); inviting somebody
+ * already invited with another role changes it. DELETE takes one back by
  * profile_id. Each answers the pending invitations.
  */
 async function listId(client: PoolClient, ref: string) {
@@ -48,12 +51,13 @@ export const POST = apiRoute({
       .replace(/^@/, "");
     if (!HANDLE.test(username))
       throw new ApiFailure("invalid_request", "username must be a username.");
+    const role = optionalOneOf(body, "role", LIST_ROLES);
     return db(async (client) => {
       const id = await listId(client, ref);
-      await client.query("select public.invite_list_collaborator($1, $2)", [
-        id,
-        username,
-      ]);
+      await client.query(
+        "select public.invite_list_collaborator_as($1, $2, $3)",
+        [id, username, role],
+      );
       return { data: await readPendingInvitations(client, id) };
     });
   },

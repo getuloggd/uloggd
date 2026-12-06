@@ -22,6 +22,8 @@
  *                         (main database; the worker runs it once a day)
  *   --wishlist-releases   tell people a game on their wishlist came out
  *                         (main database; the worker runs it once an hour)
+ *   --missions            Missões' notices and the genre challenges' genres
+ *                         (main database; the worker runs it once an hour)
  *
  * One runner per catalog database at a time (a Redis lease). Writes only
  * counts to stdout; failures write the stack to a private file.
@@ -66,6 +68,7 @@ import {
 import type { CatalogDocument } from "../../src/integrations/igdb/catalog-document";
 import { releaseStaleLayoutMedia } from "../../src/server/media/layout-media-release";
 import { notifyWishlistReleases } from "../../src/features/library/server/wishlist-release-job";
+import { runMissionTurn } from "../../src/features/missions/server/mission-job";
 
 nextEnv.loadEnvConfig(process.cwd(), true);
 globalThis.uloggdCatalogueCli = true;
@@ -442,6 +445,31 @@ async function runWishlistReleases() {
   }
 }
 
+async function runMissions() {
+  stage = "missions";
+  // As the wishlist releases: the main database as the backend role, the
+  // functions being granted to it alone (0160), once an hour under the
+  // lease, and safe to repeat (each notice once, each game's genres once).
+  const main = new Client({
+    ...postgresConnection(
+      process.env,
+      process.env.DIRECT_URL ? "DIRECT_URL" : "DATABASE_URL",
+    ),
+    connectionTimeoutMillis: 10000,
+  });
+  main.on("error", () => console.warn("[missions] connection lost"));
+  await main.connect();
+  try {
+    await main.query(
+      "set role uloggd_backend; set time zone 'UTC'; set statement_timeout='60s'; set lock_timeout='8s'",
+    );
+    report.missions = await runMissionTurn(main, database);
+    await markJob("job:missions", report.missions as Record<string, unknown>);
+  } finally {
+    await main.end();
+  }
+}
+
 try {
   await redis.connect().catch(() => {});
   // Every replica's launcher starts this worker. Without the lease there is
@@ -505,6 +533,13 @@ try {
       report.wishlistReleases = { failed: true };
       console.warn(
         `[wishlist-releases] failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
+  if (flag("missions") || (worker && (await due("job:missions", 3600_000))))
+    await runMissions().catch((error: unknown) => {
+      report.missions = { failed: true };
+      console.warn(
+        `[missions] failed: ${error instanceof Error ? error.message : String(error)}`,
       );
     });
   if (flag("relevance-rebuild")) await runRelevanceRebuild();

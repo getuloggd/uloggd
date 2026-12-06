@@ -70,6 +70,24 @@ the wishlist. It skips banned accounts and those who turned off
 `private.wishlist_release_notices` keeps it to once per person and game,
 including after the notice is deleted. The push opens the game's page.
 
+### Missões notices
+
+The same worker runs `--missions` once an hour under the same lease
+(`src/features/missions/server/mission-job.ts`, migration 0160). It writes two
+notices from nobody, with no `target_title`, both under
+`missions_enabled` and kept to once by the ledger `private.mission_notices`:
+
+- `mission_streak_risk`, from `private.notify_mission_streak_risk`, only
+  between 20:00 and 22:00 in São Paulo: a mission streak of 3 days or more,
+  nothing done today and no protection left. Once per person and day.
+- `mission_reward`, from `private.notify_mission_rewards`: a completed
+  challenge or a streak mark with draws not paid yet, once per reward, only
+  to an account the mineral rules trust.
+
+Both pushes open `/missions`. Without Redis the worker skips its turn, so a
+day's risk notice may not go out: accepted, since the next turn inside the
+window catches it and the page says the same thing.
+
 ## Verification and diagnosis
 
 Enable push in Settings, accept the browser permission and trigger an ordinary

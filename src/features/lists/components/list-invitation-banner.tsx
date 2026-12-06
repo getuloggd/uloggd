@@ -107,12 +107,19 @@ export function ListInvitationBanner({
             )}
           </span>
           <small className="text-10 text-muted">
-            {tri(
-              lang,
-              "Ao aceitar, você adiciona jogos e cuida dos que escolher, e a lista aparece no seu perfil.",
-              "Once you accept, you add games and look after your picks, and the list shows on your profile.",
-              "Al aceptar, añades juegos y cuidas los que elijas, y la lista aparece en tu perfil.",
-            )}{" "}
+            {invitation.role === "EDITOR"
+              ? tri(
+                  lang,
+                  "Ao aceitar, como editor, você adiciona jogos, organiza a ordem e cuida de todos os jogos, e a lista aparece no seu perfil.",
+                  "Once you accept, as an editor, you add games, arrange the order and look after every game, and the list shows on your profile.",
+                  "Al aceptar, como editor, añades juegos, ordenas la lista y cuidas todos los juegos, y la lista aparece en tu perfil.",
+                )
+              : tri(
+                  lang,
+                  "Ao aceitar, você adiciona jogos e cuida dos que escolher, e a lista aparece no seu perfil.",
+                  "Once you accept, you add games and look after your picks, and the list shows on your profile.",
+                  "Al aceptar, añades juegos y cuidas los que elijas, y la lista aparece en tu perfil.",
+                )}{" "}
             {tri(
               lang,
               days === 1

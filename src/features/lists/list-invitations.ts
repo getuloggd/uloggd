@@ -9,6 +9,15 @@
  * invitee.
  */
 
+/**
+ * What a collaborator may do (0159). A CONTRIBUTOR adds games and looks after
+ * the ones they added; an EDITOR also sets the order, moves a card's cells
+ * and looks after every game. Everything else about the list stays the
+ * owner's, and every collaborator arranges a tier list's board.
+ */
+export const LIST_ROLES = ["CONTRIBUTOR", "EDITOR"] as const;
+export type ListRole = (typeof LIST_ROLES)[number];
+
 /** Owner and collaborators together never pass this, invitations included. */
 export const LIST_PEOPLE_LIMIT = 20;
 export const LIST_INVITATION_DAYS = 30;
@@ -23,6 +32,7 @@ export type InvitationPerson = {
 
 /** One the owner sent and is waiting on: GET /api/v1/lists/{id}/invitations. */
 export type PendingListInvitation = InvitationPerson & {
+  role: ListRole;
   created_at: string;
   expires_at: string;
 };
@@ -34,6 +44,8 @@ export type ReceivedListInvitation = {
   list_name: string;
   list_kind: string;
   invited_by: InvitationPerson;
+  /** What accepting makes the reader. */
+  role: ListRole;
   created_at: string;
   expires_at: string;
 };
@@ -51,6 +63,8 @@ export type AcceptedListInvitation = {
  */
 export type ListViewerInvitation = {
   invited_by: Omit<InvitationPerson, "profile_id">;
+  /** Optional because a replica running the build before roles (0159) answers without it. */
+  role?: ListRole;
   expires_at: string;
 };
 

@@ -18,6 +18,7 @@ import type { ListCollaborator } from "@/features/activity/content-types";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
+import { listRoleLabel } from "@/features/lists/components/list-role-select";
 
 /**
  * Everybody who builds a shared list, behind the "and N more" the line under
@@ -48,6 +49,7 @@ export function ListMembersDialog({
             ...owner,
             profile_id: "owner",
             verified: Boolean(owner.verified),
+            role: undefined,
             owner: true,
           },
         ]
@@ -137,6 +139,11 @@ export function ListMembersDialog({
                 {person.owner && (
                   <em className={statusPillClass()}>
                     {tri(lang, "Dono", "Owner", "Dueño")}
+                  </em>
+                )}
+                {person.role === "EDITOR" && (
+                  <em className={statusPillClass()}>
+                    {listRoleLabel(person.role, lang)}
                   </em>
                 )}
               </li>

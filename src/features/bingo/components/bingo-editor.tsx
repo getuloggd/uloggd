@@ -160,6 +160,7 @@ export function BingoEditor({
   writing: number;
   /** Told when a write leaves (1) and when it has settled (-1). */
   onWriting: (change: 1 | -1) => void;
+  /** The owner or an EDITOR (0159), who moves cells and any game. */
   isOwner: boolean;
   lang: UiLang;
 }) {

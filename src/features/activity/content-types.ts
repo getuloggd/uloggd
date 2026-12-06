@@ -4,7 +4,10 @@ import type { SocialEntry } from "@/features/activity/types";
 import type { JournalImage } from "@/features/journal/journal-images";
 import type { TierlistData } from "@/features/tierlists/tierlists";
 import type { ListKind, TierShape } from "@/features/lists/lists-types";
-import type { ListViewerInvitation } from "@/features/lists/list-invitations";
+import type {
+  ListRole,
+  ListViewerInvitation,
+} from "@/features/lists/list-invitations";
 
 import type { Visibility } from "@/features/privacy/visibility";
 export type { Visibility };
@@ -167,6 +170,12 @@ export type ListRecord = Pick<
   /** Whether the viewer may change the games: the owner or a collaborator. */
   can_edit?: boolean;
   /**
+   * Whether the viewer sets the order, moves a card's cells and looks after
+   * every game: the owner or an EDITOR (0159). Optional because a replica
+   * running the build before roles answers without it.
+   */
+  can_arrange?: boolean;
+  /**
    * The viewer's own invitation to edit this list, waiting on their answer;
    * null without one. Optional because a replica running the build before
    * invitations (0155) answers without it.
@@ -192,6 +201,8 @@ export type ListCollaborator = {
   display_name: string | null;
   avatar_url: string | null;
   verified: boolean;
+  /** Optional because a replica running the build before roles (0159) answers without it. */
+  role?: ListRole;
 };
 export type ContentContext = {
   /**

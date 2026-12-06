@@ -49,8 +49,12 @@ test("days left round up and never go below zero", () => {
   assert.equal(invitationDaysLeft("not a date", now), 0);
 });
 
-test("both invitation notices have words in three languages", () => {
-  for (const kind of ["list_invitation", "list_invitation_accepted"]) {
+test("the invitation and leaving notices have words in three languages", () => {
+  for (const kind of [
+    "list_invitation",
+    "list_invitation_accepted",
+    "list_collaborator_left",
+  ]) {
     assert.ok(isPushKind(kind), `${kind} has no push copy`);
     for (const lang of ["pt-BR", "en", "es"] as const) {
       const { title, body } = pushMessage(

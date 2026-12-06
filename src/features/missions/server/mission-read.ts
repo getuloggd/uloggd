@@ -65,20 +65,26 @@ async function challenges(client: PoolClient): Promise<MissionChallenge[]> {
     completed: boolean;
     people_joined: number | null;
     people_completed: number | null;
+    genre: string | null;
   }>(
     `select ch.slug, ch.period, ch.kind, ch.goal,
             ch.starts_on::text as starts_on, ch.ends_on::text as ends_on,
             ch.reward_draws, ch.joined, ch.progress, ch.completed,
-            n.joined as people_joined, n.completed as people_completed
+            n.joined as people_joined, n.completed as people_completed,
+            c.params ->> 'genre' as genre
        from public.my_mission_challenges() ch
+       join public.mission_challenges c on c.slug = ch.slug
        left join public.mission_challenge_counts() n on n.slug = ch.slug`,
   );
   return rows
-    .filter((row) => isChallengeKind(row.kind))
+    .filter(
+      (row) => isChallengeKind(row.kind) && (row.kind !== "GENRE" || row.genre),
+    )
     .map((row) => ({
       slug: row.slug,
       period: row.period,
       kind: row.kind,
+      genre: row.genre,
       goal: row.goal,
       starts_on: row.starts_on,
       ends_on: row.ends_on,

@@ -1,4 +1,5 @@
 import type { Tri } from "@/features/missions/mission-catalogue";
+import { genreName } from "@/features/profile/genre-names";
 
 /**
  * What a weekly or monthly challenge counts, as the interface says it.
@@ -16,6 +17,7 @@ export const CHALLENGE_KINDS = [
   "SESSIONS",
   "REVIEWS",
   "CURATED",
+  "GENRE",
 ] as const;
 export type ChallengeKind = (typeof CHALLENGE_KINDS)[number];
 
@@ -44,9 +46,36 @@ export function challengeText(
   kind: string,
   goal: number,
   period: ChallengePeriod,
+  /** A GENRE challenge's genre, as the catalogue names it. */
+  genre: string | null = null,
 ): { name: Tri; rule: Tri } | null {
   if (!isChallengeKind(kind)) return null;
   const within = WITHIN[period];
+  if (kind === "GENRE") {
+    if (!genre) return null;
+    const named: Tri = [
+      genreName(genre, "pt-BR"),
+      genreName(genre, "en"),
+      genreName(genre, "es"),
+    ];
+    const games = count(
+      goal,
+      ["jogo", "game", "juego"],
+      ["jogos", "games", "juegos"],
+    );
+    return {
+      name: [
+        `Zere ${games[0]} de ${named[0]}`,
+        `Finish ${games[1]}: ${named[1]}`,
+        `Termina ${games[2]} de ${named[2]}`,
+      ],
+      rule: [
+        `Marque como zerado ${within[0]} ${games[0]} do gênero ${named[0]}, como o catálogo o classifica. Pode levar até uma hora para contar.`,
+        `Mark ${games[1]} of the ${named[1]} genre as finished ${within[1]}, as the catalogue classifies it. It can take up to an hour to count.`,
+        `Marca como terminado ${within[2]} ${games[2]} del género ${named[2]}, según lo clasifica el catálogo. Puede tardar hasta una hora en contar.`,
+      ],
+    };
+  }
   if (kind === "COMPLETE_GAMES") {
     const games = count(
       goal,

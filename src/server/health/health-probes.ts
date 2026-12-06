@@ -185,6 +185,17 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // my_mission_challenges and the claim route pays through
   // claim_mission_rewards, from the same file.
   { migration: "0158", function: "public.claim_mission_rewards()" },
+  // List roles: the owner sets one through set_list_collaborator_role and
+  // invites with one through invite_list_collaborator_as, and every list read
+  // asks for list_collaborators.role, all from the same file.
+  {
+    migration: "0159",
+    function: "public.set_list_collaborator_role(uuid,uuid,text)",
+  },
+  // Missões' notices: the inbox and its preferences read
+  // notification_preferences.missions_enabled, and the worker calls
+  // notify_mission_rewards, from the same file.
+  { migration: "0160", function: "private.notify_mission_rewards()" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

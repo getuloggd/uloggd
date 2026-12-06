@@ -54,7 +54,7 @@ export const GET = apiRoute({
       if (!list) throw new ApiFailure("not_found", "No list with that id.");
 
       const { rows: collaborators } = await client.query(
-        `select c.profile_id, p.username, p.display_name, p.avatar_url, p.verified
+        `select c.profile_id, p.username, p.display_name, p.avatar_url, p.verified, c.role
            from public.list_collaborators c
            join public.profiles p on p.id = c.profile_id
           where c.list_id = $1
@@ -63,15 +63,25 @@ export const GET = apiRoute({
       );
       // Credit on an item only means something on a shared list.
       const shared = collaborators.length > 0;
+      const owned = list.profile_id === identity?.profileId;
+      // The owner and an EDITOR set the order and look after every game
+      // (0159), as private.can_arrange_list decides.
+      const arranges =
+        owned ||
+        collaborators.some(
+          (person) =>
+            person.profile_id === identity?.profileId &&
+            person.role === "EDITOR",
+        );
       const { rows: items } = await client.query(
         `select i.id, i.igdb_id, i.game_slug, i.position, i.cell, i.note,
                 i.mark_mode, i.mark_color, i.created_at,
                 case when $2 and p.id is not null
                   then json_build_object('username', p.username, 'display_name', p.display_name, 'avatar_url', p.avatar_url)
                 end as added_by,
-                -- Whether the reader may change this game: the owner any of
-                -- them, a collaborator the ones they added.
-                ($4::uuid is not null and ($4 = $3 or i.added_by = $4)) as mine
+                -- Whether the reader may change this game: the owner and an
+                -- EDITOR any of them, a collaborator the ones they added.
+                ($4::uuid is not null and ($5 or i.added_by = $4)) as mine
            from public.game_list_items i
            -- Before a list is shared only its owner can add to it, so an item
            -- with no recorded author is the owner's pick.
@@ -81,10 +91,15 @@ export const GET = apiRoute({
           -- other list keeps its own order.
           order by i.cell asc nulls last, i.position asc, i.id asc
           `,
-        [list.id, shared, list.profile_id, identity?.profileId ?? null],
+        [
+          list.id,
+          shared,
+          list.profile_id,
+          identity?.profileId ?? null,
+          arranges,
+        ],
       );
 
-      const owned = list.profile_id === identity?.profileId;
       const canEdit =
         owned ||
         collaborators.some(
@@ -96,7 +111,7 @@ export const GET = apiRoute({
         identity?.profileId && !canEdit
           ? ((
               await client.query<ListViewerInvitation>(
-                `select i.expires_at,
+                `select i.expires_at, i.role,
                         json_build_object('username', p.username, 'display_name', p.display_name, 'avatar_url', p.avatar_url, 'verified', p.verified) as invited_by
                    from public.list_invitations i
                    join public.profiles p on p.id = i.invited_by
@@ -150,6 +165,7 @@ export const GET = apiRoute({
           items,
           collaborators,
           can_edit: canEdit,
+          can_arrange: arranges,
           invitation,
         },
         context: { ...context, covers: extra[0].covers },

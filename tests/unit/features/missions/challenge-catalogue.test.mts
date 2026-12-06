@@ -16,21 +16,30 @@ import { RESOURCES } from "@/features/docs/api-reference.ts";
  * documented scope and bucket.
  */
 
-async function migration() {
-  return readFile(
-    path.join(process.cwd(), "db/migrations/0158_mission_challenges.sql"),
-    "utf8",
-  );
+/** The kind check in force: the last migration that states it. */
+async function kindCheck() {
+  let found: string | null = null;
+  for (const file of [
+    "0158_mission_challenges.sql",
+    "0160_mission_notices.sql",
+  ]) {
+    const sql = await readFile(
+      path.join(process.cwd(), "db/migrations", file),
+      "utf8",
+    );
+    found =
+      /mission_challenges_kind_known\s+CHECK \(kind IN \(([^)]*)\)\)/.exec(
+        sql,
+      )?.[1] ?? found;
+  }
+  return found;
 }
 
 test("the kinds the build words are the ones the database allows", async () => {
-  const allowed =
-    /mission_challenges_kind_known CHECK \(kind IN \(([^)]*)\)\)/.exec(
-      await migration(),
-    );
+  const allowed = await kindCheck();
   assert.ok(allowed, "the kind check was found");
   assert.deepEqual(
-    [...allowed[1].matchAll(/'([A-Z_]+)'/g)].map((match) => match[1]).sort(),
+    [...allowed.matchAll(/'([A-Z_]+)'/g)].map((match) => match[1]).sort(),
     [...CHALLENGE_KINDS].sort(),
   );
 });
@@ -39,7 +48,7 @@ test("every kind is named and explained in three languages, for any goal and per
   for (const kind of CHALLENGE_KINDS)
     for (const period of ["WEEK", "MONTH"] as const)
       for (const goal of [1, 2, 12]) {
-        const text = challengeText(kind, goal, period);
+        const text = challengeText(kind, goal, period, "Role-playing (RPG)");
         assert.ok(text, kind);
         for (const line of [...text.name, ...text.rule]) {
           assert.ok(line.trim().length > 0, kind);
@@ -49,6 +58,15 @@ test("every kind is named and explained in three languages, for any goal and per
         assert.ok(text.name[0].includes(String(goal)), `${kind} says its goal`);
       }
   assert.equal(challengeText("FROM_A_NEWER_RELEASE", 1, "WEEK"), null);
+  assert.equal(challengeText("GENRE", 1, "MONTH"), null, "a genre is needed");
+  assert.deepEqual(
+    challengeText("GENRE", 1, "MONTH", "Role-playing (RPG)")?.name,
+    [
+      "Zere 1 jogo de RPG",
+      "Finish 1 game: Role-playing (RPG)",
+      "Termina 1 juego de Rol (RPG)",
+    ],
+  );
   assert.equal(isChallengeKind("FROM_A_NEWER_RELEASE"), false);
 });
 

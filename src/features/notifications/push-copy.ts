@@ -19,6 +19,7 @@ export type PushKind =
   | "list_collaborator"
   | "list_invitation"
   | "list_invitation_accepted"
+  | "list_collaborator_left"
   | "journal_like"
   | "screenshot_like"
   | "profile_comment"
@@ -36,7 +37,9 @@ export type PushKind =
   | "moderation_warning"
   | "moderation_suspended"
   | "moderation_reinstated"
-  | "wishlist_release";
+  | "wishlist_release"
+  | "mission_streak_risk"
+  | "mission_reward";
 
 type Copy = { pt: string; en: string; es: string };
 
@@ -70,6 +73,11 @@ const BODY: Record<PushKind, Copy> = {
     pt: "aceitou seu convite para a lista",
     en: "accepted your invitation to the list",
     es: "aceptó tu invitación a la lista",
+  },
+  list_collaborator_left: {
+    pt: "saiu da sua lista",
+    en: "left your list",
+    es: "salió de tu lista",
   },
   award_like: {
     pt: "curtiu sua premiação",
@@ -168,6 +176,16 @@ const BODY: Record<PushKind, Copy> = {
     en: "Out today, and it is on your wishlist",
     es: "Sale hoy, y está en tu lista de deseos",
   },
+  mission_streak_risk: {
+    pt: "Sua sequência de missões acaba à meia-noite. Cumpra uma missão hoje para mantê-la",
+    en: "Your mission streak ends at midnight. Do a mission today to keep it",
+    es: "Tu racha de misiones termina a medianoche. Cumple una misión hoy para mantenerla",
+  },
+  mission_reward: {
+    pt: "Você tem minérios para receber em Missões",
+    en: "You have minerals to claim in Missions",
+    es: "Tienes minerales por recibir en Misiones",
+  },
 };
 
 /**
@@ -206,10 +224,12 @@ const SHOT_REMOVED: Copy = {
  * something somebody did to it. They are the whole sentence on their own: a
  * moderator's name or face never appears with one (a suspension should not
  * point at the person who decided it). A wishlisted game's release is from
- * nobody too.
+ * nobody too, and so are Missões' notices.
  */
 const SYSTEM = new Set<PushKind>([
   "wishlist_release",
+  "mission_streak_risk",
+  "mission_reward",
   "moderation_comment_removed",
   "moderation_screenshot_removed",
   "moderation_review_removed",

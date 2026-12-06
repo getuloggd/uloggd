@@ -20,8 +20,14 @@ import {
   LIST_PEOPLE_LIMIT as LIMIT,
   invitationDaysLeft,
   invitationRefusal,
+  type ListRole,
   type PendingListInvitation,
 } from "@/features/lists/list-invitations";
+import {
+  ListRoleSelect,
+  listRoleHint,
+  listRoleLabel,
+} from "@/features/lists/components/list-role-select";
 
 type Person = {
   id?: string;
@@ -77,8 +83,10 @@ function failure(error: unknown, lang: UiLang) {
  * the current collaborators with a way to remove each, the invitations still
  * waiting with a way to take each back, and the limit said out loud. Picking
  * somebody sends an invitation (0155): they collaborate only once they
- * accept it. The list's name, visibility and deletion stay the owner's; the
- * dialog says so, so nobody invites a person expecting to hand over the list.
+ * accept it, in the role chosen beside the search (0159), which the owner
+ * changes later on each person's row. The list's name, visibility and
+ * deletion stay the owner's; the dialog says so, so nobody invites a person
+ * expecting to hand over the list.
  */
 export function ListCollaboratorsControl({
   listId,
@@ -102,6 +110,7 @@ export function ListCollaboratorsControl({
   const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inviteRole, setInviteRole] = useState<ListRole>("CONTRIBUTOR");
   const asked = useRef(0);
 
   useEffect(() => {
@@ -160,7 +169,7 @@ export function ListCollaboratorsControl({
     const { data, error: failed } = await settle(
       api.post<{ data: PendingListInvitation[] }>(
         `/lists/${listId}/invitations`,
-        { username },
+        { username, role: inviteRole },
       ),
     );
     setBusy(null);
@@ -189,6 +198,25 @@ export function ListCollaboratorsControl({
       return;
     }
     setPending(data);
+  }
+
+  async function changeRole(person: ListCollaborator, role: ListRole) {
+    setBusy(person.profile_id);
+    setError(null);
+    setSent(null);
+    const { data, error: failed } = await settle(
+      api.patch<{ data: ListCollaborator[] }>(
+        `/lists/${listId}/collaborators?profile_id=${person.profile_id}`,
+        { role },
+      ),
+    );
+    setBusy(null);
+    if (failed || !data) {
+      setError(failure(failed, lang));
+      return;
+    }
+    setPeople(data);
+    router.refresh();
   }
 
   async function remove(person: ListCollaborator) {
@@ -238,14 +266,14 @@ export function ListCollaboratorsControl({
               )}
               description={tri(
                 lang,
-                "Quem aceitar o seu convite adiciona, remove e organiza os jogos com você. Nome, visibilidade e exclusão continuam só seus.",
-                "Whoever accepts your invitation adds, removes and arranges the games with you. The name, visibility and deletion stay yours.",
-                "Quien acepte tu invitación añade, quita y organiza los juegos contigo. El nombre, la visibilidad y la eliminación siguen siendo tuyos.",
+                "Quem aceitar o seu convite monta a lista com você, como colaborador ou editor. Nome, visibilidade, pessoas e exclusão continuam só seus.",
+                "Whoever accepts your invitation builds the list with you, as a contributor or an editor. The name, visibility, people and deletion stay yours.",
+                "Quien acepte tu invitación arma la lista contigo, como colaborador o editor. El nombre, la visibilidad, las personas y la eliminación siguen siendo tuyos.",
               )}
               closeLabel={t.close}
             />
 
-            <div className="list-collab-body">
+            <div className="list-collab-body grid-cols-[minmax(0,1fr)]">
               <label className="list-collab-search">
                 <Search size={15} aria-hidden />
                 <input
@@ -272,6 +300,27 @@ export function ListCollaboratorsControl({
                   <LoaderCircle className="spin" size={14} aria-hidden />
                 )}
               </label>
+
+              <div className="flex items-center gap-2">
+                <span className="text-11 text-muted">
+                  {tri(lang, "Convidar como", "Invite as", "Invitar como")}
+                </span>
+                <ListRoleSelect
+                  value={inviteRole}
+                  onChange={setInviteRole}
+                  label={tri(
+                    lang,
+                    "Papel de quem você convidar",
+                    "Role of whoever you invite",
+                    "Rol de quien invites",
+                  )}
+                  disabled={count >= LIMIT}
+                  lang={lang}
+                />
+              </div>
+              <p className="m-0 text-11 text-dim">
+                {listRoleHint(inviteRole, lang)}
+              </p>
 
               {shown.length > 0 && (
                 <ul className="list-collab-suggestions" role="listbox">
@@ -330,7 +379,7 @@ export function ListCollaboratorsControl({
                 </small>
               </div>
               {people.length ? (
-                <ul className="list-collab-people">
+                <ul className="list-collab-people grid-cols-[minmax(0,1fr)]">
                   {people.map((person) => (
                     <li key={person.profile_id}>
                       <Avatar person={person} />
@@ -339,8 +388,23 @@ export function ListCollaboratorsControl({
                           {person.display_name || `@${person.username}`}
                           {person.verified && <VerifiedMark size={13} />}
                         </strong>
-                        <small>@{person.username}</small>
+                        <small className="truncate">@{person.username}</small>
                       </span>
+                      <ListRoleSelect
+                        value={person.role ?? "CONTRIBUTOR"}
+                        onChange={(role) => {
+                          if (role !== (person.role ?? "CONTRIBUTOR"))
+                            void changeRole(person, role);
+                        }}
+                        label={tri(
+                          lang,
+                          `Papel de @${person.username}`,
+                          `@${person.username}'s role`,
+                          `Rol de @${person.username}`,
+                        )}
+                        disabled={busy !== null}
+                        lang={lang}
+                      />
                       <button
                         type="button"
                         className="list-collab-remove"
@@ -387,7 +451,7 @@ export function ListCollaboratorsControl({
                       "Invitaciones pendientes",
                     )}
                   </span>
-                  <ul className="list-collab-people">
+                  <ul className="list-collab-people grid-cols-[minmax(0,1fr)]">
                     {pending.map((person) => {
                       const days = invitationDaysLeft(person.expires_at);
                       return (
@@ -398,7 +462,7 @@ export function ListCollaboratorsControl({
                               {person.display_name || `@${person.username}`}
                               {person.verified && <VerifiedMark size={13} />}
                             </strong>
-                            <small>
+                            <small className="[overflow-wrap:anywhere]">
                               @{person.username} ·{" "}
                               {tri(
                                 lang,
@@ -414,6 +478,11 @@ export function ListCollaboratorsControl({
                               )}
                             </small>
                           </span>
+                          {person.role === "EDITOR" && (
+                            <span className={statusPillClass()}>
+                              {listRoleLabel(person.role, lang)}
+                            </span>
+                          )}
                           <span
                             className={statusPillClass({ tone: "warning" })}
                           >

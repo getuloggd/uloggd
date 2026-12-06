@@ -112,6 +112,7 @@ test("the documented answer of GET /api/v1/missions is the contract's shape", ()
         slug: "week-2026-11-30",
         period: "WEEK",
         kind: "COMPLETE_DAYS",
+        genre: null,
         goal: 4,
         starts_on: "2026-11-30",
         ends_on: "2026-12-06",

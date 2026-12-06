@@ -45,6 +45,8 @@ export type MissionChallenge = {
   period: "WEEK" | "MONTH";
   /** What it counts; a kind this build does not know is left out. */
   kind: string;
+  /** A GENRE challenge's genre, as the catalogue names it; null otherwise. */
+  genre?: string | null;
   goal: number;
   /** São Paulo days, both included. */
   starts_on: string;

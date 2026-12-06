@@ -21,6 +21,7 @@ import {
   BellOff,
   CalendarCheck,
   CheckCheck,
+  Flame,
   Gem,
   Heart,
   LoaderCircle,
@@ -30,6 +31,7 @@ import {
   ShieldCheck,
   TriangleAlert,
   UserCheck,
+  UserMinus,
   UserPlus,
   Users,
   X,
@@ -312,6 +314,7 @@ type Preferences = {
   screenshots_enabled: boolean;
   journal_likes_enabled: boolean;
   releases_enabled: boolean;
+  missions_enabled: boolean;
 };
 const defaultPreferences: Preferences = {
   follows_enabled: true,
@@ -321,6 +324,7 @@ const defaultPreferences: Preferences = {
   screenshots_enabled: true,
   journal_likes_enabled: true,
   releases_enabled: true,
+  missions_enabled: true,
 };
 
 /**
@@ -667,6 +671,7 @@ export function NotificationCenter({
                     ["screenshots_enabled", labels.screenshots],
                     ["journal_likes_enabled", labels.journalLikes],
                     ["releases_enabled", labels.releases],
+                    ["missions_enabled", labels.missions],
                   ] as const
                 ).map(([key, label]) => (
                   <label
@@ -754,26 +759,34 @@ export function NotificationCenter({
                     ? moderationCopy(item.kind, lang)
                     : null;
                   const release = item.kind === "wishlist_release";
+                  const mission =
+                    item.kind === "mission_streak_risk" ||
+                    item.kind === "mission_reward";
                   const Icon = moderation
                     ? moderation.icon
                     : release
                       ? CalendarCheck
-                      : item.kind === "mineral_transfer"
-                        ? Gem
-                        : item.kind === "follow"
-                          ? UserPlus
-                          : item.kind === "list_collaborator" ||
-                              item.kind === "list_invitation"
-                            ? Users
-                            : item.kind === "list_invitation_accepted"
-                              ? UserCheck
-                              : item.kind === "profile_comment" ||
-                                  item.kind === "screenshot_comment" ||
-                                  item.kind === "post_comment"
-                                ? MessageCircle
-                                : item.kind.endsWith("_like")
-                                  ? Heart
-                                  : Bell;
+                      : item.kind === "mission_streak_risk"
+                        ? Flame
+                        : item.kind === "mineral_transfer" ||
+                            item.kind === "mission_reward"
+                          ? Gem
+                          : item.kind === "follow"
+                            ? UserPlus
+                            : item.kind === "list_collaborator" ||
+                                item.kind === "list_invitation"
+                              ? Users
+                              : item.kind === "list_invitation_accepted"
+                                ? UserCheck
+                                : item.kind === "list_collaborator_left"
+                                  ? UserMinus
+                                  : item.kind === "profile_comment" ||
+                                      item.kind === "screenshot_comment" ||
+                                      item.kind === "post_comment"
+                                    ? MessageCircle
+                                    : item.kind.endsWith("_like")
+                                      ? Heart
+                                      : Bell;
                   const content = (
                     <>
                       <span className="relative grid size-10.5 place-items-center rounded-full border border-control bg-inset text-12 font-[650] text-fg [&>img]:size-full [&>img]:rounded-full [&>img]:object-cover">
@@ -813,6 +826,25 @@ export function NotificationCenter({
                                 "is out today, and it is on your wishlist",
                                 "sale hoy, y está en tu lista de deseos",
                               )}
+                            </>
+                          ) : mission ? (
+                            <>
+                              <strong>
+                                {tri(lang, "Missões", "Missions", "Misiones")}
+                              </strong>{" "}
+                              {item.kind === "mission_streak_risk"
+                                ? tri(
+                                    lang,
+                                    "Sua sequência acaba à meia-noite. Cumpra uma missão hoje para mantê-la.",
+                                    "Your streak ends at midnight. Do a mission today to keep it.",
+                                    "Tu racha termina a medianoche. Cumple una misión hoy para mantenerla.",
+                                  )
+                                : tri(
+                                    lang,
+                                    "Você tem minérios para receber.",
+                                    "You have minerals to claim.",
+                                    "Tienes minerales por recibir.",
+                                  )}
                             </>
                           ) : (
                             <>
@@ -887,14 +919,22 @@ export function NotificationCenter({
                                                                 "te añadió como colaborador de la lista",
                                                               )
                                                             : item.kind ===
-                                                                "award_like"
-                                                              ? labels.awardLike
-                                                              : tri(
+                                                                "list_collaborator_left"
+                                                              ? tri(
                                                                   lang,
-                                                                  "enviou uma atualização",
-                                                                  "sent an update",
-                                                                  "envió una actualización",
-                                                                )}
+                                                                  "saiu da sua lista",
+                                                                  "left your list",
+                                                                  "salió de tu lista",
+                                                                )
+                                                              : item.kind ===
+                                                                  "award_like"
+                                                                ? labels.awardLike
+                                                                : tri(
+                                                                    lang,
+                                                                    "enviou uma atualização",
+                                                                    "sent an update",
+                                                                    "envió una actualización",
+                                                                  )}
                               {end.colon && ":"}
                               {end.words && (
                                 <>

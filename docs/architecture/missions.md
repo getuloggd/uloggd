@@ -5,8 +5,9 @@ in America/Sao_Paulo, and a streak of days on which at least one of them was
 done. The owner approved the plan on 2026-12-06. Phase 1 (migration 0156)
 is the daily missions and the streak. Phase 2 (migration 0158) adds two
 daily missions, a challenge a week and one a month, rewards in minerals for
-completed challenges and streak marks, and three badge families.
-Notifications are still to come (below, "Later phases").
+completed challenges and streak marks, and three badge families. Phase 3
+(migration 0160) adds the two notices, the worker's hourly turn and
+challenges by genre.
 
 ## Where things live
 
@@ -170,6 +171,7 @@ games; none are seeded yet.
 | Kind             | Counts, over the whole period                                                      |
 | ---------------- | ---------------------------------------------------------------------------------- |
 | `COMPLETE_GAMES` | games whose `user_games.completed_at` falls in it (stamped once, never by imports) |
+| `GENRE`          | the same, counting only games of the genre in `params.genre_id` (0160)             |
 | `COMPLETE_DAYS`  | days with all three missions done (`mission_days.complete`)                        |
 | `SESSIONS`       | days with a `log-session` occurrence (`mission_progress`)                          |
 | `REVIEWS`        | games reviewed in it, at least 80 characters, still standing                       |
@@ -197,6 +199,22 @@ and claim.
 `public.mission_challenge_counts()` says how many joined and completed each
 recent challenge, suspended accounts left out: numbers, never who.
 
+## Challenges by genre (0160)
+
+A genre is in the catalogue database, which the main one cannot read
+(`catalog-and-community.md`). So the worker copies it: each turn it asks
+`private.mission_genre_games_due()` for the games finished during a GENRE
+challenge running now or ended in the last two days that have no copied
+genres, looks their `genre_ids` up in `catalog.games`, and stores them with
+`private.record_mission_game_genres` in `private.mission_game_genres`, once
+per game. Progress counts the finished games whose copied genres hold the
+challenge's `params.genre_id`, so it lags the finish by up to an hour; the
+rule on the page says so. A game the catalogue does not have is asked about
+again on the next turn. `params.genre` is the catalogue's English name,
+which the page translates with `genreName` (`features/profile/genre-names.ts`),
+and the API answers as `genre`. The first is April 2027's month, finishing a
+role-playing game (IGDB genre 12).
+
 ## Rewards (0158)
 
 A completed challenge pays its `reward_draws` and each streak mark one draw,
@@ -219,6 +237,43 @@ The daily missions pay nothing but the streak. Nothing is paid on write:
 
 The shell's mineral notice keys draws by level, and these are not level
 draws, so the page says what a claim paid beside its button instead.
+
+## Notices (0160)
+
+| Kind                  | When                                                                                          | Once               |
+| --------------------- | --------------------------------------------------------------------------------------------- | ------------------ |
+| `mission_streak_risk` | 20:00 to 22:00 in São Paulo: streak of 3 days or more, nothing done today, no protection left | per person, day    |
+| `mission_reward`      | a completed challenge or a streak mark with a draw not paid, to an account that may claim it  | per person, reward |
+
+Both are from nobody (`notifications_system_actor_check` widened as 0152
+did), lead to `/missions`, and are turned off together by
+`notification_preferences.missions_enabled`. The ledger
+`private.mission_notices` keeps each to once even after the notice is
+deleted. A streak with a protection left is not at risk: the protection
+covers the day on its own, so telling somebody to hurry would be wrong. The
+plan said "streak of 3 or more and the day not done"; the protection rule is
+the one change. A reward that has to wait (a new account, an unconfirmed
+email) is not told and not marked, and is told on the first turn after it
+may be claimed, within a month of being reached. One claimed before the
+worker came round is never told.
+
+What was reached is written on read, so the reward turn first runs
+`private.record_mission_reached` for anybody in a challenge running now or
+ended in the last week and anybody with a mission done in the last two
+days.
+
+## The worker (0160)
+
+`runMissions` in `scripts/catalog/sync-catalog.mts` runs once an hour
+(`due("job:missions", 3600_000)`), inside the catalogue jobs' Redis lease,
+on the main database as `uloggd_backend`, the only role the three
+functions are granted to; the logic is `features/missions/server/mission-job.ts`.
+It copies genres first, on its own, so a catalogue that does not answer
+still lets the notices go out. Every step writes into a ledger with a
+unique key, so a turn repeated by another replica after a lease expired
+writes nothing more, and a push is at least once as every push is
+(`horizontal-scaling.md`). No replica is named. Without Redis the worker
+skips its turn and that evening's risk notice may not go out (`web-push.md`).
 
 ## The API
 
@@ -263,9 +318,12 @@ family does, awarded by triggers on those two tables (`badges.md`).
 
 ## Later phases
 
-- Notifications (streak at risk, a reward to claim) through the catalogue
-  worker with its lease.
-- Curated challenges with games, and the months after March 2027, in later
+- A staff screen to create challenges. The moderation console is a queue of
+  report cases and decisions on them; nothing in it authors site content, so
+  a challenge editor would be a new kind of surface with its own routes,
+  role check (moderators, or a staff role the plan left open as P6) and
+  audit. Until then challenges come from migrations, as badges do.
+- Curated challenges with games, and the months after April 2027, in later
   migrations.
 
 ## Rolling compatibility
@@ -283,3 +341,13 @@ before (the new fields are extra), leaves out the two new missions and the
 eight new badges as slugs it does not know, and never calls the new
 functions. The new build reads `challenges` and `rewards` as optional, and
 the health probe asks for `public.claim_mission_rewards()`.
+
+0160 is additive: a defaulted column on `notification_preferences`, the
+notification checks replaced NOT VALID keeping every kind (0159's
+`list_collaborator_left` included), `mission_challenge_progress` and
+`mission_reward_wait` restated with the same signatures, and new private
+tables and functions. The build before it never writes the new kinds (one
+reaching its inbox reads as a generic update), never sends
+`missions_enabled`, and leaves the GENRE challenge out as a kind it does not
+know. The new build reads `missions_enabled`, so the health probe asks for
+`private.notify_mission_rewards()`.

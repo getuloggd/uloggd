@@ -316,14 +316,16 @@ Any game may go on a card, as on a collection. `game_list_items_kind_guard`
 (`private.guard_list_item_kind`, on insert and on a change of `list_id` or
 `cell`) refuses, for every writer: a row in a tier list (whose board is
 `tierlist_items`), a card's game without a cell, a cell on anything but a
-card (22023), and a change of cell by anybody but the list's owner (42501).
+card (22023), and a change of cell by anybody but the list's owner or an
+EDITOR (42501).
 Adding is open to the owner and collaborators: `add_game_to_list` puts a
 card's game in the first free cell, and `add_game_to_bingo(target_list,
 game_id, game_slug, target_cell)` in the free cell chosen, or the first free
 one when `target_cell` is null (`cell taken` 23505, `invalid cell` and `bingo
 card is full` 22023, a game already on the card returned where it is); both
 lock the card's row first, so two editors never race for a cell.
-`place_bingo_cell(target_list, item_id, target_cell)` is the owner's: it moves
+`place_bingo_cell(target_list, item_id, target_cell)` is the owner's and an
+EDITOR's: it moves
 a game to a free cell or swaps it with the occupant, and answers false when
 nothing moved. The collection reorder functions move `position` only, never a
 cell, and removing a game frees its cell.
@@ -428,10 +430,40 @@ directly for the build that ran before it, and 0157 made it an invitation
 (`invite_list_collaborator`, answering null, or the collaboration of somebody
 already collaborating), so nobody joins a list without accepting.
 
+**Roles.** Since 0159 a collaborator is a CONTRIBUTOR or an EDITOR
+(`list_collaborators.role`, and `list_invitations.role` for what accepting
+gives; both default to CONTRIBUTOR, which every collaboration made before
+reads as). A CONTRIBUTOR has exactly the rights of 0113: add games, and
+remove, mark and annotate the ones they added. An EDITOR also sets the order
+(`move_list_item`, `place_list_item`), moves a card's cells
+(`place_bingo_cell` and the cell guard) and removes, marks and annotates any
+game. `private.can_arrange_list(list)` (the owner or an EDITOR) decides
+that, in place of `private.owns_list` in those functions, and
+`private.can_edit_list_item` grants every game to whoever can arrange the
+list. Every collaborator still arranges a tier list's board, whatever their
+role. The name, description, visibility, draft, folders, cover, comment scope,
+invitations, collaborators, roles and deletion stay the owner's: only the
+owner calls `set_list_collaborator_role(list, profile, role)` (42501
+otherwise, P0002 for somebody not collaborating, 22023 for an unknown role).
+`invite_list_collaborator_as(list, username, role)` invites with a role;
+inviting somebody already invited with another role changes the invitation's
+role without a second notice or a second claim on the day's allowance, and a
+null role (the two-argument `invite_list_collaborator`, which the build
+before 0159 calls) keeps the role that stands or makes a CONTRIBUTOR. The role
+CHECKs went in NOT VALID; the next migration that touches these tables
+validates them.
+
+**Leaving.** A collaborator leaves with
+`remove_list_collaborator(list, themselves)`; their picks stay on the list.
+Leaving, unlike a removal by the owner, tells the owner
+(`list_collaborator_left`, always delivered, as the other access notices
+are). Joining again takes that notice back, and so do deleting the list
+(`forget_post_social`) and a block between the two.
+
 `tests/db/tierlist-shapes.test.mts`, `bingo-marks.test.mts`,
 `list-integrity.test.mts`, `list-collaborators.test.mts`,
-`list-invitations.test.mts`, `tierlist-revision.test.mts` and
-`duplicate-list.test.mts` cover every rule and refusal above as the owner, a
+`list-invitations.test.mts`, `list-roles.test.mts`,
+`tierlist-revision.test.mts` and `duplicate-list.test.mts` cover every rule and refusal above as the owner, a
 collaborator, a follower, a stranger, a visitor, a blocked and a suspended
 account.
 

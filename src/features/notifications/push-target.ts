@@ -257,7 +257,8 @@ export async function resolvePushTarget(
     // read it (a public list). A private one stays closed until they accept
     // from the inbox, so the push opens the feed and its bell.
     case "list_invitation":
-    case "list_invitation_accepted": {
+    case "list_invitation_accepted":
+    case "list_collaborator_left": {
       if (!target) return feed;
       const id = await publicId(database, "game_lists", target);
       return id ? `/${lang}/lists/${id}` : feed;
@@ -325,5 +326,10 @@ export async function resolvePushTarget(
         : [];
       return game?.slug ? `/${lang}/game/${game.slug}` : feed;
     }
+
+    // Missões, where the day's missions are done and rewards claimed.
+    case "mission_streak_risk":
+    case "mission_reward":
+      return `/${lang}/missions`;
   }
 }

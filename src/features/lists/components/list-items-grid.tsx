@@ -95,8 +95,9 @@ export function ListItemsGrid({
   games: Record<number, Game>;
   isOwner: boolean;
   /**
-   * Whether the reader orders the list. On a shared list only the owner
-   * does: with several people dragging, nobody's order would hold.
+   * Whether the reader orders the list. On a shared list the owner and the
+   * collaborators they made EDITORs do (0159); a CONTRIBUTOR does not, so
+   * that the order holds with several people on one list.
    */
   ordersList?: boolean;
   ranked: boolean;

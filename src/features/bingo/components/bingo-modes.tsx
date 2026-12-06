@@ -59,6 +59,10 @@ export function BingoModes({
   signedIn: boolean;
   /** The owner or a collaborator. */
   canEdit: boolean;
+  /**
+   * The owner or an EDITOR (0159): moves games between cells and looks after
+   * every game, where other collaborators look after their own.
+   */
   isOwner: boolean;
   lang: UiLang;
 }) {

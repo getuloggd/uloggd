@@ -73,6 +73,7 @@ export function MissionChallenges({
       challenge.kind,
       challenge.goal,
       challenge.period,
+      challenge.genre ?? null,
     );
     return text ? [{ ...challenge, text }] : [];
   });
