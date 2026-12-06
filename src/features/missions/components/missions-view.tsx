@@ -1,11 +1,13 @@
 import { calendarDate } from "@/shared/utils/dates";
 import Link from "next/link";
 import {
+  Camera,
   CircleCheck,
   Flame,
   LibraryBig,
   ListPlus,
   NotebookPen,
+  PenLine,
   Snowflake,
   Star,
   type LucideIcon,
@@ -27,6 +29,7 @@ import type {
   MissionHistoryAnswer,
   MissionsAnswer,
 } from "@/features/missions/mission-types";
+import { MissionChallenges } from "./mission-challenges";
 import { MissionReset } from "./mission-reset";
 import { missionsCardClass, missionsGridClass } from "./missions-header";
 
@@ -35,6 +38,8 @@ const FAMILY_ICONS: Record<MissionFamily, LucideIcon> = {
   add_game: LibraryBig,
   rate_game: Star,
   add_to_list: ListPlus,
+  write_review: PenLine,
+  share_shot: Camera,
 };
 
 const say = (lang: UiLang, text: Tri) => tri(lang, text[0], text[1], text[2]);
@@ -46,8 +51,9 @@ function daysText(lang: UiLang, n: number) {
 }
 
 /**
- * The Missões page's body: today's missions, and beside them from 1024px
- * the streak and the month's calendar. Draws only what the build knows: a
+ * The Missões page's body: today's missions and under them the week's and
+ * the month's challenges, and beside them from 1024px the streak and the
+ * month's calendar. Draws only what the build knows: a
  * mission a newer release added is left out until this build learns it.
  */
 export function MissionsView({
@@ -139,6 +145,15 @@ export function MissionsView({
             );
           })}
         </ol>
+        {missions.challenges && (
+          <div className="mt-6 sm:mt-8">
+            <MissionChallenges
+              lang={lang}
+              challenges={missions.challenges}
+              rewards={missions.rewards ?? null}
+            />
+          </div>
+        )}
       </section>
       <div className="grid min-w-0 gap-4">
         <StreakCard lang={lang} streak={missions.streak} />

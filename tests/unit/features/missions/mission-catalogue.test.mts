@@ -12,28 +12,39 @@ import type { MissionsAnswer } from "@/features/missions/mission-types.ts";
 
 /**
  * The mission catalogue as the interface knows it, held to the one the
- * database records (migration 0156), and the documented answer held to the
- * contract the page and the header read.
+ * database records (migration 0156, and 0158's two more), and the
+ * documented answer held to the contract the page and the header read.
  */
 
+const MISSION_MIGRATIONS = ["0156_missions.sql", "0158_mission_challenges.sql"];
+
+function readMigration(file: string) {
+  return readFile(path.join(process.cwd(), "db/migrations", file), "utf8");
+}
+
 async function migrationCatalogue() {
-  const sql = await readFile(
-    path.join(process.cwd(), "db/migrations/0156_missions.sql"),
-    "utf8",
-  );
-  return [
-    ...sql.matchAll(/\('([a-z0-9-]+)', '([a-z_]+)', (\d+), (\d+)\)/g),
-  ].map((match) => ({
-    slug: match[1],
-    family: match[2],
-    goal: Number(match[3]),
-    position: Number(match[4]),
-  }));
+  const rows = [];
+  for (const file of MISSION_MIGRATIONS) {
+    const seed = /INSERT INTO public\.missions [^;]*;/.exec(
+      await readMigration(file),
+    );
+    assert.ok(seed, `${file} seeds missions`);
+    for (const match of seed[0].matchAll(
+      /\('([a-z0-9-]+)', '([a-z_]+)', (\d+), (\d+)\)/g,
+    ))
+      rows.push({
+        slug: match[1],
+        family: match[2],
+        goal: Number(match[3]),
+        position: Number(match[4]),
+      });
+  }
+  return rows;
 }
 
 test("the build's catalogue is the database's, slug for slug and in order", async () => {
   const rows = await migrationCatalogue();
-  assert.equal(rows.length, 4, "the migration's catalogue was read");
+  assert.equal(rows.length, 6, "the migrations' catalogue was read");
   assert.deepEqual(
     MISSIONS.map((mission) => [mission.slug, mission.family, mission.goal]),
     rows
@@ -43,10 +54,8 @@ test("the build's catalogue is the database's, slug for slug and in order", asyn
 });
 
 test("the families the build knows are the ones the database allows", async () => {
-  const sql = await readFile(
-    path.join(process.cwd(), "db/migrations/0156_missions.sql"),
-    "utf8",
-  );
+  // The latest migration that states the check is the one in force.
+  const sql = await readMigration(MISSION_MIGRATIONS.at(-1)!);
   const allowed = /missions_family_known CHECK \(family IN \(([^)]*)\)\)/.exec(
     sql,
   );
@@ -98,6 +107,37 @@ test("the documented answer of GET /api/v1/missions is the contract's shape", ()
       protections_max: 2,
       today: false,
     },
+    challenges: [
+      {
+        slug: "week-2026-11-30",
+        period: "WEEK",
+        kind: "COMPLETE_DAYS",
+        goal: 4,
+        starts_on: "2026-11-30",
+        ends_on: "2026-12-06",
+        reward_draws: 1,
+        joined: false,
+        progress: 0,
+        completed: false,
+        people: { joined: 0, completed: 0 },
+      },
+    ],
+    rewards: {
+      ready: 0,
+      waiting: null,
+      available_at: null,
+      owed: [
+        {
+          reward_key: "streak:7",
+          source: "streak",
+          challenge: null,
+          period: null,
+          mark: 7,
+          draws: 1,
+          paid: 0,
+        },
+      ],
+    },
   };
   assert.deepEqual(Object.keys(documented).sort(), Object.keys(shape).sort());
   assert.deepEqual(
@@ -107,6 +147,19 @@ test("the documented answer of GET /api/v1/missions is the contract's shape", ()
   assert.deepEqual(
     Object.keys(documented.streak).sort(),
     Object.keys(shape.streak).sort(),
+  );
+  assert.ok(documented.challenges?.length && documented.rewards?.owed.length);
+  assert.deepEqual(
+    Object.keys(documented.challenges[0]).sort(),
+    Object.keys(shape.challenges![0]).sort(),
+  );
+  assert.deepEqual(
+    Object.keys(documented.rewards).sort(),
+    Object.keys(shape.rewards!).sort(),
+  );
+  assert.deepEqual(
+    Object.keys(documented.rewards.owed[0]).sort(),
+    Object.keys(shape.rewards!.owed[0]).sort(),
   );
   for (const mission of documented.daily)
     assert.ok(findMission(mission.slug), `${mission.slug} is a real mission`);

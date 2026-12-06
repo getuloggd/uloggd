@@ -2,9 +2,11 @@
 
 Missões are three daily missions, the same for everybody, on a day counted
 in America/Sao_Paulo, and a streak of days on which at least one of them was
-done. The owner approved the plan on 2026-12-06; this is phase 1. Weekly and
-monthly challenges, rewards in minerals, notifications and new badge
-families are later phases with tables of their own (below, "Later phases").
+done. The owner approved the plan on 2026-12-06. Phase 1 (migration 0156)
+is the daily missions and the streak. Phase 2 (migration 0158) adds two
+daily missions, a challenge a week and one a month, rewards in minerals for
+completed challenges and streak marks, and three badge families.
+Notifications are still to come (below, "Later phases").
 
 ## Where things live
 
@@ -19,18 +21,25 @@ families are later phases with tables of their own (below, "Later phases").
 | The reads                              | `GET /api/v1/missions` and `/history` (`server/mission-read.ts`) |
 | The page                               | `app/[lang]/(platform)/missions`, `features/missions/components` |
 | The header icon                        | `features/missions/components/missions-header-link.tsx`          |
+| The challenges and who joined them     | `public.mission_challenges`, `_entries`, `_completions` (0158)   |
+| Streak marks reached                   | `public.mission_streak_marks`                                    |
+| Rewards paid, one row per draw         | `public.mission_rewards`                                         |
+| Challenge names and rules in words     | `src/features/missions/challenge-catalogue.ts`                   |
+| Join, leave, claim                     | `/api/v1/missions/challenges/{slug}`, `/api/v1/missions/rewards` |
 
 ## The catalogue
 
-| Slug          | Family        | Counted when                                                           | Target            |
-| ------------- | ------------- | ---------------------------------------------------------------------- | ----------------- |
-| `log-session` | `log_session` | a row is inserted in `diary_entries`                                   | the game          |
-| `add-game`    | `add_game`    | a row is inserted in `user_games`                                      | the game          |
-| `rate-game`   | `rate_game`   | `user_games.quick_rating` is set to a value it did not have            | the game          |
-| `add-to-list` | `add_to_list` | a row is inserted in `game_list_items` of a collection or a bingo card | the list and game |
+| Slug           | Family         | Counted when                                                           | Target            |
+| -------------- | -------------- | ---------------------------------------------------------------------- | ----------------- |
+| `log-session`  | `log_session`  | a row is inserted in `diary_entries`                                   | the game          |
+| `add-game`     | `add_game`     | a row is inserted in `user_games`                                      | the game          |
+| `rate-game`    | `rate_game`    | `user_games.quick_rating` is set to a value it did not have            | the game          |
+| `add-to-list`  | `add_to_list`  | a row is inserted in `game_list_items` of a collection or a bingo card | the list and game |
+| `write-review` | `write_review` | a review of at least 80 characters is inserted in `reviews` (0158)     | the game          |
+| `share-shot`   | `share_shot`   | a shot or clip is inserted in `screenshots`, the Galeria (0158)        | the game          |
 
 The database holds the slug, the family, the goal (how many distinct targets
-in a day; 1 for all four) and whether a mission is drawn (`active`); the
+in a day; 1 for all six) and whether a mission is drawn (`active`); the
 build holds the words. `mission-catalogue.test.mts` holds the two lists to
 the same slugs, families and goals. A slug the build does not know is left
 out of the page, as a badge's is.
@@ -43,6 +52,20 @@ in `add-to-list`: their boards live in `tierlist_items`, which
 `game_list_items`; the trigger checks the kind as well. Liking and following
 are left out of the catalogue: undoing and redoing them is the cheapest farm
 there is, and each pushes a notification to somebody else.
+
+The minimum length of a review (`private.mission_review_min_chars()`, 80)
+is counted on the text without its spaces at either end, so "ok" or a
+rating with a blank review does not count; a review is one per game, so
+the target is the game. A shot or clip counts once per game per day, so
+uploading ten of one game counts once.
+
+A `comment` mission was in the plan and is left out on purpose. Every
+mission so far touches only the person's own things; this one would reward
+writing under other people's posts, and each comment is a notification to
+somebody else. A daily goal on it would invite "nice!" on strangers' posts
+to keep a streak, which is spam with a reason. It is not added until there
+is a measure of a comment that is worth something (a reply that is
+answered, say) that the database can check.
 
 ## The day
 
@@ -133,14 +156,81 @@ same number on every replica and no job keeps it.
 It is called the mission streak so it is not mistaken for the `streak-7`
 badge, which counts sessions by `played_on`.
 
+## Challenges (0158)
+
+`public.mission_challenges` is the calendar: a slug (`week-2026-11-30`,
+`month-2026-12`), a period (WEEK, Monday to Sunday, or MONTH), its first and
+last São Paulo day, what it counts (`kind`), the goal and the draws it pays
+(`reward_draws`, a week 1 and a month 2). The migration seeds a week for
+every Monday from 2026-11-30 and a month for each month to the end of March
+2027, rotating through the kinds; a later migration adds the months after.
+It is public. `public.mission_challenge_games` holds a curated challenge's
+games; none are seeded yet.
+
+| Kind             | Counts, over the whole period                                                      |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `COMPLETE_GAMES` | games whose `user_games.completed_at` falls in it (stamped once, never by imports) |
+| `COMPLETE_DAYS`  | days with all three missions done (`mission_days.complete`)                        |
+| `SESSIONS`       | days with a `log-session` occurrence (`mission_progress`)                          |
+| `REVIEWS`        | games reviewed in it, at least 80 characters, still standing                       |
+| `CURATED`        | the curated games with a session logged in it                                      |
+
+`private.mission_challenge_progress(person, slug)` counts it on read, from
+rows that already exist; nothing stores progress. It counts the whole
+period whether the person joined on its first day or its last, so the page
+can say how close somebody already is before they join.
+
+Joining is explicit (`public.join_mission_challenge`, only while it runs) and
+is what makes reaching the goal pay. Leaving
+(`public.leave_mission_challenge`) is allowed until it is completed. A
+completion (`mission_challenge_completions`) is written the first time
+`settle_my_missions` sees a joined challenge's goal reached (counted from
+the period's rows, so a week finished on Sunday still pays when it is read
+on Monday), and never deleted: deleting the reviews afterwards does not take it
+back, as a badge is never revoked. Streak marks (`mission_streak_marks`, 7,
+30 and 100 days) are written the same way, the first time the database's
+streak (`private.mission_streak`, the TS rule restated in SQL and held to it
+by `tests/db/mission-challenges.test.mts`) reaches them. Both are written by
+`private.record_mission_reached`, called from `settle_my_missions`, leave
+and claim.
+
+`public.mission_challenge_counts()` says how many joined and completed each
+recent challenge, suspended accounts left out: numbers, never who.
+
+## Rewards (0158)
+
+A completed challenge pays its `reward_draws` and each streak mark one draw,
+one mineral per draw at the level minerals' odds (`private.draw_mineral`).
+The daily missions pay nothing but the streak. Nothing is paid on write:
+`public.claim_mission_rewards()` pays what is owed when the person asks
+(the button on the page, or `POST /api/v1/missions/rewards`).
+
+- **Once:** `mission_rewards` has one row per (profile, reward_key, draw),
+  `reward_key` being `challenge:<slug>` or `streak:<mark>`. A second claim,
+  or two racing on two replicas, pays nothing more; a draw that lost the race
+  is not rolled again, so retrying cannot fish for a better mineral.
+- **Trusted accounts only,** as for sending (`mineral_transfer_rules`): a
+  confirmed email, an account at least 7 days old, not suspended.
+  `public.mission_reward_wait()` says which rule holds it back; what was
+  reached waits and is paid on the first claim after.
+- **Never a balance by hand:** `profile_minerals` counts `mission_rewards`
+  beside the level draws (`minerals.md`), so the wallet, sending and the
+  allowance see them with no change.
+
+The shell's mineral notice keys draws by level, and these are not level
+draws, so the page says what a claim paid beside its button instead.
+
 ## The API
 
-| Route                                    | Scope, bucket        | Answers                                                 |
-| ---------------------------------------- | -------------------- | ------------------------------------------------------- |
-| `GET /api/v1/missions`                   | `profile.read`, read | today, `resets_at`, the three with progress, the streak |
-| `GET /api/v1/missions/history?month=...` | `profile.read`, read | a month's days: done, complete, covered by a protection |
+| Route                                       | Scope, bucket          | Answers                                                                         |
+| ------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------- |
+| `GET /api/v1/missions`                      | `profile.read`, read   | today, `resets_at`, the three with progress, the streak, challenges and rewards |
+| `GET /api/v1/missions/history?month=...`    | `profile.read`, read   | a month's days: done, complete, covered by a protection                         |
+| `POST /api/v1/missions/challenges/{slug}`   | `profile.write`, write | joins a challenge running today; twice changes nothing                          |
+| `DELETE /api/v1/missions/challenges/{slug}` | `profile.write`, write | leaves one not completed                                                        |
+| `POST /api/v1/missions/rewards`             | `profile.write`, write | pays what is owed; again pays nothing; 403 with `reason` while it must wait     |
 
-Both answer only the caller's own. No new scope, so no change to
+All answer only the caller's own. No new scope, so no change to
 `api_keys_scopes_known`. The reference is `api-reference.ts` and
 `content/docs/resources/missions*.mdx`.
 
@@ -152,22 +242,31 @@ it is done, the time to the renewal in the reader's clock after hydration,
 the streak with its best and protections, and the month's calendar. The
 header has an icon link beside Criar, Lançamentos, the wallet and the bell,
 on the desktop and the phone, in the wallet's shared `.header-wallet-link`
-rule, with a dot while one of today's three is still to do. The dot is read
+rule, with a dot while one of today's three is still to do or a reward is ready
+to be claimed (not while it waits on the mineral rules). The dot is read
 in the browser after mount (it is personal), again when the window takes
 focus, after a navigation while something is still to do, and when the day
 turns.
 
+Under today's three the page shows the challenges running today, each with
+its rule, how far the reader is, the end date, its reward and how many
+joined and completed it, with Participar or Sair; above them, when
+something is owed, a card with the draws ready and Receber, or why they
+wait. The page reads the API again after each of the three.
+
+## Badges (0158)
+
+`mission_streak` (7, 30, 100), `weekly_challenges` (1, 10) and
+`monthly_challenges` (1, 6, 12) count the rows of `mission_streak_marks` and
+`mission_challenge_completions`, through `private.badge_events_sql` as every
+family does, awarded by triggers on those two tables (`badges.md`).
+
 ## Later phases
 
-- Weekly and monthly challenges (`mission_challenges`, entries, curated
-  games), counted from `mission_progress`, `mission_days` and
-  `user_games.completed_at`.
-- Rewards in minerals (`mission_rewards`, summed by `profile_minerals`),
-  claimed lazily and idempotently; daily missions stay without minerals.
 - Notifications (streak at risk, a reward to claim) through the catalogue
-  worker with its lease, and badge families for the streak and challenges.
-- More daily missions (`write-review`, `comment`, `share-shot`): a new
-  family widens `missions_family_known` and adds its trigger.
+  worker with its lease.
+- Curated challenges with games, and the months after March 2027, in later
+  migrations.
 
 ## Rolling compatibility
 
@@ -176,3 +275,11 @@ and `commit_backloggd_import` keeps its signature and answer. The triggers
 fire on the old build's writes too, which only adds rows to the new tables.
 The health probe asks for `public.settle_my_missions()`, so a replica on
 this build without the migration reports itself down.
+
+0158 is additive too. It restates `settle_my_missions`, `profile_minerals`
+and `badge_events_sql` with the same signatures and answers, and widens two
+check constraints. The build before it reads `GET /api/v1/missions` as
+before (the new fields are extra), leaves out the two new missions and the
+eight new badges as slugs it does not know, and never calls the new
+functions. The new build reads `challenges` and `rewards` as optional, and
+the health probe asks for `public.claim_mission_rewards()`.

@@ -26,23 +26,37 @@ import { createBlock } from "@/features/profile/layout/layout-blocks.ts";
 
 /**
  * The badge catalogue as the interface knows it, held to the one the
- * database awards (migration 0147), and the helpers every badge drawing
- * shares.
+ * database awards (migration 0147 and the migrations that added families
+ * after it, such as 0158's Missões badges), and the helpers every badge
+ * drawing shares.
  */
 
+const BADGE_MIGRATIONS = ["0147_badges.sql", "0158_mission_challenges.sql"];
+
 async function migrationCatalogue() {
-  const sql = await readFile(
-    path.join(process.cwd(), "db/migrations/0147_badges.sql"),
-    "utf8",
-  );
-  return [
-    ...sql.matchAll(/\('([a-z0-9-]+)', '([a-z_]+)', (\d+), (\d+)\)/g),
-  ].map((match) => ({
-    slug: match[1],
-    family: match[2],
-    threshold: Number(match[3]),
-    position: Number(match[4]),
-  }));
+  const rows = new Map<
+    string,
+    { slug: string; family: string; threshold: number; position: number }
+  >();
+  for (const file of BADGE_MIGRATIONS) {
+    const sql = await readFile(
+      path.join(process.cwd(), "db/migrations", file),
+      "utf8",
+    );
+    const seeds = sql.match(/INSERT INTO public\.badges[^;]*;/g) ?? [];
+    assert.ok(seeds.length > 0, `${file} seeds badges`);
+    for (const seed of seeds)
+      for (const match of seed.matchAll(
+        /\('([a-z0-9-]+)', '([a-z_]+)', (\d+), (\d+)\)/g,
+      ))
+        rows.set(match[1], {
+          slug: match[1],
+          family: match[2],
+          threshold: Number(match[3]),
+          position: Number(match[4]),
+        });
+  }
+  return [...rows.values()];
 }
 
 test("the build's catalogue is the database's, slug for slug and in order", async () => {

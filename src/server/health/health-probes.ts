@@ -175,6 +175,16 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // Missões: the missions route settles the day through settle_my_missions
   // before reading public.mission_days, all from the same file.
   { migration: "0156", function: "public.settle_my_missions()" },
+  // A board's revision: the tier list editor saves through save_tierlist_at,
+  // and every board read asks for game_lists.board_revision, from one file.
+  {
+    migration: "0157",
+    function: "public.save_tierlist_at(uuid,jsonb,jsonb,bigint)",
+  },
+  // Missões' challenges and rewards: the missions route reads
+  // my_mission_challenges and the claim route pays through
+  // claim_mission_rewards, from the same file.
+  { migration: "0158", function: "public.claim_mission_rewards()" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

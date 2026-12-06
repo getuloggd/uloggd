@@ -14,8 +14,13 @@ it never pays twice. `public.levels` and the word "level" are gone from the
 site (2026-10-21); the machinery stays (`public-api.md`, "Levels,
 deprecated").
 
+Missões pays draws too (migration 0158): a completed weekly or monthly
+challenge and a streak mark of 7, 30 or 100 days, claimed by the person and
+kept in `public.mission_rewards`, one row per draw keyed so it never pays
+twice, only for accounts the sending rules trust (`missions.md`).
+
 A balance is never stored. `public.profile_minerals(target)` derives it:
-draws, plus what was received, minus what was sent. So the two transfer
+level draws and Missões draws, plus what was received, minus what was sent. So the two transfer
 tables are the ledger, and nobody writes them directly: only
 `public.transfer_minerals` inserts, as owner.
 

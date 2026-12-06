@@ -5,8 +5,14 @@ import {
   PROTECTION_MAX,
   type MissionDayRow,
 } from "@/features/missions/mission-streak";
+import { isChallengeKind } from "@/features/missions/challenge-catalogue";
+import { ApiFailure } from "@/server/api/route";
 import type {
+  ClaimedReward,
+  MissionChallenge,
   MissionHistoryAnswer,
+  MissionRewards,
+  MissionRewardWait,
   MissionsAnswer,
 } from "@/features/missions/mission-types";
 
@@ -37,6 +43,89 @@ async function days(client: PoolClient, profileId: string) {
     [profileId],
   );
   return rows;
+}
+
+/**
+ * The weekly and monthly challenges running today, with the caller's place
+ * in each and how many people joined and completed them. Read after the
+ * settle, which writes down what the caller has completed. A kind this
+ * build does not know is left out.
+ */
+async function challenges(client: PoolClient): Promise<MissionChallenge[]> {
+  const { rows } = await client.query<{
+    slug: string;
+    period: "WEEK" | "MONTH";
+    kind: string;
+    goal: number;
+    starts_on: string;
+    ends_on: string;
+    reward_draws: number;
+    joined: boolean;
+    progress: number;
+    completed: boolean;
+    people_joined: number | null;
+    people_completed: number | null;
+  }>(
+    `select ch.slug, ch.period, ch.kind, ch.goal,
+            ch.starts_on::text as starts_on, ch.ends_on::text as ends_on,
+            ch.reward_draws, ch.joined, ch.progress, ch.completed,
+            n.joined as people_joined, n.completed as people_completed
+       from public.my_mission_challenges() ch
+       left join public.mission_challenge_counts() n on n.slug = ch.slug`,
+  );
+  return rows
+    .filter((row) => isChallengeKind(row.kind))
+    .map((row) => ({
+      slug: row.slug,
+      period: row.period,
+      kind: row.kind,
+      goal: row.goal,
+      starts_on: row.starts_on,
+      ends_on: row.ends_on,
+      reward_draws: row.reward_draws,
+      joined: row.joined,
+      progress: row.progress,
+      completed: row.completed,
+      people: {
+        joined: row.people_joined ?? 0,
+        completed: row.people_completed ?? 0,
+      },
+    }));
+}
+
+/**
+ * What the caller has reached and not been paid, and whether the mineral
+ * rules let it be paid now. Nothing here pays: `claimMissionRewards` does.
+ */
+async function rewards(client: PoolClient): Promise<MissionRewards> {
+  const [{ rows: owed }, { rows: waits }] = await Promise.all([
+    client.query<{
+      reward_key: string;
+      source: "challenge" | "streak";
+      challenge: string | null;
+      period: "WEEK" | "MONTH" | null;
+      mark: number | null;
+      draws: number;
+      paid: number;
+    }>(
+      `select r.reward_key, r.source, r.challenge, ch.period, r.mark, r.draws, r.paid
+         from public.my_mission_rewards() r
+         left join public.mission_challenges ch on ch.slug = r.challenge
+        where r.paid < r.draws
+        order by r.reward_key`,
+    ),
+    client.query<{
+      reason: MissionRewardWait | null;
+      available_at: Date | null;
+    }>("select reason, available_at from public.mission_reward_wait()"),
+  ]);
+  const wait = waits[0];
+  return {
+    ready: owed.reduce((sum, row) => sum + row.draws - row.paid, 0),
+    waiting: wait?.reason ?? null,
+    available_at: wait?.available_at?.toISOString() ?? null,
+    owed,
+  };
 }
 
 export async function readMissions(
@@ -88,7 +177,53 @@ export async function readMissions(
       protections_max: PROTECTION_MAX,
       today: streak.today,
     },
+    challenges: await challenges(client),
+    rewards: await rewards(client),
   };
+}
+
+/**
+ * Pays what the caller has reached, in the caller's transaction, and
+ * answers with the draws paid now: none when everything was paid already,
+ * so asking again is harmless. While the mineral rules do not trust the
+ * account yet it is refused with their reason, and what was reached waits.
+ */
+export async function claimMissionRewards(client: PoolClient) {
+  const {
+    rows: [wait],
+  } = await client.query<{
+    reason: MissionRewardWait | null;
+    available_at: Date | null;
+  }>("select reason, available_at from public.mission_reward_wait()");
+  if (wait?.reason)
+    throw new ApiFailure(
+      "forbidden",
+      wait.reason === "account_too_new"
+        ? "Rewards are paid once the account is a week old."
+        : wait.reason === "email_unverified"
+          ? "Rewards are paid once the email is confirmed."
+          : "A suspended account is not paid rewards.",
+      {
+        reason: wait.reason,
+        ...(wait.available_at
+          ? { available_at: wait.available_at.toISOString() }
+          : {}),
+      },
+    );
+  const { rows } = await client.query<ClaimedReward>(
+    "select reward_key, draw, mineral from public.claim_mission_rewards()",
+  );
+  return rows;
+}
+
+/** Joins a challenge running today. Joining twice changes nothing. */
+export async function joinMissionChallenge(client: PoolClient, slug: string) {
+  await client.query("select public.join_mission_challenge($1)", [slug]);
+}
+
+/** Leaves a challenge not completed yet. Leaving one not joined changes nothing. */
+export async function leaveMissionChallenge(client: PoolClient, slug: string) {
+  await client.query("select public.leave_mission_challenge($1)", [slug]);
 }
 
 /**

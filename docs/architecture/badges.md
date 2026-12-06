@@ -12,7 +12,7 @@ They show on the profile (the `badges` block, `profile-studio.md`) and on
 
 | Part                                   | Where                                                                         |
 | -------------------------------------- | ----------------------------------------------------------------------------- |
-| What each badge counts and how many    | `public.badges` (migration `0147_badges.sql`)                                 |
+| What each badge counts and how many    | `public.badges` (migration `0147_badges.sql`, Missões' families in 0158)      |
 | Who earned what, and when              | `public.profile_badges`                                                       |
 | Names, rules in words, frames, colours | `src/features/badges/badge-catalogue.ts`                                      |
 | The art                                | `src/features/badges/components/badge-art.tsx`, SVG drawn in code             |
@@ -21,7 +21,7 @@ They show on the profile (the `badges` block, `profile-studio.md`) and on
 
 The database knows a slug, a family of rule and a threshold, nothing a
 person reads; the build knows the words and the picture. A unit test
-(`badge-catalogue.test.mts`) reads the migration's catalogue rows and holds
+(`badge-catalogue.test.mts`) reads the migrations' catalogue rows and holds
 the two lists to the same slugs, families and thresholds. A slug the build
 does not know (written by a newer release) is left out wherever badges are
 drawn.
@@ -48,6 +48,9 @@ drawn.
 | `studio-1`                          | `studio`                      | a published Profile Studio layout                         | when seen                                         |
 | `member-1`, `-2`, `-3`              | `tenure`                      | years since `profiles.created_at`                         | the anniversary itself                            |
 | `early-member`                      | `early`                       | joined before 2027-01-01 00:00 in Brazil (-03:00)         | `profiles.created_at`                             |
+| `mission-streak-7`, `-30`, `-100`   | `mission_streak`              | mission streak marks reached (`missions.md`)              | when the mark was first seen                      |
+| `weekly-challenges-1`, `-10`        | `weekly_challenges`           | weekly challenges completed                               | the nth completion's time                         |
+| `monthly-challenges-1`, `-6`, `-12` | `monthly_challenges`          | monthly challenges completed                              | the nth completion's time                         |
 
 "When seen" is the moment the database first sees the threshold met: the
 statement that crossed it, or the migration's backfill for what was crossed

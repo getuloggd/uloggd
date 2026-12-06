@@ -14,10 +14,15 @@ export type Tri = readonly [pt: string, en: string, es: string];
 
 /** The database's family of action (`public.missions.family`). */
 export type MissionFamily =
-  "log_session" | "add_game" | "rate_game" | "add_to_list";
+  | "log_session"
+  | "add_game"
+  | "rate_game"
+  | "add_to_list"
+  | "write_review"
+  | "share_shot";
 
 /** The page a mission's "Fazer" leads to, under the reader's language. */
-export type MissionPlace = "library" | "search" | "lists";
+export type MissionPlace = "library" | "search" | "lists" | "review" | "shot";
 
 export type MissionDefinition = {
   slug: string;
@@ -78,6 +83,30 @@ export const MISSIONS: readonly MissionDefinition[] = [
       "Pon un juego en una lista o en un cartón de bingo.",
     ],
   },
+  {
+    slug: "write-review",
+    family: "write_review",
+    goal: 1,
+    place: "review",
+    name: ["Escreva uma avaliação", "Write a review", "Escribe una reseña"],
+    rule: [
+      "Publique uma avaliação de pelo menos 80 caracteres sobre um jogo.",
+      "Publish a review of at least 80 characters about a game.",
+      "Publica una reseña de al menos 80 caracteres sobre un juego.",
+    ],
+  },
+  {
+    slug: "share-shot",
+    family: "share_shot",
+    goal: 1,
+    place: "shot",
+    name: ["Publique um shot", "Share a shot", "Publica una captura"],
+    rule: [
+      "Coloque um shot ou um clipe de um jogo na sua Galeria.",
+      "Put a shot or a clip of a game in your Galeria.",
+      "Pon una captura o un clip de un juego en tu Galeria.",
+    ],
+  },
 ];
 
 const BY_SLUG = new Map(MISSIONS.map((mission) => [mission.slug, mission]));
@@ -86,7 +115,12 @@ export function findMission(slug: string) {
   return BY_SLUG.get(slug) ?? null;
 }
 
-/** Where a mission is done, in the reader's language. */
+/**
+ * Where a mission is done, in the reader's language: a review and a shot
+ * start from the search, as the header's Criar menu starts them.
+ */
 export function missionHref(lang: string, place: MissionPlace) {
+  if (place === "review") return `/${lang}/search?create=review`;
+  if (place === "shot") return `/${lang}/search?create=screenshot`;
   return `/${lang}/${place}`;
 }

@@ -68,26 +68,26 @@ The scopes a key may hold, as the database's `api_keys_scopes_known` and
 `developer_apps_scopes_known` constraints list them and
 `src/features/developers/app-scopes.ts` shows them:
 
-| Scope               | Covers                                                           |
-| ------------------- | ---------------------------------------------------------------- |
-| `profile.read`      | profiles, counts, minerals, missions, the owner's notifications  |
-| `profile.write`     | display name, bio, links, pronouns, settings, notifications read |
-| `library.read`      | `user_games`, play status, ratings                               |
-| `library.write`     | add, update and remove entries                                   |
-| `reviews.read`      | the owner's reviews, public reviews of others                    |
-| `reviews.write`     | create, edit and delete own reviews                              |
-| `journal.read`      | diary entries and journeys                                       |
-| `journal.write`     | log, edit and delete sessions                                    |
-| `lists.read`        | lists, tier lists and bingo cards, and their items               |
-| `lists.write`       | create lists, add and place items, one's own bingo marks         |
-| `screenshots.read`  | own and public shots and clips (the Galeria)                     |
-| `screenshots.write` | upload and delete                                                |
-| `social.read`       | followers, following, blocks                                     |
-| `social.write`      | follow and unfollow, block, report                               |
-| `comments.read`     | the threads on posts and walls, and one comment with its thread  |
-| `comments.write`    | reply, rewrite and remove replies                                |
-| `likes.write`       | like and unlike posts and comments                               |
-| `catalog.read`      | IGDB-backed game lookups                                         |
+| Scope               | Covers                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `profile.read`      | profiles, counts, minerals, missions, the owner's notifications                                 |
+| `profile.write`     | display name, bio, links, pronouns, settings, notifications read, missions (join, leave, claim) |
+| `library.read`      | `user_games`, play status, ratings                                                              |
+| `library.write`     | add, update and remove entries                                                                  |
+| `reviews.read`      | the owner's reviews, public reviews of others                                                   |
+| `reviews.write`     | create, edit and delete own reviews                                                             |
+| `journal.read`      | diary entries and journeys                                                                      |
+| `journal.write`     | log, edit and delete sessions                                                                   |
+| `lists.read`        | lists, tier lists and bingo cards, and their items                                              |
+| `lists.write`       | create lists, add and place items, one's own bingo marks                                        |
+| `screenshots.read`  | own and public shots and clips (the Galeria)                                                    |
+| `screenshots.write` | upload and delete                                                                               |
+| `social.read`       | followers, following, blocks                                                                    |
+| `social.write`      | follow and unfollow, block, report                                                              |
+| `comments.read`     | the threads on posts and walls, and one comment with its thread                                 |
+| `comments.write`    | reply, rewrite and remove replies                                                               |
+| `likes.write`       | like and unlike posts and comments                                                              |
+| `catalog.read`      | IGDB-backed game lookups                                                                        |
 
 The comment scopes were left out at first: comments are the surface abuse
 arrives through, and a posting API is an abuse API. They were added in
@@ -398,6 +398,18 @@ invitations have routes of their own, all on the existing scopes and buckets:
 `GET /lists/{id}` gains `invitation`, the reader's own pending one (null
 without), and `GET /notifications` gains `invitation` on the new
 `list_invitation` kind (`list_id`, `pending`); both are additive.
+
+### Two editors on one board
+
+Since 0157 `GET /lists/{id}/tiers` answers `revision`, how many times the
+board has been saved, and `PUT /lists/{id}/tiers` takes it back as an
+optional `revision` and answers the new one. When somebody else saved the
+board after that revision, the save changes nothing and answers 409 conflict,
+reason `board_changed`, with the current `revision`; the site's editor then
+says "Outra pessoa mudou este quadro" and reads the board again. A save
+without `revision` overwrites, as before, so existing clients keep working.
+Both changes are additive. Bingo cards need none of this: every change is one
+cell, and a collision is already 409 `cell_taken`.
 
 ## Comments
 

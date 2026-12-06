@@ -2145,9 +2145,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.read",
         bucket: "read",
         summary: [
-          "O quadro de uma tierlist visível, com capas: tierShape (ROWS ou PYRAMID), tiers (id, label, color, position e capacity: numa pirâmide, k para a k-ésima faixa, contada por position e depois id; null em faixas, que não têm limite), items (cada jogo com tierId e position), pool e rankedCount. Ao contrário do resto da v1, esta resposta é em camelCase. pool=1 inclui, para quem edita, os jogos da própria biblioteca que não estão no quadro, e então cada item traz também fromCatalog: verdadeiro para um jogo posto a partir do catálogo, fora das bibliotecas de quem edita, que fica no quadro até alguém tirá-lo (devolvê-lo ao pool o tira). Uma lista que não é TIERLIST é 404. Com pool=1, cada jogo da pool traz também shelf (status, backlog e wishlist na biblioteca de quem edita, para filtrar a pool por estante), e hiddenPool lista, do mesmo jeito, os jogos que essa pessoa tirou da pool deste quadro (PATCH /api/v1/lists/{id}/tiers/pool).",
-          "A visible tier list's board, with covers: tierShape (ROWS or PYRAMID), tiers (id, label, color, position and capacity: on a pyramid, k for the k-th row, counted by position and then id; null on rows, which have no limit), items (each game with its tierId and position), pool and rankedCount. Unlike the rest of v1, this answer is camelCase. pool=1 adds, for an editor, the games of their own library that are not on the board, and each item then also carries fromCatalog: true for a game placed from the catalogue, outside the editors' libraries, which stays on the board until somebody takes it off (putting it back in the pool takes it off). A list that is not a TIERLIST is 404. With pool=1, each pool game also carries shelf (status, backlog and wishlist in the editor's library, to filter the pool by shelf), and hiddenPool lists, the same way, the games that editor took out of this board's pool (PATCH /api/v1/lists/{id}/tiers/pool).",
-          "El tablero de una tierlist visible, con portadas: tierShape (ROWS o PYRAMID), tiers (id, label, color, position y capacity: en una pirámide, k para la k-ésima fila, contada por position y luego id; null en filas, que no tienen límite), items (cada juego con tierId y position), pool y rankedCount. A diferencia del resto de la v1, esta respuesta va en camelCase. pool=1 añade, para quien edita, los juegos de su propia biblioteca que no están en el tablero, y entonces cada elemento trae también fromCatalog: verdadero para un juego puesto desde el catálogo, fuera de las bibliotecas de quienes editan, que queda en el tablero hasta que alguien lo quite (devolverlo al pool lo quita). Una lista que no es TIERLIST es 404. Con pool=1, cada juego del pool trae también shelf (status, backlog y wishlist en la biblioteca de quien edita, para filtrar el pool por estante), y hiddenPool lista, igual, los juegos que esa persona quitó del pool de este tablero (PATCH /api/v1/lists/{id}/tiers/pool).",
+          "O quadro de uma tierlist visível, com capas: tierShape (ROWS ou PYRAMID), tiers (id, label, color, position e capacity: numa pirâmide, k para a k-ésima faixa, contada por position e depois id; null em faixas, que não têm limite), items (cada jogo com tierId e position), pool e rankedCount. Ao contrário do resto da v1, esta resposta é em camelCase. pool=1 inclui, para quem edita, os jogos da própria biblioteca que não estão no quadro, e então cada item traz também fromCatalog: verdadeiro para um jogo posto a partir do catálogo, fora das bibliotecas de quem edita, que fica no quadro até alguém tirá-lo (devolvê-lo ao pool o tira). Uma lista que não é TIERLIST é 404. Com pool=1, cada jogo da pool traz também shelf (status, backlog e wishlist na biblioteca de quem edita, para filtrar a pool por estante), e hiddenPool lista, do mesmo jeito, os jogos que essa pessoa tirou da pool deste quadro (PATCH /api/v1/lists/{id}/tiers/pool). revision é quantas vezes o quadro foi salvo; envie-o de volta no PUT para não sobrescrever o que outra pessoa salvou nesse meio-tempo.",
+          "A visible tier list's board, with covers: tierShape (ROWS or PYRAMID), tiers (id, label, color, position and capacity: on a pyramid, k for the k-th row, counted by position and then id; null on rows, which have no limit), items (each game with its tierId and position), pool and rankedCount. Unlike the rest of v1, this answer is camelCase. pool=1 adds, for an editor, the games of their own library that are not on the board, and each item then also carries fromCatalog: true for a game placed from the catalogue, outside the editors' libraries, which stays on the board until somebody takes it off (putting it back in the pool takes it off). A list that is not a TIERLIST is 404. With pool=1, each pool game also carries shelf (status, backlog and wishlist in the editor's library, to filter the pool by shelf), and hiddenPool lists, the same way, the games that editor took out of this board's pool (PATCH /api/v1/lists/{id}/tiers/pool). revision is how many times the board has been saved; send it back with the PUT so as not to overwrite what somebody else saved in the meantime.",
+          "El tablero de una tierlist visible, con portadas: tierShape (ROWS o PYRAMID), tiers (id, label, color, position y capacity: en una pirámide, k para la k-ésima fila, contada por position y luego id; null en filas, que no tienen límite), items (cada juego con tierId y position), pool y rankedCount. A diferencia del resto de la v1, esta respuesta va en camelCase. pool=1 añade, para quien edita, los juegos de su propia biblioteca que no están en el tablero, y entonces cada elemento trae también fromCatalog: verdadero para un juego puesto desde el catálogo, fuera de las bibliotecas de quienes editan, que queda en el tablero hasta que alguien lo quite (devolverlo al pool lo quita). Una lista que no es TIERLIST es 404. Con pool=1, cada juego del pool trae también shelf (status, backlog y wishlist en la biblioteca de quien edita, para filtrar el pool por estante), y hiddenPool lista, igual, los juegos que esa persona quitó del pool de este tablero (PATCH /api/v1/lists/{id}/tiers/pool). revision es cuántas veces se guardó el tablero; envíalo de vuelta en el PUT para no sobrescribir lo que otra persona guardó mientras tanto.",
         ],
         example: `{
   "data": {
@@ -2169,7 +2169,8 @@ export const RESOURCES: Resource[] = [
       }
     ],
     "pool": [],
-    "rankedCount": 1
+    "rankedCount": 1,
+    "revision": 4
   }
 }`,
       },
@@ -2564,9 +2565,9 @@ export const RESOURCES: Resource[] = [
         scope: "lists.write",
         bucket: "write",
         summary: [
-          "Salva as faixas de uma tierlist e onde cada jogo está, de uma vez. Não é um PATCH por item: uma tierlist só faz sentido inteira, e salvar uma faixa e o conteúdo dela separadamente deixaria um instante em que um jogo está numa faixa que ninguém definiu. Numa pirâmide (tier_shape PYRAMID), tiers tem exatamente cinco faixas e a k-ésima, por position e depois id, recebe no máximo k jogos; fora disso nada é salvo, e a resposta é 400 invalid_request com reason pyramid_rows (field tiers) ou pyramid_row_full (field items).",
-          "Saves a tierlist's rows and where every game sits, all at once. Not a PATCH per item: a tierlist is only meaningful whole, and saving a row and its contents separately would leave a moment where a game is in a tier nobody defined. On a pyramid (tier_shape PYRAMID), tiers holds exactly five rows and the k-th, by position and then id, takes at most k games; otherwise nothing is saved, and the answer is 400 invalid_request with reason pyramid_rows (field tiers) or pyramid_row_full (field items).",
-          "Guarda las filas de una tierlist y dónde está cada juego, de una vez. No es un PATCH por elemento: una tierlist solo tiene sentido entera, y guardar una fila y su contenido por separado dejaría un instante en que un juego está en una fila que nadie definió. En una pirámide (tier_shape PYRAMID), tiers tiene exactamente cinco filas y la k-ésima, por position y luego id, recibe como máximo k juegos; si no, no se guarda nada, y la respuesta es 400 invalid_request con reason pyramid_rows (field tiers) o pyramid_row_full (field items).",
+          "Salva as faixas de uma tierlist e onde cada jogo está, de uma vez. Não é um PATCH por item: uma tierlist só faz sentido inteira, e salvar uma faixa e o conteúdo dela separadamente deixaria um instante em que um jogo está numa faixa que ninguém definiu. Numa pirâmide (tier_shape PYRAMID), tiers tem exatamente cinco faixas e a k-ésima, por position e depois id, recebe no máximo k jogos; fora disso nada é salvo, e a resposta é 400 invalid_request com reason pyramid_rows (field tiers) ou pyramid_row_full (field items). Responde revision, o número do quadro depois deste salvamento. Com revision no corpo, o salvamento só acontece se ninguém salvou o quadro depois dessa revisão; senão nada muda e a resposta é 409 conflict com reason board_changed e revision, a revisão atual: leia o quadro de novo antes de salvar. Sem revision, salva por cima do que estiver lá, como sempre.",
+          "Saves a tierlist's rows and where every game sits, all at once. Not a PATCH per item: a tierlist is only meaningful whole, and saving a row and its contents separately would leave a moment where a game is in a tier nobody defined. On a pyramid (tier_shape PYRAMID), tiers holds exactly five rows and the k-th, by position and then id, takes at most k games; otherwise nothing is saved, and the answer is 400 invalid_request with reason pyramid_rows (field tiers) or pyramid_row_full (field items). Answers revision, the board's number after this save. With revision in the body, the save happens only if nobody saved the board after that revision; otherwise nothing changes and the answer is 409 conflict with reason board_changed and revision, the current one: read the board again before saving. Without revision, it saves over whatever is there, as it always did.",
+          "Guarda las filas de una tierlist y dónde está cada juego, de una vez. No es un PATCH por elemento: una tierlist solo tiene sentido entera, y guardar una fila y su contenido por separado dejaría un instante en que un juego está en una fila que nadie definió. En una pirámide (tier_shape PYRAMID), tiers tiene exactamente cinco filas y la k-ésima, por position y luego id, recibe como máximo k juegos; si no, no se guarda nada, y la respuesta es 400 invalid_request con reason pyramid_rows (field tiers) o pyramid_row_full (field items). Responde revision, el número del tablero después de este guardado. Con revision en el cuerpo, el guardado solo ocurre si nadie guardó el tablero después de esa revisión; si no, nada cambia y la respuesta es 409 conflict con reason board_changed y revision, la actual: lee el tablero otra vez antes de guardar. Sin revision, guarda encima de lo que haya, como siempre.",
         ],
         body: [
           {
@@ -2587,6 +2588,15 @@ export const RESOURCES: Resource[] = [
               "Cada jogo, com tier_id, igdb_id, game_slug e position. Um jogo cujo tier_id não está entre as faixas enviadas é ignorado em silêncio em vez de derrubar o salvamento. Qualquer jogo do catálogo entra: um que está na biblioteca do dono ou de um colaborador aparece enquanto estiver em alguma delas, e um que não está em nenhuma fica como escolha do catálogo até alguém tirá-lo do quadro. Até 1000.",
               "Each game, with a tier_id, an igdb_id, a game_slug and a position. A game whose tier_id is not among the rows sent is skipped quietly rather than failing the save. Any game in the catalog may go in: one in the owner's or a collaborator's library shows while it is in one of them, and one in none of them stays as a catalog pick until somebody takes it off the board. Up to 1000.",
               "Cada juego, con tier_id, igdb_id, game_slug y position. Un juego cuyo tier_id no está entre las filas enviadas se omite en silencio en vez de tumbar el guardado. Cualquier juego del catálogo entra: uno que está en la biblioteca del dueño o de un colaborador aparece mientras esté en alguna de ellas, y uno que no está en ninguna queda como elección del catálogo hasta que alguien lo quite del tablero. Hasta 1000.",
+            ],
+          },
+          {
+            name: "revision",
+            type: "integer",
+            note: [
+              "A revision do quadro que você leu (GET /api/v1/lists/{id}/tiers). Opcional.",
+              "The board's revision you read (GET /api/v1/lists/{id}/tiers). Optional.",
+              "La revision del tablero que leíste (GET /api/v1/lists/{id}/tiers). Opcional.",
             ],
           },
         ],
@@ -4881,9 +4891,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
     slug: "missions",
     title: ["Missões", "Missions", "Misiones"],
     blurb: [
-      'As missões diárias de quem chama: três por dia, as mesmas para todo mundo, num dia contado em America/Sao_Paulo (renovam à meia-noite de Brasília). Só o banco marca uma missão como feita, quando a escrita acontece (uma sessão no diário, um jogo na biblioteca, uma nota, um jogo numa lista); nenhuma rota aceita "concluí". Refazer a mesma coisa no mesmo dia não conta duas vezes, importações não contam, e escritas por chave de API contam como as do site. A sequência conta os dias com pelo menos uma missão feita; a cada 7 dias seguidos vem uma proteção (até 2), que cobre sozinha um dia perdido.',
-      "The caller's daily missions: three a day, the same for everybody, on a day counted in America/Sao_Paulo (they renew at midnight in Brasília). Only the database marks a mission done, when the write happens (a journal session, a game in the library, a rating, a game on a list); no route accepts \"I did it\". Doing the same thing again the same day does not count twice, imports do not count, and writes made with an API key count like the site's. The streak counts the days with at least one mission done; every 7 days in a row bring a protection (up to 2), which covers a missed day on its own.",
-      'Las misiones diarias de quien llama: tres por día, las mismas para todos, en un día contado en America/Sao_Paulo (se renuevan a la medianoche de Brasilia). Solo la base marca una misión como hecha, cuando ocurre la escritura (una sesión en el diario, un juego en la biblioteca, una nota, un juego en una lista); ninguna ruta acepta "la hice". Repetir lo mismo el mismo día no cuenta dos veces, las importaciones no cuentan y las escrituras con una clave de API cuentan como las del sitio. La racha cuenta los días con al menos una misión hecha; cada 7 días seguidos llega una protección (hasta 2), que cubre sola un día perdido.',
+      'As missões diárias de quem chama: três por dia, as mesmas para todo mundo, num dia contado em America/Sao_Paulo (renovam à meia-noite de Brasília). Só o banco marca uma missão como feita, quando a escrita acontece (uma sessão no diário, um jogo na biblioteca, uma nota, um jogo numa lista, uma avaliação de pelo menos 80 caracteres, uma captura ou clipe na Galeria); nenhuma rota aceita "concluí". Refazer a mesma coisa no mesmo dia não conta duas vezes, importações não contam, e escritas por chave de API contam como as do site. A sequência conta os dias com pelo menos uma missão feita; a cada 7 dias seguidos vem uma proteção (até 2), que cobre sozinha um dia perdido. Há também um desafio por semana e um por mês; quem participa e completa recebe sorteios de minério, como os de nível, e as sequências de 7, 30 e 100 dias pagam um sorteio cada.',
+      "The caller's daily missions: three a day, the same for everybody, on a day counted in America/Sao_Paulo (they renew at midnight in Brasília). Only the database marks a mission done, when the write happens (a journal session, a game in the library, a rating, a game on a list, a review of at least 80 characters, a shot or clip in the Gallery); no route accepts \"I did it\". Doing the same thing again the same day does not count twice, imports do not count, and writes made with an API key count like the site's. The streak counts the days with at least one mission done; every 7 days in a row bring a protection (up to 2), which covers a missed day on its own. There is also a challenge a week and one a month; whoever joins and completes one earns mineral draws, like the level ones, and streaks of 7, 30 and 100 days pay one draw each.",
+      'Las misiones diarias de quien llama: tres por día, las mismas para todos, en un día contado en America/Sao_Paulo (se renuevan a la medianoche de Brasilia). Solo la base marca una misión como hecha, cuando ocurre la escritura (una sesión en el diario, un juego en la biblioteca, una nota, un juego en una lista, una reseña de al menos 80 caracteres, una captura o clip en la Galería); ninguna ruta acepta "la hice". Repetir lo mismo el mismo día no cuenta dos veces, las importaciones no cuentan y las escrituras con una clave de API cuentan como las del sitio. La racha cuenta los días con al menos una misión hecha; cada 7 días seguidos llega una protección (hasta 2), que cubre sola un día perdido. También hay un desafío por semana y uno por mes; quien participa y lo completa recibe sorteos de mineral, como los de nivel, y las rachas de 7, 30 y 100 días pagan un sorteo cada una.',
     ],
     endpoints: [
       {
@@ -4892,9 +4902,9 @@ curl {{siteUrl}}/api/v1/screenshots \\
         scope: "profile.read",
         bucket: "read",
         summary: [
-          "Hoje: day (AAAA-MM-DD em São Paulo), time_zone, resets_at (quando começam as do dia seguinte), daily (slug, position, goal, progress e done de cada uma das três), done e complete (quantas estão feitas e se todas estão) e streak (current, best, protections, protections_max e today, se hoje já conta). Um slug que o seu cliente não conhece pode aparecer: missões novas entram no catálogo sem mudar a resposta.",
-          "Today: day (YYYY-MM-DD in São Paulo), time_zone, resets_at (when the next day's begin), daily (slug, position, goal, progress and done of each of the three), done and complete (how many are done and whether all are) and streak (current, best, protections, protections_max and today, whether today already counts). A slug your client does not know may appear: new missions join the catalogue without changing the answer.",
-          "Hoy: day (AAAA-MM-DD en São Paulo), time_zone, resets_at (cuándo empiezan las del día siguiente), daily (slug, position, goal, progress y done de cada una de las tres), done y complete (cuántas están hechas y si lo están todas) y streak (current, best, protections, protections_max y today, si hoy ya cuenta). Puede aparecer un slug que tu cliente no conoce: las misiones nuevas entran al catálogo sin cambiar la respuesta.",
+          "Hoje: day (AAAA-MM-DD em São Paulo), time_zone, resets_at (quando começam as do dia seguinte), daily (slug, position, goal, progress e done de cada uma das três), done e complete (quantas estão feitas e se todas estão), streak (current, best, protections, protections_max e today, se hoje já conta), challenges (os desafios em andamento hoje: slug, period WEEK ou MONTH, kind, goal, starts_on, ends_on, reward_draws, joined, progress no período todo, participando ou não, completed e people, quantos participam e completaram, sem dizer quem) e rewards (ready, os sorteios alcançados e ainda não pagos; waiting, por que esperam, se esperam; available_at; e owed, cada prêmio com reward_key, source challenge ou streak, challenge, period, mark, draws e paid). Um slug ou um tipo de desafio que o seu cliente não conhece pode aparecer: missões novas entram no catálogo sem mudar a resposta.",
+          "Today: day (YYYY-MM-DD in São Paulo), time_zone, resets_at (when the next day's begin), daily (slug, position, goal, progress and done of each of the three), done and complete (how many are done and whether all are), streak (current, best, protections, protections_max and today, whether today already counts), challenges (those running today: slug, period WEEK or MONTH, kind, goal, starts_on, ends_on, reward_draws, joined, progress over the whole period whether joined or not, completed and people, how many joined and completed, never who) and rewards (ready, the draws reached and not paid yet; waiting, why they wait, if they do; available_at; and owed, each reward with reward_key, source challenge or streak, challenge, period, mark, draws and paid). A slug or a challenge kind your client does not know may appear: new missions join the catalogue without changing the answer.",
+          "Hoy: day (AAAA-MM-DD en São Paulo), time_zone, resets_at (cuándo empiezan las del día siguiente), daily (slug, position, goal, progress y done de cada una de las tres), done y complete (cuántas están hechas y si lo están todas), streak (current, best, protections, protections_max y today, si hoy ya cuenta), challenges (los desafíos en curso hoy: slug, period WEEK o MONTH, kind, goal, starts_on, ends_on, reward_draws, joined, progress en todo el período, participando o no, completed y people, cuántos participan y completaron, sin decir quién) y rewards (ready, los sorteos alcanzados y aún no pagados; waiting, por qué esperan, si esperan; available_at; y owed, cada premio con reward_key, source challenge o streak, challenge, period, mark, draws y paid). Puede aparecer un slug o un tipo de desafío que tu cliente no conoce: las misiones nuevas entran al catálogo sin cambiar la respuesta.",
         ],
         example: `{
   "data": {
@@ -4908,7 +4918,24 @@ curl {{siteUrl}}/api/v1/screenshots \\
     ],
     "done": 1,
     "complete": false,
-    "streak": { "current": 8, "best": 12, "protections": 1, "protections_max": 2, "today": true }
+    "streak": { "current": 8, "best": 12, "protections": 1, "protections_max": 2, "today": true },
+    "challenges": [
+      {
+        "slug": "week-2026-11-30", "period": "WEEK", "kind": "COMPLETE_DAYS", "goal": 4,
+        "starts_on": "2026-11-30", "ends_on": "2026-12-06", "reward_draws": 1,
+        "joined": true, "progress": 4, "completed": true,
+        "people": { "joined": 31, "completed": 9 }
+      }
+    ],
+    "rewards": {
+      "ready": 1, "waiting": null, "available_at": null,
+      "owed": [
+        {
+          "reward_key": "challenge:week-2026-11-30", "source": "challenge",
+          "challenge": "week-2026-11-30", "period": "WEEK", "mark": null, "draws": 1, "paid": 0
+        }
+      ]
+    }
   }
 }`,
       },
@@ -4933,6 +4960,49 @@ curl {{siteUrl}}/api/v1/screenshots \\
             ],
           },
         ],
+      },
+      {
+        method: "POST",
+        path: "/api/v1/missions/challenges/{slug}",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Participa de um desafio em andamento hoje. Responde com slug e joined. Participar duas vezes não muda nada; o que você já fez no período conta. Um desafio que não existe é 404, um que não está em andamento é 400.",
+          "Joins a challenge running today. Answers with slug and joined. Joining twice changes nothing; what you already did in the period counts. A challenge that does not exist is a 404, one not running today is a 400.",
+          "Participa en un desafío en curso hoy. Responde con slug y joined. Participar dos veces no cambia nada; lo que ya hiciste en el período cuenta. Un desafío que no existe es 404, uno que no está en curso es 400.",
+        ],
+        example: `{
+  "data": { "slug": "week-2026-11-30", "joined": true }
+}`,
+      },
+      {
+        method: "DELETE",
+        path: "/api/v1/missions/challenges/{slug}",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Sai de um desafio. Um desafio completo fica (400): ele já pagou ou vai pagar. Sair de um de que você não participa não muda nada.",
+          "Leaves a challenge. A completed challenge stays (400): it has paid or will. Leaving one you have not joined changes nothing.",
+          "Sale de un desafío. Un desafío completado se queda (400): ya pagó o pagará. Salir de uno en el que no participas no cambia nada.",
+        ],
+      },
+      {
+        method: "POST",
+        path: "/api/v1/missions/rewards",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Recebe os prêmios alcançados e ainda não pagos: um sorteio de minério por sorteio devido, com as chances dos minérios de nível. Responde com paid, cada sorteio com reward_key, draw e mineral; pedir de novo não paga nada e responde paid vazio. Segue as regras dos minérios: enquanto a conta tem menos de 7 dias (account_too_new, com available_at), o e-mail não foi confirmado (email_unverified) ou a conta está suspensa (account_suspended), é 403 com o motivo em error.reason, e o que foi alcançado espera.",
+          "Claims the rewards reached and not paid yet: one mineral draw for each draw owed, at the level minerals' odds. Answers with paid, each draw with reward_key, draw and mineral; asking again pays nothing and answers with an empty paid. It follows the mineral rules: while the account is under 7 days old (account_too_new, with available_at), the email is not confirmed (email_unverified) or the account is suspended (account_suspended), it is a 403 with the rule in error.reason, and what was reached waits.",
+          "Recibe los premios alcanzados y aún no pagados: un sorteo de mineral por cada sorteo debido, con las probabilidades de los minerales de nivel. Responde con paid, cada sorteo con reward_key, draw y mineral; pedirlo de nuevo no paga nada y responde paid vacío. Sigue las reglas de los minerales: mientras la cuenta tiene menos de 7 días (account_too_new, con available_at), el correo no está confirmado (email_unverified) o la cuenta está suspendida (account_suspended), es 403 con el motivo en error.reason, y lo alcanzado espera.",
+        ],
+        example: `{
+  "data": {
+    "paid": [
+      { "reward_key": "challenge:week-2026-11-30", "draw": 1, "mineral": "IRON" }
+    ]
+  }
+}`,
       },
     ],
   },

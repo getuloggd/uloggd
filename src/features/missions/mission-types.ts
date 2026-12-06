@@ -1,3 +1,5 @@
+import type { MineralKind } from "@/features/wallet/minerals";
+
 /**
  * What `GET /api/v1/missions` and `GET /api/v1/missions/history` answer.
  * Plain serializable shapes, shared by the route, the page and the header.
@@ -32,6 +34,63 @@ export type MissionsAnswer = {
     /** Whether today already counts toward it. */
     today: boolean;
   };
+  // Since 0158. Optional, so an answer from the build before still reads.
+  challenges?: MissionChallenge[];
+  rewards?: MissionRewards;
+};
+
+/** A weekly or monthly challenge running today, and the caller's place in it. */
+export type MissionChallenge = {
+  slug: string;
+  period: "WEEK" | "MONTH";
+  /** What it counts; a kind this build does not know is left out. */
+  kind: string;
+  goal: number;
+  /** São Paulo days, both included. */
+  starts_on: string;
+  ends_on: string;
+  /** Mineral draws paid when it is completed. */
+  reward_draws: number;
+  joined: boolean;
+  /** Over the whole period, joined or not. */
+  progress: number;
+  completed: boolean;
+  /** How many people joined it and completed it: numbers, never who. */
+  people: { joined: number; completed: number };
+};
+
+/** Why rewards wait, as the mineral rules decide it for a send. */
+export type MissionRewardWait =
+  "email_unverified" | "account_too_new" | "account_suspended";
+
+/** Something reached that pays draws not paid yet. */
+export type MissionRewardOwed = {
+  reward_key: string;
+  source: "challenge" | "streak";
+  /** The challenge's slug and period, for a challenge. */
+  challenge: string | null;
+  period: "WEEK" | "MONTH" | null;
+  /** The streak's length, for a streak mark. */
+  mark: number | null;
+  draws: number;
+  paid: number;
+};
+
+export type MissionRewards = {
+  /** Draws reached and not paid yet. */
+  ready: number;
+  /** Null when they can be claimed now. */
+  waiting: MissionRewardWait | null;
+  /** For account_too_new: when they can. */
+  available_at: string | null;
+  owed: MissionRewardOwed[];
+};
+
+/** A draw `POST /api/v1/missions/rewards` paid. */
+export type ClaimedReward = {
+  reward_key: string;
+  draw: number;
+  mineral: MineralKind;
 };
 
 export type MissionHistoryDay = {
