@@ -338,7 +338,11 @@ media:native:build -- --linux` (`scripts/media-native/build-native.mjs`)
   it refuses clip uploads; either way the site stays up and the others are
   not touched.
 - **Windows, not Ubuntu; and the local Node version.** The workflows use
-  Node 22; the script notes when the local one differs. The application
+  Node 22; the script notes when the local one differs. Run the unit suite
+  on Node 22 before relying on a Windows Node 24 pass: tsx 4.23.0 on Node 22
+  loaded a CommonJS module twice when ESM and `require` both reached it, so
+  `instanceof` and React's own state split, and 95 tests failed on the
+  runner alone (2026-12-06). tsx 4.23.15 loads it once. The application
   build runs on Windows; `package-square.sh` already handles that (Linux
   sharp and argon2 binaries, the cache handler's path).
 - **`.env.local`.** Next reads it during the local build and the tests, and
