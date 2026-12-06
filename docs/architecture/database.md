@@ -385,8 +385,35 @@ shows none. The export carries the column with the rest of the list.
 is in `PRODUCT_SCHEMA`); the build before it ignores the column, and a copy
 is an ordinary private draft there.
 
+**Collaborators and invitations.** A collaborator is a row of
+`list_collaborators` (0111): the owner's people, who add games and look after
+the ones they added. Since 0155 nobody becomes one without consent: the owner
+invites (`invite_list_collaborator(list, username)`, a row of
+`list_invitations`) and the person accepts (`accept_list_invitation`), declines
+(`decline_list_invitation`, which tells nobody) or lets it lapse after 30 days;
+the owner takes one back with `cancel_list_invitation`. A pending invitation is
+read by the invitee and the owner only (an expired row reads as gone and is
+cleared on the list's next invitation), grants no access and puts nothing on
+the invitee's profile, since the shared tab reads `list_collaborators`.
+Invitations count towards the 20 people a list holds, an account sends 30 a
+day (`claim_rate_limit('list_invitation')`, 53400), somebody already
+collaborating is 55006, and the invitee sees what the notification says of a
+list they cannot read yet through `received_list_invitations()`.
+`list_collaborators.accepted_at` records the acceptance; it is null on the
+collaborations made before 0155, which stay valid (the owner's decision). The
+notices are `list_invitation` (to the invitee, gone with the invitation) and
+`list_invitation_accepted` (to the owner, gone when the collaborator leaves).
+A trigger on `blocks` (`forget_list_sharing`) removes, for any block in
+either direction, the blocked account from the blocker's lists and the blocker
+from theirs, with the invitations between them; 0155 removed the
+collaborations that blocks had already left standing. Rolling compatibility
+comes in two steps, as 0146's did: `add_list_collaborator` still adds directly
+for the build that ran before 0155, and the release after it turns that into
+an invitation or drops it.
+
 `tests/db/tierlist-shapes.test.mts`, `bingo-marks.test.mts`,
-`list-integrity.test.mts`, `list-collaborators.test.mts` and
+`list-integrity.test.mts`, `list-collaborators.test.mts`,
+`list-invitations.test.mts` and
 `duplicate-list.test.mts` cover every rule and refusal above as the owner, a
 collaborator, a follower, a stranger, a visitor, a blocked and a suspended
 account.

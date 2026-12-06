@@ -10,8 +10,9 @@ import {
 } from "./fixtures/account";
 
 /**
- * A shared list: the owner invites someone, who then edits the games with
- * them and is credited for each pick; the list itself stays the owner's.
+ * A shared list: the owner invites someone, who accepts (0155: nobody
+ * collaborates without saying yes) and then edits the games with them and is
+ * credited for each pick; the list itself stays the owner's.
  */
 test.describe("shared lists", () => {
   test.skip(!canSignIn, "needs a direct PostgreSQL fixture connection");
@@ -52,6 +53,8 @@ test.describe("shared lists", () => {
     await dialog
       .getByRole("button", { name: new RegExp(friend.username) })
       .click();
+    // An invitation, waiting on the friend's answer.
+    await expect(dialog.getByText("Convites pendentes")).toBeVisible();
     await expect(dialog.locator(".list-collab-people")).toContainText(
       `@${friend.username}`,
     );
@@ -62,15 +65,28 @@ test.describe("shared lists", () => {
     const friendContext = await browser.newContext();
     await signIn(friendContext, friend);
     const friendPage = await friendContext.newPage();
-    // Told about it, with a link straight into editing.
+    // Told about it, with a way to answer.
     const inbox = await friendPage.request.get("/api/v1/notifications");
     const invite = (await inbox.json()).data.find(
-      (item: { kind: string }) => item.kind === "list_collaborator",
+      (item: { kind: string }) => item.kind === "list_invitation",
     );
     expect(invite?.target_title).toBe("Congresso Games");
     expect(invite?.actor?.username).toBe(owner.username);
-    expect(invite?.path).toBe(`lists/${list.public_id}?edit=1`);
-    await friendPage.goto(`/pt-BR/lists/${list.public_id}?edit=1`);
+    expect(invite?.path).toBe(`lists/${list.public_id}`);
+    expect(invite?.invitation?.pending).toBe(true);
+    // Not a collaborator, and not on their profile, until they accept.
+    const before = await friendPage.request.post(
+      `/api/v1/lists/${list.public_id}/items`,
+      { data: { igdb_id: 900002, game_slug: "e2e-game-2" } },
+    );
+    expect(before.status()).toBe(403);
+    await friendPage.goto(`/pt-BR/lists/${list.public_id}`);
+    await friendPage
+      .getByRole("button", { name: "Continuar com necessários" })
+      .click({ timeout: 5_000 })
+      .catch(() => {});
+    await friendPage.getByRole("button", { name: "Aceitar convite" }).click();
+    await expect(friendPage).toHaveURL(/\?edit=1$/);
     await expect(
       friendPage.getByRole("button", { name: /Sair da lista/ }),
     ).toBeVisible();

@@ -9,8 +9,11 @@ export const dynamic = "force-dynamic";
  * The people who edit a list's games with its owner.
  *
  * GET lists them (as visible as the list). POST invites one by username, the
- * owner only. DELETE removes one: the owner removes anybody, a collaborator
- * removes themselves (leaves). Every rule lives in the database functions.
+ * owner only: since 0155 that is an invitation the person accepts before
+ * they collaborate (as POST /lists/{id}/invitations), so the answer, still
+ * the people who collaborate, gains them only once they accept. DELETE
+ * removes one: the owner removes anybody, a collaborator removes themselves
+ * (leaves). Every rule lives in the database functions.
  */
 async function listId(
   client: {
@@ -60,7 +63,7 @@ export const POST = apiRoute({
       throw new ApiFailure("invalid_request", "username must be a username.");
     return db(async (client) => {
       const id = await listId(client, ref);
-      await client.query("select public.add_list_collaborator($1, $2)", [
+      await client.query("select public.invite_list_collaborator($1, $2)", [
         id,
         username,
       ]);

@@ -21,10 +21,10 @@ meaning, and one that exists does not leave v1.
 would run side by side while v1 is deprecated, with a `Deprecation` header and
 a sunset date announced before either means anything.
 
-## Two exceptions
+## Three exceptions
 
-The rule was set aside twice, both times in October 2026 and in the Profile
-Studio layout. Outside them, any removal waits for v2.
+The rule was set aside three times: twice in October 2026, in the Profile
+Studio layout, and once in December 2026, for list invitations. Outside them, any removal waits for v2.
 
 ### The layout's colours
 
@@ -58,6 +58,16 @@ the rest is stored. A layout stored with a free area is read without it, its
 other sections in place, and that does not count as a part left behind
 (`draft_incomplete` stays `false`). A section's background and a block
 `style`'s stay as they were.
+
+### List invitations
+
+Since 6 December 2026, `POST /api/v1/lists/{id}/collaborators` sends an
+invitation instead of adding the person at once: they collaborate only after
+accepting it. The body and the answer are unchanged. It is a security fix,
+which changes what the route does without waiting for v2: before it, any
+account could put somebody else's profile on a list without their consent.
+Invitations have routes of their own, under `/api/v1/lists/{id}/invitations`
+and `/api/v1/lists/invitations`.
 
 ## Deprecated
 

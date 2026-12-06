@@ -42,6 +42,8 @@ type Row = {
   post_parent_kind: string | null;
   target_igdb_id: number | null;
   post_parent_public_id: string | null;
+  /** On a list_invitation, whether it still waits on an answer. */
+  invitation_pending: boolean;
   /** Where the next page starts after this row (`next_cursor`). */
   cursor: string;
 };
@@ -102,6 +104,11 @@ function pathOf(row: Row) {
     // Straight into editing: being added is an invitation to add a game.
     case "list_collaborator":
       return row.list_public_id ? `lists/${row.list_public_id}?edit=1` : null;
+    // The list while the invitee may read it (a public one), where its page
+    // offers to accept as the inbox does; a private one, nowhere yet.
+    case "list_invitation":
+    case "list_invitation_accepted":
+      return row.list_public_id ? `lists/${row.list_public_id}` : null;
     case "award_like":
       return row.award_public_id ? `awards/${row.award_public_id}` : null;
     case "screenshot_like":
@@ -237,6 +244,16 @@ export const GET = apiRoute({
             path,
             comment_path: commentPathOf(row, path),
             is_reply: Boolean(row.wall_is_reply || row.post_comment_is_reply),
+            // An invitation to edit a list: the list it is for, by the id the
+            // answer takes (POST or DELETE /lists/invitations/{list_id}),
+            // and whether it still waits. Null on every other kind.
+            invitation:
+              row.kind === "list_invitation" && row.target_id
+                ? {
+                    list_id: row.target_id,
+                    pending: row.invitation_pending === true,
+                  }
+                : null,
           };
         }),
         preferences: preferences.rows[0] ?? null,

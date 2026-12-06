@@ -2,6 +2,7 @@
 
 import { Avatar } from "@/components/shared/avatar";
 import { eyebrowClass } from "@/components/ui/eyebrow";
+import { statusPillClass } from "@/components/ui/status-pill";
 import { tabCountClass } from "@/components/ui/tabs";
 import * as Dialog from "@/components/ui/dialog";
 import { dialogBackdropClass } from "@/components/ui/dialog-skin";
@@ -11,11 +12,16 @@ import { LoaderCircle, LogOut, Search, UserPlus, Users, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, settle } from "@/shared/api/api-client";
+import { cn } from "@/shared/utils/utils";
 import { VerifiedMark } from "@/features/profile/components/verified-badge";
 import type { ListCollaborator } from "@/features/activity/content-types";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
-
-const LIMIT = 20;
+import {
+  LIST_PEOPLE_LIMIT as LIMIT,
+  invitationDaysLeft,
+  invitationRefusal,
+  type PendingListInvitation,
+} from "@/features/lists/list-invitations";
 
 type Person = {
   id?: string;
@@ -27,15 +33,29 @@ type Person = {
 };
 
 function failure(error: unknown, lang: UiLang) {
-  const message = error instanceof Error ? error.message : "";
-  if (/too many/i.test(message))
+  const refusal = invitationRefusal(error);
+  if (refusal === "limit")
     return tri(
       lang,
-      `Limite de ${LIMIT} pessoas por lista.`,
-      `A list holds up to ${LIMIT} people.`,
-      `Hasta ${LIMIT} personas por lista.`,
+      `Limite de ${LIMIT} pessoas por lista, contando os convites pendentes.`,
+      `A list holds up to ${LIMIT} people, pending invitations included.`,
+      `Hasta ${LIMIT} personas por lista, contando las invitaciones pendientes.`,
     );
-  if (/not found|profile/i.test(message))
+  if (refusal === "rate_limited")
+    return tri(
+      lang,
+      "Você enviou muitos convites hoje. Tente de novo amanhã.",
+      "You have sent many invitations today. Try again tomorrow.",
+      "Enviaste muchas invitaciones hoy. Inténtalo de nuevo mañana.",
+    );
+  if (refusal === "already")
+    return tri(
+      lang,
+      "Essa pessoa já colabora na lista.",
+      "That person already collaborates on the list.",
+      "Esa persona ya colabora en la lista.",
+    );
+  if (refusal === "not_found")
     return tri(
       lang,
       "Conta não encontrada.",
@@ -54,8 +74,10 @@ function failure(error: unknown, lang: UiLang) {
  * Who edits the list's games with its owner, managed by the owner.
  *
  * A search that suggests people as you type (the site's own people search),
- * the current collaborators with a way to remove each, and the limit said
- * out loud. The list's name, visibility and deletion stay the owner's; the
+ * the current collaborators with a way to remove each, the invitations still
+ * waiting with a way to take each back, and the limit said out loud. Picking
+ * somebody sends an invitation (0155): they collaborate only once they
+ * accept it. The list's name, visibility and deletion stay the owner's; the
  * dialog says so, so nobody invites a person expecting to hand over the list.
  */
 export function ListCollaboratorsControl({
@@ -73,6 +95,8 @@ export function ListCollaboratorsControl({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [people, setPeople] = useState<ListCollaborator[]>(initial);
+  const [pending, setPending] = useState<PendingListInvitation[]>([]);
+  const [sent, setSent] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Person[]>([]);
   const [searching, setSearching] = useState(false);
@@ -98,11 +122,30 @@ export function ListCollaboratorsControl({
     return () => window.clearTimeout(timer);
   }, [query]);
 
+  // The invitations still waiting, read each time the dialog opens: they
+  // change without the page (an answer, an expiry).
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    void settle(
+      api.get<{ data: PendingListInvitation[] }>(
+        `/lists/${listId}/invitations`,
+      ),
+    ).then(({ data }) => {
+      if (current && data) setPending(data);
+    });
+    return () => {
+      current = false;
+    };
+  }, [open, listId]);
+
   const term = query.trim().replace(/^@/, "");
   const taken = new Set([
     ownerUsername.toLowerCase(),
     ...people.map((person) => person.username.toLowerCase()),
+    ...pending.map((person) => person.username.toLowerCase()),
   ]);
+  const count = people.length + pending.length;
   const shown =
     term.length < 2
       ? []
@@ -113,20 +156,39 @@ export function ListCollaboratorsControl({
   async function invite(username: string) {
     setBusy(username);
     setError(null);
+    setSent(null);
     const { data, error: failed } = await settle(
-      api.post<{ data: ListCollaborator[] }>(`/lists/${listId}/collaborators`, {
-        username,
-      }),
+      api.post<{ data: PendingListInvitation[] }>(
+        `/lists/${listId}/invitations`,
+        { username },
+      ),
     );
     setBusy(null);
     if (failed || !data) {
       setError(failure(failed, lang));
       return;
     }
-    setPeople(data);
+    setPending(data);
+    setSent(username);
     setQuery("");
     setSuggestions([]);
-    router.refresh();
+  }
+
+  async function cancel(person: PendingListInvitation) {
+    setBusy(person.profile_id);
+    setError(null);
+    setSent(null);
+    const { data, error: failed } = await settle(
+      api.delete<{ data: PendingListInvitation[] }>(
+        `/lists/${listId}/invitations?profile_id=${person.profile_id}`,
+      ),
+    );
+    setBusy(null);
+    if (failed || !data) {
+      setError(failure(failed, lang));
+      return;
+    }
+    setPending(data);
   }
 
   async function remove(person: ListCollaborator) {
@@ -176,9 +238,9 @@ export function ListCollaboratorsControl({
               )}
               description={tri(
                 lang,
-                "Quem você convidar adiciona, remove e organiza os jogos com você. Nome, visibilidade e exclusão continuam só seus.",
-                "Whoever you invite adds, removes and arranges the games with you. The name, visibility and deletion stay yours.",
-                "Quien invites añade, quita y organiza los juegos contigo. El nombre, la visibilidad y la eliminación siguen siendo tuyos.",
+                "Quem aceitar o seu convite adiciona, remove e organiza os jogos com você. Nome, visibilidade e exclusão continuam só seus.",
+                "Whoever accepts your invitation adds, removes and arranges the games with you. The name, visibility and deletion stay yours.",
+                "Quien acepte tu invitación añade, quita y organiza los juegos contigo. El nombre, la visibilidad y la eliminación siguen siendo tuyos.",
               )}
               closeLabel={t.close}
             />
@@ -201,7 +263,7 @@ export function ListCollaboratorsControl({
                     "Invite someone",
                     "Invitar a alguien",
                   )}
-                  disabled={people.length >= LIMIT}
+                  disabled={count >= LIMIT}
                   autoComplete="off"
                 />
                 {/* A search left behind by a box emptied before it went
@@ -248,13 +310,23 @@ export function ListCollaboratorsControl({
                   {error}
                 </p>
               )}
+              {sent && !error && (
+                <p className="m-0 text-11 text-dim" role="status">
+                  {tri(
+                    lang,
+                    `Convite enviado para @${sent}. A pessoa entra na lista quando aceitar.`,
+                    `Invitation sent to @${sent}. They join the list when they accept.`,
+                    `Invitación enviada a @${sent}. Entra en la lista cuando acepte.`,
+                  )}
+                </p>
+              )}
 
               <div className="mt-1 flex items-baseline justify-between">
                 <span className={eyebrowClass}>
                   {tri(lang, "Com acesso", "With access", "Con acceso")}
                 </span>
                 <small className="text-10 text-muted tabular-nums">
-                  {people.length} {tri(lang, "de", "of", "de")} {LIMIT}
+                  {count} {tri(lang, "de", "of", "de")} {LIMIT}
                 </small>
               </div>
               {people.length ? (
@@ -303,6 +375,77 @@ export function ListCollaboratorsControl({
                     "Nadie todavía. Invita a quien va a armar la lista contigo.",
                   )}
                 </p>
+              )}
+
+              {pending.length > 0 && (
+                <>
+                  <span className={cn(eyebrowClass, "mt-1")}>
+                    {tri(
+                      lang,
+                      "Convites pendentes",
+                      "Pending invitations",
+                      "Invitaciones pendientes",
+                    )}
+                  </span>
+                  <ul className="list-collab-people">
+                    {pending.map((person) => {
+                      const days = invitationDaysLeft(person.expires_at);
+                      return (
+                        <li key={person.profile_id}>
+                          <Avatar person={person} />
+                          <span className="list-collab-name">
+                            <strong>
+                              {person.display_name || `@${person.username}`}
+                              {person.verified && <VerifiedMark size={13} />}
+                            </strong>
+                            <small>
+                              @{person.username} ·{" "}
+                              {tri(
+                                lang,
+                                days === 1
+                                  ? "expira em 1 dia"
+                                  : `expira em ${days} dias`,
+                                days === 1
+                                  ? "expires in 1 day"
+                                  : `expires in ${days} days`,
+                                days === 1
+                                  ? "caduca en 1 día"
+                                  : `caduca en ${days} días`,
+                              )}
+                            </small>
+                          </span>
+                          <span
+                            className={statusPillClass({ tone: "warning" })}
+                          >
+                            {tri(lang, "Pendente", "Pending", "Pendiente")}
+                          </span>
+                          <button
+                            type="button"
+                            className="list-collab-remove"
+                            onClick={() => void cancel(person)}
+                            disabled={busy !== null}
+                            aria-label={tri(
+                              lang,
+                              `Cancelar convite de @${person.username}`,
+                              `Cancel @${person.username}'s invitation`,
+                              `Cancelar la invitación de @${person.username}`,
+                            )}
+                          >
+                            {busy === person.profile_id ? (
+                              <LoaderCircle
+                                className="spin"
+                                size={14}
+                                aria-hidden
+                              />
+                            ) : (
+                              <X size={14} aria-hidden />
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
               )}
             </div>
           </Dialog.Content>

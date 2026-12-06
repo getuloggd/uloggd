@@ -34,6 +34,10 @@ export function inboxCursor(
  * target can be a comment too, so only the six kinds about a comment read its
  * GIF. A removed comment keeps none (forget_removed_gif), and one the reader
  * cannot see joins as nulls: false either way.
+ *
+ * An invitation to a list is still waiting while the reader can read its
+ * row (0155 shows each invitee their own until it expires), which is when
+ * the inbox offers to accept it.
  */
 export const INBOX_QUERY = `
   select notification.id, notification.kind, notification.target_id,
@@ -72,6 +76,7 @@ export const INBOX_QUERY = `
                   parent_entry.public_id, parent_shot.public_id,
                   parent_award.public_id)
            as post_parent_public_id,
+         (invitation.list_id is not null) as invitation_pending,
          (to_json(notification.created_at) #>> '{}') || '~' || notification.id
            as cursor
     from public.notifications notification
@@ -82,7 +87,12 @@ export const INBOX_QUERY = `
      and notification.kind = 'review_like'
     left join public.game_lists liked_list
       on liked_list.id = notification.target_id
-     and notification.kind in ('list_like', 'list_collaborator')
+     and notification.kind in ('list_like', 'list_collaborator',
+                               'list_invitation', 'list_invitation_accepted')
+    left join public.list_invitations invitation
+      on invitation.list_id = notification.target_id
+     and invitation.profile_id = notification.recipient_id
+     and notification.kind = 'list_invitation'
     left join public.game_awards liked_award
       on liked_award.id = notification.target_id
      and notification.kind = 'award_like'

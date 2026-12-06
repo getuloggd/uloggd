@@ -58,6 +58,7 @@ import {
   ListCollaboratorsControl,
 } from "@/features/lists/components/list-collaborators";
 import { ListCollaboratorsLine } from "@/features/lists/components/list-collaborators-line";
+import { ListInvitationBanner } from "@/features/lists/components/list-invitation-banner";
 import { StaffRemove } from "@/features/moderation/components/staff-remove";
 import { ListViewMode } from "@/features/lists/components/list-view-mode";
 import { ListMoreActions } from "@/features/lists/components/list-more-actions";
@@ -671,6 +672,13 @@ export default async function ListPage({ params, searchParams }: Props) {
             owner={owner ?? null}
             lang={lang}
           />
+          {user && list.invitation && (
+            <ListInvitationBanner
+              listId={list.id}
+              invitation={list.invitation}
+              lang={lang}
+            />
+          )}
           {list.description && (
             <RichText
               text={list.description}
@@ -861,6 +869,13 @@ export default async function ListPage({ params, searchParams }: Props) {
             owner={owner ?? null}
             lang={lang}
           />
+          {user && list.invitation && (
+            <ListInvitationBanner
+              listId={list.id}
+              invitation={list.invitation}
+              lang={lang}
+            />
+          )}
           {list.description && (
             <RichText
               text={list.description}
@@ -1032,6 +1047,13 @@ export default async function ListPage({ params, searchParams }: Props) {
           owner={owner ?? null}
           lang={lang}
         />
+        {user && list.invitation && (
+          <ListInvitationBanner
+            listId={list.id}
+            invitation={list.invitation}
+            lang={lang}
+          />
+        )}
         {list.description && (
           <RichText
             text={list.description}

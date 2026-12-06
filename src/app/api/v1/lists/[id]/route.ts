@@ -1,5 +1,6 @@
 import { readContentContext } from "@/features/activity/server/api/content-read";
 import type { ListRecord } from "@/features/activity/content-types";
+import type { ListViewerInvitation } from "@/features/lists/list-invitations";
 import {
   jsonBody,
   optionalBool,
@@ -89,6 +90,21 @@ export const GET = apiRoute({
         collaborators.some(
           (person) => person.profile_id === identity?.profileId,
         );
+      // An invitation waiting on the reader, so the page can offer to accept
+      // it. Row level security shows each invitee their own (0155).
+      const invitation =
+        identity?.profileId && !canEdit
+          ? ((
+              await client.query<ListViewerInvitation>(
+                `select i.expires_at,
+                        json_build_object('username', p.username, 'display_name', p.display_name, 'avatar_url', p.avatar_url, 'verified', p.verified) as invited_by
+                   from public.list_invitations i
+                   join public.profiles p on p.id = i.invited_by
+                  where i.list_id = $1 and i.profile_id = $2`,
+                [list.id, identity.profileId],
+              )
+            ).rows[0] ?? null)
+          : null;
       const context = await readContentContext(
         client,
         identity?.profileId ?? null,
@@ -128,7 +144,14 @@ export const GET = apiRoute({
             ).rows.map((row) => row.item_id)
           : [];
       return {
-        data: { ...list, owned, items, collaborators, can_edit: canEdit },
+        data: {
+          ...list,
+          owned,
+          items,
+          collaborators,
+          can_edit: canEdit,
+          invitation,
+        },
         context: { ...context, covers: extra[0].covers },
         live_ids: extra[0].live_ids,
         viewer_states: extra[0].viewer_states,

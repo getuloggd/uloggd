@@ -29,6 +29,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   TriangleAlert,
+  UserCheck,
   UserPlus,
   Users,
   X,
@@ -51,6 +52,11 @@ import {
   type PushKind,
 } from "@/features/notifications/push-copy";
 import { notificationLineEnd } from "@/features/notifications/notification-line";
+import { buttonClass } from "@/components/ui/button";
+import {
+  invitationRefusal,
+  type AcceptedListInvitation,
+} from "@/features/lists/list-invitations";
 
 type Labels = Dictionary["notifications"];
 
@@ -291,6 +297,12 @@ type NotificationRow = {
    */
   comment_gif?: boolean;
   is_reply: boolean;
+  /**
+   * On an invitation to edit a list, the list it is for and whether it still
+   * waits on an answer; null on other kinds, absent from a server before
+   * invitations.
+   */
+  invitation?: { list_id: string; pending: boolean } | null;
 };
 type Preferences = {
   follows_enabled: boolean;
@@ -367,6 +379,12 @@ export function NotificationCenter({
   );
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState<NotificationRow | null>(null);
+  // The invitation being answered, and what went wrong with the last answer.
+  const [answering, setAnswering] = useState<string | null>(null);
+  const [answerError, setAnswerError] = useState<{
+    id: string;
+    text: string;
+  } | null>(null);
   const router = useRouter();
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -493,6 +511,56 @@ export function NotificationCenter({
       () => window.dispatchEvent(new Event(COMMENT_REVEAL_EVENT)),
       0,
     );
+  }
+
+  // Accepting opens the list, ready to add a game, as being added always
+  // did; declining only takes the invitation away. Either way the inbox is
+  // read again, since the notice goes with the invitation.
+  async function answerInvitation(item: NotificationRow, accept: boolean) {
+    const listId = item.invitation?.list_id;
+    if (!listId || answering) return;
+    setAnswering(`${item.id}:${accept ? "accept" : "decline"}`);
+    setAnswerError(null);
+    void markRead(item);
+    const path = `/lists/invitations/${listId}`;
+    const { data, error } = accept
+      ? await settle(api.post<{ data: AcceptedListInvitation }>(path))
+      : await settle(api.delete<{ data: { declined: boolean } }>(path));
+    setAnswering(null);
+    if (error) {
+      const gone = invitationRefusal(error) === "not_found";
+      setAnswerError({
+        id: item.id,
+        text: gone
+          ? tri(
+              lang,
+              "Este convite não está mais disponível.",
+              "This invitation is no longer available.",
+              "Esta invitación ya no está disponible.",
+            )
+          : invitationRefusal(error) === "limit"
+            ? tri(
+                lang,
+                "A lista já tem o máximo de pessoas.",
+                "The list already has as many people as it can.",
+                "La lista ya tiene el máximo de personas.",
+              )
+            : tri(
+                lang,
+                "Não foi possível responder. Tente de novo.",
+                "Could not answer. Try again.",
+                "No se pudo responder. Inténtalo de nuevo.",
+              ),
+      });
+      if (gone) void load();
+      return;
+    }
+    const publicId = data && "public_id" in data ? data.public_id : null;
+    if (publicId) {
+      setOpen(false);
+      router.push(`/${lang}/lists/${publicId}?edit=1`);
+    }
+    void load();
   }
 
   return (
@@ -694,15 +762,18 @@ export function NotificationCenter({
                         ? Gem
                         : item.kind === "follow"
                           ? UserPlus
-                          : item.kind === "list_collaborator"
+                          : item.kind === "list_collaborator" ||
+                              item.kind === "list_invitation"
                             ? Users
-                            : item.kind === "profile_comment" ||
-                                item.kind === "screenshot_comment" ||
-                                item.kind === "post_comment"
-                              ? MessageCircle
-                              : item.kind.endsWith("_like")
-                                ? Heart
-                                : Bell;
+                            : item.kind === "list_invitation_accepted"
+                              ? UserCheck
+                              : item.kind === "profile_comment" ||
+                                  item.kind === "screenshot_comment" ||
+                                  item.kind === "post_comment"
+                                ? MessageCircle
+                                : item.kind.endsWith("_like")
+                                  ? Heart
+                                  : Bell;
                   const content = (
                     <>
                       <span className="relative grid size-10.5 place-items-center rounded-full border border-control bg-inset text-12 font-[650] text-fg [&>img]:size-full [&>img]:rounded-full [&>img]:object-cover">
@@ -792,22 +863,38 @@ export function NotificationCenter({
                                                     : item.kind === "list_like"
                                                       ? labels.listLike
                                                       : item.kind ===
-                                                          "list_collaborator"
+                                                          "list_invitation"
                                                         ? tri(
                                                             lang,
-                                                            "adicionou você como colaborador da lista",
-                                                            "added you as a collaborator on the list",
-                                                            "te añadió como colaborador de la lista",
+                                                            "convidou você para colaborar na lista",
+                                                            "invited you to collaborate on the list",
+                                                            "te invitó a colaborar en la lista",
                                                           )
                                                         : item.kind ===
-                                                            "award_like"
-                                                          ? labels.awardLike
-                                                          : tri(
+                                                            "list_invitation_accepted"
+                                                          ? tri(
                                                               lang,
-                                                              "enviou uma atualização",
-                                                              "sent an update",
-                                                              "envió una actualización",
-                                                            )}
+                                                              "aceitou seu convite para a lista",
+                                                              "accepted your invitation to the list",
+                                                              "aceptó tu invitación a la lista",
+                                                            )
+                                                          : item.kind ===
+                                                              "list_collaborator"
+                                                            ? tri(
+                                                                lang,
+                                                                "adicionou você como colaborador da lista",
+                                                                "added you as a collaborator on the list",
+                                                                "te añadió como colaborador de la lista",
+                                                              )
+                                                            : item.kind ===
+                                                                "award_like"
+                                                              ? labels.awardLike
+                                                              : tri(
+                                                                  lang,
+                                                                  "enviou uma atualização",
+                                                                  "sent an update",
+                                                                  "envió una actualización",
+                                                                )}
                               {end.colon && ":"}
                               {end.words && (
                                 <>
@@ -842,6 +929,67 @@ export function NotificationCenter({
                           value={item.created_at}
                           lang={lang}
                         />
+                        {item.invitation &&
+                          (item.invitation.pending ? (
+                            <span className="flex flex-wrap items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                className={buttonClass({
+                                  tone: "primary",
+                                  size: "sm",
+                                })}
+                                disabled={answering !== null}
+                                onClick={() =>
+                                  void answerInvitation(item, true)
+                                }
+                                data-ui
+                              >
+                                {answering === `${item.id}:accept` && (
+                                  <LoaderCircle
+                                    className="spin"
+                                    size={13}
+                                    aria-hidden
+                                  />
+                                )}
+                                {tri(lang, "Aceitar", "Accept", "Aceptar")}
+                              </button>
+                              <button
+                                type="button"
+                                className={buttonClass({
+                                  tone: "quiet",
+                                  size: "sm",
+                                })}
+                                disabled={answering !== null}
+                                onClick={() =>
+                                  void answerInvitation(item, false)
+                                }
+                                data-ui
+                              >
+                                {answering === `${item.id}:decline` && (
+                                  <LoaderCircle
+                                    className="spin"
+                                    size={13}
+                                    aria-hidden
+                                  />
+                                )}
+                                {tri(lang, "Recusar", "Decline", "Rechazar")}
+                              </button>
+                            </span>
+                          ) : (
+                            <span className="text-10 text-muted">
+                              {tri(
+                                lang,
+                                "Convite expirado",
+                                "Invitation expired",
+                                "Invitación caducada",
+                              )}
+                            </span>
+                          ))}
+                        {answerError?.id === item.id && (
+                          <span className="text-11 text-danger" role="alert">
+                            {answerError.text}
+                          </span>
+                        )}
                       </span>
                       {!item.read_at && (
                         <span
@@ -851,7 +999,17 @@ export function NotificationCenter({
                       )}
                     </>
                   );
-                  return moderation ? (
+                  // An invitation is answered where it is, so its row is not a
+                  // link: its two buttons are the way forward.
+                  return item.invitation ? (
+                    <div
+                      key={item.id}
+                      className={ROW}
+                      data-unread={!item.read_at || undefined}
+                    >
+                      {content}
+                    </div>
+                  ) : moderation ? (
                     <button
                       type="button"
                       key={item.id}

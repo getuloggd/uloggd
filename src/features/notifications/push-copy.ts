@@ -17,6 +17,8 @@ export type PushKind =
   | "list_like"
   | "award_like"
   | "list_collaborator"
+  | "list_invitation"
+  | "list_invitation_accepted"
   | "journal_like"
   | "screenshot_like"
   | "profile_comment"
@@ -58,6 +60,16 @@ const BODY: Record<PushKind, Copy> = {
     pt: "adicionou você como colaborador da lista",
     en: "added you as a collaborator on the list",
     es: "te añadió como colaborador de la lista",
+  },
+  list_invitation: {
+    pt: "convidou você para colaborar na lista",
+    en: "invited you to collaborate on the list",
+    es: "te invitó a colaborar en la lista",
+  },
+  list_invitation_accepted: {
+    pt: "aceitou seu convite para a lista",
+    en: "accepted your invitation to the list",
+    es: "aceptó tu invitación a la lista",
   },
   award_like: {
     pt: "curtiu sua premiação",

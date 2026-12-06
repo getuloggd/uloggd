@@ -70,7 +70,7 @@ The scopes a key may hold, as the database's `api_keys_scopes_known` and
 
 | Scope               | Covers                                                           |
 | ------------------- | ---------------------------------------------------------------- |
-| `profile.read`      | profiles, counts, minerals, the owner's notifications            |
+| `profile.read`      | profiles, counts, minerals, missions, the owner's notifications  |
 | `profile.write`     | display name, bio, links, pronouns, settings, notifications read |
 | `library.read`      | `user_games`, play status, ratings                               |
 | `library.write`     | add, update and remove entries                                   |
@@ -370,6 +370,34 @@ template.
   deleted original (the foreign key nulls it), one the reader can no longer
   see, and one owned by the copy's owner all answer null. It is optional in
   `ListResponse`, since a replica on the build before answers without it.
+
+### Invitations to a list
+
+Since 0155 (`docs/architecture/database.md`, "Collaborators and
+invitations") somebody collaborates on a list only after accepting an
+invitation. `POST /lists/{id}/collaborators` used to add the person at once;
+it now sends an invitation, with the same body and the same answer (the
+people who collaborate, which the invitee joins on accepting). That redefines
+what the route does, which this page reserves for v2, and the owner approved
+it as a security fix (2026-12-06): an account could otherwise put anybody's
+profile on a list they never agreed to. The versioning page says so. The
+invitations have routes of their own, all on the existing scopes and buckets:
+
+- `GET /lists/{id}/invitations` (`lists.read`): the owner's pending ones,
+  empty to anybody else; `POST` with `username` invites (201) and `DELETE`
+  with `profile_id` takes one back (`lists.write`), each answering the pending
+  list. 409 for somebody already collaborating, 400 past the 20 people
+  (invitations included), 429 with `retry_after` past 30 a day, 404 for an
+  unknown or blocked account.
+- `GET /lists/invitations` (`lists.read`): the ones waiting on the caller,
+  with the list's name and kind and who invited them, even for a private list.
+- `POST /lists/invitations/{list_id}` accepts and `DELETE` declines
+  (`lists.write`), by the list's uuid or public id; 404 when there is nothing
+  to answer.
+
+`GET /lists/{id}` gains `invitation`, the reader's own pending one (null
+without), and `GET /notifications` gains `invitation` on the new
+`list_invitation` kind (`list_id`, `pending`); both are additive.
 
 ## Comments
 

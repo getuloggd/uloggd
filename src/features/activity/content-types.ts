@@ -4,6 +4,7 @@ import type { SocialEntry } from "@/features/activity/types";
 import type { JournalImage } from "@/features/journal/journal-images";
 import type { TierlistData } from "@/features/tierlists/tierlists";
 import type { ListKind, TierShape } from "@/features/lists/lists-types";
+import type { ListViewerInvitation } from "@/features/lists/list-invitations";
 
 import type { Visibility } from "@/features/privacy/visibility";
 export type { Visibility };
@@ -165,6 +166,12 @@ export type ListRecord = Pick<
   collaborators?: ListCollaborator[];
   /** Whether the viewer may change the games: the owner or a collaborator. */
   can_edit?: boolean;
+  /**
+   * The viewer's own invitation to edit this list, waiting on their answer;
+   * null without one. Optional because a replica running the build before
+   * invitations (0155) answers without it.
+   */
+  invitation?: ListViewerInvitation | null;
   /**
    * The list this one is a copy of, read as the viewer: null when it was
    * made any other way, when the original is gone or the viewer may not see

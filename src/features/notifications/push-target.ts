@@ -253,6 +253,15 @@ export async function resolvePushTarget(
       const id = await publicId(database, "game_lists", target);
       return id ? `/${lang}/lists/${id}?edit=1` : feed;
     }
+    // The list, where its page offers to accept: only while the invitee may
+    // read it (a public list). A private one stays closed until they accept
+    // from the inbox, so the push opens the feed and its bell.
+    case "list_invitation":
+    case "list_invitation_accepted": {
+      if (!target) return feed;
+      const id = await publicId(database, "game_lists", target);
+      return id ? `/${lang}/lists/${id}` : feed;
+    }
     case "award_like": {
       if (!target) return feed;
       const id = await publicId(database, "game_awards", target);

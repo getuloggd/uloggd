@@ -22,10 +22,10 @@ dos correrían lado a lado mientras la v1 se descontinúa, con una cabecera
 `Deprecation` y una fecha de cierre anunciada antes de que cualquiera de las dos
 signifique algo.
 
-## Dos excepciones
+## Tres excepciones
 
-La regla se dejó de lado dos veces, las dos en octubre de 2026 y en el layout
-de Profile Studio. Fuera de ellas, cualquier eliminación espera a la v2.
+La regla se dejó de lado tres veces: dos en octubre de 2026, en el layout de
+Profile Studio, y una en diciembre de 2026, en las invitaciones a listas. Fuera de ellas, cualquier eliminación espera a la v2.
 
 ### Los colores del layout
 
@@ -60,6 +60,16 @@ el resto se guarda. Un layout guardado con un área libre se lee sin ella, con
 las otras secciones en su lugar, y eso no cuenta como una parte perdida
 (`draft_incomplete` sigue en `false`). El fondo de una sección y el del
 `style` de un bloque siguen como eran.
+
+### Invitaciones a listas
+
+Desde el 6 de diciembre de 2026, `POST /api/v1/lists/{id}/collaborators` envía
+una invitación en lugar de añadir a la persona al instante: colabora solo
+después de aceptarla. El cuerpo y la respuesta no cambian. Es una corrección de
+seguridad, que cambia lo que hace la ruta sin esperar a la v2: antes, cualquier
+cuenta podía poner el perfil de otra persona en una lista sin su
+consentimiento. Las invitaciones tienen rutas propias, en
+`/api/v1/lists/{id}/invitations` y `/api/v1/lists/invitations`.
 
 ## Obsoletos
 
