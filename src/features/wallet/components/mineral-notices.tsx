@@ -135,12 +135,7 @@ function MineralNotice({
         style={mineralTint(lead)}
         aria-hidden
       >
-        <MineralArt
-          mineral={lead}
-          className="size-7"
-          halo={false}
-          pixels={28}
-        />
+        <MineralArt mineral={lead} className="size-7" pixels={28} />
       </span>
       <div className="grid min-w-0 flex-1 gap-1 self-center">
         <strong className="text-13 leading-normal font-[650] text-pretty text-fg">
@@ -168,7 +163,6 @@ function MineralNotice({
                 <MineralArt
                   mineral={kind.mineral}
                   className="size-5"
-                  halo={false}
                   pixels={20}
                 />
                 {mineralName(kind.mineral, lang)}

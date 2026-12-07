@@ -28,9 +28,10 @@ export const MINERAL_ART: Record<MineralKind, string> = {
 };
 
 /**
- * The colour of each mineral's art, for the halo the wallet draws behind it.
- * Taken from the pictures themselves, so it reads as the mineral's own light
- * in every theme rather than as one of the site's tokens.
+ * The colour of each mineral's art, for the tiles tinted with it (the
+ * wallet's history) and the shop's tier dots. Taken from the pictures
+ * themselves, so it reads as the mineral's own colour in every theme rather
+ * than as one of the site's tokens.
  */
 export const MINERAL_TINT: Record<MineralKind, string> = {
   COPPER: "#c8743c",

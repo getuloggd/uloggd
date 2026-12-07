@@ -16,17 +16,10 @@ const SILHOUETTE =
   "opacity-72 brightness-0 invert-72 [[data-theme=light]_&]:opacity-44 [[data-theme=light]_&]:invert-0";
 
 /**
- * In the light theme a thin edge in the text colour: the diamond is pale
- * cyan and white, and on a white card or a grey tile it all but vanished.
- * The dark themes need none.
- */
-const LIGHT_EDGE =
-  "[[data-theme=light]_&]:drop-shadow-[0_0_1px_color-mix(in_srgb,var(--color-fg)_55%,transparent)]";
-
-/**
- * A mineral's picture, sized by its caller's classes (`size-12 sm:size-16`),
- * on a soft halo of its own colour. The picture fills that box at an
- * explicit size, so it never takes the file's own proportions.
+ * A mineral's picture, sized by its caller's classes (`size-12 sm:size-16`).
+ * The picture fills that box at an explicit size, so it never takes the
+ * file's own proportions. Flat, on every theme: no halo behind it and no
+ * edge or shadow around it, which the owner found ugly (2026-12-07).
  *
  * No hooks, so the server's parts of the wallet draw it as well as the
  * client's.
@@ -34,14 +27,12 @@ const LIGHT_EDGE =
 export function MineralArt({
   mineral,
   missing = false,
-  halo = true,
   pixels = 64,
   className,
 }: {
   mineral: MineralKind;
-  /** A mineral not held yet: the neutral silhouette, without the halo. */
+  /** A mineral not held yet: the neutral silhouette. */
   missing?: boolean;
-  halo?: boolean;
   /** The largest size it is drawn at, for the picture's own resolution. */
   pixels?: number;
   className?: string;
@@ -49,16 +40,12 @@ export function MineralArt({
   return (
     <span
       className={cn("relative grid flex-none place-items-center", className)}
-      style={{ "--tint": MINERAL_TINT[mineral] } as CSSProperties}
       aria-hidden
     >
-      {halo && !missing && (
-        <span className="absolute inset-[-18%] rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--tint)_34%,transparent)_0%,transparent_68%)]" />
-      )}
       <Image
         className={cn(
           "relative size-full object-contain",
-          missing ? SILHOUETTE : LIGHT_EDGE,
+          missing && SILHOUETTE,
         )}
         src={MINERAL_ART[mineral]}
         alt=""

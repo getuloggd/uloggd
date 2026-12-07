@@ -183,7 +183,6 @@ function DrawOdds({
             <MineralArt
               mineral={holding.mineral}
               className="size-5"
-              halo={false}
               pixels={20}
             />
             <span className="text-12 leading-normal whitespace-nowrap text-fg">

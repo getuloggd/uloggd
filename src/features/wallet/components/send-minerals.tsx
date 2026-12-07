@@ -426,7 +426,6 @@ export function SendMinerals({
                           <MineralArt
                             mineral={mineral as MineralKind}
                             className="size-6"
-                            halo={false}
                             pixels={24}
                           />
                           {amount}
@@ -476,7 +475,6 @@ export function SendMinerals({
                           <MineralArt
                             mineral={mineral as MineralKind}
                             className="size-7"
-                            halo={false}
                             pixels={28}
                           />
                           <span className="min-w-0 flex-1 truncate text-13 font-semibold text-fg">
@@ -724,7 +722,6 @@ export function SendMinerals({
                             <MineralArt
                               mineral={holding.mineral}
                               className="size-8"
-                              halo={false}
                               pixels={32}
                             />
                             <span className="grid min-w-0 flex-1 gap-0.5">

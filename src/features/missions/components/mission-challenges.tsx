@@ -433,7 +433,6 @@ function PaidList({ lang, paid }: { lang: UiLang; paid: ClaimedReward[] }) {
               >
                 <MineralArt
                   mineral={draw.mineral}
-                  halo={false}
                   pixels={20}
                   className="size-5"
                 />

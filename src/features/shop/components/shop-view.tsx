@@ -784,12 +784,7 @@ function Browse({
           className="inline-flex min-h-9 items-center gap-1.5 px-2.5 text-12 font-semibold"
           data-shop-mineral={mineral}
         >
-          <MineralArt
-            mineral={mineral}
-            halo={false}
-            pixels={32}
-            className="size-4.5"
-          />
+          <MineralArt mineral={mineral} pixels={32} className="size-4.5" />
           {mineralName(mineral, lang)}
         </Toggle>
       ))}

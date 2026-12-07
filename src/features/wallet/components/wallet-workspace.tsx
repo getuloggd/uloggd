@@ -508,12 +508,7 @@ function HistoryRow({
           style={mineralTint(grant.mineral)}
           aria-hidden
         >
-          <MineralArt
-            mineral={grant.mineral}
-            className="size-6"
-            halo={false}
-            pixels={24}
-          />
+          <MineralArt mineral={grant.mineral} className="size-6" pixels={24} />
         </span>
         {/* What it drew and when, as a transfer's row names the other
             account; the second line says it was a draw. */}

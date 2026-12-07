@@ -43,12 +43,7 @@ export function PriceTag({
         className,
       )}
     >
-      <MineralArt
-        mineral={mineral}
-        halo={false}
-        pixels={32}
-        className="size-5"
-      />
+      <MineralArt mineral={mineral} pixels={32} className="size-5" />
       {price}
       <span className="font-normal text-dim">{mineralName(mineral, lang)}</span>
     </span>
