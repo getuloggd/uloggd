@@ -56,7 +56,7 @@ import type {
 } from "@/features/shop/shop-types";
 import { ShopArt, shopTint } from "./shop-art";
 import { PurchaseDialog } from "./purchase-dialog";
-import { Balance, cardClass, PriceTag, SignInPrompt } from "./shop-parts";
+import { cardClass, PriceTag, SignInPrompt } from "./shop-parts";
 
 type Category = "all" | "missions" | "gifts";
 type BrowseSort = "new" | "price" | "name";
@@ -129,11 +129,7 @@ export function ShopView({
   const opened = shop.items.find((item) => item.slug === slug) ?? shop.items[0];
   return (
     <div className="grid min-w-0 gap-8 sm:gap-10">
-      {signedIn ? (
-        shop.balance && <Balance lang={lang} balance={shop.balance} />
-      ) : (
-        <SignInPrompt lang={lang} />
-      )}
+      {!signedIn && <SignInPrompt lang={lang} />}
       {featured && (
         <Featured
           lang={lang}

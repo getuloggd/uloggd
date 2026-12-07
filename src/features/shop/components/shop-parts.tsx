@@ -1,16 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { LogIn, Wallet } from "lucide-react";
+import { LogIn } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
-import { eyebrowClass } from "@/components/ui/eyebrow";
 import { ApiError } from "@/shared/api/api-client";
-import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
 import { MineralArt } from "@/features/wallet/components/mineral-art";
 import { mineralName, type MineralKind } from "@/features/wallet/minerals";
 import { shopReasonText } from "@/features/shop/shop-catalogue";
-import type { ShopAnswer } from "@/features/shop/shop-types";
 
 export const cardClass = "min-w-0 rounded-12 border border-line bg-panel";
 
@@ -109,64 +107,5 @@ export function SignInPrompt({ lang }: { lang: UiLang }) {
         {tri(lang, "Entrar", "Sign in", "Iniciar sesión")}
       </Link>
     </div>
-  );
-}
-
-/** The reader's six minerals, with the way to the wallet. */
-export function Balance({
-  lang,
-  balance,
-}: {
-  lang: UiLang;
-  balance: NonNullable<ShopAnswer["balance"]>;
-}) {
-  return (
-    <section
-      aria-labelledby="shop-balance"
-      className={cn(cardClass, "grid gap-3 p-4 sm:p-5")}
-    >
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <h2 id="shop-balance" className={eyebrowClass}>
-          {tri(lang, "Seus minérios", "Your minerals", "Tus minerales")}
-        </h2>
-        <Link
-          href={`/${lang}/wallet`}
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-6 text-12 font-semibold text-muted no-underline hover:text-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-bright"
-        >
-          <Wallet size={14} aria-hidden />
-          {uiText(lang).wallet}
-        </Link>
-      </div>
-      <ol className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:grid-cols-6">
-        {balance.map((holding) => (
-          <li
-            key={holding.mineral}
-            data-mineral={holding.mineral}
-            className="flex min-w-0 items-center gap-2 rounded-9 bg-inset px-2.5 py-2"
-          >
-            <MineralArt
-              mineral={holding.mineral}
-              missing={holding.amount === 0}
-              halo={false}
-              pixels={48}
-              className="size-7"
-            />
-            <span className="flex min-w-0 flex-col">
-              <strong
-                className={cn(
-                  "text-15 leading-5 tabular-nums",
-                  holding.amount === 0 ? "text-muted" : "text-fg",
-                )}
-              >
-                {holding.amount.toLocaleString(lang)}
-              </strong>
-              <span className="truncate text-11 text-dim">
-                {mineralName(holding.mineral, lang)}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

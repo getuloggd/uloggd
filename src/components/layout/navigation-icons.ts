@@ -8,6 +8,7 @@ import {
   Settings,
   ShieldCheck,
   Star,
+  Store,
   UserRound,
   Wallet,
   Trophy,
@@ -38,6 +39,7 @@ export const NAVIGATION_ICONS: Record<string, LucideIcon> = {
   shots: Images,
   wallet: Wallet,
   awards: Trophy,
+  shop: Store,
   moderation: ShieldCheck,
   settings: Settings,
 };

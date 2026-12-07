@@ -20,13 +20,14 @@ import {
   LogIn,
   Menu,
   Star,
+  Store,
   Trophy,
   UserRound,
   X,
 } from "lucide-react";
 import { Brand } from "./brand";
 import { AccountMenu, type NavigationAccount } from "./account-menu";
-import type { UiLang } from "@/shared/i18n/ui-text";
+import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { awardsLabel } from "@/features/awards/awards";
 import { navigationPathIsActive } from "@/shared/navigation/navigation";
 
@@ -75,6 +76,7 @@ export function MobileSidebar({
     [ListTree, labels.lists, ownPage("lists"), true],
     [Images, labels.gallery, ownPage("gallery"), true],
     [Trophy, awardsLabel(lang), ownPage("awards"), true],
+    [Store, tri(lang, "Loja", "Shop", "Tienda"), `/${lang}/shop`, false],
     [UserRound, labels.profile, ownPage("u"), true],
   ] as const;
 

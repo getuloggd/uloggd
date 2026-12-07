@@ -15,7 +15,7 @@ import { WalletHeaderLink } from "@/features/wallet/components/wallet-header-lin
 import { ReleasesHeaderLink } from "@/features/library/components/releases-header-link";
 import { MissionsHeaderLink } from "@/features/missions/components/missions-header-link";
 import { MineralNotices } from "@/features/wallet/components/mineral-notices";
-import { uiText } from "@/shared/i18n/ui-text";
+import { tri, uiText } from "@/shared/i18n/ui-text";
 import { awardsLabel } from "@/features/awards/awards";
 import {
   AdaptiveSidebarNavigation,
@@ -130,6 +130,16 @@ export function PlatformNavigation({
       href: ownPage("awards"),
       requiresAuth: true,
       opensOnboarding: awaitsUsername,
+    },
+    // The shop is a place to go, not a header action: the header already
+    // holds create, releases, missions, the wallet and the bell. Visitors
+    // see it too, with a prompt to sign in before buying.
+    {
+      key: "shop",
+      icon: "shop",
+      label: tri(lang, "Loja", "Shop", "Tienda"),
+      href: `/${lang}/shop`,
+      requiresAuth: false,
     },
     {
       key: "user",
