@@ -43,17 +43,22 @@ const KNOWN: Record<
   hold_limit: {
     state: "55006",
     code: "conflict",
-    said: "The account already holds as many bought protections as it may.",
+    said: "The account already holds as many of this item as it may.",
   },
   recipient_hold_limit: {
     state: "55006",
     code: "conflict",
-    said: "That person already holds as many bought protections as they may.",
+    said: "That person already holds as many of this item as they may.",
   },
   reroll_used: {
     state: "55006",
     code: "conflict",
     said: "Today's mission swap was already used.",
+  },
+  none_held: {
+    state: "55006",
+    code: "conflict",
+    said: "There is none of this item held to use.",
   },
   mission_done: {
     state: "55006",

@@ -83,33 +83,42 @@ async function shopOffers(client: PoolClient): Promise<{
   offers: MissionShopOffers;
   bought: { held: number; max: number; ready: boolean };
 }> {
-  const [{ rows: items }, { rows: extras }] = await Promise.all([
-    client.query<{
-      slug: string;
-      mineral: MineralKind;
-      price: number;
-      reason: string | null;
-      available_at: Date | null;
-    }>(
-      "select slug, mineral, price, reason, available_at from public.shop_catalogue()",
-    ),
-    client.query<{
-      bought_held: number;
-      bought_max: number | null;
-      bought_ready: boolean;
-      rerolled: boolean;
-      repair_day: string | null;
-      repair_restored: number | null;
-      repair_until: Date | null;
-      repair_reason: string | null;
-      repair_available_at: Date | null;
-    }>(
-      `select bought_held, bought_max, bought_ready, rerolled,
+  const [{ rows: items }, { rows: extras }, { rows: holding }] =
+    await Promise.all([
+      client.query<{
+        slug: string;
+        mineral: MineralKind;
+        price: number;
+        reason: string | null;
+        available_at: Date | null;
+      }>(
+        "select slug, mineral, price, reason, available_at from public.shop_catalogue()",
+      ),
+      client.query<{
+        bought_held: number;
+        bought_max: number | null;
+        bought_ready: boolean;
+        rerolled: boolean;
+        repair_day: string | null;
+        repair_restored: number | null;
+        repair_until: Date | null;
+        repair_reason: string | null;
+        repair_available_at: Date | null;
+      }>(
+        `select bought_held, bought_max, bought_ready, rerolled,
               repair_day::text as repair_day, repair_restored, repair_until,
               repair_reason, repair_available_at
          from public.my_mission_streak_extras()`,
-    ),
-  ]);
+      ),
+      client.query<{
+        item: string;
+        held: number;
+        use_reason: string | null;
+        use_available_at: Date | null;
+      }>(
+        "select item, held, use_reason, use_available_at from public.my_held_shop_items()",
+      ),
+    ]);
   const item = (slug: string) =>
     items.find((row) => row.slug === slug) ?? {
       mineral: "COPPER" as MineralKind,
@@ -120,22 +129,43 @@ async function shopOffers(client: PoolClient): Promise<{
   const reroll = item("mission-reroll");
   const repair = item("streak-repair");
   const extra = extras[0];
+  const held = (slug: string) => holding.find((row) => row.item === slug);
+  const heldReroll = held("mission-reroll");
+  const heldRepair = held("streak-repair");
+  const used = extra?.rerolled ?? false;
   return {
     offers: {
       reroll: {
         mineral: reroll.mineral,
         price: reroll.price,
-        used: extra?.rerolled ?? false,
-        reason: reroll.reason,
+        used,
+        held: heldReroll?.held ?? 0,
+        // One held is spent for free, so only its own rule applies. Bought
+        // here it is spent at once: the shop's ceiling on what is held does
+        // not stop it, the day's swap does.
+        reason: heldReroll?.held
+          ? heldReroll.use_reason
+          : used
+            ? "reroll_used"
+            : reroll.reason === "hold_limit"
+              ? null
+              : reroll.reason,
       },
       repair: {
         mineral: repair.mineral,
         price: repair.price,
+        held: heldRepair?.held ?? 0,
         day: extra?.repair_day ?? null,
         restored: extra?.repair_restored ?? null,
         until: extra?.repair_until?.toISOString() ?? null,
-        reason: extra ? extra.repair_reason : "no_break",
-        available_at: extra?.repair_available_at?.toISOString() ?? null,
+        reason: heldRepair?.held
+          ? heldRepair.use_reason
+          : extra
+            ? extra.repair_reason
+            : "no_break",
+        available_at: heldRepair?.held
+          ? (heldRepair.use_available_at?.toISOString() ?? null)
+          : (extra?.repair_available_at?.toISOString() ?? null),
       },
     },
     bought: {

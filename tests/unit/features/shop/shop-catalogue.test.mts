@@ -276,9 +276,13 @@ test("the documented answers are the contract's shape", () => {
     assert.ok(one?.example, route);
     assert.equal(one.scope, "profile.write", route);
     assert.equal(one.bucket, "write", route);
+    // Missões also says whether a held one was spent (0165).
+    const keys = route.startsWith("/api/v1/missions/")
+      ? [...Object.keys(receipt), "used_held"]
+      : Object.keys(receipt);
     assert.deepEqual(
       Object.keys(JSON.parse(one.example).data).sort(),
-      Object.keys(receipt).sort(),
+      keys.sort(),
       route,
     );
   }

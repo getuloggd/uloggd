@@ -3,18 +3,20 @@
 The shop (Loja, `/[lang]/shop`) spends minerals on things that help the
 mission streak. Phase 1 (migration 0163, approved by the owner on
 2026-12-06) sells three consumables; phase 2 (0164, the same day) adds
-avatar frames, the first cosmetics (see "Avatar frames" below). The
+avatar frames, the first cosmetics (see "Avatar frames" below); phase 3
+(0165, 2026-12-07) lets every item be bought ahead and given (see "Held
+swaps and repairs" below). The
 database owns every rule here; the interface only explains them. It extends
 `minerals.md` (the balance and the trust rules) and `missions.md` (the
 streak and the day's three).
 
 ## The items
 
-| Item                | Slug                | Price    | What it does                                                                                                                |
-| ------------------- | ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Proteção extra      | `streak-protection` | 2 copper | Covers one missed day, as an earned protection does. One held at most, on top of the earned ones (2 at most). Can be given. |
-| Reparo de sequência | `streak-repair`     | 1 gold   | Restores a streak broken by one missed day, within 48 hours of the break. Once every 30 days.                               |
-| Troca de missão     | `mission-reroll`    | 1 copper | Swaps one of today's three, not yet done, for another mission, for the buyer only. Once a day.                              |
+| Item                | Slug                | Price    | What it does                                                                                                                  |
+| ------------------- | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Proteção extra      | `streak-protection` | 2 copper | Covers one missed day, as an earned protection does. One held at most, on top of the earned ones (2 at most). Can be given.   |
+| Reparo de sequência | `streak-repair`     | 1 gold   | Restores a streak broken by one missed day, within 48 hours of the break. Once every 30 days. Two held at most. Can be given. |
+| Troca de missão     | `mission-reroll`    | 1 copper | Swaps one of today's three, not yet done, for another mission. Once a day. Five held at most. Can be given.                   |
 
 The prices are the approved ones. Copper is the commonest draw (45%), so
 a protection or a reroll costs what activity pays most often; gold is drawn
@@ -22,10 +24,11 @@ a protection or a reroll costs what activity pays most often; gold is drawn
 already lost, costs more than a protection bought ahead. Each item is priced in one mineral and a purchase checks the
 balance of that mineral only: minerals are not exchanged for one another.
 
-Reroll and repair are bought where they are used, on `/missions` (Trocar
-on a mission, the repair card above
-today's three), and spent at once; only the
-protection is held, so only the protection is sold from the shop page.
+Reroll and repair are used where they act, on `/missions` (Trocar on a
+mission, the repair card above today's three). Until 0165 they were bought
+there and spent at once; since 0165 they are also sold from the shop page,
+for oneself or as a gift, and held until used (see "Held swaps and
+repairs").
 
 ## The ledger
 
@@ -115,9 +118,38 @@ the swap (`created_at >= rerolled_at`), so nothing counts twice, and the
 swapped one stops counting that day. `mission_days` only grows and the
 swapped mission was not done, so nothing goes down.
 
+## Held swaps and repairs
+
+The owner, 2026-12-07: "qualquer item da loja tem que ser possível comprar
+ou presentear, não apenas 1 em especifico". A swap or a repair bought from
+the shop page, or received as a gift, is a row of
+`public.shop_held_items` (written only by the shop's functions) until it is
+used. `shop_items.hold_max` bounds what one account holds: 5 swaps (a
+week's worth of the once-a-day rule, with slack) and 2 repairs (the
+30-day rule makes a third useless for two months). The protection keeps
+its own table and its ceiling of one.
+
+`POST /missions/reroll` and `/missions/repair` spend the oldest held one
+first (`public.use_held_shop_item`): no mineral and no trust check, since
+it was paid for already, by the holder or a friend, but every rule of the
+item itself (once a day, a mission not done; a break that qualifies). With
+none held they buy one and spend it at once, as before. A retry with the
+same `request_key` answers what happened, including after the last held
+one was spent. Missões says how many are held on Trocar and in both
+confirmations, and the button reads "Usar troca guardada" instead of the
+price.
+
+`public.buy_shop_item` keeps its signature and its behaviour for the
+build before 0165; the shop page buys through
+`public.buy_shop_item_kept`, which holds a swap or a repair instead of
+spending it.
+
 ## Gifts
 
-A protection can be bought for somebody else. Only for a mutual follow:
+Every item can be bought for somebody else (a protection since 0163, a
+frame since 0164, a swap and a repair since 0165). A protection, as the
+first one, is described here; the others follow the same rules, each
+within the recipient's own ceiling of that item. Only for a mutual follow:
 the gift arrives as a notice and takes the recipient's single bought slot
 without asking, and a mutual follow means both chose to be in touch. The
 sending rules of minerals apply too (blocks either way, a suspended
@@ -133,9 +165,9 @@ is: a gift from somebody is news, and the ceiling bounds how many arrive.
 | ------------------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/shop`             | public, `profile.read`, read | the items, with the reader's balance, held count and why each cannot be bought yet, and the week's featured item        |
 | `GET /api/v1/shop/inventory`   | `profile.read`, read         | one page of the reader's inventory, filtered, with the protections held against their ceilings and the count per filter |
-| `POST /api/v1/shop/purchases`  | `profile.write`, write       | a protection, for oneself or `gift_to`; 201 with the receipt                                                            |
-| `POST /api/v1/missions/reroll` | `profile.write`, write       | swaps the mission at `position`                                                                                         |
-| `POST /api/v1/missions/repair` | `profile.write`, write       | repairs the offered break                                                                                               |
+| `POST /api/v1/shop/purchases`  | `profile.write`, write       | any item, for oneself or `gift_to`; a swap or a repair is held; 201 with the receipt                                    |
+| `POST /api/v1/missions/reroll` | `profile.write`, write       | swaps the mission at `position`, with a held swap first                                                                 |
+| `POST /api/v1/missions/repair` | `profile.write`, write       | repairs the offered break, with a held repair first                                                                     |
 
 Refusals come back as the API's usual errors with a `reason`
 (`insufficient_balance` with the `mineral`, `hold_limit`, `week_covered`,
@@ -170,20 +202,24 @@ page keeps them in its address, so a filtered view reloads as it was.
 
 ## The interface
 
-`/[lang]/shop` is laid out as a storefront, after the Discord Shop: the
-reader's minerals; a featured item, the catalogue in turn one São Paulo
-week each (the same for everybody, with the time to the next one); a line
-with what the reader holds and the way to the inventory; shelves by what
-the items are for (the streak; gifts), which scroll sideways on a phone;
-and every item to browse by category, ordered by newest, price (the
-rarer mineral first) or name, filtered by mineral and by what the reader
-can buy now, the filters in a bottom sheet on a phone. Prices are the
-approved ones everywhere: the featured item is not discounted and nothing
-is sold as limited. A card is the item's art on its own colour, its name,
-a line, the price and how often it can be had; it opens the details, with
-the full rules, a preview of the effect as Missões draws it, and Comprar
-and Presentear (or the way to Missões for the swap and the repair). A
-visitor sees all of it with an invitation to sign in.
+`/[lang]/shop` is laid out as a storefront, after the Discord Shop (the
+owner's reference, 2026-12-07): a featured item across the top, the
+catalogue in turn one São Paulo week each (the same for everybody, with the
+time to the next one); a line with what the reader holds (protections,
+swaps and repairs against their ceilings, frames owned); then every item
+as a tile in a grid, frames and streak items each under their name. From
+1024px the order ("Ordenar por": newest, cheapest, rarest, name) and the
+filters (type, rarity, mineral, and for a signed-in reader what can be
+bought now) stand in a column beside the grid; below that they open from
+a Filtros button as a bottom sheet. The shop never shows the balance: the
+wallet does. Prices are the approved ones everywhere: the featured item is
+not discounted and nothing is sold as limited. A tile is the item's art on
+its own colour, what it is, its name, the price and a gift button; it opens
+the details in two columns from 768px: on the left the item, its price,
+"Comprar por" and Presentear (Equipar for a frame owned) and the rules; on
+the right a preview, a frame on the reader's own profile card, in a comment
+and in a notice, a streak item as Missões draws it. A visitor sees all of
+it with an invitation to sign in.
 
 `/[lang]/shop/inventory` (signed in) heads with the protections held
 against their ceilings (bought, earned) and today's swap, then the list
@@ -291,3 +327,13 @@ restatements with the same signatures and columns (`buy_shop_item`,
 out any item slug it does not know (`isShopItem`), so frames are invisible
 there until the rollout ends, and it never reads `avatar_frame`. The new
 build's probe asks for `public.set_avatar_frame(text)`.
+
+0165 is additive too: a new table, two `hold_max` values, new functions,
+and restatements with the same signatures and columns (`buy_shop_item`,
+`shop_catalogue`, the inventory functions). The build before it calls
+`buy_shop_item` with the same four arguments and gets the same results (a
+swap with a place and a repair for oneself are spent at once), never reads
+the held table, and still sends the swap and the repair to `/missions`;
+something held during the rollout waits there until the new build spends
+it. The new build's probe asks for
+`public.use_held_shop_item(text,text,integer)`.

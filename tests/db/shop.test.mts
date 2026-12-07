@@ -1,6 +1,9 @@
 import "../../scripts/testing/require-test-database";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import path from "node:path";
 import test from "node:test";
+import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import {
@@ -349,10 +352,12 @@ test(
         "cannot_gift_self",
       );
       await mutual(tx, me, friend);
+      // A swap given is held by the friend (0165), so it has no place
+      // among anybody's missions.
       assert.equal(
         (await refused(tx, me, "mission-reroll", { gift: friend, position: 1 }))
           .message,
-        "gift_not_allowed",
+        "invalid_position",
       );
       const gift = await buy(tx, me, "streak-protection", { gift: friend });
       assert.equal(await balance(tx, me, "COPPER"), 8, "the giver pays");
@@ -1173,4 +1178,272 @@ test(
       });
       assert.ok(byName.every((row) => row.rank === 1));
     }),
+);
+
+// ---------------------------------------------------------------------------
+// Held swaps and repairs (0165): every item can be bought ahead and given.
+// ---------------------------------------------------------------------------
+
+const KEPT = "select * from public.buy_shop_item_kept($1, $2, $3)";
+const USE = "select * from public.use_held_shop_item($1, $2, $3)";
+
+async function kept(
+  tx: Tx,
+  as: string,
+  item: string,
+  options: { gift?: string; key?: string } = {},
+) {
+  await tx.become("authenticated", as);
+  const result = await refusal(tx, KEPT, [
+    item,
+    options.gift ?? null,
+    options.key ?? null,
+  ]);
+  await tx.query("reset role");
+  return result;
+}
+
+async function use(
+  tx: Tx,
+  as: string,
+  item: string,
+  options: { key?: string; position?: number } = {},
+) {
+  await tx.become("authenticated", as);
+  const result = await refusal(tx, USE, [
+    item,
+    options.key ?? null,
+    options.position ?? null,
+  ]);
+  await tx.query("reset role");
+  return result;
+}
+
+async function holding(tx: Tx, id: string, item: string) {
+  await tx.query("reset role");
+  const [row] = await tx.query<{ n: number }>(
+    "select count(*)::int as n from public.shop_held_items where profile_id = $1 and item = $2 and used_at is null",
+    [id, item],
+  );
+  return row.n;
+}
+
+test(
+  "a swap or a repair is kept, given and held up to its ceiling",
+  { skip },
+  () =>
+    withRollback(async (tx) => {
+      const me = await buyer(tx, "shopkeeper", { COPPER: 20, GOLD: 4 });
+      const friend = await buyer(tx, "shopkeptfriend", { COPPER: 10 });
+      await mutual(tx, me, friend);
+
+      // A swap without a place is held, from either purchase.
+      await buy(tx, me, "mission-reroll");
+      assert.deepEqual(await kept(tx, me, "mission-reroll"), {
+        code: null,
+        message: null,
+      });
+      assert.equal(await holding(tx, me, "mission-reroll"), 2);
+      assert.equal(await balance(tx, me, "COPPER"), 18, "each one paid");
+      assert.equal(
+        (await kept(tx, me, "streak-repair")).code,
+        null,
+        "a repair is kept even with nothing to repair",
+      );
+      assert.equal(await holding(tx, me, "streak-repair"), 1);
+      assert.equal(await balance(tx, me, "GOLD"), 3);
+
+      // Given: held by the friend, told by the notice, paid by the giver.
+      const gift = await buy(tx, me, "mission-reroll", { gift: friend });
+      assert.equal(await holding(tx, friend, "mission-reroll"), 1);
+      const [notice] = await tx.query<{ target_id: string }>(
+        "select target_id from public.notifications where recipient_id = $1 and kind = 'shop_gift'",
+        [friend],
+      );
+      assert.equal(notice.target_id, gift.purchase_id);
+      const [given] = await tx.query<{ gifted_by: string }>(
+        "select gifted_by from public.shop_held_items where purchase_id = $1",
+        [gift.purchase_id],
+      );
+      assert.equal(given.gifted_by, me);
+
+      // The ceiling: five swaps, for oneself and for whoever receives one.
+      for (let n = 0; n < 3; n++) await buy(tx, me, "mission-reroll");
+      assert.equal(await holding(tx, me, "mission-reroll"), 5);
+      assert.deepEqual(await kept(tx, me, "mission-reroll"), {
+        code: "55006",
+        message: "hold_limit",
+      });
+      for (let n = 0; n < 4; n++) await buy(tx, friend, "mission-reroll");
+      assert.deepEqual(
+        await refused(tx, me, "mission-reroll", { gift: friend }),
+        { code: "55006", message: "recipient_hold_limit" },
+      );
+
+      // The catalogue says what is held and why no more can be bought.
+      await tx.become("authenticated", me);
+      const catalogue = await tx.query<{
+        slug: string;
+        held: number;
+        reason: string | null;
+      }>("select slug, held, reason from public.shop_catalogue()");
+      await tx.query("reset role");
+      const swap = catalogue.find((row) => row.slug === "mission-reroll");
+      assert.deepEqual(
+        { held: swap?.held, reason: swap?.reason },
+        { held: 5, reason: "hold_limit" },
+      );
+      const repair = catalogue.find((row) => row.slug === "streak-repair");
+      assert.deepEqual(
+        { held: repair?.held, reason: repair?.reason },
+        { held: 1, reason: null },
+      );
+    }),
+);
+
+test(
+  "a held swap is spent on today's missions without minerals, once",
+  { skip },
+  () =>
+    withRollback(async (tx) => {
+      const me = await buyer(tx, "shopspender", { COPPER: 2 });
+      const day = await today(tx);
+      await tx.query("select private.ensure_mission_plan($1::date)", [day]);
+      assert.deepEqual(await use(tx, me, "mission-reroll", { position: 1 }), {
+        code: "55006",
+        message: "none_held",
+      });
+      await buy(tx, me, "mission-reroll");
+      const [{ purchase_id: paid }] = await tx.query<{ purchase_id: string }>(
+        "select purchase_id from public.shop_held_items where profile_id = $1",
+        [me],
+      );
+      assert.equal(await balance(tx, me, "COPPER"), 1);
+
+      await tx.become("authenticated", me);
+      const [first] = await tx.query<{
+        purchase_id: string;
+        replayed: boolean;
+      }>(USE, ["mission-reroll", "spend-key-0001", 2]);
+      const [again] = await tx.query<{
+        purchase_id: string;
+        replayed: boolean;
+      }>(USE, ["mission-reroll", "spend-key-0001", 2]);
+      await tx.query("reset role");
+      assert.deepEqual(first, { purchase_id: paid, replayed: false });
+      assert.deepEqual(again, { purchase_id: paid, replayed: true });
+      assert.equal(
+        await balance(tx, me, "COPPER"),
+        1,
+        "nothing paid to use it",
+      );
+      assert.equal(await holding(tx, me, "mission-reroll"), 0);
+      const [swap] = await tx.query<{ position: number; purchase_id: string }>(
+        "select position, purchase_id from public.mission_rerolls where profile_id = $1",
+        [me],
+      );
+      assert.deepEqual(swap, { position: 2, purchase_id: paid });
+
+      // Another held one waits for tomorrow: one swap a day, however paid.
+      await buy(tx, me, "mission-reroll");
+      assert.deepEqual(await use(tx, me, "mission-reroll", { position: 3 }), {
+        code: "55006",
+        message: "reroll_used",
+      });
+      assert.equal(await holding(tx, me, "mission-reroll"), 1);
+      await tx.become("authenticated", me);
+      const held = await tx.query<{
+        item: string;
+        held: number;
+        hold_max: number;
+        use_reason: string | null;
+      }>(
+        "select item, held, hold_max, use_reason from public.my_held_shop_items()",
+      );
+      await tx.query("reset role");
+      assert.deepEqual(held, [
+        {
+          item: "mission-reroll",
+          held: 1,
+          hold_max: 5,
+          use_reason: "reroll_used",
+        },
+        {
+          item: "streak-repair",
+          held: 0,
+          hold_max: 2,
+          use_reason: "no_break",
+        },
+      ]);
+      assert.equal((await use(tx, me, "streak-repair")).message, "none_held");
+      assert.equal(
+        (await use(tx, me, "mission-reroll")).message,
+        "invalid_position",
+      );
+    }),
+);
+
+test(
+  "a repair given is used by the friend, who needs no minerals and no trust",
+  { skip },
+  () =>
+    withRollback(async (tx) => {
+      const day = await today(tx);
+      const me = await buyer(tx, "shoprepairgiver", { GOLD: 1 });
+      // Joined today: may not buy yet, but may use what it was given.
+      const friend = await makeProfile(tx, { username: "shoprepairnew" });
+      await mutual(tx, me, friend);
+      await days(tx, friend, span(addDays(day, -5), 4));
+      await buy(tx, me, "streak-repair", { gift: friend });
+      assert.equal(await balance(tx, me, "GOLD"), 0);
+
+      assert.equal((await use(tx, friend, "streak-repair")).code, null);
+      const after = await detail(tx, friend, day);
+      assert.equal(after.streak, 4, "restored");
+      assert.deepEqual(after.covered_by, ["repair"]);
+      assert.equal(
+        (await use(tx, friend, "streak-repair")).message,
+        "none_held",
+      );
+
+      const [entry] = (await inventory(tx, friend)).filter(
+        (row) => row.item === "streak-repair",
+      );
+      assert.equal(entry.state, "used");
+      assert.equal(entry.gift_received, true);
+      assert.equal(entry.counterpart_username, "shoprepairgiver");
+      assert.equal(entry.price, null, "the friend paid nothing");
+      const [sent] = (await inventory(tx, me)).filter(
+        (row) => row.state === "gift_sent",
+      );
+      assert.equal(sent.category, "repairs");
+    }),
+);
+
+test(
+  "Missões spends a held swap first, and a retry of it answers the same spend",
+  { skip },
+  async () => {
+    // spendOrBuy is marked server-only, so it runs in a child process with
+    // the react-server condition, inside a transaction it rolls back.
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--conditions=react-server",
+        "--no-warnings",
+        path.join(process.cwd(), "tests/db/fixtures/shop-spend-probe.mts"),
+      ],
+      { env: process.env, timeout: 90_000 },
+    );
+    const { answers } = JSON.parse(stdout.trim().split("\n").pop()!);
+    assert.equal(answers.bought, 2, "the held swap cost 1 of 3 copper");
+    assert.deepEqual(answers.first, { used_held: true, replayed: false });
+    // The last held swap is gone, yet the same key answers that spend
+    // rather than buying another.
+    assert.deepEqual(answers.retry, { used_held: true, replayed: true });
+    assert.deepEqual(answers.other, { refused: "reroll_used" });
+    assert.equal(answers.after, 2, "nothing more was paid");
+  },
 );

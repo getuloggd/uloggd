@@ -51,12 +51,14 @@ export function EquipFrameButton({
   frame,
   equipped,
   tone = "primary",
+  size = "md",
   className,
 }: {
   lang: UiLang;
   frame: FrameSlug;
   equipped: boolean;
   tone?: "primary" | "neutral";
+  size?: "md" | "lg";
   className?: string;
 }) {
   const router = useRouter();
@@ -83,7 +85,8 @@ export function EquipFrameButton({
         data-frame-equip={frame}
         className={buttonClass({
           tone: equipped ? "neutral" : tone,
-          size: "md",
+          size,
+          className: "w-full",
         })}
         data-ui
       >

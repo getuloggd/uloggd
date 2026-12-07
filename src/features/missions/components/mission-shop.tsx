@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
-import { Shuffle, Wrench, X } from "lucide-react";
+import { Package, Shuffle, Wrench, X } from "lucide-react";
 import * as Dialog from "@/components/ui/dialog";
 import {
   dialogActionClass,
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog-skin";
 import { buttonClass } from "@/components/ui/button";
 import { eyebrowClass } from "@/components/ui/eyebrow";
+import { tabCountClass } from "@/components/ui/tabs";
 import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import { addDays } from "@/features/missions/mission-streak";
@@ -45,6 +46,7 @@ function ConfirmPurchase({
   title,
   description,
   price,
+  held,
   path,
   body,
   trigger,
@@ -54,6 +56,8 @@ function ConfirmPurchase({
   title: string;
   description: string;
   price: MissionShopPrice;
+  /** How many the reader holds: one of them is spent, for no minerals. */
+  held: number;
   path: string;
   body: Record<string, unknown>;
   trigger: ReactNode;
@@ -117,12 +121,56 @@ function ConfirmPurchase({
               <X size={18} aria-hidden />
             </Dialog.Close>
           </div>
-          <div className="flex items-center justify-between gap-3 rounded-10 bg-inset p-3.5 text-13">
-            <span className="text-dim">
-              {tri(lang, "Preço", "Price", "Precio")}
-            </span>
-            <PriceTag lang={lang} mineral={price.mineral} price={price.price} />
-          </div>
+          {held > 0 ? (
+            <div
+              className="flex items-start gap-2.5 rounded-10 border border-success/30 bg-success/10 p-3.5 text-13 text-fg"
+              data-mission-held={held}
+            >
+              <Package
+                size={16}
+                aria-hidden
+                className="mt-0.5 flex-none text-success"
+              />
+              <span>
+                {item === "mission-reroll"
+                  ? tri(
+                      lang,
+                      held === 1
+                        ? "Você tem 1 troca guardada. Ela é usada agora, sem gastar minérios."
+                        : `Você tem ${held} trocas guardadas. Uma é usada agora, sem gastar minérios.`,
+                      held === 1
+                        ? "You hold 1 swap. It is used now, with no minerals spent."
+                        : `You hold ${held} swaps. One is used now, with no minerals spent.`,
+                      held === 1
+                        ? "Tienes 1 cambio guardado. Se usa ahora, sin gastar minerales."
+                        : `Tienes ${held} cambios guardados. Uno se usa ahora, sin gastar minerales.`,
+                    )
+                  : tri(
+                      lang,
+                      held === 1
+                        ? "Você tem 1 reparo guardado. Ele é usado agora, sem gastar minérios."
+                        : `Você tem ${held} reparos guardados. Um é usado agora, sem gastar minérios.`,
+                      held === 1
+                        ? "You hold 1 repair. It is used now, with no minerals spent."
+                        : `You hold ${held} repairs. One is used now, with no minerals spent.`,
+                      held === 1
+                        ? "Tienes 1 reparación guardada. Se usa ahora, sin gastar minerales."
+                        : `Tienes ${held} reparaciones guardadas. Una se usa ahora, sin gastar minerales.`,
+                    )}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3 rounded-10 bg-inset p-3.5 text-13">
+              <span className="text-dim">
+                {tri(lang, "Preço", "Price", "Precio")}
+              </span>
+              <PriceTag
+                lang={lang}
+                mineral={price.mineral}
+                price={price.price}
+              />
+            </div>
+          )}
           {failure && (
             <p role="alert" className="m-0 text-13 text-danger">
               {failure}
@@ -144,12 +192,26 @@ function ConfirmPurchase({
               onClick={confirm}
               data-mission-confirm
             >
-              {tri(
-                lang,
-                `Pagar ${priceText(lang, price.mineral, price.price)}`,
-                `Pay ${priceText(lang, price.mineral, price.price)}`,
-                `Pagar ${priceText(lang, price.mineral, price.price)}`,
-              )}
+              {held > 0
+                ? item === "mission-reroll"
+                  ? tri(
+                      lang,
+                      "Usar troca guardada",
+                      "Use a held swap",
+                      "Usar cambio guardado",
+                    )
+                  : tri(
+                      lang,
+                      "Usar reparo guardado",
+                      "Use a held repair",
+                      "Usar reparación guardada",
+                    )
+                : tri(
+                    lang,
+                    `Pagar ${priceText(lang, price.mineral, price.price)}`,
+                    `Pay ${priceText(lang, price.mineral, price.price)}`,
+                    `Pagar ${priceText(lang, price.mineral, price.price)}`,
+                  )}
             </button>
           </div>
         </Dialog.Content>
@@ -160,7 +222,8 @@ function ConfirmPurchase({
 
 /**
  * "Trocar" on a daily mission not done yet: swaps it for another from the
- * pool, once a day, bought on the spot.
+ * pool, once a day, with a held swap when there is one, else bought on the
+ * spot.
  */
 export function MissionReroll({
   lang,
@@ -191,6 +254,7 @@ export function MissionReroll({
         "Se convierte en otra misión del conjunto, solo para ti. Un cambio por día, y la nueva cuenta solo lo que hagas después.",
       )}
       price={offer}
+      held={offer.held ?? 0}
       path="/missions/reroll"
       body={{ position }}
       trigger={
@@ -208,6 +272,14 @@ export function MissionReroll({
         >
           <Shuffle size={14} aria-hidden />
           {tri(lang, "Trocar", "Swap", "Cambiar")}
+          {(offer.held ?? 0) > 0 && (
+            <span
+              className={tabCountClass({ count: offer.held })}
+              data-mission-reroll-held
+            >
+              {offer.held}
+            </span>
+          )}
         </button>
       }
     />
@@ -308,6 +380,7 @@ export function MissionRepairOffer({
                   `Vuelve a ${restored} días y sigue desde ahí. Una reparación cada 30 días.`,
                 )}
                 price={offer}
+                held={offer.held ?? 0}
                 path="/missions/repair"
                 body={{}}
                 trigger={
@@ -318,12 +391,19 @@ export function MissionRepairOffer({
                     data-ui
                   >
                     <Wrench size={14} aria-hidden />
-                    {tri(
-                      lang,
-                      `Reparar por ${priceText(lang, offer.mineral, offer.price)}`,
-                      `Repair for ${priceText(lang, offer.mineral, offer.price)}`,
-                      `Reparar por ${priceText(lang, offer.mineral, offer.price)}`,
-                    )}
+                    {(offer.held ?? 0) > 0
+                      ? tri(
+                          lang,
+                          "Usar reparo guardado",
+                          "Use a held repair",
+                          "Usar reparación guardada",
+                        )
+                      : tri(
+                          lang,
+                          `Reparar por ${priceText(lang, offer.mineral, offer.price)}`,
+                          `Repair for ${priceText(lang, offer.mineral, offer.price)}`,
+                          `Reparar por ${priceText(lang, offer.mineral, offer.price)}`,
+                        )}
                   </button>
                 }
               />

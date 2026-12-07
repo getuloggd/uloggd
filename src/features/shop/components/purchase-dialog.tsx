@@ -14,7 +14,8 @@ import {
   dialogPopupClass,
   dialogTitleClass,
 } from "@/components/ui/dialog-skin";
-import { buttonClass } from "@/components/ui/button";
+import { buttonClass, iconButtonClass } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { fieldClass, fieldLabelClass } from "@/components/ui/field";
 import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
@@ -42,6 +43,8 @@ export function PurchaseDialog({
   mode,
   disabled,
   wide = false,
+  priced = false,
+  compact = false,
   wearer = null,
   owned = false,
   equipped = false,
@@ -62,6 +65,10 @@ export function PurchaseDialog({
   equipped?: boolean;
   /** Across its row, as in the item's details on a phone. */
   wide?: boolean;
+  /** "Comprar por 2 Cobre" on the trigger, where the price is not beside it. */
+  priced?: boolean;
+  /** The trigger as an icon alone, named by a tooltip, as on a card. */
+  compact?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -76,6 +83,18 @@ export function PurchaseDialog({
   const gift = mode === "gift";
   const frame = isFrame(item.slug) ? item.slug : null;
   const recipient = username.trim().replace(/^@/, "");
+  const giftLabel = tri(
+    lang,
+    `Presentear ${name}`,
+    `Gift ${name}`,
+    `Regalar ${name}`,
+  );
+  const buyLabel = tri(
+    lang,
+    `Comprar ${name}`,
+    `Buy ${name}`,
+    `Comprar ${name}`,
+  );
 
   function confirm() {
     setFailure(null);
@@ -112,29 +131,62 @@ export function PurchaseDialog({
         }
       }}
     >
-      <Dialog.Trigger asChild>
-        <button
-          type="button"
-          disabled={disabled}
-          hidden={owned && !open}
-          data-shop-action={mode}
-          className={buttonClass({
-            tone: gift ? "neutral" : "primary",
-            size: "md",
-            className: wide ? "flex-1" : undefined,
-          })}
-          data-ui
-        >
-          {gift ? (
-            <Gift size={15} aria-hidden />
-          ) : (
-            <ShoppingBag size={15} aria-hidden />
-          )}
-          {gift
-            ? tri(lang, "Presentear", "Gift", "Regalar")
-            : tri(lang, "Comprar", "Buy", "Comprar")}
-        </button>
-      </Dialog.Trigger>
+      {compact ? (
+        <Tooltip label={gift ? giftLabel : buyLabel}>
+          <Dialog.Trigger asChild>
+            <button
+              type="button"
+              disabled={disabled}
+              hidden={owned && !open}
+              data-shop-action={mode}
+              aria-label={gift ? giftLabel : buyLabel}
+              className={iconButtonClass({
+                size: "sm",
+                className:
+                  "border-line bg-panel text-dim hover:not-disabled:border-line-strong",
+              })}
+              data-ui
+            >
+              {gift ? (
+                <Gift size={15} aria-hidden />
+              ) : (
+                <ShoppingBag size={15} aria-hidden />
+              )}
+            </button>
+          </Dialog.Trigger>
+        </Tooltip>
+      ) : (
+        <Dialog.Trigger asChild>
+          <button
+            type="button"
+            disabled={disabled}
+            hidden={owned && !open}
+            data-shop-action={mode}
+            className={buttonClass({
+              tone: gift ? "neutral" : "primary",
+              size: "lg",
+              className: wide ? "flex-1" : undefined,
+            })}
+            data-ui
+          >
+            {gift ? (
+              <Gift size={16} aria-hidden />
+            ) : (
+              <ShoppingBag size={16} aria-hidden />
+            )}
+            {gift
+              ? tri(lang, "Presentear", "Gift", "Regalar")
+              : priced
+                ? tri(
+                    lang,
+                    `Comprar por ${priceText(lang, item.mineral, item.price)}`,
+                    `Buy for ${priceText(lang, item.mineral, item.price)}`,
+                    `Comprar por ${priceText(lang, item.mineral, item.price)}`,
+                  )
+                : tri(lang, "Comprar", "Buy", "Comprar")}
+          </button>
+        </Dialog.Trigger>
+      )}
       <Dialog.Portal>
         <Dialog.Overlay className={dialogBackdropClass()} />
         <Dialog.Content
@@ -199,12 +251,26 @@ export function PurchaseDialog({
                         "Done. The frame is yours for good: wear it now or whenever you like from Settings, Profile.",
                         "Listo. El marco es tuyo para siempre: equípalo ahora o cuando quieras en Ajustes, Perfil.",
                       )
-                    : tri(
-                        lang,
-                        "Pronto. A proteção está guardada e cobre sozinha o próximo dia sem missão, depois das ganhas.",
-                        "Done. The protection is held and covers your next day without a mission on its own, after the earned ones.",
-                        "Listo. La protección está guardada y cubre sola tu próximo día sin misión, después de las ganadas.",
-                      )}
+                    : item.slug === "mission-reroll"
+                      ? tri(
+                          lang,
+                          "Pronto. A troca está guardada: use em Missões, numa missão de hoje ainda não feita.",
+                          "Done. The swap is held: use it from Missions, on one of today's missions not done yet.",
+                          "Listo. El cambio está guardado: úsalo en Misiones, en una misión de hoy aún no hecha.",
+                        )
+                      : item.slug === "streak-repair"
+                        ? tri(
+                            lang,
+                            "Pronto. O reparo está guardado: use em Missões quando a sequência quebrar.",
+                            "Done. The repair is held: use it from Missions when the streak breaks.",
+                            "Listo. La reparación está guardada: úsala en Misiones cuando se rompa la racha.",
+                          )
+                        : tri(
+                            lang,
+                            "Pronto. A proteção está guardada e cobre sozinha o próximo dia sem missão, depois das ganhas.",
+                            "Done. The protection is held and covers your next day without a mission on its own, after the earned ones.",
+                            "Listo. La protección está guardada y cubre sola tu próximo día sin misión, después de las ganadas.",
+                          )}
               </span>
             </div>
           ) : (
@@ -272,9 +338,9 @@ export function PurchaseDialog({
                   : gift
                     ? tri(
                         lang,
-                        "A pessoa recebe um aviso e guarda a proteção dentro do mesmo limite: uma comprada por vez. Até 3 presentes a cada 24 horas.",
-                        "They get a notice and hold the protection within the same ceiling: one bought at a time. Up to 3 gifts every 24 hours.",
-                        "La persona recibe un aviso y guarda la protección dentro del mismo límite: una comprada a la vez. Hasta 3 regalos cada 24 horas.",
+                        `A pessoa recebe um aviso e guarda o item, até ${item.hold_max ?? 1} por vez. Até 3 presentes a cada 24 horas.`,
+                        `They get a notice and hold the item, up to ${item.hold_max ?? 1} at a time. Up to 3 gifts every 24 hours.`,
+                        `La persona recibe un aviso y guarda el artículo, hasta ${item.hold_max ?? 1} a la vez. Hasta 3 regalos cada 24 horas.`,
                       )
                     : tri(
                         lang,

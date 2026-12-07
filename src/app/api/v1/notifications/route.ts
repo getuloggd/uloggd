@@ -26,8 +26,10 @@ type Row = {
   actor_display_name: string | null;
   actor_avatar_url: string | null;
   actor_avatar_frame: string | null;
-  /** On a shop_gift, the frame given; null for a protection. */
+  /** On a shop_gift, the frame given; null for anything else. */
   gift_frame: string | null;
+  /** On a shop_gift, the swap or repair given to hold (0165); null otherwise. */
+  gift_held: string | null;
   review_public_id: string | null;
   list_public_id: string | null;
   award_public_id: string | null;
@@ -124,8 +126,8 @@ function pathOf(row: Row) {
     case "mission_streak_risk":
     case "mission_reward":
       return "missions";
-    // A protection sits in Missões beside the earned ones; a frame in the
-    // inventory's cosmetics, where it is worn.
+    // A protection, a swap or a repair is used in Missões; a frame sits in
+    // the inventory's cosmetics, where it is worn.
     case "shop_gift":
       return row.gift_frame ? "shop/inventory?category=cosmetics" : "missions";
     default:
@@ -253,10 +255,11 @@ export const GET = apiRoute({
                     avatar_frame: row.actor_avatar_frame,
                   }
                 : null,
-            // What a shop gift was: the frame, or a streak protection.
+            // What a shop gift was: the frame, the swap or repair held, or
+            // a streak protection.
             gift_item:
               row.kind === "shop_gift"
-                ? (row.gift_frame ?? "streak-protection")
+                ? (row.gift_frame ?? row.gift_held ?? "streak-protection")
                 : null,
             path,
             comment_path: commentPathOf(row, path),

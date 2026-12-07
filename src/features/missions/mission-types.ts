@@ -54,16 +54,22 @@ export type MissionShopPrice = { mineral: MineralKind; price: number };
 
 /**
  * The reroll and the repair as the Missões page offers them. `reason` is
- * null when the reader may buy it now, otherwise the shop's reason
- * (`ShopReason`): trust, balance, or the item's own rule.
+ * null when the reader may use one now (a held one) or buy it now,
+ * otherwise the shop's reason (`ShopReason`): trust, balance, or the
+ * item's own rule. With one held, only the item's own rule applies: it was
+ * paid for.
  */
 export type MissionShopOffers = {
   reroll: MissionShopPrice & {
     /** Whether today's swap was used. */
     used: boolean;
+    /** Swaps held, bought ahead or given (since 0165); spent before buying. */
+    held?: number;
     reason: string | null;
   };
   repair: MissionShopPrice & {
+    /** Repairs held (since 0165); spent before buying. */
+    held?: number;
     /** The missed day that broke the streak; null when nothing can be repaired. */
     day: string | null;
     /** How long the streak was. */

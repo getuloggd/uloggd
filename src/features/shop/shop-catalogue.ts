@@ -23,6 +23,29 @@ export const frameGiftText = (name: Tri): Tri => [
   `te regaló el marco ${name[2]}`,
 ];
 
+/** What any item's gift says after the giver's name, in the inbox and a push. */
+export function giftText(item: ShopItemSlug): Tri {
+  if (item === "mission-reroll")
+    return [
+      "te deu uma troca de missão",
+      "gave you a mission swap",
+      "te regaló un cambio de misión",
+    ];
+  if (item === "streak-repair")
+    return [
+      "te deu um reparo de sequência",
+      "gave you a streak repair",
+      "te regaló una reparación de racha",
+    ];
+  if (item === "streak-protection")
+    return [
+      "te deu uma proteção de sequência",
+      "gave you a streak protection",
+      "te regaló una protección de racha",
+    ];
+  return frameGiftText(SHOP_TEXT[item].name);
+}
+
 export type ShopItemText = {
   name: Tri;
   /** One line under the name, on the card. */
@@ -71,14 +94,19 @@ export const SHOP_TEXT: Record<ShopItemSlug, ShopItemText> = {
     ],
     rules: [
       [
-        "Uma por dia, só para você. Usada direto em Missões.",
-        "One a day, for you alone. Used straight from Missions.",
-        "Una por día, solo para ti. Se usa directo en Misiones.",
+        "Guarde até 5 e use uma por dia, em Missões. Sem nenhuma guardada, Missões compra uma na hora.",
+        "Hold up to 5 and use one a day, from Missions. With none held, Missions buys one on the spot.",
+        "Guarda hasta 5 y usa uno por día, en Misiones. Sin ninguno guardado, Misiones compra uno en el momento.",
       ],
       [
         "A nova missão conta só o que você fizer depois da troca.",
         "The new mission counts only what you do after the swap.",
         "La nueva misión cuenta solo lo que hagas después del cambio.",
+      ],
+      [
+        "Pode ser presente para alguém que segue você de volta.",
+        "Can be a gift to somebody who follows you back.",
+        "Puede ser un regalo para alguien que te sigue de vuelta.",
       ],
     ],
   },
@@ -101,9 +129,14 @@ export const SHOP_TEXT: Record<ShopItemSlug, ShopItemText> = {
         "Una vez cada 30 días. El día perdido queda cubierto, sin sumar a la racha.",
       ],
       [
-        "Usado direto em Missões, quando aparece a oferta.",
-        "Used straight from Missions, when the offer appears.",
-        "Se usa directo en Misiones, cuando aparece la oferta.",
+        "Guarde até 2 e use em Missões quando a sequência quebrar. Sem nenhum guardado, Missões compra um na hora.",
+        "Hold up to 2 and use one from Missions when the streak breaks. With none held, Missions buys one on the spot.",
+        "Guarda hasta 2 y usa una en Misiones cuando se rompa la racha. Sin ninguna guardada, Misiones compra una en el momento.",
+      ],
+      [
+        "Pode ser presente para alguém que segue você de volta.",
+        "Can be a gift to somebody who follows you back.",
+        "Puede ser un regalo para alguien que te sigue de vuelta.",
       ],
     ],
   },
@@ -450,16 +483,23 @@ export function shopReasonText(lang: UiLang, reason: ShopReason | string) {
     case "hold_limit":
       return tri(
         lang,
-        "Você já guarda uma proteção comprada.",
-        "You already hold a bought protection.",
-        "Ya guardas una protección comprada.",
+        "Você já guarda o máximo desse item.",
+        "You already hold as many of this item as you may.",
+        "Ya guardas el máximo de este artículo.",
+      );
+    case "none_held":
+      return tri(
+        lang,
+        "Você não tem esse item guardado.",
+        "You do not hold this item.",
+        "No tienes este artículo guardado.",
       );
     case "recipient_hold_limit":
       return tri(
         lang,
-        "Essa pessoa já guarda uma proteção comprada.",
-        "That person already holds a bought protection.",
-        "Esa persona ya guarda una protección comprada.",
+        "Essa pessoa já guarda o máximo desse item.",
+        "That person already holds as many of this item as they may.",
+        "Esa persona ya guarda el máximo de este artículo.",
       );
     case "reroll_used":
       return tri(

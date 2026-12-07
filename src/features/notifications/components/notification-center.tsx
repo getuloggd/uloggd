@@ -56,8 +56,8 @@ import {
 } from "@/features/notifications/push-copy";
 import { notificationLineEnd } from "@/features/notifications/notification-line";
 import { AvatarFrame } from "@/features/shop/frames/avatar-frame";
-import { frameGiftText, say, SHOP_TEXT } from "@/features/shop/shop-catalogue";
-import { isFrame } from "@/features/shop/shop-types";
+import { giftText, say } from "@/features/shop/shop-catalogue";
+import { isFrame, isShopItem } from "@/features/shop/shop-types";
 import { buttonClass } from "@/components/ui/button";
 import {
   invitationRefusal,
@@ -312,8 +312,9 @@ type NotificationRow = {
    */
   invitation?: { list_id: string; pending: boolean } | null;
   /**
-   * On a shop_gift, what was given: a frame's slug or streak-protection;
-   * absent from a server before frames, which reads as a protection.
+   * On a shop_gift, what was given: any item's slug (a frame, a protection,
+   * a swap or a repair); absent from a server before frames, which reads as
+   * a protection.
    */
   gift_item?: string | null;
 };
@@ -950,25 +951,17 @@ export function NotificationCenter({
                                                                 ? labels.awardLike
                                                                 : item.kind ===
                                                                     "shop_gift"
-                                                                  ? isFrame(
-                                                                      item.gift_item,
+                                                                  ? say(
+                                                                      lang,
+                                                                      giftText(
+                                                                        item.gift_item &&
+                                                                          isShopItem(
+                                                                            item.gift_item,
+                                                                          )
+                                                                          ? item.gift_item
+                                                                          : "streak-protection",
+                                                                      ),
                                                                     )
-                                                                    ? say(
-                                                                        lang,
-                                                                        frameGiftText(
-                                                                          SHOP_TEXT[
-                                                                            item
-                                                                              .gift_item
-                                                                          ]
-                                                                            .name,
-                                                                        ),
-                                                                      )
-                                                                    : tri(
-                                                                        lang,
-                                                                        "te deu uma proteção de sequência",
-                                                                        "gave you a streak protection",
-                                                                        "te regaló una protección de racha",
-                                                                      )
                                                                   : tri(
                                                                       lang,
                                                                       "enviou uma atualização",

@@ -213,6 +213,13 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // Avatar frames: every profile and comment read asks for avatar_frame,
   // which only set_avatar_frame writes, from the same file.
   { migration: "0164", function: "public.set_avatar_frame(text)" },
+  // Held swaps and repairs: /missions spends one through
+  // use_held_shop_item and the shop buys through buy_shop_item_kept, from
+  // the same file.
+  {
+    migration: "0165",
+    function: "public.use_held_shop_item(text,text,integer)",
+  },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

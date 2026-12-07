@@ -185,3 +185,21 @@ test("a shop gift names the frame it was, and reads as a protection without one"
     pushMessage("follow", "Ana", null, "en").body,
   );
 });
+
+test("a swap or a repair given to hold is named too (0165)", () => {
+  assert.equal(
+    pushMessage("shop_gift", "Ana", null, "pt-BR", null, null, "mission-reroll")
+      .body,
+    "Ana te deu uma troca de missão",
+  );
+  assert.equal(
+    pushMessage("shop_gift", "Ana", null, "en", null, null, "streak-repair")
+      .body,
+    "Ana gave you a streak repair",
+  );
+  assert.equal(
+    pushMessage("shop_gift", "Ana", null, "es", null, null, "mission-reroll")
+      .body,
+    "Ana te regaló un cambio de misión",
+  );
+});

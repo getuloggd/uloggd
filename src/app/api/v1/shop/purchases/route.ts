@@ -2,23 +2,22 @@ import { jsonBody, optionalText, requireOneOf } from "@/server/api/body";
 import { ApiFailure, apiRoute } from "@/server/api/route";
 import { buyShopItem, shopRefusal } from "@/features/shop/server/shop-read";
 import { purchaseRequestKey } from "@/features/shop/server/purchase-request";
-import { FRAME_ITEMS } from "@/features/shop/shop-types";
-
-/** What this route sells: a protection and the avatar frames. */
-const SOLD_HERE = ["streak-protection", ...FRAME_ITEMS] as const;
+import { SHOP_ITEMS } from "@/features/shop/shop-types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Buying a streak protection or an avatar frame, for the caller or as a
- * gift (`public.buy_shop_item`, migrations 0163 and 0164). The swap and the
- * repair are bought where they are used, `POST /missions/reroll` and
- * `POST /missions/repair`. `quantity` is 1, the only amount the shop sells.
+ * Buying any item, for the caller or as a gift
+ * (`public.buy_shop_item_kept`, migrations 0163 to 0165). A swap or a repair
+ * bought here is held, the caller's or the friend's, and spent later on
+ * /missions (`POST /missions/reroll` and `POST /missions/repair` spend one
+ * held before buying). `quantity` is 1, the only amount the shop sells.
  *
  * The database decides everything: only accounts the mineral rules trust,
- * the price in its own mineral, one bought protection held at a time, a
- * frame owned once and not after a seasonal one's end, and for a gift
+ * the price in its own mineral, the ceilings on what is held (one bought
+ * protection, five swaps, two repairs), a frame owned once and not after a
+ * seasonal one's end, and for a gift
  * somebody who follows the caller back, under the sending rules (blocks
  * either way, suspension, a private profile), three a day. Each
  * refusal comes back with its rule as `error.reason`. `request_key` (or
@@ -33,7 +32,7 @@ export const POST = apiRoute({
   refusal: shopRefusal,
   handle: async ({ request, db }) => {
     const body = await jsonBody(request);
-    const item = requireOneOf(body, "item", SOLD_HERE);
+    const item = requireOneOf(body, "item", SHOP_ITEMS);
     if (
       body.quantity !== undefined &&
       body.quantity !== null &&
@@ -44,7 +43,13 @@ export const POST = apiRoute({
     const requestKey = purchaseRequestKey(body, request.headers);
     return {
       data: await db((client) =>
-        buyShopItem(client, { item, giftTo, requestKey, position: null }),
+        buyShopItem(client, {
+          item,
+          giftTo,
+          requestKey,
+          position: null,
+          keep: true,
+        }),
       ),
     };
   },

@@ -15,7 +15,11 @@ import {
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import { commentHref, postPath } from "@/features/comments/comment-paths";
-import { isFrame, type FrameSlug } from "@/features/shop/shop-types";
+import {
+  isFrame,
+  isShopItem,
+  type ShopItemSlug,
+} from "@/features/shop/shop-types";
 import type { PushKind } from "./push-copy";
 
 /**
@@ -144,21 +148,26 @@ export async function pushTargetGameId(
 }
 
 /**
- * The frame a shop gift was, read from the recipient's own row of it (the
- * purchase is the giver's, which the recipient may not read). Null for a
- * protection, any other kind, and a frame this build does not know.
+ * What a shop gift was, read from the recipient's own row of it (the
+ * purchase is the giver's, which the recipient may not read): a frame, or
+ * a swap or a repair held (0165). Null for a protection, any other kind,
+ * and an item this build does not know.
  */
-export async function pushGiftFrame(
+export async function pushGiftItem(
   database: DomainDatabase,
   notification: Pick<Notification, "kind" | "target_id">,
-): Promise<FrameSlug | null> {
+): Promise<ShopItemSlug | null> {
   if (notification.kind !== "shop_gift" || !notification.target_id) return null;
   const { rows } = await database.execute<{ item: string }>(
     sql`select item from public.shop_cosmetics
-         where purchase_id = ${notification.target_id} limit 1`,
+         where purchase_id = ${notification.target_id}
+         union all
+         select item from public.shop_held_items
+         where purchase_id = ${notification.target_id}
+         limit 1`,
   );
   const item = rows[0]?.item;
-  return isFrame(item) ? item : null;
+  return item && isShopItem(item) ? item : null;
 }
 
 /**
@@ -351,9 +360,9 @@ export async function resolvePushTarget(
     case "mission_reward":
       return `/${lang}/missions`;
     // A gift from the shop: a frame in the inventory's cosmetics, where it
-    // is worn; a protection in Missões, beside the earned ones.
+    // is worn; a protection, a swap or a repair in Missões, where it is used.
     case "shop_gift":
-      return (await pushGiftFrame(database, notification))
+      return isFrame(await pushGiftItem(database, notification))
         ? `/${lang}/shop/inventory?category=cosmetics`
         : `/${lang}/missions`;
   }

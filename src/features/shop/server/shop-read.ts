@@ -13,6 +13,7 @@ import {
   type ShopInventoryEntry,
   type ShopItem,
   type ShopItemSlug,
+  type HeldItem,
   type ShopReason,
   type ShopReceipt,
   type FrameSlug,
@@ -121,11 +122,10 @@ export async function readShop(
             held: row.held,
             reason: row.reason,
             available_at: row.available_at?.toISOString() ?? null,
-            giftable: row.kind === "frame" || row.slug === "streak-protection",
-            bought_in:
-              row.kind === "frame" || row.slug === "streak-protection"
-                ? "shop"
-                : "missions",
+            // Every item is sold here and can be given (0165): a swap or a
+            // repair bought in the shop is held for /missions.
+            giftable: true,
+            bought_in: "shop",
             sold_until: row.sold_until?.toISOString() ?? null,
           },
         ]
@@ -358,6 +358,11 @@ export type PurchaseInput = {
   requestKey: string | null;
   /** For a reroll: the place among today's missions, from 1. */
   position: number | null;
+  /**
+   * The shop page's purchase (`buy_shop_item_kept`): a swap or a repair is
+   * held for later instead of spent at once.
+   */
+  keep?: boolean;
 };
 
 /**
@@ -375,14 +380,103 @@ export async function buyShopItem(
     purchase_id: string;
     replayed: boolean;
   }>(
-    `select purchase_id, replayed from public.buy_shop_item(
-       item => $1, gift_to => $2, request_key => $3, mission_position => $4)`,
-    [input.item, recipient, input.requestKey, input.position],
+    input.keep
+      ? `select purchase_id, replayed from public.buy_shop_item_kept(
+           item => $1, gift_to => $2, request_key => $3)`
+      : `select purchase_id, replayed from public.buy_shop_item(
+           item => $1, gift_to => $2, request_key => $3, mission_position => $4)`,
+    input.keep
+      ? [input.item, recipient, input.requestKey]
+      : [input.item, recipient, input.requestKey, input.position],
   );
   return {
     purchase_id: rows[0].purchase_id,
     item: input.item,
     replayed: rows[0].replayed,
     gift_to: input.giftTo,
+  };
+}
+
+/** The swaps and repairs the caller holds (`public.my_held_shop_items`). */
+export async function readHeldItems(
+  client: Client,
+): Promise<Record<"mission-reroll" | "streak-repair", HeldItem>> {
+  const { rows } = await client.query<{
+    item: string;
+    held: number;
+    hold_max: number | null;
+    use_reason: ShopReason | null;
+    use_available_at: Date | null;
+  }>(
+    `select item, held, hold_max, use_reason, use_available_at
+       from public.my_held_shop_items()`,
+  );
+  const of = (slug: string): HeldItem => {
+    const row = rows.find((one) => one.item === slug);
+    return {
+      held: row?.held ?? 0,
+      max: row?.hold_max ?? 1,
+      use_reason: row?.use_reason ?? null,
+      use_available_at: row?.use_available_at?.toISOString() ?? null,
+    };
+  };
+  return {
+    "mission-reroll": of("mission-reroll"),
+    "streak-repair": of("streak-repair"),
+  };
+}
+
+/**
+ * A swap or a repair on /missions: one held is spent first
+ * (`public.use_held_shop_item`, free, it was paid for), and only with none
+ * held is one bought and spent at once (`buy_shop_item`). A retry with the
+ * same key answers whichever happened.
+ */
+export async function spendOrBuy(
+  client: Client,
+  input: {
+    item: "mission-reroll" | "streak-repair";
+    requestKey: string | null;
+    position: number | null;
+  },
+): Promise<ShopReceipt> {
+  const held = await readHeldItems(client);
+  // A retry after the last held one was spent finds none held, yet must
+  // answer that spend rather than buy another.
+  const spentWithKey =
+    input.requestKey !== null &&
+    (
+      await client.query(
+        `select 1 from public.shop_held_items
+          where profile_id = (select private.current_profile_id())
+            and used_key = $1`,
+        [input.requestKey],
+      )
+    ).rowCount !== 0;
+  if (held[input.item].held > 0 || spentWithKey) {
+    const { rows } = await client.query<{
+      purchase_id: string | null;
+      replayed: boolean;
+    }>(
+      `select purchase_id, replayed from public.use_held_shop_item(
+         item => $1, request_key => $2, mission_position => $3)`,
+      [input.item, input.requestKey, input.position],
+    );
+    return {
+      purchase_id: rows[0].purchase_id ?? "",
+      item: input.item,
+      replayed: rows[0].replayed,
+      gift_to: null,
+      used_held: true,
+    };
+  }
+  return {
+    ...(await buyShopItem(client, {
+      item: input.item,
+      giftTo: null,
+      requestKey: input.requestKey,
+      position: input.position,
+    })),
+    used_held: false,
   };
 }

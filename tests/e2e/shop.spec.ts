@@ -9,9 +9,10 @@ import {
 } from "./fixtures/account";
 
 /**
- * The shop (migration 0163): a visitor reads it, a trusted account buys a
- * protection and gives one to a mutual follow, swaps a mission and repairs
- * a streak on /missions, each paid in the right mineral.
+ * The shop (migrations 0163 and 0165): a visitor reads it, a trusted account
+ * buys a protection and gives one to a mutual follow, buys a swap ahead and
+ * gives another from its card, repairs a streak on /missions and swaps a
+ * mission with the swap it held, each paid in the right mineral once.
  */
 
 async function dismissConsent(page: Page) {
@@ -44,8 +45,8 @@ async function seedBuyer(buyer: TestAccount, friend: TestAccount) {
   await fixtureQuery(
     buyer,
     `insert into public.mineral_grants (profile_id, level, mineral)
-     select $1, i, (case when i <= 7 then 'COPPER' else 'GOLD' end)::public."MineralKind"
-       from generate_series(2, 9) as i`,
+     select $1, i, (case when i <= 8 then 'COPPER' else 'GOLD' end)::public."MineralKind"
+       from generate_series(2, 10) as i`,
     [buyer.id],
   );
   // Three days done, then yesterday missed: a broken streak of 3 that can
@@ -74,7 +75,10 @@ test("a visitor reads the shop and is asked to sign in", async ({ page }) => {
     page.getByText("Sign in to buy with your minerals"),
   ).toBeVisible();
   await expect(page.locator("[data-shop-holding]")).toHaveCount(0);
-  await page.locator('[data-shop-item="streak-protection"] button').click();
+  await expect(page.locator("[data-shop-item] [data-shop-action]")).toHaveCount(
+    0,
+  );
+  await page.locator('[data-shop-card="streak-protection"]').click();
   const details = page.locator('[data-shop-details="streak-protection"]');
   await expect(details.locator("[data-shop-preview]")).toBeVisible();
   await expect(details.locator("[data-shop-action]")).toHaveCount(0);
@@ -99,13 +103,13 @@ test("a trusted account buys, gives, swaps and repairs, each in its mineral", as
     page.on("pageerror", (error) => errors.push(error.message));
     await seedBuyer(buyer, friend);
     await signIn(context, buyer);
-    expect(await balance(context)).toMatchObject({ COPPER: 6, GOLD: 2 });
+    expect(await balance(context)).toMatchObject({ COPPER: 7, GOLD: 2 });
 
     await page.goto("/en/shop");
     await dismissConsent(page);
     const card = page.locator('[data-shop-item="streak-protection"]');
     const details = page.locator('[data-shop-details="streak-protection"]');
-    await card.locator("button").click();
+    await card.locator("[data-shop-card]").click();
     await details.locator('[data-shop-action="self"]').click();
     const buy = page.locator('[data-shop-dialog="self"]');
     await expect(buy).toContainText("Buy Extra protection");
@@ -122,9 +126,9 @@ test("a trusted account buys, gives, swaps and repairs, each in its mineral", as
     await expect(page.locator("[data-shop-holding]")).toContainText(
       "1 of 1 bought protection",
     );
-    expect(await balance(context)).toMatchObject({ COPPER: 4, GOLD: 2 });
+    expect(await balance(context)).toMatchObject({ COPPER: 5, GOLD: 2 });
 
-    await card.locator("button").click();
+    await card.locator("[data-shop-card]").click();
     await details.locator('[data-shop-action="gift"]').click();
     const gift = page.locator('[data-shop-dialog="gift"]');
     await gift.locator('input[name="gift_to"]').fill("@" + friend.username);
@@ -132,7 +136,7 @@ test("a trusted account buys, gives, swaps and repairs, each in its mineral", as
     await expect(gift.getByRole("status")).toContainText(
       "Gift delivered to @" + friend.username,
     );
-    expect(await balance(context)).toMatchObject({ COPPER: 2, GOLD: 2 });
+    expect(await balance(context)).toMatchObject({ COPPER: 3, GOLD: 2 });
 
     await page.goto("/en/shop");
     await page.locator("[data-shop-header-inventory]").click();
@@ -150,6 +154,31 @@ test("a trusted account buys, gives, swaps and repairs, each in its mineral", as
     await expect(page).toHaveURL(/category=repairs/);
     await expect(page.getByText("You have not given a gift yet")).toBeVisible();
 
+    // A swap bought ahead is held, and another goes to the friend from its
+    // card, without opening the details.
+    await page.goto("/en/shop");
+    const swapCard = page.locator('[data-shop-item="mission-reroll"]');
+    const swapDetails = page.locator('[data-shop-details="mission-reroll"]');
+    await swapCard.locator("[data-shop-card]").click();
+    await swapDetails.locator('[data-shop-action="self"]').click();
+    await buy.locator("[data-shop-confirm]").click();
+    await expect(buy.getByRole("status")).toContainText("The swap is held");
+    await buy.getByRole("button", { name: "Close" }).last().click();
+    await page.keyboard.press("Escape");
+    await expect(swapDetails).toHaveCount(0);
+    await expect(swapCard).toContainText("1 of 5");
+    await expect(
+      page.locator('[data-shop-holding-item="mission-reroll"]'),
+    ).toContainText("1 of 5 swaps held");
+    await swapCard.locator('[data-shop-action="gift"]').click();
+    const giveSwap = page.locator('[data-shop-dialog="gift"]');
+    await giveSwap.locator('input[name="gift_to"]').fill("@" + friend.username);
+    await giveSwap.locator("[data-shop-confirm]").click();
+    await expect(giveSwap.getByRole("status")).toContainText(
+      "Gift delivered to @" + friend.username,
+    );
+    expect(await balance(context)).toMatchObject({ COPPER: 1, GOLD: 2 });
+
     await page.goto("/en/missions");
     await dismissConsent(page);
     const repair = page.locator('[data-mission-repair="ready"]');
@@ -162,7 +191,11 @@ test("a trusted account buys, gives, swaps and repairs, each in its mineral", as
     expect(missions.streak.current).toBe(3);
 
     const swap = page.locator("[data-mission-reroll]").first();
+    await expect(swap.locator("[data-mission-reroll-held]")).toHaveText("1");
     await swap.click();
+    await expect(page.locator("[data-mission-held]")).toContainText(
+      "You hold 1 swap",
+    );
     await page.locator("[data-mission-confirm]").click();
     await expect(page.getByText("Swapped today")).toBeVisible();
     await expect(page.locator("[data-mission-reroll]")).toHaveCount(0);
@@ -178,25 +211,29 @@ test("a trusted account buys, gives, swaps and repairs, each in its mineral", as
     try {
       await signIn(theirs, friend);
       const inbox = await theirs.request.get("/api/v1/notifications");
-      const notice = (await inbox.json()).data.find(
+      const notices = (await inbox.json()).data.filter(
         (row: { kind: string }) => row.kind === "shop_gift",
       );
-      expect(notice).toMatchObject({
-        path: "missions",
-        gift_item: "streak-protection",
-        actor: { username: buyer.username },
-      });
+      expect(
+        notices.map((row: { gift_item: string }) => row.gift_item).sort(),
+      ).toEqual(["mission-reroll", "streak-protection"]);
+      for (const notice of notices)
+        expect(notice).toMatchObject({
+          path: "missions",
+          actor: { username: buyer.username },
+        });
       const held = await theirs.request.get(
         "/api/v1/shop/inventory?state=gift_received",
       );
       const { data: received } = await held.json();
-      expect(received.entries).toHaveLength(1);
-      expect(received.entries[0]).toMatchObject({
-        source: "gift",
-        state: "available",
-        person: { username: buyer.username },
-        paid: null,
-      });
+      expect(received.entries).toHaveLength(2);
+      for (const entry of received.entries)
+        expect(entry).toMatchObject({
+          source: "gift",
+          state: "available",
+          person: { username: buyer.username },
+          paid: null,
+        });
     } finally {
       await theirs.close();
     }

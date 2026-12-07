@@ -55,6 +55,7 @@ export type ShopReason =
   | "hold_limit"
   | "recipient_hold_limit"
   | "reroll_used"
+  | "none_held"
   | "mission_done"
   | "no_other_mission"
   | "no_break"
@@ -93,9 +94,12 @@ export type ShopItem = {
   reason: ShopReason | null;
   /** When a reason lifts on its own (a new account, the last repair). */
   available_at: string | null;
-  /** Whether it can be given to somebody else. */
+  /** Whether it can be given to somebody else: every item, since 0165. */
   giftable: boolean;
-  /** Where it is used: bought here, or from the Missões page. */
+  /**
+   * Where it is bought: the shop, for every item since 0165 (a swap or a
+   * repair bought here is held and used from the Missões page).
+   */
   bought_in: "shop" | "missions";
   /** When a seasonal item leaves the shop; null while it is always sold. */
   sold_until: string | null;
@@ -211,4 +215,15 @@ export type ShopReceipt = {
   replayed: boolean;
   /** The recipient's username, for a gift. */
   gift_to: string | null;
+  /** On /missions: a swap or a repair held was spent instead of bought. */
+  used_held?: boolean;
+};
+
+/** A swap or a repair held, from `public.my_held_shop_items`. */
+export type HeldItem = {
+  held: number;
+  max: number;
+  /** Why one held cannot be used now (`reroll_used`, `no_break`...); null when it can. */
+  use_reason: ShopReason | null;
+  use_available_at: string | null;
 };

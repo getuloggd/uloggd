@@ -64,7 +64,7 @@ test("a frame is bought, worn, taken off and given", async ({
     await dismissConsent(page);
     const card = page.locator('[data-shop-item="frame-copper"]');
     const details = page.locator('[data-shop-details="frame-copper"]');
-    await card.locator("button").click();
+    await card.locator("[data-shop-card]").click();
     await details.locator('[data-shop-action="self"]').click();
     const buy = page.locator('[data-shop-dialog="self"]');
     await buy.locator("[data-shop-confirm]").click();
