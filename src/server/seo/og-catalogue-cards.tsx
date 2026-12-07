@@ -1,4 +1,5 @@
 import "server-only";
+import type { LogoGround } from "@/features/catalog/logo-ground";
 import { ratingOutOfFive } from "@/features/reviews/review-rating";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
 import {
@@ -98,7 +99,7 @@ export async function gameCard({
 }
 
 /**
- * A company: its logo on the white plate, as its page draws it; how many it
+ * A company: its logo on its plate, as its page draws it; how many it
  * published and developed, which says what kind of company it is; and the
  * covers of its games.
  */
@@ -106,6 +107,7 @@ export async function companyCard({
   lang,
   name,
   logo,
+  logoGround,
   published,
   developed,
   covers,
@@ -113,18 +115,20 @@ export async function companyCard({
   lang: UiLang;
   name: string;
   logo: string | null;
+  logoGround: LogoGround;
   published: number;
   developed: number;
   covers: string[];
 }): Promise<ShareDrawing> {
   const t = uiText(lang);
+  const ground = logoGround === "dark" ? OG_COLOR.plateDark : OG_COLOR.plate;
   const [art, plate] = await Promise.all([
     wallArt(covers),
     renderableImage(logo, {
       width: 220,
       height: 220,
       fit: "inside",
-      ground: OG_COLOR.plate,
+      ground,
     }),
   ]);
   const rows = [
@@ -139,7 +143,9 @@ export async function companyCard({
         art={art}
         head={
           <Stack gap={20}>
-            {plate ? <LogoPlate src={plate} size={132} /> : null}
+            {plate ? (
+              <LogoPlate src={plate} size={132} background={ground} />
+            ) : null}
             <Title text={name} size={72} lines={2} />
           </Stack>
         }

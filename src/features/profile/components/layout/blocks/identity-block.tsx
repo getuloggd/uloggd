@@ -310,11 +310,7 @@ function IdentityHero({
             <div className="profile-avatar">{avatarInitial(profile)}</div>
           )}
           {isFrame(profile.avatar_frame) && (
-            <AvatarFrame
-              frame={profile.avatar_frame}
-              px={112}
-              motion="ambient"
-            />
+            <AvatarFrame frame={profile.avatar_frame} motion="ambient" />
           )}
         </div>
         <div className="profile-identity" style={flat}>
@@ -443,11 +439,7 @@ function IdentityCompact({
             avatarInitial(profile)
           )}
           {isFrame(profile.avatar_frame) && (
-            <AvatarFrame
-              frame={profile.avatar_frame}
-              px={80}
-              motion="ambient"
-            />
+            <AvatarFrame frame={profile.avatar_frame} motion="ambient" />
           )}
         </span>
         <div className="flex min-w-0 max-w-full flex-col gap-1">

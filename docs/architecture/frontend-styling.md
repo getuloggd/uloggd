@@ -511,7 +511,7 @@ each the winner's cover as tall as the frame, as many whole covers as fit
 card at 5:2, two in a phone's narrow card), none cut; a category nobody has
 won yet shows its first four nominees two by two in the cover's place, and
 one with no nominees a blank cover. Each wears the category's number in the
-site's count badge (`tabCountClass`, lilac with white text), the badge the
+site's count badge (`tabCountClass`, indigo with white text), the badge the
 edition's page numbers its categories with. On the page a category is the
 list statistics' panel (12px, `border-edge`, `bg-panel`, 14px in on a phone
 and 20px from 621px); its head is the badge, then the name as a section
@@ -860,7 +860,13 @@ workspaces' (`workspacePageClass`, `heroFrameClass`, `heroContentClass`,
 developed (never one it only published) under the same scrims, the logo on
 a square tile at the cards' 12px (72px on a phone, 88px from 621px; the
 light plate only behind a logo, the raised step without one, where a white
-tile had been the brightest thing in the dark hero), the name, one line of
+tile had been the brightest thing in the dark hero; a light mark cut out of
+its background, a white wordmark on transparency, was nothing on that plate
+and the page looked as if it had no logo, so since 2026-12-07 such a logo
+stands on `--logo-plate-dark`, decided by `features/catalog/logo-ground.ts`
+from its pixels: see-through around the mark and light on average, measured
+once per IGDB image and kept a month in the catalogue cache, the share card
+following), the name, one line of
 facts opening on the status in `statusPillClass` (then country, founding
 year, the parent company as a `text-link`) and the description's first
 paragraph, and the frosted counters, beside the words from 1024px. It opens

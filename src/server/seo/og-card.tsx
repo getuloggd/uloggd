@@ -71,6 +71,8 @@ export const OG_COLOR = {
   gold: "#d3b55b",
   /** --logo-plate: what a company's logo stands on. */
   plate: "#ffffff",
+  /** --logo-plate-dark: what a light logo cut out of its ground stands on. */
+  plateDark: "#1c1a20",
   /** --shell-line-strong */
   line: "rgba(255,255,255,0.11)",
   /** --console-black over a backdrop, so the art in front of it reads. */
@@ -658,15 +660,26 @@ export function Cover({
   );
 }
 
-/** A company's logo as the site shows one: contained on the white plate. */
-export function LogoPlate({ src, size }: { src: string; size: number }) {
+/**
+ * A company's logo as the site shows one: contained on its plate, the white
+ * one unless the logo is a light mark cut out of its ground.
+ */
+export function LogoPlate({
+  src,
+  size,
+  background,
+}: {
+  src: string;
+  size: number;
+  background: string;
+}) {
   const inner = Math.round(size * 0.8);
   return box(
     {
       width: size,
       height: size,
       borderRadius: Math.round(size * 0.14),
-      background: OG_COLOR.plate,
+      background,
       alignItems: "center",
       justifyContent: "center",
       flexShrink: 0,

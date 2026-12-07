@@ -23,18 +23,30 @@ const source = await readFile(
   "utf8",
 );
 
-/** Mirrors `navigableOptions` without importing JSX into the test runner. */
+/**
+ * Mirrors `navigableOptions` and `searchSections` without importing JSX into
+ * the test runner.
+ */
 function options(
   query: string,
   recent: string[],
   results: string[],
   people: string[],
+  companies: string[] = [],
 ) {
   if (query.trim().length < 2) return recent.map((slug) => `game:${slug}`);
-  return [
-    ...results.map((slug) => `game:${slug}`),
-    ...people.map((username) => `person:${username}`),
-  ];
+  const rows = {
+    games: results.map((slug) => `game:${slug}`),
+    companies: companies.map((name) => `company:${name}`),
+    people: people.map((username) => `person:${username}`),
+  };
+  const named = companies.some(
+    (name) => name.toLowerCase() === query.trim().toLowerCase(),
+  );
+  const order = named
+    ? (["companies", "games", "people"] as const)
+    : (["games", "companies", "people"] as const);
+  return order.flatMap((section) => rows[section]);
 }
 
 test("a short query offers recently viewed and nothing else", () => {
@@ -47,7 +59,28 @@ test("a real query offers games, then people", () => {
   assert.deepEqual(flat, ["game:celeste", "person:celia"]);
 });
 
-test("the header panel offers games and people only", async () => {
+test("companies come between the games and the people", () => {
+  const flat = options("sega", [], ["sega rally"], ["segafan"], ["Sega Toys"]);
+  assert.deepEqual(flat, [
+    "game:sega rally",
+    "company:Sega Toys",
+    "person:segafan",
+  ]);
+});
+
+test("a query that is a company's whole name opens on the company", () => {
+  // "nintendo" finds a dozen games with the word in them, and Nintendo itself
+  // was under all of them, past the bottom of the panel.
+  const flat = options("nintendo", [], ["nintendogs"], [], ["Nintendo"]);
+  assert.deepEqual(flat, ["company:Nintendo", "game:nintendogs"]);
+  assert.match(
+    source,
+    /\? \["companies", "games", "people"\]\s*: \["games", "companies", "people"\]/,
+    "the panel no longer puts a company named in full first",
+  );
+});
+
+test("the header panel offers games, companies and people only", async () => {
   // Lists belong to the search page. Here they were a third section that made
   // the quick answer slower to read and cost a database query on every
   // keystroke, so nothing in this panel may reach for one again.
@@ -66,13 +99,31 @@ test("the header panel offers games and people only", async () => {
 });
 
 test("the renderer offsets each section by the ones before it", () => {
-  // People start after the games, lists after games and people. Written as
-  // source assertions because a mismatch here is silent: every row still
-  // renders, they just answer to the wrong index.
+  // Each section starts where the ones the panel put before it end, from the
+  // same order the keys walk. Written as source assertions because a
+  // mismatch here is silent: every row still renders, they just answer to the
+  // wrong index.
+  for (const [rows, row, section] of [
+    ["results", "game", "games"],
+    ["companies", "company", "companies"],
+    ["people", "person", "people"],
+  ])
+    assert.match(
+      source,
+      new RegExp(
+        String.raw`${rows}\.map\(\(${row}, offset\) => \{\s*const index = starts\.${section} \+ offset;`,
+      ),
+      `the ${section} section no longer offsets by the sections above it`,
+    );
   assert.match(
     source,
-    /people\.map\(\(person, offset\) => \{\s*const index = results\.length \+ offset;/,
-    "the people section no longer offsets by the games above it",
+    /const sections = searchSections\(query, companies\);\s*const starts = sectionStarts\(sections,/,
+    "the renderer no longer orders its sections the way the keys walk them",
+  );
+  assert.match(
+    source,
+    /return searchSections\(query, companies\)\.flatMap\(/,
+    "the keys no longer walk the sections in the panel's order",
   );
 });
 
@@ -86,8 +137,8 @@ test("every section is one listbox with labelled groups", () => {
   );
   assert.equal(
     (source.match(/role="group"/g) ?? []).length,
-    2,
-    "expected exactly one group per section: games and people",
+    3,
+    "expected exactly one group per section: games, companies and people",
   );
   assert.ok(
     !source.includes('role="list"'),

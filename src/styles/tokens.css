@@ -121,6 +121,10 @@
      is a fixed image and the plate is what makes it legible. Declared
      once, so no theme inherits a flipped version of it. */
   --logo-plate: #ffffff;
+  /* The same plate for the exception, a light mark cut out of its
+     background, which is nothing on white: the dark raised step, fixed
+     like the white one so a light theme does not turn it pale again. */
+  --logo-plate-dark: #1c1a20;
   --screen-white: #f4f2f6;
   --screen-dim: #aaa5af;
   /* Lifted from #827d87, which was below AA on the two surfaces the contrast

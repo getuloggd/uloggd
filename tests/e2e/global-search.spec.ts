@@ -181,3 +181,22 @@ test("results fit the screen on a phone", async ({ page }, info) => {
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(width + 1);
 });
+
+test("companies are found too, and a company named in full comes first", async ({
+  page,
+}, info) => {
+  const box = await openSearch(page, info.project.name);
+  await box.fill("e2e publisher");
+  const list = page.getByRole("listbox", { name: "Resultados" });
+  const companies = list.getByRole("group", { name: "Empresas" });
+  await expect(companies.getByRole("option")).toHaveCount(1);
+  await expect(companies.getByRole("option")).toContainText("E2E Publisher");
+  // Its whole name was typed, so it is the first row the arrows reach.
+  await box.press("ArrowDown");
+  await expect(companies.getByRole("option")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/pt-BR\/company\/e2e-publisher$/);
+});

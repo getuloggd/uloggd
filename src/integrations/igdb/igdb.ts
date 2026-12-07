@@ -17,6 +17,8 @@ import {
 } from "@/features/catalog/catalog-policy";
 import type { CatalogSearchFilters } from "@/features/catalog/catalog-filter-definitions";
 import { E2E_ENABLED } from "@/server/testing/e2e";
+import type { LogoGround } from "@/features/catalog/logo-ground";
+import { companyLogoGround } from "@/features/catalog/server/company-logo-ground";
 import {
   persistentCatalogue,
   localSearch,
@@ -641,6 +643,8 @@ export type CompanySearchResult = {
   name: string;
   slug: string;
   logoUrl: string | null;
+  /** IGDB's id for the logo, which its plate is measured by. */
+  logoImageId: string | null;
   status: string | null;
   foundedYear: number | null;
   publishedCount: number;
@@ -712,6 +716,7 @@ export async function searchCompanies(options: {
       logoUrl: company.logo_image_id
         ? imageUrl(company.logo_image_id, "logo_med")
         : null,
+      logoImageId: company.logo_image_id,
       status: company.status,
       foundedYear: company.start_date
         ? new Date(company.start_date * 1000).getUTCFullYear()
@@ -1283,6 +1288,8 @@ export type CompanyProfile = {
   countryCode: number | null;
   foundedTimestamp: number | null;
   logoUrl: string | null;
+  /** The plate the logo stands on (`logo-ground.ts`). */
+  logoGround: LogoGround;
   websites: string[];
   parent: { name: string; slug: string } | null;
   /** "active", "defunct", "acquired"… straight from IGDB's company_statuses. */
@@ -1556,9 +1563,12 @@ export const getCompanyBySlug = cache(async function getCompanyBySlug(
   if (!catalogConfigured()) return null;
   const company = await companyBySlug(slug);
   if (!company) return null;
-  const [published, developed] = await Promise.all([
+  const [published, developed, logoGround] = await Promise.all([
     companyShelf(company.published, 10),
     companyShelf(company.developed, 10),
+    company.logo_image_id
+      ? companyLogoGround(company.logo_image_id)
+      : ("light" as const),
   ]);
   return {
     id: Number(company.id),
@@ -1572,6 +1582,7 @@ export const getCompanyBySlug = cache(async function getCompanyBySlug(
     logoUrl: company.logo_image_id
       ? imageUrl(company.logo_image_id, "original")
       : null,
+    logoGround,
     websites: [
       ...new Set(company.websites.filter((url) => /^https?:\/\//.test(url))),
     ].slice(0, 6),

@@ -13,17 +13,15 @@ import type { FrameSlug } from "@/features/shop/shop-types";
  * keyframes in styles/motion.css), so the compositor runs them without
  * painting again. Every part is drawn in its place in the first frame and
  * no step takes it under 40% of its opacity: a still frame (`motion`
- * "still", or reduced motion) is the composition itself. Below 32px a frame
- * is its compact drawing, a ring and one mark, which still reads at 18px.
+ * "still", or reduced motion) is the composition itself. A frame is the same
+ * drawing at every size: a simpler one under 32px read as a different, poorer
+ * frame in the lists, and the owner wanted the whole frame everywhere.
  */
 
 export type FrameMotion = "ambient" | "hover" | "still";
 
 /** How far the frame box reaches past the avatar's on each side. */
 export const FRAME_INSET = "-inset-[19.44%]";
-
-/** The avatar size below which a frame is drawn compact. */
-export const FRAME_COMPACT_BELOW = 32;
 
 type Part = {
   /** Centre and size on the 200 board. */
@@ -45,7 +43,6 @@ type Layer = {
 type FrameArt = {
   defs?: (u: string) => ReactNode;
   base: (u: string) => ReactNode;
-  compact: (u: string) => ReactNode;
   layers?: Layer[];
   parts?: Part[];
 };
@@ -255,13 +252,6 @@ const ruby: FrameArt = {
       <Crown u={u} x={127} y={19} rotate={19} scale={1} />
     </>
   ),
-  compact: (u) => (
-    <>
-      {ring(80, `url(#${u}-gold)`, 12)}
-      {ring(80, `url(#${u}-ruby)`, 5)}
-      <Crown u={u} x={128} y={22} rotate={20} scale={1.25} />
-    </>
-  ),
   layers: [
     {
       under: true,
@@ -426,12 +416,6 @@ const goty: FrameArt = {
       <Star u={u} x={100} y={15} scale={1.15} />
     </>
   ),
-  compact: (u) => (
-    <>
-      {ring(80, `url(#${u}-gold)`, 12)}
-      <Star u={u} x={100} y={18} scale={1.6} />
-    </>
-  ),
   layers: [
     {
       under: true,
@@ -525,9 +509,6 @@ const neon: FrameArt = {
       />
     </g>
   ),
-  compact: (u) => (
-    <g filter={`url(#${u}-glow)`}>{ring(80, `url(#${u}-ring)`, 10)}</g>
-  ),
   layers: [
     {
       // Turning the ring turns its colours round it.
@@ -616,6 +597,23 @@ function flame(u: string, angle: number, height: number, inner: boolean) {
   );
 }
 
+/** A spark gone up from the fire: a hot core in its own glow. */
+function ember(x: number, y: number, scale: number, motion: string): Part {
+  return {
+    x,
+    y,
+    size: 14 * scale,
+    motion,
+    body: () => (
+      <g transform={`scale(${round(scale * 1.5)})`}>
+        <circle r="3.6" fill="#f97316" opacity=".35" />
+        <circle r="2" fill="#fb923c" />
+        <circle r="1.1" fill="#fff4c2" />
+      </g>
+    ),
+  };
+}
+
 const FLAMES = [96, 112, 128, 144, 160, 176, 192, 208, 224, 240, 256, 272];
 const flameHeight = (angle: number, index: number) =>
   1.25 - Math.abs(180 - angle) / 220 + (index % 2) * 0.12;
@@ -642,14 +640,12 @@ const eternalFlame: FrameArt = {
   ),
   base: (u) => (
     <>
+      {ring(81, "#3b0a03", 1, 0.6)}
       {ring(78, `url(#${u}-ring)`, 5)}
+      {ring(79.9, "#fff1c2", 0.7, 0.6)}
+      {ring(76.6, "#7c1d06", 0.6, 0.5)}
       {ring(75, "#3b0a03", 1.2, 0.7)}
-    </>
-  ),
-  compact: (u) => (
-    <>
-      {ring(80, `url(#${u}-ring)`, 11)}
-      {[150, 180, 210].map((a) => flame(u, a, 1.5, false))}
+      {ring(73.8, "#f97316", 1.2, 0.35)}
     </>
   ),
   layers: [
@@ -690,6 +686,18 @@ const eternalFlame: FrameArt = {
         </>
       ),
     },
+  ],
+  parts: [
+    ember(24, 86, 1, "animate-[frame-bob_1.8s_ease-in-out_-0.2s_infinite]"),
+    ember(176, 80, 0.8, "animate-[frame-bob_2.1s_ease-in-out_-1.1s_infinite]"),
+    ember(38, 54, 0.7, "animate-[frame-bob_2.4s_ease-in-out_-0.6s_infinite]"),
+    ember(160, 44, 0.9, "animate-[frame-bob_1.9s_ease-in-out_-1.5s_infinite]"),
+    ember(
+      126,
+      20,
+      0.6,
+      "animate-[frame-twinkle_2.2s_ease-in-out_-0.9s_infinite]",
+    ),
   ],
 };
 
@@ -764,6 +772,19 @@ const diamond: FrameArt = {
       ))}
       {ring(80, "#0c3a52", 1.2, 0.8)}
       {ring(77.5, `url(#${u}-ice)`, 5)}
+      {Array.from({ length: 18 }, (_, index) => {
+        const [x1, y1] = point(75.4, index * 20 + 6);
+        const [x2, y2] = point(79.6, index * 20 + 12);
+        return (
+          <path
+            key={index}
+            d={`M${round(x1)} ${round(y1)} L${round(x2)} ${round(y2)}`}
+            stroke={index % 2 ? "#0c3a52" : "#fff"}
+            strokeWidth=".7"
+            opacity={index % 2 ? 0.3 : 0.55}
+          />
+        );
+      })}
       {ring(74.4, "#e0fbff", 1, 0.8)}
       {[
         [318, 20, 5.5, -10],
@@ -775,13 +796,6 @@ const diamond: FrameArt = {
         [62, 14, 4.5, 0],
         [242, 13, 4, 0],
       ].map(([a, l, w, t]) => shard(u, a, l, w, t))}
-    </>
-  ),
-  compact: (u) => (
-    <>
-      {ring(80, `url(#${u}-ice)`, 11)}
-      {shard(u, 330, 26, 8, -6)}
-      {shard(u, 350, 20, 6, 8)}
     </>
   ),
   layers: [
@@ -850,7 +864,14 @@ function button(dx: number, dy: number, colour: string, motion: string): Part {
     body: () => (
       <>
         <circle r="5.6" fill={colour} stroke="#0b0c12" strokeWidth="1" />
-        <circle cx="-1.6" cy="-1.8" r="1.6" fill="#fff" opacity=".45" />
+        <path
+          d="M-4.4 2.2 A4.9 4.9 0 0 0 4.4 2.2"
+          fill="none"
+          stroke="#000"
+          strokeWidth="1.1"
+          opacity=".22"
+        />
+        <circle cx="-1.6" cy="-1.8" r="1.6" fill="#fff" opacity=".5" />
       </>
     ),
   };
@@ -868,8 +889,43 @@ const arcadePad: FrameArt = {
   ),
   base: (u) => (
     <>
+      {[
+        [-52, -24],
+        [24, 52],
+      ].map(([from, to]) => {
+        const [x1, y1] = point(94.5, from);
+        const [x2, y2] = point(94.5, to);
+        const [h1, h2] = [point(96, from + 3), point(96, to - 3)];
+        return (
+          <g key={from}>
+            <path
+              d={`M${round(x1)} ${round(y1)} A94.5 94.5 0 0 1 ${round(x2)} ${round(y2)}`}
+              fill="none"
+              stroke="#0b0c12"
+              strokeWidth="7.6"
+              strokeLinecap="round"
+            />
+            <path
+              d={`M${round(x1)} ${round(y1)} A94.5 94.5 0 0 1 ${round(x2)} ${round(y2)}`}
+              fill="none"
+              stroke="#454a62"
+              strokeWidth="5.4"
+              strokeLinecap="round"
+            />
+            <path
+              d={`M${round(h1[0])} ${round(h1[1])} A96 96 0 0 1 ${round(h2[0])} ${round(h2[1])}`}
+              fill="none"
+              stroke="#fff"
+              strokeWidth="1"
+              strokeLinecap="round"
+              opacity=".28"
+            />
+          </g>
+        );
+      })}
       {ring(92, "#5865f2", 1.6, 0.85)}
       {ring(82, `url(#${u}-body)`, 17)}
+      {ring(90.2, "#0b0c12", 0.9, 0.9)}
       <path
         d="M37 52 A82 82 0 0 1 163 52"
         fill="none"
@@ -878,28 +934,55 @@ const arcadePad: FrameArt = {
         opacity=".12"
         strokeLinecap="round"
       />
+      <path
+        d="M30.5 130 A76 76 0 0 0 169.5 130"
+        fill="none"
+        stroke="#000"
+        strokeWidth="3"
+        opacity=".22"
+        strokeLinecap="round"
+      />
       {ring(73, "#5865f2", 1.6, 0.85)}
       <g
         transform={`translate(${round(PAD_PAD[0])} ${round(PAD_PAD[1])}) rotate(-26)`}
       >
         <circle r="12.5" fill="#1b1d28" stroke="#0b0c12" />
-        <rect
-          x="-3.6"
-          y="-10.5"
-          width="7.2"
-          height="21"
-          rx="1.4"
-          fill="#d6d9e6"
+        <circle
+          r="11.2"
+          fill="none"
+          stroke="#fff"
+          strokeWidth=".6"
+          opacity=".1"
         />
-        <rect
-          x="-10.5"
-          y="-3.6"
-          width="21"
-          height="7.2"
-          rx="1.4"
-          fill="#d6d9e6"
+        <path
+          d="M-3.6 -10.5 H3.6 V-3.6 H10.5 V3.6 H3.6 V10.5 H-3.6 V3.6 H-10.5 V-3.6 H-3.6Z"
+          fill="#0b0c12"
+          transform="translate(.5 .9)"
+          opacity=".6"
         />
-        <circle r="2" fill="#9aa0b8" />
+        <path
+          d="M-3.6 -10.5 H3.6 V-3.6 H10.5 V3.6 H3.6 V10.5 H-3.6 V3.6 H-10.5 V-3.6 H-3.6Z"
+          fill="#d6d9e6"
+          stroke="#8d93ab"
+          strokeWidth=".5"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M-3.1 -10 H3.1 V-4.2 M-10 -3.1 V-.6"
+          fill="none"
+          stroke="#fff"
+          strokeWidth=".8"
+          opacity=".7"
+        />
+        {[0, 90, 180, 270].map((turn) => (
+          <path
+            key={turn}
+            d="M0 -9 L1.7 -6.6 H-1.7Z"
+            fill="#8d93ab"
+            transform={`rotate(${turn})`}
+          />
+        ))}
+        <circle r="1.9" fill="#b9bed0" stroke="#8d93ab" strokeWidth=".5" />
       </g>
       <circle
         cx={round(PAD_BUTTONS[0])}
@@ -907,6 +990,15 @@ const arcadePad: FrameArt = {
         r="15"
         fill="#1b1d28"
         stroke="#0b0c12"
+      />
+      <circle
+        cx={round(PAD_BUTTONS[0])}
+        cy={round(PAD_BUTTONS[1])}
+        r="13.7"
+        fill="none"
+        stroke="#fff"
+        strokeWidth=".6"
+        opacity=".1"
       />
       <g transform="translate(100 182)">
         <rect
@@ -928,36 +1020,18 @@ const arcadePad: FrameArt = {
           transform="rotate(-12 10 0)"
         />
       </g>
-      <g transform="translate(100 18)">
+      {[-1, 0, 1].map((step) => (
         <rect
-          x="-21"
-          y="-6.5"
-          width="42"
-          height="13"
-          rx="6.5"
-          fill="#12131b"
-          stroke="#5865f2"
-          strokeWidth="1.4"
+          key={step}
+          x={94 + step * 5}
+          y="13.2"
+          width="2.4"
+          height="7"
+          rx="1.2"
+          fill="#0b0c12"
+          opacity=".75"
         />
-        <text
-          x="4"
-          y="3.6"
-          textAnchor="middle"
-          fontSize="9.5"
-          fontWeight="800"
-          fill="#c7cbff"
-          fontFamily="var(--interface-font-family), sans-serif"
-          letterSpacing=".8"
-        >
-          P1
-        </text>
-      </g>
-    </>
-  ),
-  compact: (u) => (
-    <>
-      {ring(82, `url(#${u}-body)`, 20)}
-      {ring(92, "#5865f2", 3)}
+      ))}
     </>
   ),
   parts: [
@@ -970,19 +1044,12 @@ const arcadePad: FrameArt = {
       "#4aa3ff",
       "animate-[frame-press_2s_ease-out_-0.5s_infinite]",
     ),
-    {
-      x: 88,
-      y: 18,
-      size: 6,
-      motion: "animate-[frame-blink_2.2s_steps(1,end)_-0.4s_infinite]",
-      body: () => <circle r="2.6" fill="#4ade80" />,
-    },
   ],
 };
 
 /* ------------------------------------------------------------- Pixel hero */
 
-function pixelRing(cell: number, compact: boolean) {
+function pixelRing(cell: number) {
   const cells: ReactNode[] = [];
   for (let y = 0; y < 200; y += cell)
     for (let x = 0; x < 200; x += cell) {
@@ -990,10 +1057,7 @@ function pixelRing(cell: number, compact: boolean) {
       const cy = y + cell / 2 - 100;
       const d = Math.hypot(cx, cy);
       let colour: string | null = null;
-      if (compact) {
-        if (d >= 72 && d < 92)
-          colour = d < 76 || d >= 88 ? "#0f3d24" : "#3ccf7a";
-      } else if (d >= 72 && d < 90) {
+      if (d >= 72 && d < 90) {
         const angle = (Math.atan2(cy, cx) * 180) / Math.PI;
         if (d < 75 || d >= 86) colour = "#0f3d24";
         else if (d < 79 && angle < -60 && angle > -170) colour = "#a7f3c5";
@@ -1036,7 +1100,7 @@ const COIN = [
 const pixelHero: FrameArt = {
   base: () => (
     <g shapeRendering="crispEdges">
-      {pixelRing(5, false)}
+      {pixelRing(5)}
       <rect x="64" y="172" width="72" height="24" fill="#0f3d24" />
       <rect x="66" y="174" width="68" height="20" fill="#0b1f14" />
       {[0, 1, 2].map((h) =>
@@ -1063,7 +1127,6 @@ const pixelHero: FrameArt = {
       )}
     </g>
   ),
-  compact: () => <g shapeRendering="crispEdges">{pixelRing(10, true)}</g>,
   parts: [
     {
       x: 166,
@@ -1092,8 +1155,8 @@ const pixelHero: FrameArt = {
       ),
     },
     {
-      x: 44,
-      y: 40,
+      x: 26,
+      y: 22,
       size: 26,
       motion: "animate-[frame-bob_3s_ease-in-out_-1s_infinite]",
       body: () => (
@@ -1121,9 +1184,16 @@ const copper: FrameArt = {
   defs: (u) => (
     <defs>
       <linearGradient id={`${u}-copper`} x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#f6b68a" />
-        <stop offset=".35" stopColor="#c8743c" />
-        <stop offset=".7" stopColor="#7a3e18" />
+        <stop offset="0" stopColor="#ffd0ac" />
+        <stop offset=".18" stopColor="#e39260" />
+        <stop offset=".42" stopColor="#b8642f" />
+        <stop offset=".62" stopColor="#7a3e18" />
+        <stop offset=".82" stopColor="#c9773f" />
+        <stop offset="1" stopColor="#f0a874" />
+      </linearGradient>
+      <linearGradient id={`${u}-bezel`} x1="1" y1="1" x2="0" y2="0">
+        <stop offset="0" stopColor="#f0a874" />
+        <stop offset=".5" stopColor="#8a4720" />
         <stop offset="1" stopColor="#d98a55" />
       </linearGradient>
     </defs>
@@ -1132,6 +1202,10 @@ const copper: FrameArt = {
     <>
       {ring(84.5, "#3d1d09", 1.4)}
       {ring(79, `url(#${u}-copper)`, 10)}
+      {ring(83.3, "#ffe0c7", 0.8, 0.45)}
+      {ring(80.6, "#fff", 0.4, 0.12)}
+      {ring(77.4, "#2b1305", 0.4, 0.2)}
+      {ring(75.1, "#2b1305", 0.9, 0.35)}
       <circle
         cx="100"
         cy="100"
@@ -1143,6 +1217,16 @@ const copper: FrameArt = {
         opacity=".18"
       />
       {ring(73.6, "#3d1d09", 1.2)}
+      {ring(71.9, `url(#${u}-bezel)`, 2.2)}
+      {ring(70.6, "#3d1d09", 0.6, 0.6)}
+      <path
+        d="M44 44 A79 79 0 0 1 100 21"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        opacity=".32"
+      />
       {[200, 214, 58, 40, 112].map((a, i) => {
         const [x, y] = point(79 + (i % 2 ? 2 : -2), a);
         return (
@@ -1160,6 +1244,13 @@ const copper: FrameArt = {
         const [x, y] = point(79, a);
         return (
           <g key={a}>
+            <circle
+              cx={round(x + 0.5)}
+              cy={round(y + 0.7)}
+              r="3.2"
+              fill="#2b1305"
+              opacity=".45"
+            />
             <circle cx={round(x)} cy={round(y)} r="3" fill="#5a2c10" />
             <circle
               cx={round(x - 0.6)}
@@ -1167,12 +1258,18 @@ const copper: FrameArt = {
               r="2.1"
               fill="#e9a274"
             />
+            <circle
+              cx={round(x - 1.2)}
+              cy={round(y - 1.2)}
+              r=".8"
+              fill="#fff3e6"
+              opacity=".85"
+            />
           </g>
         );
       })}
     </>
   ),
-  compact: (u) => ring(80, `url(#${u}-copper)`, 12),
 };
 
 const ART: Record<FrameSlug, FrameArt> = {
@@ -1197,26 +1294,22 @@ const PAUSED =
 
 /**
  * A frame around whatever box holds it: the box is the avatar's, and the
- * frame spills past it by `FRAME_INSET`. Decoration only. `px` is the
- * avatar's size, which picks the compact drawing below 32px; `motion` is
+ * frame spills past it by `FRAME_INSET`. Decoration only. `motion` is
  * "ambient" where one avatar is the page's subject (the profile, the shop,
  * the frame picker), "hover" in lists (it moves while the pointer is on
  * the avatar), "still" anywhere else.
  */
 export function AvatarFrame({
   frame,
-  px,
   motion = "still",
   className,
 }: {
   frame: FrameSlug;
-  px: number;
   motion?: FrameMotion;
   className?: string;
 }) {
   const u = `f${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const art = ART[frame];
-  const compact = px < FRAME_COMPACT_BELOW;
   const moving = (layer: string) =>
     motion === "still" ? undefined : cn(layer, motion === "hover" && PAUSED);
   const svg = "absolute inset-0 size-full overflow-visible";
@@ -1230,50 +1323,47 @@ export function AvatarFrame({
         className,
       )}
     >
-      {!compact &&
-        art.layers
-          ?.filter((layer) => layer.under)
-          .map((layer, index) => (
-            <svg
-              key={`under-${index}`}
-              viewBox="0 0 200 200"
-              className={cn(svg, moving(layer.motion))}
-            >
-              {layer.body(u)}
-            </svg>
-          ))}
-      <svg viewBox="0 0 200 200" className={svg}>
-        {art.defs?.(u)}
-        {compact ? art.compact(u) : art.base(u)}
-      </svg>
-      {!compact &&
-        art.layers
-          ?.filter((layer) => !layer.under)
-          .map((layer, index) => (
-            <svg
-              key={`over-${index}`}
-              viewBox="0 0 200 200"
-              className={cn(svg, moving(layer.motion))}
-            >
-              {layer.body(u)}
-            </svg>
-          ))}
-      {!compact &&
-        art.parts?.map((part, index) => (
+      {art.layers
+        ?.filter((layer) => layer.under)
+        .map((layer, index) => (
           <svg
-            key={`part-${index}`}
-            viewBox={`${-part.size / 2} ${-part.size / 2} ${part.size} ${part.size}`}
-            className={cn("absolute overflow-visible", moving(part.motion))}
-            style={{
-              left: `${(part.x - part.size / 2) / 2}%`,
-              top: `${(part.y - part.size / 2) / 2}%`,
-              width: `${part.size / 2}%`,
-              height: `${part.size / 2}%`,
-            }}
+            key={`under-${index}`}
+            viewBox="0 0 200 200"
+            className={cn(svg, moving(layer.motion))}
           >
-            {part.body(u)}
+            {layer.body(u)}
           </svg>
         ))}
+      <svg viewBox="0 0 200 200" className={svg}>
+        {art.defs?.(u)}
+        {art.base(u)}
+      </svg>
+      {art.layers
+        ?.filter((layer) => !layer.under)
+        .map((layer, index) => (
+          <svg
+            key={`over-${index}`}
+            viewBox="0 0 200 200"
+            className={cn(svg, moving(layer.motion))}
+          >
+            {layer.body(u)}
+          </svg>
+        ))}
+      {art.parts?.map((part, index) => (
+        <svg
+          key={`part-${index}`}
+          viewBox={`${-part.size / 2} ${-part.size / 2} ${part.size} ${part.size}`}
+          className={cn("absolute overflow-visible", moving(part.motion))}
+          style={{
+            left: `${(part.x - part.size / 2) / 2}%`,
+            top: `${(part.y - part.size / 2) / 2}%`,
+            width: `${part.size / 2}%`,
+            height: `${part.size / 2}%`,
+          }}
+        >
+          {part.body(u)}
+        </svg>
+      ))}
     </span>
   );
 }

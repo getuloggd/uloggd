@@ -55,7 +55,7 @@ export function BrandingPage({
 
   const colors: { name: string; hex: string; use: string; dark?: boolean }[] = [
     {
-      name: t("Lilás", "Lilac", "Lila"),
+      name: t("Índigo", "Indigo", "Índigo"),
       hex: "#5865F2",
       use: t(
         "A cor da marca: botões, destaques, o que pede ação.",
@@ -65,7 +65,7 @@ export function BrandingPage({
       dark: true,
     },
     {
-      name: t("Lilás claro", "Light lilac", "Lila claro"),
+      name: t("Índigo claro", "Light indigo", "Índigo claro"),
       hex: "#7983F5",
       use: t(
         "O destaque sobre fundos escuros.",
@@ -75,7 +75,7 @@ export function BrandingPage({
       dark: true,
     },
     {
-      name: t("Lilás profundo", "Deep lilac", "Lila profundo"),
+      name: t("Índigo profundo", "Deep indigo", "Índigo profundo"),
       hex: "#4855D6",
       use: t(
         "O destaque sobre fundos claros.",
@@ -427,14 +427,14 @@ export function BrandingPage({
           id="branding-colors"
           eyebrow={t("Cores", "Colours", "Colores")}
           title={t(
-            "Lilás, sobre escuro",
-            "Lilac, on dark",
-            "Lila, sobre oscuro",
+            "Índigo, sobre escuro",
+            "Indigo, on dark",
+            "Índigo, sobre oscuro",
           )}
           lead={t(
-            "O uloggd nasceu no escuro e o lilás é o que chama atenção. Clique num código para copiar.",
-            "uloggd was born in the dark, and the lilac is what draws the eye. Click a code to copy it.",
-            "uloggd nació en lo oscuro, y el lila es lo que llama la atención. Haz clic en un código para copiarlo.",
+            "O uloggd nasceu no escuro e o índigo é o que chama atenção. Clique num código para copiar.",
+            "uloggd was born in the dark, and the indigo is what draws the eye. Click a code to copy it.",
+            "uloggd nació en lo oscuro, y el índigo es lo que llama la atención. Haz clic en un código para copiarlo.",
           )}
         />
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

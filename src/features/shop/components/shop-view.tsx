@@ -1114,7 +1114,7 @@ function ItemDetails({
 
 /**
  * A frame where it will be seen, on the reader's own avatar: a comment and a
- * compact row (where it is drawn simplified).
+ * compact row, the same drawing at a row's size.
  */
 function FrameInPractice({
   lang,

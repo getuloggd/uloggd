@@ -303,7 +303,8 @@ nothing else (no route draws a frame of its own; a unit test holds it):
   panel. Shots and clips edge to edge (760 px of
   the card's height, cut from the centre, the full capture rather than the
   640 px thumbnail), with the site's play mark on a clip. A company's logo
-  contained on the white plate. A game's hero or a profile's banner is the
+  contained on the white plate, or on the dark one when its page uses it (a
+  light mark cut out of its ground). A game's hero or a profile's banner is the
   backdrop under a veil.
 - **Figures** leave out what is zero: no "0 sessions" tile. A private profile
   keeps its card with the figures left out, and "Perfil privado" in the

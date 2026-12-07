@@ -21,6 +21,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Building2,
   ChevronRight,
   Clock3,
   LoaderCircle,
@@ -30,10 +31,18 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import type { KeyboardEvent } from "react";
 import type { Dictionary } from "@/shared/i18n/dictionaries";
 import type { GameSearchResult } from "@/integrations/igdb/igdb";
+import type { LogoGround } from "@/features/catalog/logo-ground";
 import { SpawndLogo } from "@/features/games/components/spawnd-logo";
 import { VerifiedNameMark } from "@/features/profile/components/verified-badge";
 import { LoadError } from "@/components/ui/load-error";
@@ -46,12 +55,23 @@ type SearchPerson = {
   avatarUrl: string | null;
   verified: boolean;
 };
+type SearchCompany = {
+  id: number;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+  /** The logo's plate (`logo-ground.ts`), null while it is not measured. */
+  logoGround: LogoGround | null;
+  foundedYear: number | null;
+  games: number;
+};
 type SearchPayload = {
   results: GameSearchResult[];
   people: SearchPerson[];
+  companies: SearchCompany[];
 };
 
-const emptyPayload: SearchPayload = { results: [], people: [] };
+const emptyPayload: SearchPayload = { results: [], people: [], companies: [] };
 /**
  * Answers already fetched this session, newest last. Bounded: a long session
  * of typing would otherwise keep every prefix of every query it ever saw.
@@ -110,6 +130,7 @@ function useGameSearch(cacheScope: string) {
         const next: SearchPayload = {
           results: Array.isArray(data.results) ? data.results : [],
           people: Array.isArray(data.people) ? data.people : [],
+          companies: Array.isArray(data.companies) ? data.companies : [],
         };
         remember(cacheKey, next);
         if (currentQueryRef.current !== normalized) return;
@@ -152,23 +173,24 @@ function useGameSearch(cacheScope: string) {
     setQuery: updateQuery,
     results: payload.results,
     people: payload.people,
+    companies: payload.companies,
     status,
   };
 }
 
 /**
- * Every row the panel offers, in the order they appear, across the games and
- * people sections.
+ * Every row the panel offers, in the order they appear, across the games,
+ * companies and people sections.
  *
  * Arrow keys used to walk the games array alone, so the people a search
  * surfaced were reachable with a mouse and invisible to a keyboard. Both the
  * key handler and the renderer derive their indices from this one function,
  * because two orderings that must agree will not stay agreed if written twice.
  *
- * Lists are deliberately not here. This panel answers "take me to a game or a
- * person"; finding a list is what the search page is for. A third section made
- * the quick answer slower to read and cost a database query on every
- * keystroke.
+ * Lists are deliberately not here. This panel answers "take me to a game, a
+ * company or a person"; finding a list is what the search page is for. A
+ * section of them made the quick answer slower to read and cost a database
+ * query on every keystroke.
  */
 export type SearchOption = {
   href: string;
@@ -176,11 +198,47 @@ export type SearchOption = {
   game?: GameSearchResult;
 };
 
+type SearchSection = "games" | "companies" | "people";
+
+const fold = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * The sections in the order the panel shows them. Games lead, as they are
+ * what the header is mostly for, unless the query is a company's whole name:
+ * "nintendo" finds a dozen games with the word in them, and Nintendo itself
+ * was under all twelve, past the bottom of the panel.
+ */
+export function searchSections(
+  query: string,
+  companies: { name: string }[],
+): SearchSection[] {
+  const typed = fold(query.trim());
+  return companies.some((company) => fold(company.name) === typed)
+    ? ["companies", "games", "people"]
+    : ["games", "companies", "people"];
+}
+
+/** Where each section's rows start in the one sequence the arrows walk. */
+function sectionStarts(
+  sections: SearchSection[],
+  sizes: Record<SearchSection, number>,
+) {
+  const starts = { games: 0, companies: 0, people: 0 };
+  let next = 0;
+  for (const section of sections) {
+    starts[section] = next;
+    next += sizes[section];
+  }
+  return starts;
+}
+
 export function navigableOptions(
   lang: UiLang,
   query: string,
   recent: GameSearchResult[],
   results: GameSearchResult[],
+  companies: SearchCompany[],
   people: SearchPerson[],
 ): SearchOption[] {
   if (query.trim().length < 2)
@@ -188,14 +246,18 @@ export function navigableOptions(
       href: `/${lang}/game/${game.slug}`,
       game,
     }));
-  return [
-    ...results.map((game) => ({ href: `/${lang}/game/${game.slug}`, game })),
-    ...people.map((person) => ({ href: `/${lang}/u/${person.username}` })),
-  ];
+  const rows: Record<SearchSection, SearchOption[]> = {
+    games: results.map((game) => ({
+      href: `/${lang}/game/${game.slug}`,
+      game,
+    })),
+    companies: companies.map((company) => ({
+      href: `/${lang}/company/${company.slug}`,
+    })),
+    people: people.map((person) => ({ href: `/${lang}/u/${person.username}` })),
+  };
+  return searchSections(query, companies).flatMap((section) => rows[section]);
 }
-
-const fold = (text: string) =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /**
  * The typed words where a word of the name starts, in a slightly heavier
@@ -277,6 +339,7 @@ function ResultList({
   dictionary: d,
   results,
   people,
+  companies,
   status,
   query,
   activeIndex,
@@ -295,6 +358,7 @@ function ResultList({
   dictionary: Dictionary;
   results: GameSearchResult[];
   people: SearchPerson[];
+  companies: SearchCompany[];
   status: "idle" | "loading" | "ready" | "error";
   query: string;
   activeIndex: number;
@@ -316,7 +380,12 @@ function ResultList({
     groupLabelClass,
     mobile ? "bg-canvas" : "bg-(--overlay-panel-sticky)",
   );
-  if (status === "loading" && !results.length && !people.length) {
+  if (
+    status === "loading" &&
+    !results.length &&
+    !people.length &&
+    !companies.length
+  ) {
     return (
       <div className={messageClass} role="status">
         <LoaderCircle className="spin" size={17} aria-hidden />
@@ -437,7 +506,12 @@ function ResultList({
         {d.search.start}
       </div>
     );
-  if (status === "ready" && results.length === 0 && people.length === 0)
+  if (
+    status === "ready" &&
+    results.length === 0 &&
+    people.length === 0 &&
+    companies.length === 0
+  )
     return (
       <div className={cn(messageClass, "flex-col")} role="status">
         <SearchX size={18} aria-hidden className="text-dim" />
@@ -449,6 +523,204 @@ function ResultList({
   // Separate listboxes could not carry a single active option between them,
   // which is what `aria-activedescendant` on the input has to point at.
   const peopleLabel = t.people;
+  const companiesLabel = tri(lang, "Empresas", "Companies", "Empresas");
+  const sections = searchSections(query, companies);
+  const starts = sectionStarts(sections, {
+    games: results.length,
+    companies: companies.length,
+    people: people.length,
+  });
+  // A section's label sits a step under the one above it, never over the top.
+  const sectionLabel = (section: SearchSection) =>
+    cn(label, sections.indexOf(section) > 0 && "mt-1");
+  const blocks: Record<SearchSection, React.ReactNode> = {
+    games: (
+      <>
+        {results.length > 0 && (
+          <div className={sectionLabel("games")} aria-hidden="true">
+            <span>{t.games}</span>
+            {status === "loading" ? (
+              <LoaderCircle className="spin" size={12} />
+            ) : (
+              <span className={tabCountClass()}>{results.length}</span>
+            )}
+          </div>
+        )}
+        <div
+          role="group"
+          aria-label={d.search.results}
+          className="flex flex-col gap-0.5"
+        >
+          {results.map((game, offset) => {
+            const index = starts.games + offset;
+            return (
+              <Link
+                prefetch={false}
+                key={game.id}
+                id={`${listId}-${index}`}
+                href={`/${lang}/game/${game.slug}`}
+                role="option"
+                data-ui
+                aria-selected={activeIndex === index}
+                aria-label={d.search.openGame.replace("{game}", game.name)}
+                onMouseEnter={() => onActiveIndex(index)}
+                className={optionClass}
+                onClick={() => onSelect?.(game)}
+              >
+                <GameResult
+                  name={game.name}
+                  highlighted={highlightMatch(game.name, query)}
+                  coverUrl={game.coverUrl}
+                  fallbackUrl={
+                    (game as { fallbackCoverUrl?: string }).fallbackCoverUrl
+                  }
+                  details={readGameResultDetails(
+                    game as unknown as Record<string, unknown>,
+                  )}
+                  lang={lang}
+                />
+                {game.spawndAvailable && <SpawndBadge lang={lang} />}
+              </Link>
+            );
+          })}
+        </div>
+      </>
+    ),
+    companies: companies.length > 0 && (
+      <>
+        <div className={sectionLabel("companies")} aria-hidden="true">
+          <span>{companiesLabel}</span>
+          <span className={tabCountClass()}>{companies.length}</span>
+        </div>
+        <div
+          role="group"
+          aria-label={companiesLabel}
+          className="flex flex-col gap-0.5"
+        >
+          {companies.map((company, offset) => {
+            const index = starts.companies + offset;
+            return (
+              <Link
+                prefetch={false}
+                key={company.id}
+                id={`${listId}-${index}`}
+                role="option"
+                data-ui
+                aria-selected={activeIndex === index}
+                onMouseEnter={() => onActiveIndex(index)}
+                href={`/${lang}/company/${company.slug}`}
+                className={optionClass}
+                onClick={onNavigate}
+              >
+                {/* The logo whole, on the plate its page gives it; the
+                    raised step until that is known, as the search page. */}
+                <span
+                  className={cn(
+                    "relative grid size-10 flex-none place-items-center overflow-hidden rounded-8 border border-edge text-muted",
+                    company.logoGround === "light"
+                      ? "bg-(--logo-plate)"
+                      : company.logoGround === "dark"
+                        ? "bg-(--logo-plate-dark)"
+                        : "bg-raised",
+                  )}
+                >
+                  {company.logoUrl ? (
+                    <Image
+                      src={company.logoUrl}
+                      alt=""
+                      fill
+                      sizes="40px"
+                      unoptimized
+                      className="object-contain p-1"
+                    />
+                  ) : (
+                    <Building2 size={17} aria-hidden />
+                  )}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <strong className="min-w-0 truncate text-13 font-semibold text-fg">
+                    {highlightMatch(company.name, query)}
+                  </strong>
+                  <span className="min-w-0 truncate text-11 text-dim">
+                    {[
+                      company.foundedYear,
+                      tri(
+                        lang,
+                        `${company.games} ${company.games === 1 ? "jogo" : "jogos"}`,
+                        `${company.games} ${company.games === 1 ? "game" : "games"}`,
+                        `${company.games} ${company.games === 1 ? "juego" : "juegos"}`,
+                      ),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </>
+    ),
+    people: people.length > 0 && (
+      <>
+        <div className={sectionLabel("people")} aria-hidden="true">
+          <span>{peopleLabel}</span>
+          <span className={tabCountClass()}>{people.length}</span>
+        </div>
+        <div
+          role="group"
+          aria-label={peopleLabel}
+          className="flex flex-col gap-0.5"
+        >
+          {people.map((person, offset) => {
+            const index = starts.people + offset;
+            return (
+              <Link
+                prefetch={false}
+                key={person.id}
+                id={`${listId}-${index}`}
+                role="option"
+                data-ui
+                aria-selected={activeIndex === index}
+                onMouseEnter={() => onActiveIndex(index)}
+                href={`/${lang}/u/${person.username}`}
+                className={optionClass}
+                onClick={onNavigate}
+              >
+                <span className="relative grid size-10 flex-none place-items-center overflow-hidden rounded-full bg-inset text-13 font-semibold text-muted">
+                  {person.avatarUrl ? (
+                    <Image
+                      src={getMediaUrl(person.avatarUrl)}
+                      alt=""
+                      fill
+                      sizes="40px"
+                      unoptimized
+                      className="object-cover"
+                    />
+                  ) : (
+                    avatarInitial(person)
+                  )}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <strong className="flex min-w-0 items-center gap-1.5 text-13 font-semibold text-fg">
+                    <span className="min-w-0 truncate">
+                      {person.displayName || `@${person.username}`}
+                    </span>
+                    {/* A mark, not the button: the whole row is one link
+                          acting as a listbox option, and it closes on click. */}
+                    {person.verified && <VerifiedNameMark />}
+                  </strong>
+                  <span className="min-w-0 truncate text-11 text-dim">
+                    @{person.username}
+                  </span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </>
+    ),
+  };
   return (
     <div
       className="search-results"
@@ -458,110 +730,9 @@ function ResultList({
       aria-busy={status === "loading" || undefined}
       data-loading={status === "loading" || undefined}
     >
-      {results.length > 0 && (
-        <div className={label} aria-hidden="true">
-          <span>{t.games}</span>
-          {status === "loading" ? (
-            <LoaderCircle className="spin" size={12} />
-          ) : (
-            <span className={tabCountClass()}>{results.length}</span>
-          )}
-        </div>
-      )}
-      <div
-        role="group"
-        aria-label={d.search.results}
-        className="flex flex-col gap-0.5"
-      >
-        {results.map((game, index) => (
-          <Link
-            prefetch={false}
-            key={game.id}
-            id={`${listId}-${index}`}
-            href={`/${lang}/game/${game.slug}`}
-            role="option"
-            data-ui
-            aria-selected={activeIndex === index}
-            aria-label={d.search.openGame.replace("{game}", game.name)}
-            onMouseEnter={() => onActiveIndex(index)}
-            className={optionClass}
-            onClick={() => onSelect?.(game)}
-          >
-            <GameResult
-              name={game.name}
-              highlighted={highlightMatch(game.name, query)}
-              coverUrl={game.coverUrl}
-              fallbackUrl={
-                (game as { fallbackCoverUrl?: string }).fallbackCoverUrl
-              }
-              details={readGameResultDetails(
-                game as unknown as Record<string, unknown>,
-              )}
-              lang={lang}
-            />
-            {game.spawndAvailable && <SpawndBadge lang={lang} />}
-          </Link>
-        ))}
-      </div>
-      {people.length > 0 && (
-        <>
-          <div className={cn(label, "mt-1")} aria-hidden="true">
-            <span>{peopleLabel}</span>
-            <span className={tabCountClass()}>{people.length}</span>
-          </div>
-          <div
-            role="group"
-            aria-label={peopleLabel}
-            className="flex flex-col gap-0.5"
-          >
-            {people.map((person, offset) => {
-              const index = results.length + offset;
-              return (
-                <Link
-                  prefetch={false}
-                  key={person.id}
-                  id={`${listId}-${index}`}
-                  role="option"
-                  data-ui
-                  aria-selected={activeIndex === index}
-                  onMouseEnter={() => onActiveIndex(index)}
-                  href={`/${lang}/u/${person.username}`}
-                  className={optionClass}
-                  onClick={onNavigate}
-                >
-                  <span className="relative grid size-10 flex-none place-items-center overflow-hidden rounded-full bg-inset text-13 font-semibold text-muted">
-                    {person.avatarUrl ? (
-                      <Image
-                        src={getMediaUrl(person.avatarUrl)}
-                        alt=""
-                        fill
-                        sizes="40px"
-                        unoptimized
-                        className="object-cover"
-                      />
-                    ) : (
-                      avatarInitial(person)
-                    )}
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <strong className="flex min-w-0 items-center gap-1.5 text-13 font-semibold text-fg">
-                      <span className="min-w-0 truncate">
-                        {person.displayName || `@${person.username}`}
-                      </span>
-                      {/* A mark, not the button: the whole row is one link
-                          acting as a listbox option, and it closes on click. */}
-                      {person.verified && <VerifiedNameMark />}
-                    </strong>
-                    <span className="min-w-0 truncate text-11 text-dim">
-                      @{person.username}
-                    </span>
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </>
-      )}
+      {sections.map((section) => (
+        <Fragment key={section}>{blocks[section]}</Fragment>
+      ))}
     </div>
   );
 }
@@ -587,7 +758,7 @@ function SearchSurface({
   signedIn: boolean;
 }) {
   const router = useRouter();
-  const { query, setQuery, results, people, status } =
+  const { query, setQuery, results, people, companies, status } =
     useGameSearch(cacheScope);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [expanded, setExpanded] = useState(mobile);
@@ -600,6 +771,7 @@ function SearchSurface({
     query,
     recent,
     results,
+    companies,
     people,
   ).length;
   const inputRef = useRef<HTMLInputElement>(null);
@@ -739,9 +911,16 @@ function SearchSurface({
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
-      // Walks games and people as one sequence, so every row the panel shows
-      // can be reached without a mouse.
-      const options = navigableOptions(lang, query, recent, results, people);
+      // Walks games, companies and people as one sequence, so every row the
+      // panel shows can be reached without a mouse.
+      const options = navigableOptions(
+        lang,
+        query,
+        recent,
+        results,
+        companies,
+        people,
+      );
       if (event.key === "ArrowDown" && options.length) {
         event.preventDefault();
         setActiveIndex((current) => (current + 1) % options.length);
@@ -771,6 +950,7 @@ function SearchSurface({
     },
     [
       activeIndex,
+      companies,
       lang,
       mobile,
       onSelect,
@@ -799,6 +979,7 @@ function SearchSurface({
       dictionary={d}
       results={results}
       people={people}
+      companies={companies}
       status={status}
       query={query}
       activeIndex={activeIndex}

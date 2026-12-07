@@ -277,6 +277,7 @@ export function e2eCompanyBySlug(slug: string): CompanyProfile | null {
   return {
     ...profile,
     logoUrl: null,
+    logoGround: "light",
     parent: null,
     igdbUrl: null,
     publishedCount: published.length,
@@ -423,6 +424,7 @@ export function e2eSearchCompanies(options: {
         name: company.name,
         slug: company.slug,
         logoUrl: null,
+        logoImageId: null,
         status: company.status,
         foundedYear:
           company.foundedTimestamp === null

@@ -750,7 +750,11 @@ export default async function CompanyPage({ params }: Props) {
         />
         <div className={heroContentClass}>
           <div className={companyIdentityClass}>
-            <span className={companyLogoClass(Boolean(company.logoUrl))}>
+            <span
+              className={companyLogoClass(
+                company.logoUrl ? company.logoGround : null,
+              )}
+            >
               {company.logoUrl ? (
                 // Whole, whatever shape it is: a wordmark under a mark
                 // keeps its word, inside the plate's padding.

@@ -250,7 +250,10 @@ it): every read of those carries `avatar_frame` beside `avatar_url`.
 The art is the build's (`src/features/shop/frames/avatar-frame.tsx`): an
 SVG on a 200 board whose middle 144 is the avatar, so the frame box is the
 avatar's grown by 19.44% on each side and spills over without moving any
-layout. Under 32px a frame draws its compact version, a ring and one mark.
+layout. A frame is the same drawing at every size, down to the 18px of a
+list: a compact version under 32px (a ring and one mark) read as a poorer,
+different frame, and the owner asked for the whole frame everywhere
+(2026-12-07), with more detail in each.
 The moving parts follow the motion rules of `frontend-styling.md`: only
 `transform` and `opacity`, every part drawn in place on the first frame,
 nothing under 40% opacity, still under reduced motion, and in a list only

@@ -401,17 +401,6 @@ a,
     transform: scale(0.74);
   }
 }
-@keyframes frame-blink {
-  0%,
-  64%,
-  100% {
-    opacity: 1;
-  }
-  70%,
-  90% {
-    opacity: 0.45;
-  }
-}
 @keyframes frame-coin {
   0%,
   100% {

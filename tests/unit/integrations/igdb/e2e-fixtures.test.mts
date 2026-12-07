@@ -72,6 +72,7 @@ test("the companies search finds the company the fixtures credit", () => {
       name: "uloggd E2E",
       slug: "uloggd-e2e",
       logoUrl: null,
+      logoImageId: null,
       status: "active",
       foundedYear: 2015,
       publishedCount: 0,

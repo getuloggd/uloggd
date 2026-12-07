@@ -29,7 +29,8 @@ export function generateImageMetadata({ params }: { params: Params }) {
 /**
  * The card for a company: its logo on the white plate (a logo drawn for a
  * white page is a dark smudge on a dark chat bubble, which is why the site
- * puts logos on `--logo-plate`), what it published and developed, and the
+ * puts logos on `--logo-plate`; a light mark cut out of its ground gets the
+ * dark one), what it published and developed, and the
  * covers of its games. `/publisher/:slug` answers here by redirect.
  */
 export default async function Image(props: { params: Promise<Params> }) {
@@ -52,6 +53,7 @@ export default async function Image(props: { params: Promise<Params> }) {
         lang,
         name: company.name,
         logo: company.logoUrl,
+        logoGround: company.logoGround,
         published: company.publishedCount,
         developed: company.developedCount,
         covers,

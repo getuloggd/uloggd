@@ -1,5 +1,6 @@
 import { heroLeadClass } from "@/components/shared/workspace-hero";
 import { cn } from "@/shared/utils/utils";
+import type { LogoGround } from "./logo-ground";
 
 /**
  * A company's page, as class strings, read by the page and by its
@@ -24,14 +25,21 @@ export const companyIdentityClass =
 /**
  * The logo's tile, square at the column's width, a card's 12px corners.
  * Logos come on white far more often than not, so a logo keeps the light
- * plate in every theme (`--logo-plate`); without one the building icon sits
- * on the raised step, as a journey's missing cover does, rather than on a
- * white tile that was the brightest thing in the dark hero.
+ * plate in every theme (`--logo-plate`), unless it is a light mark cut out
+ * of its background, which stands on the dark one (`logo-ground.ts`);
+ * without a logo the building icon sits on the raised step, as a journey's
+ * missing cover does, rather than on a white tile that was the brightest
+ * thing in the dark hero.
  */
-export function companyLogoClass(withLogo: boolean) {
+export function companyLogoClass(ground: LogoGround | null) {
   return cn(
     "relative grid aspect-square w-full place-items-center overflow-hidden rounded-12 border border-control shadow-[0_12px_28px_var(--shadow-raised)] sm:row-span-2",
-    withLogo ? "bg-(--logo-plate) p-2 sm:p-2.5" : "bg-raised text-muted",
+    ground === null
+      ? "bg-raised text-muted"
+      : cn(
+          "p-2 sm:p-2.5",
+          ground === "dark" ? "bg-(--logo-plate-dark)" : "bg-(--logo-plate)",
+        ),
   );
 }
 

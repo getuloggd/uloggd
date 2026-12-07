@@ -130,7 +130,7 @@ export function Avatar({
       ) : (
         avatarInitial(person)
       )}
-      {frame && <AvatarFrame frame={frame} px={px} motion={frameMotion} />}
+      {frame && <AvatarFrame frame={frame} motion={frameMotion} />}
     </span>
   );
 }

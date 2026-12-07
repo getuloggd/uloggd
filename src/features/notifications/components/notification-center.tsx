@@ -813,7 +813,6 @@ export function NotificationCenter({
                         {isFrame(actor?.avatar_frame) && (
                           <AvatarFrame
                             frame={actor.avatar_frame}
-                            px={42}
                             motion="hover"
                           />
                         )}

@@ -145,9 +145,9 @@ export const SHOP_TEXT: Record<ShopItemSlug, ShopItemText> = {
   "frame-arcade-pad": {
     name: ["Controle Clássico", "Classic Controller", "Control Clásico"],
     blurb: [
-      "O aro vira controle: direcional, botões que apertam sozinhos e o LED do Player 1.",
-      "The ring becomes a controller: a d-pad, buttons that press themselves and the Player 1 light.",
-      "El aro se vuelve un control: cruceta, botones que se presionan solos y la luz del Jugador 1.",
+      "O aro vira controle: direcional, gatilhos e botões que apertam sozinhos.",
+      "The ring becomes a controller: a d-pad, shoulder buttons and face buttons that press themselves.",
+      "El aro se vuelve un control: cruceta, gatillos y botones que se presionan solos.",
     ],
     rules: [
       [

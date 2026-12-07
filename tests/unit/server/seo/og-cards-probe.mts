@@ -326,6 +326,7 @@ const cards: Record<string, () => Promise<{ element: ReactElement }>> = {
       lang,
       name: "505 Games",
       logo,
+      logoGround: "light",
       published: 120,
       developed: 0,
       covers,
