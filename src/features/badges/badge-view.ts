@@ -38,6 +38,20 @@ function shownProgress(
 }
 
 /**
+ * A secret badge not earned yet, as it is drawn: a mystery on the badge's
+ * own frame and colours, named only as a secret, with its hint for a rule.
+ */
+function veiled(badge: BadgeDefinition): BadgeDefinition {
+  if (!badge.secret) return badge;
+  return {
+    ...badge,
+    picture: "mystery",
+    name: ["Conquista secreta", "Secret achievement", "Logro secreto"],
+    rule: badge.secret,
+  };
+}
+
+/**
  * The answer split into what was earned (newest first, hidden ones only
  * for whoever the answer showed them to) and, for the owner, what was not
  * (in the catalogue's order, closest to done first within it is left to
@@ -69,7 +83,7 @@ export function badgeEntries(answer: ProfileBadgesAnswer, joinedAt?: string) {
   const locked: BadgeEntry[] = answer.progress
     ? BADGES.filter((badge) => !earnedSlugs.has(badge.slug))
         .map((badge) => ({
-          badge,
+          badge: veiled(badge),
           earnedAt: null,
           hidden: false,
           progress: shownProgress(badge, progress.get(badge.slug)),

@@ -773,6 +773,30 @@ export const RESOURCES: Resource[] = [
         example: `{ "data": { "version": 4, "published_at": "2026-10-09T18:22:10.000Z" } }`,
       },
       {
+        method: "POST",
+        path: "/api/v1/profile/discoveries",
+        scope: "profile.write",
+        bucket: "write",
+        summary: [
+          "Registra algo que quem chama encontrou no navegador, para uma insígnia secreta: uma página que não existe (not_found), o código Konami (konami) ou a página da marca (branding). Cada uma conta uma vez por pessoa e dá a sua insígnia na hora; responde 200 com kind e new (true na primeira vez, false depois). Outro kind é 400 invalid_request.",
+          "Records something the caller found in the browser, for a secret badge: a page that does not exist (not_found), the Konami code (konami) or the brand page (branding). Each counts once per person and awards its badge at once; answers 200 with kind and new (true the first time, false after). Any other kind is 400 invalid_request.",
+          "Registra algo que quien llama encontró en el navegador, para una insignia secreta: una página que no existe (not_found), el código Konami (konami) o la página de la marca (branding). Cada una cuenta una vez por persona y da su insignia al momento; responde 200 con kind y new (true la primera vez, false después). Otro kind es 400 invalid_request.",
+        ],
+        body: [
+          {
+            name: "kind",
+            type: "string",
+            required: true,
+            note: [
+              "not_found, konami ou branding.",
+              "not_found, konami or branding.",
+              "not_found, konami o branding.",
+            ],
+          },
+        ],
+        example: `{ "data": { "kind": "konami", "new": true } }`,
+      },
+      {
         method: "GET",
         path: "/api/v1/profile/layout/media",
         scope: "profile.read",

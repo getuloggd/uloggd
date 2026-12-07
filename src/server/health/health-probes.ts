@@ -220,6 +220,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
     migration: "0165",
     function: "public.use_held_shop_item(text,text,integer)",
   },
+  // The secret badges found in the browser are claimed through
+  // claim_discovery, from the file of the new badge families.
+  { migration: "0166", function: "public.claim_discovery(text)" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

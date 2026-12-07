@@ -33,6 +33,9 @@ export function NotFoundView() {
           other search on the site draws (the captures', the lists'): the field's well and outline around the magnifier, the
           words and the one search button inside it, ringed while anything
           in it has the keyboard. */}
+      {/* Read by the secret badge for a page that does not exist
+          (features/badges, DiscoveryListener). */}
+      <span hidden data-discovery="not_found" />
       <form
         className={cn(
           "mt-7 flex min-h-11 w-full min-w-0 items-center gap-2 rounded-9 border border-field bg-(--field-fill) py-1 pr-1 pl-3 text-muted",

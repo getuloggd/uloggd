@@ -1859,6 +1859,230 @@ function picture(name: BadgePicture, tone: Palette, label?: string): ReactNode {
           ))}
         </>
       );
+    case "bag":
+      return (
+        <>
+          <path d="M11 10V8a5 5 0 0 1 10 0v2" {...stroke} strokeWidth="2.6" />
+          <path
+            d="M5.5 10h21l-1.6 17.2a2.5 2.5 0 0 1-2.5 2.3H9.6a2.5 2.5 0 0 1-2.5-2.3z"
+            fill={INK}
+          />
+          <path d="M9 13.5h14" stroke={tone.mid} strokeWidth="2.4" />
+          <circle cx="11" cy="13.5" r="1.8" fill={PAPER} />
+          <circle cx="21" cy="13.5" r="1.8" fill={PAPER} />
+          <path d={sparklePath(16, 21.5, 4.2)} fill={PAPER} />
+        </>
+      );
+    case "frameRing":
+      return (
+        <>
+          <circle cx="16" cy="16.5" r="12.5" fill={tone.mid} />
+          <circle cx="16" cy="16.5" r="8.6" fill={INK} />
+          <circle cx="16" cy="13.8" r="3.1" fill={PAPER} />
+          <path d="M10.4 22.2a6 6 0 0 1 11.2 0" fill={PAPER} />
+          <circle
+            cx="16"
+            cy="4"
+            r="2.3"
+            fill={PAPER}
+            stroke={INK}
+            strokeWidth="1.6"
+          />
+          <circle
+            cx="27"
+            cy="21"
+            r="1.9"
+            fill={PAPER}
+            stroke={INK}
+            strokeWidth="1.6"
+          />
+          <circle
+            cx="5"
+            cy="21"
+            r="1.9"
+            fill={PAPER}
+            stroke={INK}
+            strokeWidth="1.6"
+          />
+        </>
+      );
+    case "plug":
+      return (
+        <>
+          <path d="M11.5 2.5v6M20.5 2.5v6" {...stroke} strokeWidth="3" />
+          <path d="M7 8.5h18v5.5a9 9 0 0 1-18 0z" fill={INK} />
+          <path d="M16 23v6.5" {...stroke} strokeWidth="3" />
+          <path
+            d="M14.6 11.5l-3 5h4.4l-1.6 4.8 5-6.3h-4.2l1.6-3.5z"
+            fill={tone.mid}
+          />
+        </>
+      );
+    case "box":
+      return (
+        <>
+          <path d="M16 3l13 6.5v13L16 29 3 22.5v-13z" fill={INK} />
+          <path
+            d="M3 9.5L16 16l13-6.5"
+            {...stroke}
+            stroke={INK_SOFT}
+            strokeWidth="2"
+          />
+          <path d="M16 16v13" stroke={INK_SOFT} strokeWidth="2" />
+          <path
+            d="M9.5 6.2l13 6.5v4.6"
+            {...stroke}
+            stroke={tone.mid}
+            strokeWidth="2.6"
+          />
+          <path
+            d="M8 19.5l3 1.5"
+            {...stroke}
+            stroke={PAPER}
+            strokeWidth="2.2"
+          />
+        </>
+      );
+    case "code":
+      return (
+        <>
+          <rect x="2.5" y="4.5" width="27" height="23" rx="3.5" fill={INK} />
+          <path d="M2.5 10h27" stroke={INK_SOFT} strokeWidth="2" />
+          <circle cx="6.5" cy="7.3" r="1.1" fill={tone.mid} />
+          <circle cx="10" cy="7.3" r="1.1" fill={PAPER} />
+          <path
+            d="M11 15l-4 3.6 4 3.6"
+            {...stroke}
+            stroke={PAPER}
+            strokeWidth="2.4"
+          />
+          <path
+            d="M21 15l4 3.6-4 3.6"
+            {...stroke}
+            stroke={PAPER}
+            strokeWidth="2.4"
+          />
+          <path
+            d="M17.6 13.6l-3.2 10"
+            {...stroke}
+            stroke={tone.mid}
+            strokeWidth="2.4"
+          />
+        </>
+      );
+    case "key":
+      return (
+        <>
+          <circle cx="11" cy="11" r="8.5" fill={INK} />
+          <circle cx="9.2" cy="9.2" r="2.8" fill={PAPER} />
+          <path d="M17 17l11.5 11.5" {...stroke} strokeWidth="3.6" />
+          <path
+            d="M23.5 23.5l3-3M20.5 20.5l2.5-2.5"
+            {...stroke}
+            strokeWidth="3"
+          />
+          <path
+            d="M16.6 16.6l11.6 11.6"
+            stroke={tone.mid}
+            strokeWidth="1.2"
+            strokeLinecap="round"
+          />
+        </>
+      );
+    case "idCard":
+      return (
+        <>
+          <rect
+            x="2"
+            y="6"
+            width="28"
+            height="20"
+            rx="3.5"
+            fill={PAPER}
+            stroke={INK}
+            strokeWidth="2.4"
+          />
+          <circle cx="10.5" cy="14" r="3.3" fill={INK} />
+          <path d="M5.5 22.5a5 5 0 0 1 10 0z" fill={INK} />
+          <path
+            d="M19 12.5h7M19 17h7M19 21.5h4.5"
+            {...stroke}
+            stroke={INK_SOFT}
+            strokeWidth="2.2"
+          />
+          <circle
+            cx="26.5"
+            cy="6"
+            r="3.6"
+            fill={tone.mid}
+            stroke={INK}
+            strokeWidth="1.8"
+          />
+          <path
+            d="M24.9 6l1.1 1.1 2-2.2"
+            {...stroke}
+            stroke={PAPER}
+            strokeWidth="1.4"
+          />
+        </>
+      );
+    case "folder":
+      return (
+        <>
+          <path
+            d="M3 8a3 3 0 0 1 3-3h6.5l3 3.5H26a3 3 0 0 1 3 3V12H3z"
+            fill={INK_SOFT}
+          />
+          <rect x="3" y="11" width="26" height="17" rx="3" fill={INK} />
+          <rect
+            x="7.5"
+            y="15"
+            width="8"
+            height="2.6"
+            rx="1.3"
+            fill={tone.mid}
+          />
+          <rect
+            x="7.5"
+            y="20.2"
+            width="13"
+            height="2.6"
+            rx="1.3"
+            fill={PAPER}
+            opacity="0.85"
+          />
+        </>
+      );
+    case "owl":
+      return (
+        <>
+          <path d="M5 6l4.5 3.2h13L27 6l-1 12a10 10 0 0 1-20 0z" fill={INK} />
+          <circle cx="11.2" cy="15.5" r="4.4" fill={PAPER} />
+          <circle cx="20.8" cy="15.5" r="4.4" fill={PAPER} />
+          <circle cx="11.6" cy="15.8" r="2" fill={INK} />
+          <circle cx="20.4" cy="15.8" r="2" fill={INK} />
+          <path d="M16 18.5l-1.8 2.6h3.6z" fill={tone.mid} />
+          <path d="M11 25.5h10" {...stroke} stroke={INK_SOFT} strokeWidth="2" />
+          <path
+            d="M26.5 2.5a4 4 0 1 0 3 6 3.2 3.2 0 0 1-3-6z"
+            fill={tone.mid}
+          />
+        </>
+      );
+    case "mystery":
+      return (
+        <>
+          <circle cx="16" cy="16" r="13.5" fill={INK} />
+          <path
+            d="M11.6 12.2a4.6 4.6 0 0 1 8.9 1.4c0 3-3.9 3.6-4.4 6.4"
+            {...stroke}
+            stroke={PAPER}
+            strokeWidth="3"
+          />
+          <circle cx="16" cy="24.4" r="1.9" fill={PAPER} />
+          <path d={sparklePath(25.5, 6.5, 3.6)} fill={tone.mid} />
+        </>
+      );
   }
 }
 

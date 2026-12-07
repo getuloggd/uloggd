@@ -11,6 +11,7 @@ import { HeaderSignIn } from "@/components/layout/header-sign-in";
 import { WalletHeaderLink } from "@/features/wallet/components/wallet-header-link";
 import { ReleasesHeaderLink } from "@/features/library/components/releases-header-link";
 import { MissionsHeaderLink } from "@/features/missions/components/missions-header-link";
+import { DiscoveryListener } from "@/features/badges/components/discovery-listener";
 import { WelcomeDialog } from "@/features/auth/components/welcome-dialog";
 import { WelcomeArt } from "@/features/auth/components/access-art-slots";
 import { E2E_ENABLED } from "@/server/testing/e2e";
@@ -106,6 +107,23 @@ async function AuthedHeaderTools({
   );
 }
 
+/* Outside the header: the header's backdrop makes it the box a fixed card
+   is placed in, so the card meant for the foot of the screen sat over it. */
+async function Discoveries({ lang }: { lang: Locale }) {
+  const [user, account] = await Promise.all([
+    getAuthUser(),
+    getNavigationAccount(),
+  ]);
+  if (!user) return null;
+  return (
+    <DiscoveryListener
+      lang={lang}
+      userId={user.id}
+      username={account?.username ?? null}
+    />
+  );
+}
+
 export default async function PlatformLayout({
   children,
   params,
@@ -156,6 +174,11 @@ export default async function PlatformLayout({
           open while somebody walks around the site, and the clock counting it
           should not restart because they looked at a profile. */}
       <PlaySessionBar lang={lang} signedIn={Boolean(viewer)} />
+      {viewer && (
+        <Suspense fallback={null}>
+          <Discoveries lang={lang} />
+        </Suspense>
+      )}
       {/* A first visit's welcome, for somebody signed out, once per
           browser. Here rather than in the root layout so the sign-in pages,
           outside this shell, never draw it. Its picture streams in on its

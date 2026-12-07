@@ -35,6 +35,7 @@ const BADGE_MIGRATIONS = [
   "0147_badges.sql",
   "0158_mission_challenges.sql",
   "0162_more_badges.sql",
+  "0166_more_badges_and_secrets.sql",
 ];
 
 async function migrationCatalogue() {
@@ -190,6 +191,38 @@ test("an answer splits into earned and not yet, leaving out what the build does 
   );
   // Anybody but the owner gets no progress, so nothing "not yet".
   assert.deepEqual(badgeEntries({ ...answer, progress: null }).locked, []);
+});
+
+test("a secret badge is a mystery until it is earned", () => {
+  const secrets = BADGES.filter((badge) => badge.secret);
+  assert.ok(secrets.length >= 10, "the secret badges are in the catalogue");
+  for (const badge of secrets) {
+    assert.equal(badge.unit, "once", badge.slug);
+    for (const line of badge.secret!) assert.doesNotMatch(line, /\u2014/);
+  }
+  const { earned, locked } = badgeEntries(
+    {
+      earned: [
+        {
+          slug: "secret-lost",
+          earned_at: "2026-12-07T15:00:00.000Z",
+          hidden: false,
+        },
+      ],
+      holders: {},
+      progress: [],
+    },
+    "2026-07-01T12:00:00Z",
+  );
+  // Earned, it says what it was for.
+  assert.equal(earned[0].badge.name[0], "Perdido");
+  assert.equal(earned[0].badge.picture, "map");
+  // Not yet, only the hint shows.
+  const konami = locked.find((entry) => entry.badge.slug === "secret-konami");
+  assert.equal(konami?.badge.name[1], "Secret achievement");
+  assert.equal(konami?.badge.picture, "mystery");
+  assert.equal(konami?.badge.rule[1], "Up, up... you know the rest.");
+  assert.equal(konami?.progress, null);
 });
 
 test("dates and counts read naturally in each language", () => {

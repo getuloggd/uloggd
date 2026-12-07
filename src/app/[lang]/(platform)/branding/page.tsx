@@ -31,6 +31,10 @@ export default async function BrandingRoute({ params }: Props) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   return (
-    <BrandingPage lang={lang} contactEmail={getSiteConfig().contactEmail} />
+    <>
+      {/* Read by the secret badge for the branding page (DiscoveryListener). */}
+      <span hidden data-discovery="branding" />
+      <BrandingPage lang={lang} contactEmail={getSiteConfig().contactEmail} />
+    </>
   );
 }

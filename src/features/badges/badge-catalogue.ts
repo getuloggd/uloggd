@@ -118,6 +118,16 @@ export const BADGE_PICTURES = [
   "chest",
   "target",
   "checklist",
+  "bag",
+  "frameRing",
+  "plug",
+  "box",
+  "code",
+  "key",
+  "idCard",
+  "folder",
+  "owl",
+  "mystery",
 ] as const;
 export type BadgePicture = (typeof BADGE_PICTURES)[number];
 
@@ -153,6 +163,11 @@ export type BadgeDefinition = {
   name: Tri;
   /** How it is earned, in one line. */
   rule: Tri;
+  /**
+   * A secret badge's hint: until it is earned, the badge is drawn as a
+   * mystery, named only as a secret, with this line instead of its rule.
+   */
+  secret?: Tri;
 };
 
 /** A number as each language writes it: 1.000, 1,000, 1.000. */
@@ -1337,6 +1352,444 @@ export const BADGES: readonly BadgeDefinition[] = [
       },
     ],
   ),
+  ...ladder(
+    {
+      prefix: "shop-buys",
+      family: "shop_buys",
+      frame: "diamond",
+      tone: "rose",
+      rule: ([pt, en, es]) => [
+        `Comprou ${pt}+ itens na Loja para si`,
+        `Bought ${en}+ shop items for yourself`,
+        `Compró ${es}+ artículos de la Tienda para sí`,
+      ],
+    },
+    [
+      {
+        at: 1,
+        tier: 1,
+        picture: "bag",
+        name: ["Primeira compra", "First purchase", "Primera compra"],
+        rule: [
+          "Comprou o primeiro item na Loja",
+          "Bought your first item in the shop",
+          "Compró el primer artículo en la Tienda",
+        ],
+      },
+      {
+        at: 10,
+        tier: 2,
+        picture: "ticket",
+        name: ["Freguês", "Regular", "Cliente habitual"],
+      },
+      {
+        at: 50,
+        tier: 4,
+        picture: "chest",
+        name: ["Cliente da casa", "Valued customer", "Cliente de la casa"],
+      },
+    ],
+  ),
+  ...ladder(
+    {
+      prefix: "gifts-given",
+      family: "shop_gifts",
+      frame: "heart",
+      tone: "violet",
+      rule: ([pt, en, es]) => [
+        `Deu ${pt}+ presentes da Loja`,
+        `Gave ${en}+ gifts from the shop`,
+        `Regaló ${es}+ artículos de la Tienda`,
+      ],
+    },
+    [
+      {
+        at: 1,
+        tier: 1,
+        picture: "gift",
+        name: ["Lembrança", "A little something", "Un detalle"],
+        rule: [
+          "Deu o primeiro presente da Loja",
+          "Gave your first gift from the shop",
+          "Regaló el primer artículo de la Tienda",
+        ],
+      },
+      {
+        at: 10,
+        tier: 3,
+        picture: "envelope",
+        name: ["Generoso", "Generous", "Generoso"],
+      },
+      {
+        at: 25,
+        tier: 5,
+        picture: "heartArrow",
+        name: ["Coração aberto", "Open heart", "Corazón abierto"],
+      },
+    ],
+  ),
+  ...ladder(
+    {
+      prefix: "frames",
+      family: "frames",
+      frame: "star",
+      tone: "violet",
+      rule: ([pt, en, es]) => [
+        `Tem ${pt}+ molduras de avatar`,
+        `Own ${en}+ avatar frames`,
+        `Tiene ${es}+ marcos de avatar`,
+      ],
+    },
+    [
+      {
+        at: 1,
+        tier: 1,
+        picture: "frameRing",
+        name: ["Emoldurado", "Framed", "Enmarcado"],
+        rule: [
+          "Ganhou ou comprou a primeira moldura de avatar",
+          "Got your first avatar frame",
+          "Consiguió el primer marco de avatar",
+        ],
+      },
+      {
+        at: 3,
+        tier: 3,
+        picture: "gems",
+        name: ["Vitrine", "Showcase", "Vitrina"],
+      },
+      {
+        at: 6,
+        tier: 5,
+        picture: "crown",
+        name: ["Galeria de molduras", "Frame gallery", "Galería de marcos"],
+      },
+    ],
+  ),
+  ...ladder(
+    {
+      prefix: "connected",
+      family: "connections",
+      frame: "pentagon",
+      tone: "violet",
+      rule: ([pt, en, es]) => [
+        `Conectou ${pt} plataformas: Steam, Twitch e Xbox`,
+        `Connected ${en} platforms: Steam, Twitch and Xbox`,
+        `Conectó ${es} plataformas: Steam, Twitch y Xbox`,
+      ],
+    },
+    [
+      {
+        at: 1,
+        tier: 1,
+        picture: "plug",
+        name: ["Conectado", "Plugged in", "Conectado"],
+        rule: [
+          "Conectou a Steam, a Twitch ou o Xbox ao perfil",
+          "Connected Steam, Twitch or Xbox to your profile",
+          "Conectó Steam, Twitch o Xbox al perfil",
+        ],
+      },
+      {
+        at: 3,
+        tier: 4,
+        picture: "link",
+        name: ["Tudo ligado", "All linked up", "Todo conectado"],
+      },
+    ],
+  ),
+  {
+    slug: "imported-1",
+    family: "imports",
+    threshold: 1,
+    unit: "once",
+    frame: "flower",
+    tone: "sky",
+    picture: "box",
+    name: ["Mudança feita", "Moved in", "Mudanza hecha"],
+    rule: [
+      "Trouxe a biblioteca do Backloggd",
+      "Brought your library over from Backloggd",
+      "Trajo la biblioteca de Backloggd",
+    ],
+  },
+  {
+    slug: "developer-1",
+    family: "developer",
+    threshold: 1,
+    unit: "once",
+    frame: "pentagon",
+    tone: "lime",
+    picture: "code",
+    name: ["Construtor", "Builder", "Constructor"],
+    rule: [
+      "Criou um app ou uma chave da API do uloggd",
+      "Created an app or a key for the uloggd API",
+      "Creó una app o una llave de la API de uloggd",
+    ],
+  },
+  {
+    slug: "secure-1",
+    family: "security",
+    threshold: 1,
+    unit: "once",
+    frame: "shield",
+    tone: "sky",
+    picture: "key",
+    name: ["Cadeado", "Locked down", "Candado"],
+    rule: [
+      "Protegeu a conta com verificação em duas etapas ou uma passkey",
+      "Protected the account with two-step verification or a passkey",
+      "Protegió la cuenta con verificación en dos pasos o una passkey",
+    ],
+  },
+  {
+    slug: "profile-complete-1",
+    family: "profile_complete",
+    threshold: 1,
+    unit: "once",
+    frame: "flower",
+    tone: "rose",
+    picture: "idCard",
+    name: ["Perfil completo", "Complete profile", "Perfil completo"],
+    rule: [
+      "Pôs foto, capa, bio e nome de exibição no perfil",
+      "Added a picture, a banner, a bio and a display name",
+      "Puso foto, portada, bio y nombre visible en el perfil",
+    ],
+  },
+  ...ladder(
+    {
+      prefix: "folders",
+      family: "folders",
+      frame: "seal",
+      tone: "sky",
+      rule: ([pt, en, es]) => [
+        `Criou ${pt}+ pastas de listas ou da galeria`,
+        `Created ${en}+ folders of lists or of the gallery`,
+        `Creó ${es}+ carpetas de listas o de la galería`,
+      ],
+    },
+    [
+      {
+        at: 1,
+        tier: 1,
+        picture: "folder",
+        name: ["Organizado", "Organized", "Organizado"],
+        rule: [
+          "Criou a primeira pasta de listas ou da galeria",
+          "Created your first folder of lists or of the gallery",
+          "Creó la primera carpeta de listas o de la galería",
+        ],
+      },
+      {
+        at: 10,
+        tier: 3,
+        picture: "backpack",
+        name: ["Arquivista", "Archivist", "Archivista"],
+      },
+    ],
+  ),
+  {
+    slug: "secret-night-owl",
+    family: "secret_night_owl",
+    threshold: 1,
+    unit: "once",
+    frame: "star",
+    tone: "magenta",
+    picture: "owl",
+    name: ["Coruja", "Night owl", "Búho"],
+    rule: [
+      "Registrou uma sessão entre 3h e 5h da manhã",
+      "Logged a session between 3 and 5 in the morning",
+      "Registró una sesión entre las 3 y las 5 de la mañana",
+    ],
+    secret: [
+      "Há quem jogue enquanto a cidade dorme.",
+      "Some play while the city sleeps.",
+      "Hay quien juega mientras la ciudad duerme.",
+    ],
+  },
+  {
+    slug: "secret-marathon",
+    family: "secret_marathon",
+    threshold: 1,
+    unit: "once",
+    frame: "star",
+    tone: "magenta",
+    picture: "hourglass",
+    name: ["Maratonista", "Marathoner", "Maratonista"],
+    rule: [
+      "Registrou uma sessão de 8 horas ou mais",
+      "Logged a session of 8 hours or more",
+      "Registró una sesión de 8 horas o más",
+    ],
+    secret: [
+      "Só mais uma partida. E mais uma.",
+      "Just one more match. And another.",
+      "Solo una partida más. Y otra.",
+    ],
+  },
+  {
+    slug: "secret-comeback",
+    family: "secret_comeback",
+    threshold: 1,
+    unit: "once",
+    frame: "star",
+    tone: "magenta",
+    picture: "compass",
+    name: ["De volta", "Back again", "De vuelta"],
+    rule: [
+      "Registrou uma sessão 6 meses ou mais depois da anterior",
+      "Logged a session 6 months or more after the one before",
+      "Registró una sesión 6 meses o más después de la anterior",
+    ],
+    secret: [
+      "Todo save tem um retorno.",
+      "Every save has a comeback.",
+      "Todo guardado tiene un regreso.",
+    ],
+  },
+  {
+    slug: "secret-ruby",
+    family: "secret_ruby",
+    threshold: 1,
+    unit: "once",
+    frame: "star",
+    tone: "magenta",
+    picture: "gem",
+    name: ["Sorte grande", "Lucky strike", "Golpe de suerte"],
+    rule: [
+      "Tirou um rubi, o minério mais raro",
+      "Drew a ruby, the rarest mineral",
+      "Sacó un rubí, el mineral más raro",
+    ],
+    secret: [
+      "O minério mais raro costuma se esconder.",
+      "The rarest mineral likes to hide.",
+      "El mineral más raro suele esconderse.",
+    ],
+  },
+  {
+    slug: "secret-essay",
+    family: "secret_essay",
+    threshold: 1,
+    unit: "once",
+    frame: "star",
+    tone: "magenta",
+    picture: "inkwell",
+    name: ["Ensaísta", "Essayist", "Ensayista"],
+    rule: [
+      "Escreveu uma avaliação com 5.000 caracteres ou mais",
+      "Wrote a review of 5,000 characters or more",
+      "Escribió una reseña de 5.000 caracteres o más",
+    ],
+    secret: [
+      "Algumas opiniões não cabem num parágrafo.",
+      "Some opinions do not fit in a paragraph.",
+      "Algunas opiniones no caben en un párrafo.",
+    ],
+  },
+  {
+    slug: "secret-midnight",
+    family: "secret_midnight",
+    threshold: 1,
+    unit: "once",
+    frame: "star",
+    tone: "magenta",
+    picture: "clock",
+    name: ["Badalada", "Midnight chime", "Campanada"],
+    rule: [
+      "Publicou uma avaliação entre meia-noite e 1h",
+      "Posted a review between midnight and 1 a.m.",
+      "Publicó una reseña entre la medianoche y la 1",
+    ],
+    secret: [
+      "O relógio bateu doze e você ainda tinha algo a dizer.",
+      "The clock struck twelve and you still had something to say.",
+      "El reloj dio las doce y aún tenías algo que decir.",
+    ],
+  },
+  {
+    slug: "secret-gifted",
+    family: "secret_gifted",
+    threshold: 1,
+    unit: "once",
+    frame: "star",
+    tone: "magenta",
+    picture: "gift",
+    name: ["Lembrado", "Remembered", "Recordado"],
+    rule: [
+      "Recebeu um presente da Loja",
+      "Received a gift from the shop",
+      "Recibió un regalo de la Tienda",
+    ],
+    secret: [
+      "Às vezes é melhor receber.",
+      "Sometimes it is better to receive.",
+      "A veces es mejor recibir.",
+    ],
+  },
+  {
+    slug: "secret-lost",
+    family: "secret_lost",
+    threshold: 1,
+    unit: "once",
+    frame: "star",
+    tone: "magenta",
+    picture: "map",
+    name: ["Perdido", "Lost", "Perdido"],
+    rule: [
+      "Encontrou uma página que não existe",
+      "Found a page that does not exist",
+      "Encontró una página que no existe",
+    ],
+    secret: [
+      "Nem todo caminho leva a algum lugar.",
+      "Not every path leads somewhere.",
+      "No todo camino lleva a alguna parte.",
+    ],
+  },
+  {
+    slug: "secret-konami",
+    family: "secret_konami",
+    threshold: 1,
+    unit: "once",
+    frame: "star",
+    tone: "magenta",
+    picture: "controller",
+    name: ["Trinta vidas", "Thirty lives", "Treinta vidas"],
+    rule: [
+      "Digitou o código Konami no uloggd",
+      "Entered the Konami code on uloggd",
+      "Escribió el código Konami en uloggd",
+    ],
+    secret: [
+      "Cima, cima... o resto você sabe.",
+      "Up, up... you know the rest.",
+      "Arriba, arriba... el resto lo sabes.",
+    ],
+  },
+  {
+    slug: "secret-brand",
+    family: "secret_brand",
+    threshold: 1,
+    unit: "once",
+    frame: "star",
+    tone: "magenta",
+    picture: "brush",
+    name: ["Bastidores", "Behind the scenes", "Detrás de escena"],
+    rule: [
+      "Visitou a página da marca do uloggd",
+      "Visited uloggd's brand page",
+      "Visitó la página de la marca de uloggd",
+    ],
+    secret: [
+      "Toda marca tem uma página de bastidores.",
+      "Every brand has a behind-the-scenes page.",
+      "Toda marca tiene una página detrás de escena.",
+    ],
+  },
 ];
 
 const BY_SLUG = new Map(BADGES.map((badge) => [badge.slug, badge]));

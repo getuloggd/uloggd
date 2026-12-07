@@ -18,6 +18,27 @@ export type BadgeProgress = {
   target: number;
 };
 
+/**
+ * What can be found in the browser for a secret badge
+ * (`POST /api/v1/profile/discoveries`, migration 0166): a page that does
+ * not exist, the Konami code, the branding page.
+ */
+export const DISCOVERY_KINDS = ["not_found", "konami", "branding"] as const;
+export type DiscoveryKind = (typeof DISCOVERY_KINDS)[number];
+
+/** The secret badge each discovery awards. */
+export const DISCOVERY_BADGES: Record<DiscoveryKind, string> = {
+  not_found: "secret-lost",
+  konami: "secret-konami",
+  branding: "secret-brand",
+};
+
+export type DiscoveryAnswer = {
+  kind: DiscoveryKind;
+  /** True the first time it is found, false after. */
+  new: boolean;
+};
+
 export type ProfileBadgesAnswer = {
   /** Newest first. */
   earned: EarnedBadge[];

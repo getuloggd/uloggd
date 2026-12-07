@@ -10,14 +10,14 @@ They show on the profile (the `badges` block, `profile-studio.md`) and on
 
 ## Where things live
 
-| Part                                   | Where                                                                         |
-| -------------------------------------- | ----------------------------------------------------------------------------- |
-| What each badge counts and how many    | `public.badges` (`0147_badges.sql`, Missões' families in 0158, ladders 0162)  |
-| Who earned what, and when              | `public.profile_badges`                                                       |
-| Names, rules in words, frames, colours | `src/features/badges/badge-catalogue.ts`                                      |
-| The art                                | `src/features/badges/components/badge-art.tsx`, SVG drawn in code             |
-| The read                               | `GET /api/v1/profiles/{username}/badges` (`server/badge-read.ts`)             |
-| The page, the grid, the dialog         | `src/features/badges/components`, `app/[lang]/(platform)/u/[username]/badges` |
+| Part                                   | Where                                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| What each badge counts and how many    | `public.badges` (`0147_badges.sql`, Missões' families in 0158, ladders 0162, the rest of the site and secrets 0166) |
+| Who earned what, and when              | `public.profile_badges`                                                                                             |
+| Names, rules in words, frames, colours | `src/features/badges/badge-catalogue.ts`                                                                            |
+| The art                                | `src/features/badges/components/badge-art.tsx`, SVG drawn in code                                                   |
+| The read                               | `GET /api/v1/profiles/{username}/badges` (`server/badge-read.ts`)                                                   |
+| The page, the grid, the dialog         | `src/features/badges/components`, `app/[lang]/(platform)/u/[username]/badges`                                       |
 
 The database knows a slug, a family of rule and a threshold, nothing a
 person reads; the build knows the words and the picture. A unit test
@@ -102,6 +102,58 @@ Left out on purpose:
   rungs instead.
 - **"A year and active"** became `active_months`: twelve months with
   something written in them take a year by construction.
+
+### The rest of the site, 0166
+
+Migration 0166 gave a badge to every part of the site that had none:
+
+- **The shop**: buying for oneself (1, 10, 50), giving (1, 10, 25) and the
+  frames owned however they came (1, 3, 6). A gift counts for the giver as
+  a gift, never as a buy.
+- **Linked platforms**: Steam, Twitch and Xbox, one and all three.
+- **A Backloggd import** that brought at least one game in (a preview, a
+  failure or an import of nothing does not count).
+- **Development**: a developer app or a personal API key (a key an app
+  holds on somebody's behalf is not their own development).
+- **A protected account**: two-step verification or a passkey. Better
+  Auth's tables get no trigger; the owner's own read (`claim_my_badges`)
+  and the backfill write it.
+- **A complete profile**: a picture, a banner, a bio and a display name,
+  none of them blank. Only an update of the profile that links a platform
+  or completes it evaluates anything.
+- **Folders** of lists and of the gallery together (1, 10).
+
+Links, protection and the complete profile keep no time of the change that
+matters, so their crossing is when it is first seen.
+
+### Secret badges
+
+Ten badges, in the spirit of Backloggd's, are drawn as a mystery until they
+are earned: "Conquista secreta", the picture of a question mark, and a hint
+(`secret` in the catalogue) where the rule would be (`veiled` in
+`badge-view.ts`). Earned, they are badges like any other, read by
+everybody who may read the profile's badges. The database knows nothing
+secret about them: each is a family of one badge.
+
+Seven are counted from rows, the hour being São Paulo's and the time the
+row was written, never a date typed: a session logged at 3h or 4h, a
+session of eight hours or more, a session 180 days or more after the one
+before, a ruby drawn, a review of 5,000 characters or more (an edit counts),
+a review written between midnight and 1h, and a gift received in the shop.
+
+Three happen only in the browser: a page that does not exist (the 404 drawn
+in the platform layout, which the proxy's rewrite and `notFound()` reach;
+`global-not-found.tsx` has no layout and no listener), the Konami code, and
+the branding page. `DiscoveryListener` (mounted in the platform
+layout for a signed-in person) reads `[data-discovery]` marks after each
+navigation and listens for the code, and calls
+`POST /api/v1/profile/discoveries` once per kind (a `localStorage` mark
+saves the call afterwards). `public.claim_discovery(kind)` takes a closed
+list of kinds, refuses anything else (22023) and a caller without a
+profile (42501), writes `public.profile_discoveries` once each (its owner
+reads it; nobody writes it directly) and awards the badge. It answers
+whether this call found it, and only then is the toast shown. The route's
+`write` bucket limits the requests; a repeated call writes nothing.
 
 ### The art of a ladder
 
@@ -230,6 +282,11 @@ the same SQL, so "7/10" and the badge cannot disagree.
 (a session or a key of its owner holding `profile.read`), null otherwise.
 The call also writes the profile's due anniversaries first.
 
+`POST /api/v1/profile/discoveries`, scope `profile.write`, bucket `write`,
+signed in, body `{ "kind": "not_found" | "konami" | "branding" }`,
+answers `{ "data": { "kind": "konami", "new": true } }`, `new` false
+when it was found before.
+
 ## The interface
 
 - `BadgeArt`: one component, the frame (heart, pentagon, flower, diamond,
@@ -266,3 +323,8 @@ request, so a page served by a replica still on the old build draws the
 profile without the block rather than failing; a stored layout with the
 `badges` block read by an old replica loses only that block
 (`readStoredLayout` drops unknown types).
+
+The build before 0166 draws only the slugs it knows, so the new badges and
+the secrets are left out of its pages, and never calls
+`claim_discovery`. 0166 is applied before the build that calls it ships;
+that build's health probe asks for `public.claim_discovery(text)`.

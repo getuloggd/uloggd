@@ -2,6 +2,8 @@ import "server-only";
 import type { PoolClient } from "pg";
 import type {
   BadgeProgress,
+  DiscoveryAnswer,
+  DiscoveryKind,
   EarnedBadge,
   ProfileBadgesAnswer,
 } from "@/features/badges/badge-types";
@@ -62,4 +64,19 @@ export async function readProfileBadges(
         }))
       : null,
   };
+}
+
+/**
+ * Something the caller found in the browser (`public.claim_discovery`):
+ * recorded once, with its secret badge.
+ */
+export async function claimDiscovery(
+  client: PoolClient,
+  kind: DiscoveryKind,
+): Promise<DiscoveryAnswer> {
+  const { rows } = await client.query<{ added: boolean }>(
+    "select public.claim_discovery($1) as added",
+    [kind],
+  );
+  return { kind, new: rows[0].added };
 }
