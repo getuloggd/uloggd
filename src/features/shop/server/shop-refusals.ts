@@ -1,7 +1,7 @@
 import type { ShopReason } from "@/features/shop/shop-types";
 
 /**
- * A refusal of `public.buy_shop_item` read for the API, with no I/O so it
+ * A refusal of `public.buy_shop_item` (or of `set_avatar_frame`) read for the API, with no I/O so it
  * can be tested on its own. The database raises each rule with a stable
  * code as its message and a SQLSTATE; both must match, and what came with
  * it (the mineral short, a date, the wait) is carried beside the reason.
@@ -113,12 +113,32 @@ const KNOWN: Record<
   gift_not_allowed: {
     state: "22023",
     code: "invalid_request",
-    said: "Only a streak protection can be given.",
+    said: "Only a streak protection or a frame can be given.",
   },
   gift_limit: {
     state: "53400",
     code: "rate_limited",
     said: "The account has given its gifts for the last 24 hours.",
+  },
+  already_owned: {
+    state: "55006",
+    code: "conflict",
+    said: "The account already owns this frame.",
+  },
+  recipient_owns: {
+    state: "55006",
+    code: "conflict",
+    said: "That person already owns this frame.",
+  },
+  sale_ended: {
+    state: "55006",
+    code: "conflict",
+    said: "This item is no longer sold; sold_until says since when.",
+  },
+  frame_not_owned: {
+    state: "42501",
+    code: "forbidden",
+    said: "Only a frame the account owns can be worn.",
   },
   invalid_position: {
     state: "22023",
@@ -170,6 +190,8 @@ export function readShopRefusal(error: unknown): ShopRefusal | null {
     /^\d{4}-\d{2}-\d{2}T/.test(said)
   )
     extra.available_at = said;
+  if (reason === "sale_ended" && said && /^\d{4}-\d{2}-\d{2}T/.test(said))
+    extra.sold_until = said;
   if (known.code === "rate_limited")
     extra.retry_after = Number(hint) > 0 ? Number(hint) : 86_400;
   return { code: known.code, said: known.said, extra };

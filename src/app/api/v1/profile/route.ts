@@ -6,6 +6,8 @@ import {
 } from "@/server/api/body";
 import { COMMENT_SCOPES, VISIBILITIES } from "@/server/api/enums";
 import { ApiFailure, apiRoute } from "@/server/api/route";
+import { shopRefusal } from "@/features/shop/server/shop-read";
+import { isFrame } from "@/features/shop/shop-types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +18,22 @@ const COLUMNS = `id, username, display_name, bio, pronouns, avatar_url, banner_u
   custom_cover_scope, steam_playing_visible, twitch_live_visible, drawer,
   username_changed_at,youtube_username,instagram_username,twitter_username,
   twitch_username,steam_id,steam_username,xbox_gamertag,xbox_playing_visible,
-  mission_streak_visible, created_at, updated_at`;
+  mission_streak_visible, avatar_frame, created_at, updated_at`;
+
+/**
+ * The frame to wear: a frame slug the account owns, or null for none.
+ * Absent, nothing changes; `set_avatar_frame` decides whether it is owned.
+ */
+function avatarFrame(body: Record<string, unknown>) {
+  if (!Object.hasOwn(body, "avatar_frame")) return undefined;
+  const value = body.avatar_frame;
+  if (value === null) return null;
+  if (typeof value === "string" && isFrame(value)) return value;
+  throw new ApiFailure(
+    "invalid_request",
+    "avatar_frame must be a frame slug or null.",
+  );
+}
 
 /** Who may see a profile at all. Narrower than Visibility: never PRIVATE. */
 const AUDIENCES = ["EVERYONE", "FOLLOWERS"] as const;
@@ -167,6 +184,8 @@ const SWITCHES: Switch[] = [
 export const PATCH = apiRoute({
   scope: "profile.write",
   bucket: "write",
+  // A frame the account does not own comes back as frame_not_owned.
+  refusal: shopRefusal,
   handle: async ({ request, identity, db }) => {
     const body = await jsonBody(request);
     const changes = WRITABLE.map(
@@ -182,15 +201,17 @@ export const PATCH = apiRoute({
     const switches = SWITCHES.map(
       (one) => [one, one.read(body)] as const,
     ).filter(([, value]) => value !== null);
+    const frame = avatarFrame(body);
 
     if (
       changes.length === 0 &&
       libraryVisibility === null &&
-      switches.length === 0
+      switches.length === 0 &&
+      frame === undefined
     )
       throw new ApiFailure(
         "invalid_request",
-        `Send at least one of ${WRITABLE.map(([field]) => field).join(", ")} or library_visibility.`,
+        `Send at least one of ${WRITABLE.map(([field]) => field).join(", ")}, library_visibility or avatar_frame.`,
       );
 
     const asked = new Map(changes);
@@ -213,6 +234,11 @@ export const PATCH = apiRoute({
       for (const [one, value] of switches)
         await client.query(`select public.${one.call}(${one.argument} => $1)`, [
           value,
+        ]);
+
+      if (frame !== undefined)
+        await client.query("select public.set_avatar_frame(frame => $1)", [
+          frame,
         ]);
 
       // The function takes the whole set, so anything the request left out has

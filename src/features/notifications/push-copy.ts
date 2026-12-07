@@ -1,5 +1,7 @@
 import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import type { UiLang } from "@/shared/i18n/ui-text";
+import { frameGiftText, SHOP_TEXT } from "@/features/shop/shop-catalogue";
+import type { FrameSlug } from "@/features/shop/shop-types";
 
 /**
  * What a push notification says, per kind.
@@ -276,7 +278,8 @@ const RECIPIENT: Copy = { pt: "para", en: "for", es: "para" };
  * `media` is the kind of the gallery item a screenshot notice is about, when
  * the sender read it: a clip's notice says clip, a shot's says shot. Without
  * it a like or a comment reads as a shot's, as every one did before clips,
- * and a removal names the gallery.
+ * and a removal names the gallery. `giftFrame` is the frame a shop gift
+ * was, which the sentence names; without it the gift reads as a protection.
  */
 export function pushMessage(
   kind: PushKind,
@@ -285,15 +288,20 @@ export function pushMessage(
   lang: UiLang,
   recipientUsername: string | null = null,
   media?: ScreenshotKind | null,
+  giftFrame?: FrameSlug | null,
 ) {
   const tag: keyof Copy = lang === "en" ? "en" : lang === "es" ? "es" : "pt";
-  const phrase = (
-    media === "clip"
-      ? (CLIP_BODY[kind] ?? BODY[kind])
-      : media === "shot" && kind === "moderation_screenshot_removed"
-        ? SHOT_REMOVED
-        : BODY[kind]
-  )[tag];
+  const gift =
+    kind === "shop_gift" && giftFrame
+      ? frameGiftText(SHOP_TEXT[giftFrame].name)
+      : null;
+  const phrase = gift
+    ? gift[tag === "pt" ? 0 : tag === "en" ? 1 : 2]
+    : (media === "clip"
+        ? (CLIP_BODY[kind] ?? BODY[kind])
+        : media === "shot" && kind === "moderation_screenshot_removed"
+          ? SHOT_REMOVED
+          : BODY[kind])[tag];
   const sentence =
     HAS_ACTOR.has(kind) && actorName ? `${actorName} ${phrase}` : phrase;
   return {

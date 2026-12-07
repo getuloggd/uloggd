@@ -18,13 +18,16 @@ import { buttonClass } from "@/components/ui/button";
 import { fieldClass, fieldLabelClass } from "@/components/ui/field";
 import { api } from "@/shared/api/api-client";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import type { AvatarPerson } from "@/components/shared/avatar";
 import { say, SHOP_TEXT } from "@/features/shop/shop-catalogue";
-import type {
-  ShopAnswer,
-  ShopItem,
-  ShopReceipt,
+import {
+  isFrame,
+  type ShopAnswer,
+  type ShopItem,
+  type ShopReceipt,
 } from "@/features/shop/shop-types";
 import { ShopArt } from "./shop-art";
+import { EquipFrameButton } from "./frame-parts";
 import {
   newRequestKey,
   PriceTag,
@@ -39,12 +42,24 @@ export function PurchaseDialog({
   mode,
   disabled,
   wide = false,
+  wearer = null,
+  owned = false,
+  equipped = false,
 }: {
   lang: UiLang;
   item: ShopItem;
   balance: ShopAnswer["balance"];
   mode: "self" | "gift";
   disabled: boolean;
+  /** The reader, whom a frame is drawn around in the dialog. */
+  wearer?: AvatarPerson | null;
+  /**
+   * A frame the reader now owns: the trigger gives way to Equipar, while a
+   * dialog still open after the purchase stays to say it went through.
+   */
+  owned?: boolean;
+  /** Whether the reader wears the frame, for the button after buying it. */
+  equipped?: boolean;
   /** Across its row, as in the item's details on a phone. */
   wide?: boolean;
 }) {
@@ -59,6 +74,7 @@ export function PurchaseDialog({
   const held =
     balance?.find((holding) => holding.mineral === item.mineral)?.amount ?? 0;
   const gift = mode === "gift";
+  const frame = isFrame(item.slug) ? item.slug : null;
   const recipient = username.trim().replace(/^@/, "");
 
   function confirm() {
@@ -100,6 +116,7 @@ export function PurchaseDialog({
         <button
           type="button"
           disabled={disabled}
+          hidden={owned && !open}
           data-shop-action={mode}
           className={buttonClass({
             tone: gift ? "neutral" : "primary",
@@ -126,7 +143,7 @@ export function PurchaseDialog({
         >
           <div className={dialogHeaderClass}>
             <div className="flex min-w-0 items-center gap-3">
-              <ShopArt item={item.slug} size={56} />
+              <ShopArt item={item.slug} size={56} wearer={wearer} />
               <div className="min-w-0">
                 <Dialog.Title className={dialogTitleClass}>
                   {gift
@@ -175,12 +192,19 @@ export function PurchaseDialog({
                       `Gift delivered to @${done.gift_to}. They have been told.`,
                       `Regalo entregado a @${done.gift_to}. Se le avisó.`,
                     )
-                  : tri(
-                      lang,
-                      "Pronto. A proteção está guardada e cobre sozinha o próximo dia sem missão, depois das ganhas.",
-                      "Done. The protection is held and covers your next day without a mission on its own, after the earned ones.",
-                      "Listo. La protección está guardada y cubre sola tu próximo día sin misión, después de las ganadas.",
-                    )}
+                  : frame
+                    ? tri(
+                        lang,
+                        "Pronto. A moldura é sua para sempre: equipe agora ou quando quiser em Configurações, Perfil.",
+                        "Done. The frame is yours for good: wear it now or whenever you like from Settings, Profile.",
+                        "Listo. El marco es tuyo para siempre: equípalo ahora o cuando quieras en Ajustes, Perfil.",
+                      )
+                    : tri(
+                        lang,
+                        "Pronto. A proteção está guardada e cobre sozinha o próximo dia sem missão, depois das ganhas.",
+                        "Done. The protection is held and covers your next day without a mission on its own, after the earned ones.",
+                        "Listo. La protección está guardada y cubre sola tu próximo día sin misión, después de las ganadas.",
+                      )}
               </span>
             </div>
           ) : (
@@ -238,19 +262,26 @@ export function PurchaseDialog({
                 </div>
               </dl>
               <p className="m-0 text-12 leading-5 text-muted">
-                {gift
+                {gift && frame
                   ? tri(
                       lang,
-                      "A pessoa recebe um aviso e guarda a proteção dentro do mesmo limite: uma comprada por vez. Até 3 presentes a cada 24 horas.",
-                      "They get a notice and hold the protection within the same ceiling: one bought at a time. Up to 3 gifts every 24 hours.",
-                      "La persona recibe un aviso y guarda la protección dentro del mismo límite: una comprada a la vez. Hasta 3 regalos cada 24 horas.",
+                      "A pessoa recebe um aviso e a moldura vai direto para o inventário dela. Até 3 presentes a cada 24 horas.",
+                      "They get a notice and the frame goes straight to their inventory. Up to 3 gifts every 24 hours.",
+                      "La persona recibe un aviso y el marco va directo a su inventario. Hasta 3 regalos cada 24 horas.",
                     )
-                  : tri(
-                      lang,
-                      "Os minérios saem da sua carteira e não voltam.",
-                      "The minerals leave your wallet for good.",
-                      "Los minerales salen de tu cartera y no vuelven.",
-                    )}
+                  : gift
+                    ? tri(
+                        lang,
+                        "A pessoa recebe um aviso e guarda a proteção dentro do mesmo limite: uma comprada por vez. Até 3 presentes a cada 24 horas.",
+                        "They get a notice and hold the protection within the same ceiling: one bought at a time. Up to 3 gifts every 24 hours.",
+                        "La persona recibe un aviso y guarda la protección dentro del mismo límite: una comprada a la vez. Hasta 3 regalos cada 24 horas.",
+                      )
+                    : tri(
+                        lang,
+                        "Os minérios saem da sua carteira e não voltam.",
+                        "The minerals leave your wallet for good.",
+                        "Los minerales salen de tu cartera y no vuelven.",
+                      )}
               </p>
               {failure && (
                 <p role="alert" className="m-0 text-13 text-danger">
@@ -261,12 +292,23 @@ export function PurchaseDialog({
           )}
           <div className={dialogFooterClass}>
             {done ? (
-              <Dialog.Close
-                data-ui
-                className={dialogActionClass({ tone: "primary" })}
-              >
-                {uiText(lang).close}
-              </Dialog.Close>
+              <>
+                <Dialog.Close
+                  data-ui
+                  className={dialogActionClass({
+                    tone: frame && !done.gift_to ? "quiet" : "primary",
+                  })}
+                >
+                  {uiText(lang).close}
+                </Dialog.Close>
+                {frame && !done.gift_to && (
+                  <EquipFrameButton
+                    lang={lang}
+                    frame={frame}
+                    equipped={equipped}
+                  />
+                )}
+              </>
             ) : (
               <>
                 <Dialog.Close

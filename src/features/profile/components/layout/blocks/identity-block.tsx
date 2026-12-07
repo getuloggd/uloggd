@@ -5,6 +5,8 @@ import { CalendarDays } from "lucide-react";
 import { getMediaUrl } from "@/features/media/media-url";
 import { avatarInitial } from "@/features/profile/avatar";
 import { ProfileAvatarViewer } from "@/features/profile/components/profile-avatar-viewer";
+import { AvatarFrame } from "@/features/shop/frames/avatar-frame";
+import { isFrame } from "@/features/shop/shop-types";
 import { VerifiedBadge } from "@/features/profile/components/verified-badge";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { RichText } from "@/components/shared/rich-text/lazy-rich-text";
@@ -262,7 +264,15 @@ function IdentityHero({
           </div>
         ))}
       <header className="profile-header" data-context-actions style={flat}>
-        <div className="profile-avatar-anchor" style={flat}>
+        {/* A frame spills 19% past the avatar; on a phone, where the header
+            has no padding of its own, it is moved in so none of it is cut. */}
+        <div
+          className={cn(
+            "profile-avatar-anchor",
+            isFrame(profile.avatar_frame) && "max-[620px]:ms-1.5",
+          )}
+          style={flat}
+        >
           {profile.thought && (
             <div className="profile-thought-bubble [--thought-fill:black] [[data-theme=light]_&]:[--thought-fill:white]">
               {/* The bubble's own look, carried here: the stylesheet's rule
@@ -298,6 +308,13 @@ function IdentityHero({
             />
           ) : (
             <div className="profile-avatar">{avatarInitial(profile)}</div>
+          )}
+          {isFrame(profile.avatar_frame) && (
+            <AvatarFrame
+              frame={profile.avatar_frame}
+              px={112}
+              motion="ambient"
+            />
           )}
         </div>
         <div className="profile-identity" style={flat}>
@@ -408,7 +425,7 @@ function IdentityCompact({
       >
         <span
           className={cn(
-            "relative grid size-20 flex-none place-items-center overflow-hidden rounded-full bg-raised text-20 font-semibold text-fg",
+            "relative grid size-20 flex-none place-items-center rounded-full bg-raised text-20 font-semibold text-fg",
             config.banner && "-mt-14 ring-4",
             config.banner && (centered ? "ring-canvas" : "ring-panel"),
           )}
@@ -420,10 +437,17 @@ function IdentityCompact({
               fill
               sizes="80px"
               unoptimized
-              className="object-cover"
+              className="rounded-full object-cover"
             />
           ) : (
             avatarInitial(profile)
+          )}
+          {isFrame(profile.avatar_frame) && (
+            <AvatarFrame
+              frame={profile.avatar_frame}
+              px={80}
+              motion="ambient"
+            />
           )}
         </span>
         <div className="flex min-w-0 max-w-full flex-col gap-1">

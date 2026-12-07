@@ -6,6 +6,8 @@ import {
   INVENTORY_STATES,
   SHOP_CATEGORIES,
   SHOP_ITEMS,
+  FRAME_ITEMS,
+  isFrame,
   isShopItem,
 } from "@/features/shop/shop-types.ts";
 import type {
@@ -27,34 +29,46 @@ import {
 } from "@/features/shop/inventory-query.ts";
 
 /**
- * The shop as the build knows it, held to the catalogue migration 0163
- * seeds, its refusals to the codes the database raises, and the documented
- * answers to the contract the page reads.
+ * The shop as the build knows it, held to the catalogue the migrations seed
+ * (0163 the consumables, 0164 the frames), its refusals to the codes the
+ * database raises, and the documented answers to the contract the page
+ * reads.
  */
 
-async function migration() {
-  return readFile(
-    path.join(process.cwd(), "db/migrations/0163_shop.sql"),
-    "utf8",
-  );
+const MIGRATIONS = ["0163_shop.sql", "0164_avatar_frames.sql"];
+
+async function migration(file: string) {
+  return readFile(path.join(process.cwd(), "db/migrations", file), "utf8");
 }
 
 test("the build's items are the database's, in order, with the approved prices", async () => {
-  const seed = /INSERT INTO public\.shop_items [^;]*;/.exec(await migration());
-  assert.ok(seed, "0163 seeds the shop");
-  const rows = [
-    ...seed[0].matchAll(
-      /\('([a-z0-9-]+)', '([A-Z]+)', (\d+), (\d+|NULL), (\d+)\)/g,
-    ),
-  ].map((match) => ({
-    slug: match[1],
-    mineral: match[2],
-    price: Number(match[3]),
-    position: Number(match[5]),
-  }));
+  const rows = [];
+  for (const file of MIGRATIONS) {
+    const seed = /INSERT INTO public\.shop_items [^;]*;/.exec(
+      await migration(file),
+    );
+    assert.ok(seed, `${file} seeds the shop`);
+    rows.push(
+      ...[
+        ...seed[0].matchAll(
+          /\('([a-z0-9-]+)', '([A-Z]+)', (\d+), (\d+|NULL), (\d+)(?:, '([a-z]+)')?/g,
+        ),
+      ].map((match) => ({
+        slug: match[1],
+        mineral: match[2],
+        price: Number(match[3]),
+        position: Number(match[5]),
+        kind: match[6] ?? "consumable",
+      })),
+    );
+  }
   assert.deepEqual(
     rows.sort((a, b) => a.position - b.position).map((row) => row.slug),
     [...SHOP_ITEMS],
+  );
+  assert.deepEqual(
+    rows.filter((row) => row.kind === "frame").map((row) => row.slug),
+    [...FRAME_ITEMS],
   );
   assert.deepEqual(
     Object.fromEntries(rows.map((row) => [row.slug, [row.mineral, row.price]])),
@@ -62,10 +76,21 @@ test("the build's items are the database's, in order, with the approved prices",
       "streak-protection": ["COPPER", 2],
       "mission-reroll": ["COPPER", 1],
       "streak-repair": ["GOLD", 1],
+      "frame-copper": ["COPPER", 4],
+      "frame-arcade-pad": ["GOLD", 2],
+      "frame-pixel-hero": ["GOLD", 2],
+      "frame-neon": ["EMERALD", 2],
+      "frame-eternal-flame": ["EMERALD", 2],
+      "frame-goty-2026": ["GOLD", 3],
+      "frame-diamond": ["DIAMOND", 2],
+      "frame-ruby-crown": ["RUBY", 1],
     },
   );
   assert.equal(isShopItem("streak-protection"), true);
+  assert.equal(isShopItem("frame-neon"), true);
   assert.equal(isShopItem("avatar-frame"), false);
+  assert.equal(isFrame("frame-neon"), true);
+  assert.equal(isFrame("streak-protection"), false);
 });
 
 test("every item is named and explained in three languages, without an em dash", () => {
@@ -79,9 +104,9 @@ test("every item is named and explained in three languages, without an em dash",
 });
 
 test("every refusal the purchase raises is read, with what came with it", async () => {
-  const sql = await migration();
+  const sql = (await Promise.all(MIGRATIONS.map(migration))).join("\n");
   const raised = new Set(
-    [...sql.matchAll(/raise exception '([a-z_]+)'/g)].map((match) => match[1]),
+    [...sql.matchAll(/raise exception '([a-z_]+)'/gi)].map((match) => match[1]),
   );
   // Raised through a variable: the trust rules, the sending rules and the
   // repair's own.
@@ -96,6 +121,8 @@ test("every refusal the purchase raises is read, with what came with it", async 
     "no_break",
     "repair_recent",
     "week_covered",
+    "already_owned",
+    "recipient_owns",
   ])
     raised.add(reason);
   // Only the client's own mistakes may fall to the generic sentence.
@@ -106,6 +133,7 @@ test("every refusal the purchase raises is read, with what came with it", async 
     "purchase_isolation",
     "invalid_position",
     "gift_not_allowed",
+    "invalid_inventory_filter",
   ]);
   const generic = shopReasonText("en", "something-else");
   for (const reason of raised) {
@@ -174,11 +202,15 @@ test("the documented answers are the contract's shape", () => {
     available_at: null,
     giftable: true,
     bought_in: "shop",
+    kind: "consumable",
+    sold_until: null,
   };
   assert.deepEqual(Object.keys(answer).sort(), [
     "balance",
+    "equipped_frame",
     "featured",
     "items",
+    "wearer",
   ]);
   assert.deepEqual(Object.keys(answer.featured).sort(), ["ends_at", "item"]);
   for (const one of answer.items)
@@ -194,7 +226,9 @@ test("the documented answers are the contract's shape", () => {
   assert.deepEqual(Object.keys(held.data).sort(), [
     "counts",
     "entries",
+    "equipped_frame",
     "summary",
+    "wearer",
   ]);
   assert.deepEqual(
     Object.keys(held.data.counts).sort(),
@@ -280,14 +314,33 @@ test("the inventory's filters read from the address, and the defaults are left o
 
 test("names are sorted and searched in the reader's language, accents aside", () => {
   assert.deepEqual(itemNameOrder("pt-BR"), [
+    "frame-copper",
+    "frame-eternal-flame",
+    "frame-arcade-pad",
+    "frame-ruby-crown",
+    "frame-diamond",
+    "frame-pixel-hero",
+    "frame-goty-2026",
+    "frame-neon",
     "streak-protection",
     "streak-repair",
     "mission-reroll",
   ]);
   assert.deepEqual(itemNameOrder("en"), [
+    "frame-pixel-hero",
+    "frame-arcade-pad",
+    "frame-copper",
+    "frame-diamond",
+    "frame-eternal-flame",
     "streak-protection",
+    "frame-goty-2026",
     "mission-reroll",
+    "frame-neon",
+    "frame-ruby-crown",
     "streak-repair",
+  ]);
+  assert.deepEqual(inventorySearchTerms("pt-BR", "néon")?.items, [
+    "frame-neon",
   ]);
   const terms = inventorySearchTerms("pt-BR", "protecao");
   assert.deepEqual(terms?.items, ["streak-protection"]);

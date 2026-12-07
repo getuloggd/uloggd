@@ -256,6 +256,7 @@ function PageComment({
       username={comment.username}
       name={commentName(comment)}
       avatarUrl={getMediaUrl(comment.avatar_url)}
+      avatarFrame={comment.avatar_frame}
       createdAt={comment.created_at}
       edited={commentEdited(comment)}
       // An earlier comment's time opens it on its own page; the opened

@@ -2,6 +2,11 @@ import Image from "next/image";
 import { cva } from "class-variance-authority";
 import { getMediaUrl } from "@/features/media/media-url";
 import { avatarInitial } from "@/features/profile/avatar";
+import {
+  AvatarFrame,
+  type FrameMotion,
+} from "@/features/shop/frames/avatar-frame";
+import { isFrame } from "@/features/shop/shop-types";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -28,6 +33,11 @@ import { cn } from "@/shared/utils/utils";
  *
  * The avatar is decorative beside the name it belongs to, so it is hidden
  * from screen readers unless it stands alone, where `label` names it.
+ *
+ * A person who wears a frame from the shop (`avatar_frame`) has it drawn
+ * around the circle, spilling past the box without changing it; the
+ * picture is then clipped by its own corners rather than the box's, so the
+ * frame is not cut. In a list it moves while the pointer is on it.
  */
 const avatarVariants = cva(
   "relative grid flex-none place-items-center overflow-hidden rounded-full bg-inset font-semibold text-dim select-none",
@@ -60,6 +70,8 @@ export type AvatarPerson = {
   username?: string | null;
   display_name?: string | null;
   avatar_url?: string | null;
+  /** The shop frame the person wears, when the reader asked for it. */
+  avatar_frame?: string | null;
 };
 
 export function avatarClass({
@@ -74,10 +86,13 @@ export function Avatar({
   size = "md",
   label,
   eager,
+  frameMotion = "hover",
   className,
 }: {
   person: AvatarPerson | null | undefined;
   size?: AvatarSize;
+  /** How the person's frame moves: in a list, while hovered. */
+  frameMotion?: FrameMotion;
   /** The person's name, when the avatar is not beside it. */
   label?: string;
   /**
@@ -89,9 +104,13 @@ export function Avatar({
 }) {
   const src = person?.avatar_url ? getMediaUrl(person.avatar_url) : null;
   const px = AVATAR_PX[size];
+  const frame = isFrame(person?.avatar_frame) ? person.avatar_frame : null;
   return (
     <span
-      className={avatarClass({ size, className })}
+      className={avatarClass({
+        size,
+        className: cn(frame && "group/avatar overflow-visible", className),
+      })}
       {...(label
         ? { role: "img", "aria-label": label }
         : { "aria-hidden": true })}
@@ -106,11 +125,12 @@ export function Avatar({
           sizes={`${px}px`}
           loading={eager ? "eager" : undefined}
           unoptimized
-          className="size-full object-cover"
+          className={cn("size-full object-cover", frame && "rounded-full")}
         />
       ) : (
         avatarInitial(person)
       )}
+      {frame && <AvatarFrame frame={frame} px={px} motion={frameMotion} />}
     </span>
   );
 }

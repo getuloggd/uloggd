@@ -52,12 +52,15 @@ import {
   type InventoryQuery,
 } from "@/features/shop/inventory-query";
 import {
+  isFrame,
   SHOP_CATEGORIES,
   type InventoryState,
   type ShopCategory,
   type ShopInventoryAnswer,
   type ShopInventoryEntry,
+  type ShopWearer,
 } from "@/features/shop/shop-types";
+import { EquipFrameButton } from "./frame-parts";
 import { ShopArt, shopTint } from "./shop-art";
 import { cardClass, PriceTag } from "./shop-parts";
 
@@ -340,6 +343,8 @@ export function InventoryView({
                 key={`${entry.state}:${entry.id}`}
                 lang={lang}
                 entry={entry}
+                wearer={answer.wearer}
+                equipped={entry.item === answer.equipped_frame}
               />
             ))}
           </ul>
@@ -479,11 +484,18 @@ function Holdings({
 function EntryRow({
   lang,
   entry,
+  wearer,
+  equipped,
 }: {
   lang: UiLang;
   entry: ShopInventoryEntry;
+  wearer: ShopWearer | null;
+  /** A frame the reader wears now. */
+  equipped: boolean;
 }) {
   const tint = shopTint(entry.item);
+  const frame = isFrame(entry.item) ? entry.item : null;
+  const owned = frame !== null && entry.state === "available";
   const name = say(lang, SHOP_TEXT[entry.item].name);
   const when = localDate(entry.acquired_at, lang, "dayMonth");
   const day = entry.used_on
@@ -538,11 +550,26 @@ function EntryRow({
             )
           : null;
   const pill =
-    entry.state === "available"
-      ? { tone: "success" as const, text: stateLabel(lang, "available") }
-      : entry.state === "gift_sent"
-        ? { tone: undefined, text: stateLabel(lang, "gift_sent") }
-        : { tone: undefined, text: stateLabel(lang, "used") };
+    owned && equipped
+      ? {
+          tone: "brand" as const,
+          text: tri(lang, "Equipada", "Wearing", "Equipado"),
+        }
+      : owned
+        ? {
+            tone: undefined,
+            text: tri(
+              lang,
+              "Na coleção",
+              "In your collection",
+              "En tu colección",
+            ),
+          }
+        : entry.state === "available"
+          ? { tone: "success" as const, text: stateLabel(lang, "available") }
+          : entry.state === "gift_sent"
+            ? { tone: undefined, text: stateLabel(lang, "gift_sent") }
+            : { tone: undefined, text: stateLabel(lang, "used") };
   return (
     <li
       data-inventory-entry={entry.item}
@@ -556,7 +583,13 @@ function EntryRow({
           background: `radial-gradient(80% 80% at 50% 35%, ${tint.glow}55, transparent 72%), ${tint.tile}`,
         }}
       >
-        <ShopArt item={entry.item} size={40} tile={false} />
+        <ShopArt
+          item={entry.item}
+          size={40}
+          tile={false}
+          wearer={frame ? wearer : null}
+          motion="hover"
+        />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -600,6 +633,15 @@ function EntryRow({
             )}
             <span className="min-w-0 text-pretty">{effect}</span>
           </span>
+        )}
+        {owned && (
+          <EquipFrameButton
+            lang={lang}
+            frame={frame}
+            equipped={equipped}
+            tone="neutral"
+            className="mt-1 self-start"
+          />
         )}
       </div>
       {entry.paid ? (

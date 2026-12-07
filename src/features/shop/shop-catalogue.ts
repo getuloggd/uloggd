@@ -1,5 +1,9 @@
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
-import type { ShopItemSlug, ShopReason } from "@/features/shop/shop-types";
+import type {
+  FrameSlug,
+  ShopItemSlug,
+  ShopReason,
+} from "@/features/shop/shop-types";
 
 /**
  * The shop's words, in three languages. The database holds the prices and
@@ -11,6 +15,13 @@ export type Tri = readonly [string, string, string];
 
 export const say = (lang: UiLang, text: Tri) =>
   tri(lang, text[0], text[1], text[2]);
+
+/** What a frame's gift says after the giver's name, in the inbox and a push. */
+export const frameGiftText = (name: Tri): Tri => [
+  `te deu a moldura ${name[0]}`,
+  `gave you the ${name[1]} frame`,
+  `te regaló el marco ${name[2]}`,
+];
 
 export type ShopItemText = {
   name: Tri;
@@ -96,6 +107,313 @@ export const SHOP_TEXT: Record<ShopItemSlug, ShopItemText> = {
       ],
     ],
   },
+  "frame-copper": {
+    name: ["Aro de Cobre", "Copper Ring", "Aro de Cobre"],
+    blurb: [
+      "Cobre batido com rebites e um toque de pátina.",
+      "Hammered copper with rivets and a touch of patina.",
+      "Cobre batido con remaches y un toque de pátina.",
+    ],
+    rules: [
+      [
+        "Sua para sempre: compra única, nada se gasta.",
+        "Yours for good: bought once, nothing is spent.",
+        "Tuyo para siempre: compra única, nada se gasta.",
+      ],
+      [
+        "Equipe ou troque quando quiser, sem custo, aqui ou em Configurações, Perfil.",
+        "Wear it or switch it whenever you like, for free, here or in Settings, Profile.",
+        "Equípalo o cámbialo cuando quieras, sin costo, aquí o en Ajustes, Perfil.",
+      ],
+      [
+        "Aparece em volta do seu avatar no perfil, nos comentários, nas notificações e no ranking de Missões.",
+        "It is drawn around your avatar on your profile, in comments, in notifications and in the Missions ranking.",
+        "Aparece alrededor de tu avatar en el perfil, en los comentarios, en las notificaciones y en el ranking de Misiones.",
+      ],
+      [
+        "Sem animação: discreta em qualquer lugar.",
+        "Not animated: understated anywhere.",
+        "Sin animación: discreto en cualquier lugar.",
+      ],
+      [
+        "Pode ser presente para alguém que segue você de volta.",
+        "Can be a gift to somebody who follows you back.",
+        "Puede ser un regalo para alguien que te sigue de vuelta.",
+      ],
+    ],
+  },
+  "frame-arcade-pad": {
+    name: ["Controle Clássico", "Classic Controller", "Control Clásico"],
+    blurb: [
+      "O aro vira controle: direcional, botões que apertam sozinhos e o LED do Player 1.",
+      "The ring becomes a controller: a d-pad, buttons that press themselves and the Player 1 light.",
+      "El aro se vuelve un control: cruceta, botones que se presionan solos y la luz del Jugador 1.",
+    ],
+    rules: [
+      [
+        "Sua para sempre: compra única, nada se gasta.",
+        "Yours for good: bought once, nothing is spent.",
+        "Tuyo para siempre: compra única, nada se gasta.",
+      ],
+      [
+        "Equipe ou troque quando quiser, sem custo, aqui ou em Configurações, Perfil.",
+        "Wear it or switch it whenever you like, for free, here or in Settings, Profile.",
+        "Equípalo o cámbialo cuando quieras, sin costo, aquí o en Ajustes, Perfil.",
+      ],
+      [
+        "Aparece em volta do seu avatar no perfil, nos comentários, nas notificações e no ranking de Missões.",
+        "It is drawn around your avatar on your profile, in comments, in notifications and in the Missions ranking.",
+        "Aparece alrededor de tu avatar en el perfil, en los comentarios, en las notificaciones y en el ranking de Misiones.",
+      ],
+      [
+        "Animada no seu perfil e na Loja; nas listas, ao passar o mouse. Fica parada quando o sistema pede menos movimento.",
+        "Animated on your profile and in the shop; in lists, on hover. It stands still when your system asks for less motion.",
+        "Animado en tu perfil y en la Tienda; en las listas, al pasar el ratón. Se queda quieto cuando el sistema pide menos movimiento.",
+      ],
+      [
+        "Pode ser presente para alguém que segue você de volta.",
+        "Can be a gift to somebody who follows you back.",
+        "Puede ser un regalo para alguien que te sigue de vuelta.",
+      ],
+    ],
+  },
+  "frame-pixel-hero": {
+    name: ["Herói 8-bit", "8-bit Hero", "Héroe 8-bit"],
+    blurb: [
+      "Aro em pixels, três corações de vida e uma moeda que gira. 1UP incluso.",
+      "A pixel ring, three hearts of life and a spinning coin. 1UP included.",
+      "Aro de píxeles, tres corazones de vida y una moneda que gira. 1UP incluido.",
+    ],
+    rules: [
+      [
+        "Sua para sempre: compra única, nada se gasta.",
+        "Yours for good: bought once, nothing is spent.",
+        "Tuyo para siempre: compra única, nada se gasta.",
+      ],
+      [
+        "Equipe ou troque quando quiser, sem custo, aqui ou em Configurações, Perfil.",
+        "Wear it or switch it whenever you like, for free, here or in Settings, Profile.",
+        "Equípalo o cámbialo cuando quieras, sin costo, aquí o en Ajustes, Perfil.",
+      ],
+      [
+        "Aparece em volta do seu avatar no perfil, nos comentários, nas notificações e no ranking de Missões.",
+        "It is drawn around your avatar on your profile, in comments, in notifications and in the Missions ranking.",
+        "Aparece alrededor de tu avatar en el perfil, en los comentarios, en las notificaciones y en el ranking de Misiones.",
+      ],
+      [
+        "Animada no seu perfil e na Loja; nas listas, ao passar o mouse. Fica parada quando o sistema pede menos movimento.",
+        "Animated on your profile and in the shop; in lists, on hover. It stands still when your system asks for less motion.",
+        "Animado en tu perfil y en la Tienda; en las listas, al pasar el ratón. Se queda quieto cuando el sistema pide menos movimiento.",
+      ],
+      [
+        "Pode ser presente para alguém que segue você de volta.",
+        "Can be a gift to somebody who follows you back.",
+        "Puede ser un regalo para alguien que te sigue de vuelta.",
+      ],
+    ],
+  },
+  "frame-neon": {
+    name: ["Neon Synthwave", "Neon Synthwave", "Neon Synthwave"],
+    blurb: [
+      "Aro de neon que gira as cores, órbita tracejada e um sol de fliperama no horizonte.",
+      "A neon ring that turns its colours, a dashed orbit and an arcade sun on the horizon.",
+      "Aro de neón que gira los colores, órbita punteada y un sol de arcade en el horizonte.",
+    ],
+    rules: [
+      [
+        "Sua para sempre: compra única, nada se gasta.",
+        "Yours for good: bought once, nothing is spent.",
+        "Tuyo para siempre: compra única, nada se gasta.",
+      ],
+      [
+        "Equipe ou troque quando quiser, sem custo, aqui ou em Configurações, Perfil.",
+        "Wear it or switch it whenever you like, for free, here or in Settings, Profile.",
+        "Equípalo o cámbialo cuando quieras, sin costo, aquí o en Ajustes, Perfil.",
+      ],
+      [
+        "Aparece em volta do seu avatar no perfil, nos comentários, nas notificações e no ranking de Missões.",
+        "It is drawn around your avatar on your profile, in comments, in notifications and in the Missions ranking.",
+        "Aparece alrededor de tu avatar en el perfil, en los comentarios, en las notificaciones y en el ranking de Misiones.",
+      ],
+      [
+        "Animada no seu perfil e na Loja; nas listas, ao passar o mouse. Fica parada quando o sistema pede menos movimento.",
+        "Animated on your profile and in the shop; in lists, on hover. It stands still when your system asks for less motion.",
+        "Animado en tu perfil y en la Tienda; en las listas, al pasar el ratón. Se queda quieto cuando el sistema pide menos movimiento.",
+      ],
+      [
+        "Pode ser presente para alguém que segue você de volta.",
+        "Can be a gift to somebody who follows you back.",
+        "Puede ser un regalo para alguien que te sigue de vuelta.",
+      ],
+    ],
+  },
+  "frame-eternal-flame": {
+    name: ["Chama Eterna", "Eternal Flame", "Llama Eterna"],
+    blurb: [
+      "Fogo vivo em volta do avatar, da cor da sua sequência nas Missões.",
+      "Living fire around your avatar, in the colour of your Missions streak.",
+      "Fuego vivo alrededor de tu avatar, del color de tu racha en Misiones.",
+    ],
+    rules: [
+      [
+        "Sua para sempre: compra única, nada se gasta.",
+        "Yours for good: bought once, nothing is spent.",
+        "Tuyo para siempre: compra única, nada se gasta.",
+      ],
+      [
+        "Equipe ou troque quando quiser, sem custo, aqui ou em Configurações, Perfil.",
+        "Wear it or switch it whenever you like, for free, here or in Settings, Profile.",
+        "Equípalo o cámbialo cuando quieras, sin costo, aquí o en Ajustes, Perfil.",
+      ],
+      [
+        "Aparece em volta do seu avatar no perfil, nos comentários, nas notificações e no ranking de Missões.",
+        "It is drawn around your avatar on your profile, in comments, in notifications and in the Missions ranking.",
+        "Aparece alrededor de tu avatar en el perfil, en los comentarios, en las notificaciones y en el ranking de Misiones.",
+      ],
+      [
+        "Animada no seu perfil e na Loja; nas listas, ao passar o mouse. Fica parada quando o sistema pede menos movimento.",
+        "Animated on your profile and in the shop; in lists, on hover. It stands still when your system asks for less motion.",
+        "Animado en tu perfil y en la Tienda; en las listas, al pasar el ratón. Se queda quieto cuando el sistema pide menos movimiento.",
+      ],
+      [
+        "Pode ser presente para alguém que segue você de volta.",
+        "Can be a gift to somebody who follows you back.",
+        "Puede ser un regalo para alguien que te sigue de vuelta.",
+      ],
+    ],
+  },
+  "frame-goty-2026": {
+    name: ["Louros do GOTY", "GOTY Laurels", "Laureles del GOTY"],
+    blurb: [
+      "Para a semana do The Game Awards: louros dourados, estrela e a faixa do ano.",
+      "For The Game Awards week: golden laurels, a star and the year's banner.",
+      "Para la semana de The Game Awards: laureles dorados, estrella y la banda del año.",
+    ],
+    rules: [
+      [
+        "Sua para sempre: compra única, nada se gasta.",
+        "Yours for good: bought once, nothing is spent.",
+        "Tuyo para siempre: compra única, nada se gasta.",
+      ],
+      [
+        "Equipe ou troque quando quiser, sem custo, aqui ou em Configurações, Perfil.",
+        "Wear it or switch it whenever you like, for free, here or in Settings, Profile.",
+        "Equípalo o cámbialo cuando quieras, sin costo, aquí o en Ajustes, Perfil.",
+      ],
+      [
+        "Aparece em volta do seu avatar no perfil, nos comentários, nas notificações e no ranking de Missões.",
+        "It is drawn around your avatar on your profile, in comments, in notifications and in the Missions ranking.",
+        "Aparece alrededor de tu avatar en el perfil, en los comentarios, en las notificaciones y en el ranking de Misiones.",
+      ],
+      [
+        "Animada no seu perfil e na Loja; nas listas, ao passar o mouse. Fica parada quando o sistema pede menos movimento.",
+        "Animated on your profile and in the shop; in lists, on hover. It stands still when your system asks for less motion.",
+        "Animado en tu perfil y en la Tienda; en las listas, al pasar el ratón. Se queda quieto cuando el sistema pide menos movimiento.",
+      ],
+      [
+        "À venda até 15 de dezembro de 2026. Depois, fica só com quem pegou.",
+        "On sale until 15 December 2026. After that, only those who got it have it.",
+        "A la venta hasta el 15 de diciembre de 2026. Después, solo lo tiene quien lo consiguió.",
+      ],
+      [
+        "Pode ser presente para alguém que segue você de volta.",
+        "Can be a gift to somebody who follows you back.",
+        "Puede ser un regalo para alguien que te sigue de vuelta.",
+      ],
+    ],
+  },
+  "frame-diamond": {
+    name: ["Cristal de Diamante", "Diamond Crystal", "Cristal de Diamante"],
+    blurb: [
+      "Lascas de cristal que nascem do aro, geada fina e um brilho que atravessa o gelo.",
+      "Crystal shards growing from the ring, a fine frost and a glint crossing the ice.",
+      "Esquirlas de cristal que nacen del aro, escarcha fina y un brillo que cruza el hielo.",
+    ],
+    rules: [
+      [
+        "Sua para sempre: compra única, nada se gasta.",
+        "Yours for good: bought once, nothing is spent.",
+        "Tuyo para siempre: compra única, nada se gasta.",
+      ],
+      [
+        "Equipe ou troque quando quiser, sem custo, aqui ou em Configurações, Perfil.",
+        "Wear it or switch it whenever you like, for free, here or in Settings, Profile.",
+        "Equípalo o cámbialo cuando quieras, sin costo, aquí o en Ajustes, Perfil.",
+      ],
+      [
+        "Aparece em volta do seu avatar no perfil, nos comentários, nas notificações e no ranking de Missões.",
+        "It is drawn around your avatar on your profile, in comments, in notifications and in the Missions ranking.",
+        "Aparece alrededor de tu avatar en el perfil, en los comentarios, en las notificaciones y en el ranking de Misiones.",
+      ],
+      [
+        "Animada no seu perfil e na Loja; nas listas, ao passar o mouse. Fica parada quando o sistema pede menos movimento.",
+        "Animated on your profile and in the shop; in lists, on hover. It stands still when your system asks for less motion.",
+        "Animado en tu perfil y en la Tienda; en las listas, al pasar el ratón. Se queda quieto cuando el sistema pide menos movimiento.",
+      ],
+      [
+        "Pode ser presente para alguém que segue você de volta.",
+        "Can be a gift to somebody who follows you back.",
+        "Puede ser un regalo para alguien que te sigue de vuelta.",
+      ],
+    ],
+  },
+  "frame-ruby-crown": {
+    name: ["Coroa de Rubi", "Ruby Crown", "Corona de Rubí"],
+    blurb: [
+      "Ouro trabalhado, sete rubis e a coroa inclinada, com um brilho que corre pelo aro.",
+      "Wrought gold, seven rubies and a tilted crown, with a glint running round the ring.",
+      "Oro labrado, siete rubíes y la corona inclinada, con un brillo que recorre el aro.",
+    ],
+    rules: [
+      [
+        "Sua para sempre: compra única, nada se gasta.",
+        "Yours for good: bought once, nothing is spent.",
+        "Tuyo para siempre: compra única, nada se gasta.",
+      ],
+      [
+        "Equipe ou troque quando quiser, sem custo, aqui ou em Configurações, Perfil.",
+        "Wear it or switch it whenever you like, for free, here or in Settings, Profile.",
+        "Equípalo o cámbialo cuando quieras, sin costo, aquí o en Ajustes, Perfil.",
+      ],
+      [
+        "Aparece em volta do seu avatar no perfil, nos comentários, nas notificações e no ranking de Missões.",
+        "It is drawn around your avatar on your profile, in comments, in notifications and in the Missions ranking.",
+        "Aparece alrededor de tu avatar en el perfil, en los comentarios, en las notificaciones y en el ranking de Misiones.",
+      ],
+      [
+        "Animada no seu perfil e na Loja; nas listas, ao passar o mouse. Fica parada quando o sistema pede menos movimento.",
+        "Animated on your profile and in the shop; in lists, on hover. It stands still when your system asks for less motion.",
+        "Animado en tu perfil y en la Tienda; en las listas, al pasar el ratón. Se queda quieto cuando el sistema pide menos movimiento.",
+      ],
+      [
+        "Pode ser presente para alguém que segue você de volta.",
+        "Can be a gift to somebody who follows you back.",
+        "Puede ser un regalo para alguien que te sigue de vuelta.",
+      ],
+    ],
+  },
+};
+
+/** How rare a frame is, as its mineral is: the word on its card. */
+export type FrameTier = "common" | "rare" | "epic" | "legendary" | "seasonal";
+
+export const FRAME_TIER: Record<FrameSlug, FrameTier> = {
+  "frame-copper": "common",
+  "frame-arcade-pad": "rare",
+  "frame-pixel-hero": "rare",
+  "frame-neon": "epic",
+  "frame-eternal-flame": "epic",
+  "frame-goty-2026": "seasonal",
+  "frame-diamond": "legendary",
+  "frame-ruby-crown": "legendary",
+};
+
+export const TIER_TEXT: Record<FrameTier, Tri> = {
+  common: ["Comum", "Common", "Común"],
+  rare: ["Rara", "Rare", "Rara"],
+  epic: ["Épica", "Epic", "Épica"],
+  legendary: ["Lendária", "Legendary", "Legendaria"],
+  seasonal: ["Sazonal", "Seasonal", "De temporada"],
 };
 
 /** Why something cannot be bought, in words. */
@@ -220,6 +538,34 @@ export function shopReasonText(lang: UiLang, reason: ShopReason | string) {
         "Para você mesmo, use Comprar.",
         "For yourself, use Buy.",
         "Para ti, usa Comprar.",
+      );
+    case "already_owned":
+      return tri(
+        lang,
+        "Você já tem esta moldura.",
+        "You already own this frame.",
+        "Ya tienes este marco.",
+      );
+    case "recipient_owns":
+      return tri(
+        lang,
+        "Essa pessoa já tem esta moldura.",
+        "That person already owns this frame.",
+        "Esa persona ya tiene este marco.",
+      );
+    case "sale_ended":
+      return tri(
+        lang,
+        "Saiu da Loja.",
+        "No longer in the shop.",
+        "Ya no está en la Tienda.",
+      );
+    case "frame_not_owned":
+      return tri(
+        lang,
+        "Você não tem esta moldura.",
+        "You do not own this frame.",
+        "No tienes este marco.",
       );
     case "gift_limit":
       return tri(

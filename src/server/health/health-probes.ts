@@ -210,6 +210,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
     migration: "0163",
     function: "public.buy_shop_item(text,uuid,text,integer)",
   },
+  // Avatar frames: every profile and comment read asks for avatar_frame,
+  // which only set_avatar_frame writes, from the same file.
+  { migration: "0164", function: "public.set_avatar_frame(text)" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

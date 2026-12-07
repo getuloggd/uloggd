@@ -47,6 +47,8 @@ export const INBOX_QUERY = `
          recipient.username as recipient_username,
          actor.display_name as actor_display_name,
          actor.avatar_url as actor_avatar_url,
+         actor.avatar_frame as actor_avatar_frame,
+         gift_frame.item as gift_frame,
          liked_review.public_id as review_public_id,
          liked_list.public_id as list_public_id,
          liked_award.public_id as award_public_id,
@@ -82,6 +84,10 @@ export const INBOX_QUERY = `
     from public.notifications notification
     left join public.profiles actor on actor.id = notification.actor_id
     left join public.profiles recipient on recipient.id = notification.recipient_id
+    left join public.shop_cosmetics gift_frame
+      on gift_frame.purchase_id = notification.target_id
+     and gift_frame.profile_id = notification.recipient_id
+     and notification.kind = 'shop_gift'
     left join public.reviews liked_review
       on liked_review.id = notification.target_id
      and notification.kind = 'review_like'

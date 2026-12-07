@@ -1,5 +1,5 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { DomainDatabase } from "@/server/db/domain-database";
 import {
   profiles,
@@ -15,6 +15,7 @@ import {
 import { getGamesByIds } from "@/integrations/igdb/igdb";
 import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import { commentHref, postPath } from "@/features/comments/comment-paths";
+import { isFrame, type FrameSlug } from "@/features/shop/shop-types";
 import type { PushKind } from "./push-copy";
 
 /**
@@ -140,6 +141,24 @@ export async function pushTargetGameId(
     .where(eq(model.id, notification.target_id))
     .limit(1);
   return data?.igdbId ?? null;
+}
+
+/**
+ * The frame a shop gift was, read from the recipient's own row of it (the
+ * purchase is the giver's, which the recipient may not read). Null for a
+ * protection, any other kind, and a frame this build does not know.
+ */
+export async function pushGiftFrame(
+  database: DomainDatabase,
+  notification: Pick<Notification, "kind" | "target_id">,
+): Promise<FrameSlug | null> {
+  if (notification.kind !== "shop_gift" || !notification.target_id) return null;
+  const { rows } = await database.execute<{ item: string }>(
+    sql`select item from public.shop_cosmetics
+         where purchase_id = ${notification.target_id} limit 1`,
+  );
+  const item = rows[0]?.item;
+  return isFrame(item) ? item : null;
 }
 
 /**
@@ -330,8 +349,12 @@ export async function resolvePushTarget(
     // Missões, where the day's missions are done and rewards claimed.
     case "mission_streak_risk":
     case "mission_reward":
-    // A gift from the shop: the protection sits beside the earned ones.
-    case "shop_gift":
       return `/${lang}/missions`;
+    // A gift from the shop: a frame in the inventory's cosmetics, where it
+    // is worn; a protection in Missões, beside the earned ones.
+    case "shop_gift":
+      return (await pushGiftFrame(database, notification))
+        ? `/${lang}/shop/inventory?category=cosmetics`
+        : `/${lang}/missions`;
   }
 }

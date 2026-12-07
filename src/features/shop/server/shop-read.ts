@@ -4,8 +4,9 @@ import { ApiFailure } from "@/server/api/route";
 import { resolveUsername } from "@/features/connections/server/api/social";
 import type { MineralHolding, MineralKind } from "@/features/wallet/minerals";
 import {
+  CONSUMABLE_ITEMS,
+  isFrame,
   isShopItem,
-  SHOP_ITEMS,
   type InventoryCounts,
   type ShopAnswer,
   type ShopInventoryAnswer,
@@ -14,6 +15,8 @@ import {
   type ShopItemSlug,
   type ShopReason,
   type ShopReceipt,
+  type FrameSlug,
+  type ShopWearer,
 } from "@/features/shop/shop-types";
 import {
   inventorySearchTerms,
@@ -34,8 +37,10 @@ export function shopRefusal(error: unknown) {
 }
 
 /**
- * The week's featured item: the catalogue in turn, one a week, counted
- * from the Monday the shop opened, so every replica agrees.
+ * The week's featured item: the consumables in turn, one a week, counted
+ * from the Monday the shop opened, so every replica agrees. The frames have
+ * a shelf of their own at the top of the shop instead, and a seasonal one
+ * could leave the shop in the middle of its week.
  */
 export function featuredItem(weekStartsOn: string): ShopItemSlug {
   const weeks = Math.floor(
@@ -43,32 +48,38 @@ export function featuredItem(weekStartsOn: string): ShopItemSlug {
       Date.parse("2026-11-30T00:00:00Z")) /
       (7 * 86_400_000),
   );
-  const count = SHOP_ITEMS.length;
-  return SHOP_ITEMS[((weeks % count) + count) % count];
+  const count = CONSUMABLE_ITEMS.length;
+  return CONSUMABLE_ITEMS[((weeks % count) + count) % count];
 }
 
 /**
  * The catalogue with the reader's place in it (`public.shop_catalogue`):
  * what each costs, what they hold, and why they cannot buy it now. A
  * visitor gets the catalogue with `authentication_required` on every item.
- * An item this build does not know is left out.
+ * An item this build does not know is left out. A reader also gets the
+ * frame they wear and their own avatar, which the frames are drawn around.
  */
 export async function readShop(
   client: Client,
   signedIn: boolean,
 ): Promise<ShopAnswer> {
-  const [{ rows }, balance, { rows: week }] = await Promise.all([
+  const [{ rows }, balance, { rows: week }, wearer] = await Promise.all([
     client.query<{
       slug: string;
+      kind: ShopItem["kind"];
       mineral: MineralKind;
       price: number;
       hold_max: number | null;
       held: number;
       reason: ShopReason | null;
       available_at: Date | null;
+      sold_until: Date | null;
     }>(
-      `select slug, mineral, price, hold_max, held, reason, available_at
-         from public.shop_catalogue()`,
+      `select c.slug, i.kind, c.mineral, c.price, c.hold_max, c.held,
+              c.reason, c.available_at, i.sold_until
+         from public.shop_catalogue() c
+         join public.shop_items i on i.slug = c.slug
+        order by c."position"`,
     ),
     signedIn
       ? client
@@ -96,20 +107,26 @@ export async function readShop(
                 at time zone 'America/Sao_Paulo') as ends_at
          from (select (now() at time zone 'America/Sao_Paulo')::date as d) t`,
     ),
+    signedIn ? readWearer(client) : Promise.resolve(null),
   ]);
   const items: ShopItem[] = rows.flatMap((row) =>
     isShopItem(row.slug)
       ? [
           {
             slug: row.slug,
+            kind: row.kind,
             mineral: row.mineral,
             price: row.price,
             hold_max: row.hold_max,
             held: row.held,
             reason: row.reason,
             available_at: row.available_at?.toISOString() ?? null,
-            giftable: row.slug === "streak-protection",
-            bought_in: row.slug === "streak-protection" ? "shop" : "missions",
+            giftable: row.kind === "frame" || row.slug === "streak-protection",
+            bought_in:
+              row.kind === "frame" || row.slug === "streak-protection"
+                ? "shop"
+                : "missions",
+            sold_until: row.sold_until?.toISOString() ?? null,
           },
         ]
       : [],
@@ -121,6 +138,34 @@ export async function readShop(
       item: featuredItem(week[0].starts_on),
       ends_at: week[0].ends_at.toISOString(),
     },
+    ...wearing(wearer),
+  };
+}
+
+/** The reader's own profile row, which the frames are drawn around. */
+async function readWearer(client: Client) {
+  const { rows } = await client.query<
+    ShopWearer & { avatar_frame: string | null }
+  >(
+    `select username, display_name, avatar_url, avatar_frame
+       from public.profiles
+      where id = private.current_profile_id()`,
+  );
+  return rows[0] ?? null;
+}
+
+function wearing(
+  wearer: (ShopWearer & { avatar_frame: string | null }) | null,
+): { equipped_frame: FrameSlug | null; wearer: ShopWearer | null } {
+  return {
+    equipped_frame: isFrame(wearer?.avatar_frame) ? wearer.avatar_frame : null,
+    wearer: wearer
+      ? {
+          username: wearer.username,
+          display_name: wearer.display_name,
+          avatar_url: wearer.avatar_url,
+        }
+      : null,
   };
 }
 
@@ -224,18 +269,21 @@ export async function readShopInventory(
       limit + 1,
     ],
   );
-  const { rows: summary } = await client.query<{
-    earned_held: number;
-    earned_max: number;
-    bought_held: number;
-    bought_max: number | null;
-    rerolled_today: boolean;
-    counts: InventoryCounts;
-  }>(
-    `select earned_held, earned_max, bought_held, bought_max, rerolled_today,
+  const [{ rows: summary }, wearer] = await Promise.all([
+    client.query<{
+      earned_held: number;
+      earned_max: number;
+      bought_held: number;
+      bought_max: number | null;
+      rerolled_today: boolean;
+      counts: InventoryCounts;
+    }>(
+      `select earned_held, earned_max, bought_held, bought_max, rerolled_today,
             counts
        from public.my_shop_inventory_summary()`,
-  );
+    ),
+    readWearer(client),
+  ]);
   const rest = rows.length > limit;
   const page = rest ? rows.slice(0, limit) : rows;
   const last = page[page.length - 1];
@@ -290,6 +338,7 @@ export async function readShopInventory(
             ]
           : [],
       ),
+      ...wearing(wearer),
     },
     next_cursor:
       rest && last

@@ -6,17 +6,41 @@ import type { MineralHolding, MineralKind } from "@/features/wallet/minerals";
  * serializable shapes, shared by the routes, the page and Missões.
  */
 
-/** The items of phase 1, in the catalogue's order. */
-export const SHOP_ITEMS = [
+/** The consumables of phase 1 (0163), in the catalogue's order. */
+export const CONSUMABLE_ITEMS = [
   "streak-protection",
   "mission-reroll",
   "streak-repair",
 ] as const;
 
+/**
+ * The avatar frames of phase 2 (0164), in the catalogue's order: from the
+ * commonest mineral to the rarest. Each is owned once and worn around the
+ * avatar (`features/shop/frames`).
+ */
+export const FRAME_ITEMS = [
+  "frame-copper",
+  "frame-arcade-pad",
+  "frame-pixel-hero",
+  "frame-neon",
+  "frame-eternal-flame",
+  "frame-goty-2026",
+  "frame-diamond",
+  "frame-ruby-crown",
+] as const;
+
+/** Every item this build knows, in the catalogue's order. */
+export const SHOP_ITEMS = [...CONSUMABLE_ITEMS, ...FRAME_ITEMS] as const;
+
 export type ShopItemSlug = (typeof SHOP_ITEMS)[number];
+export type FrameSlug = (typeof FRAME_ITEMS)[number];
 
 export function isShopItem(slug: string): slug is ShopItemSlug {
   return (SHOP_ITEMS as readonly string[]).includes(slug);
+}
+
+export function isFrame(slug: string | null | undefined): slug is FrameSlug {
+  return slug != null && (FRAME_ITEMS as readonly string[]).includes(slug);
 }
 
 /**
@@ -44,6 +68,10 @@ export type ShopReason =
   | "cannot_gift_self"
   | "gift_not_allowed"
   | "gift_limit"
+  | "already_owned"
+  | "recipient_owns"
+  | "sale_ended"
+  | "frame_not_owned"
   | "invalid_position"
   | "unknown_item"
   | "invalid_request_key"
@@ -53,6 +81,8 @@ export type ShopReason =
 /** One item in `GET /api/v1/shop`, with the reader's place in it. */
 export type ShopItem = {
   slug: ShopItemSlug;
+  /** Spent (a protection, a swap, a repair) or owned for good (a frame). */
+  kind: "consumable" | "frame";
   mineral: MineralKind;
   price: number;
   /** How many bought and not spent may be held; null for what is used at once. */
@@ -67,6 +97,15 @@ export type ShopItem = {
   giftable: boolean;
   /** Where it is used: bought here, or from the Missões page. */
   bought_in: "shop" | "missions";
+  /** When a seasonal item leaves the shop; null while it is always sold. */
+  sold_until: string | null;
+};
+
+/** Whose avatar the frames are drawn around in the shop's previews. */
+export type ShopWearer = {
+  username: string;
+  display_name: string | null;
+  avatar_url: string | null;
 };
 
 export type ShopAnswer = {
@@ -78,14 +117,15 @@ export type ShopAnswer = {
    * same for everybody, and when the week ends.
    */
   featured: { item: ShopItemSlug; ends_at: string };
+  /** The frame the reader wears; null for none or a visitor. */
+  equipped_frame: FrameSlug | null;
+  /** The reader, for the frames' previews; null for a visitor. */
+  wearer: ShopWearer | null;
 };
 
 export type ShopPerson = { username: string; display_name: string | null };
 
-/**
- * The inventory's categories (`/shop/inventory`). Cosmetics are a later
- * phase: the filter offers them and answers nothing yet.
- */
+/** The inventory's categories (`/shop/inventory`); cosmetics are frames. */
 export const SHOP_CATEGORIES = [
   "protections",
   "repairs",
@@ -94,7 +134,10 @@ export const SHOP_CATEGORIES = [
 ] as const;
 export type ShopCategory = (typeof SHOP_CATEGORIES)[number];
 
-/** The inventory's states. A gift received is a protection, held or spent. */
+/**
+ * The inventory's states. A gift received is a protection (held or spent)
+ * or a frame (owned).
+ */
 export const INVENTORY_STATES = [
   "available",
   "used",
@@ -106,22 +149,20 @@ export type InventoryState = (typeof INVENTORY_STATES)[number];
 export const INVENTORY_SORTS = ["recent", "name"] as const;
 export type InventorySort = (typeof INVENTORY_SORTS)[number];
 
-/** Which item each category holds. */
-export const CATEGORY_ITEM: Record<
-  Exclude<ShopCategory, "cosmetics">,
-  ShopItemSlug
-> = {
-  protections: "streak-protection",
-  repairs: "streak-repair",
-  rerolls: "mission-reroll",
+/** The items each category holds. */
+export const CATEGORY_ITEMS: Record<ShopCategory, readonly ShopItemSlug[]> = {
+  protections: ["streak-protection"],
+  repairs: ["streak-repair"],
+  rerolls: ["mission-reroll"],
+  cosmetics: FRAME_ITEMS,
 };
 
 /** One thing in the reader's inventory. */
 export type ShopInventoryEntry = {
   id: string;
   item: ShopItemSlug;
-  category: Exclude<ShopCategory, "cosmetics">;
-  /** Held, spent, or given to somebody else. */
+  category: ShopCategory;
+  /** Held (a frame: owned), spent, or given to somebody else. */
   state: "available" | "used" | "gift_sent";
   /** Bought by the reader, or received as a gift. */
   source: "bought" | "gift";
@@ -156,6 +197,10 @@ export type ShopInventoryAnswer = {
   /** How many things fall under each category and state, unfiltered. */
   counts: InventoryCounts;
   entries: ShopInventoryEntry[];
+  /** The frame the reader wears; null for none. */
+  equipped_frame: FrameSlug | null;
+  /** The reader, for the frames drawn in the list. */
+  wearer: ShopWearer | null;
 };
 
 /** What a purchase answers. */

@@ -55,6 +55,9 @@ import {
   type PushKind,
 } from "@/features/notifications/push-copy";
 import { notificationLineEnd } from "@/features/notifications/notification-line";
+import { AvatarFrame } from "@/features/shop/frames/avatar-frame";
+import { frameGiftText, say, SHOP_TEXT } from "@/features/shop/shop-catalogue";
+import { isFrame } from "@/features/shop/shop-types";
 import { buttonClass } from "@/components/ui/button";
 import {
   invitationRefusal,
@@ -269,6 +272,8 @@ type Actor = {
   username: string | null;
   display_name: string | null;
   avatar_url: string | null;
+  /** The shop frame the actor wears; absent from a server before frames. */
+  avatar_frame?: string | null;
 };
 /**
  * A notification, already resolved.
@@ -306,6 +311,11 @@ type NotificationRow = {
    * invitations.
    */
   invitation?: { list_id: string; pending: boolean } | null;
+  /**
+   * On a shop_gift, what was given: a frame's slug or streak-protection;
+   * absent from a server before frames, which reads as a protection.
+   */
+  gift_item?: string | null;
 };
 type Preferences = {
   follows_enabled: boolean;
@@ -792,13 +802,20 @@ export function NotificationCenter({
                                         : Bell;
                   const content = (
                     <>
-                      <span className="relative grid size-10.5 place-items-center rounded-full border border-control bg-inset text-12 font-[650] text-fg [&>img]:size-full [&>img]:rounded-full [&>img]:object-cover">
+                      <span className="group/avatar relative grid size-10.5 place-items-center rounded-full border border-control bg-inset text-12 font-[650] text-fg [&>img]:size-full [&>img]:rounded-full [&>img]:object-cover">
                         {system ? (
                           <img src="/icons/icon-192.png" alt="" />
                         ) : actor?.avatar_url ? (
                           <img src={getMediaUrl(actor.avatar_url)} alt="" />
                         ) : (
                           avatarInitial(actor)
+                        )}
+                        {isFrame(actor?.avatar_frame) && (
+                          <AvatarFrame
+                            frame={actor.avatar_frame}
+                            px={42}
+                            motion="hover"
+                          />
                         )}
                         {/* What happened, in a ring of the panel's colour
                           over the face's corner. */}
@@ -934,12 +951,25 @@ export function NotificationCenter({
                                                                 ? labels.awardLike
                                                                 : item.kind ===
                                                                     "shop_gift"
-                                                                  ? tri(
-                                                                      lang,
-                                                                      "te deu uma proteção de sequência",
-                                                                      "gave you a streak protection",
-                                                                      "te regaló una protección de racha",
+                                                                  ? isFrame(
+                                                                      item.gift_item,
                                                                     )
+                                                                    ? say(
+                                                                        lang,
+                                                                        frameGiftText(
+                                                                          SHOP_TEXT[
+                                                                            item
+                                                                              .gift_item
+                                                                          ]
+                                                                            .name,
+                                                                        ),
+                                                                      )
+                                                                    : tri(
+                                                                        lang,
+                                                                        "te deu uma proteção de sequência",
+                                                                        "gave you a streak protection",
+                                                                        "te regaló una protección de racha",
+                                                                      )
                                                                   : tri(
                                                                       lang,
                                                                       "enviou uma atualização",

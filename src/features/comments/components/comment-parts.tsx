@@ -160,12 +160,15 @@ export function CommentAvatar({
   username,
   name,
   avatarUrl,
+  avatarFrame,
   size = "md",
 }: {
   lang: UiLang;
   username: string;
   name: string;
   avatarUrl: string | null;
+  /** The shop frame the author wears. */
+  avatarFrame?: string | null;
   size?: CommentAvatarSize;
 }) {
   // Above the thread's line (`commentTrunkClass`), which starts at the
@@ -182,7 +185,11 @@ export function CommentAvatar({
       data-ui
     >
       <Avatar
-        person={{ username, avatar_url: avatarUrl }}
+        person={{
+          username,
+          avatar_url: avatarUrl,
+          avatar_frame: avatarFrame,
+        }}
         size={size === "reply" ? "sm" : size}
         // A reply's grows to 32px from 621px; the opened comment's is 48px,
         // between the avatar's own steps.
@@ -318,6 +325,7 @@ export function CommentArticle({
   username,
   name,
   avatarUrl,
+  avatarFrame,
   createdAt,
   edited = false,
   badge,
@@ -339,6 +347,8 @@ export function CommentArticle({
   username: string;
   name: string;
   avatarUrl: string | null;
+  /** The shop frame the author wears. */
+  avatarFrame?: string | null;
   createdAt: string;
   edited?: boolean;
   badge?: ReactNode;
@@ -450,6 +460,7 @@ export function CommentArticle({
       username={username}
       name={name}
       avatarUrl={avatarUrl}
+      avatarFrame={avatarFrame}
       size={frame}
     />
   );

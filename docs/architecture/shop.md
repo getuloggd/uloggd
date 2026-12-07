@@ -2,7 +2,8 @@
 
 The shop (Loja, `/[lang]/shop`) spends minerals on things that help the
 mission streak. Phase 1 (migration 0163, approved by the owner on
-2026-12-06) sells three consumables; cosmetics are a later phase. The
+2026-12-06) sells three consumables; phase 2 (0164, the same day) adds
+avatar frames, the first cosmetics (see "Avatar frames" below). The
 database owns every rule here; the interface only explains them. It extends
 `minerals.md` (the balance and the trust rules) and `missions.md` (the
 streak and the day's three).
@@ -197,12 +198,68 @@ icon: it already holds Criar, Lançamentos, the wallet, Missões and the
 bell, the shop is visited rarely, and it is one tap from the wallet and
 from Missões.
 
+## Avatar frames
+
+Phase 2 (0164) sells eight frames drawn around the avatar. A frame is a
+`shop_items` row of `kind` frame, owned for good (`hold_max` 1, one row
+in `shop_cosmetics` per person and frame, never spent) and worn through
+`profiles.avatar_frame`, which everybody may read because it is drawn
+wherever the avatar is.
+
+| Frame               | Slug                  | Price     | Tier                |
+| ------------------- | --------------------- | --------- | ------------------- |
+| Aro de Cobre        | `frame-copper`        | 4 copper  | common              |
+| Controle Clássico   | `frame-arcade-pad`    | 2 gold    | rare                |
+| Herói 8-bit         | `frame-pixel-hero`    | 2 gold    | rare                |
+| Neon Synthwave      | `frame-neon`          | 2 emerald | epic                |
+| Chama Eterna        | `frame-eternal-flame` | 2 emerald | epic                |
+| Louros do GOTY      | `frame-goty-2026`     | 3 gold    | seasonal, to 15 Dec |
+| Cristal de Diamante | `frame-diamond`       | 2 diamond | legendary           |
+| Coroa de Rubi       | `frame-ruby-crown`    | 1 ruby    | legendary           |
+
+The price rises with rarity counted in draws, not only in mineral: at the
+draw rates of `minerals.md`, a frame takes about 9 draws (copper), 13
+(gold), 20 (the seasonal one), 25 (emerald), 42 (diamond) and 500 (ruby),
+so each tier takes clearly longer to reach than the one below. The tier is the build's word (`FRAME_TIER`), shown as a pill with
+the mineral's dot; the database knows only the price. A seasonal frame
+has `sold_until` (`frame-goty-2026`: the end of 15 December 2026 in São
+Paulo): after it the catalogue leaves it out and a purchase is refused with
+`sale_ended`, while whoever bought it keeps and wears it.
+
+Owning and wearing are kept honest by the database. `buy_shop_item`
+refuses a frame the buyer owns (`already_owned`) or the recipient owns
+(`recipient_owns`), and gifts a frame under the gift rules above; the
+notice `shop_gift` then names the frame and leads to the inventory's
+cosmetics, where it is worn. `set_avatar_frame(frame)` (`PATCH /profile`
+with `avatar_frame`, a slug or null) wears or takes off a frame for free,
+and a trigger on `profiles` refuses any frame the person does not own
+(`frame_not_owned`), whatever writes the column; a cosmetic row deleted
+takes the frame off.
+
+Where it shows. The shop draws the frames on the reader's own avatar (or
+the site's letter for a visitor) on a shelf of their own above the others,
+with the tier, "Sua" for one owned and "Equipada" for the one worn, and
+Equipar beside Presentear once it is owned. The inventory lists them under
+Cosméticos with Equipar. Settings, Perfil, has the card "Moldura do avatar"
+to switch between the frames owned or take it off, the others locked with
+their price and leading to the shop. The frame is drawn around the
+avatar on the profile header (moving, as the page's subject), in comments,
+in the inbox and in the Missões ranking (moving while the pointer is on
+it): every read of those carries `avatar_frame` beside `avatar_url`.
+
+The art is the build's (`src/features/shop/frames/avatar-frame.tsx`): an
+SVG on a 200 board whose middle 144 is the avatar, so the frame box is the
+avatar's grown by 19.44% on each side and spills over without moving any
+layout. Under 32px a frame draws its compact version, a ring and one mark.
+The moving parts follow the motion rules of `frontend-styling.md`: only
+`transform` and `opacity`, every part drawn in place on the first frame,
+nothing under 40% opacity, still under reduced motion, and in a list only
+while hovered.
+
 ## Later phases
 
-- Cosmetics (avatar frames, name plates, profile effects). They need
-  permanent items (an inventory without consumption), equipping, a public
-  read of what is equipped on the profile and in the Profile Studio, art per
-  item, and nothing free-text to moderate. A plan of their own.
+- More cosmetics (name plates, profile effects), on the same permanent
+  items and `kind`, with art per item and nothing free-text to moderate.
 
 ## Rolling compatibility
 
@@ -222,3 +279,12 @@ they were before buying. It has no purchase routes, and a `shop_gift`
 reaching its inbox reads as a generic update. The new build's health probe
 asks for `public.buy_shop_item(text,uuid,text,integer)`, so a replica on it
 without the migration reports itself down.
+
+0164 is additive in the same way: two columns on `shop_items` with a
+constant default, a nullable `profiles.avatar_frame` with its foreign key
+added NOT VALID and validated (every value null), a new table, and
+restatements with the same signatures and columns (`buy_shop_item`,
+`shop_catalogue`, the inventory functions). The build before it leaves
+out any item slug it does not know (`isShopItem`), so frames are invisible
+there until the rollout ends, and it never reads `avatar_frame`. The new
+build's probe asks for `public.set_avatar_frame(text)`.

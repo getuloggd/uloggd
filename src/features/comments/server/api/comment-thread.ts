@@ -58,7 +58,7 @@ const POST_ROW = `id, public_id, parent_id, author_id,
   case when deleted_at is null then body else '' end as body,
   deleted_at, created_at,
   updated_at, like_count, liked_by_viewer,
-  username, display_name, avatar_url, verified,
+  username, display_name, avatar_url, avatar_frame, verified,
   contains_spoilers, removed_by_staff, author_spoilers, staff_spoilers,
   case when deleted_at is null then gif end as gif`;
 
@@ -89,7 +89,7 @@ const WALL_ROW = `comment.id, comment.public_id, comment.parent_id,
   coalesce(bool_or(likes.profile_id = private.current_profile_id()), false)
     as liked_by_viewer,
   author.username, author.display_name, author.avatar_url,
-  author.verified, comment.contains_spoilers,
+  author.avatar_frame, author.verified, comment.contains_spoilers,
   comment.removed_by_staff, comment.author_spoilers,
   comment.staff_spoilers,
   case when comment.deleted_at is null then comment.gif end as gif
@@ -99,7 +99,7 @@ const WALL_ROW = `comment.id, comment.public_id, comment.parent_id,
     on likes.content_type = 'profile_comment'
    and likes.content_id = comment.id`;
 const WALL_ORDER = `group by comment.id, author.username, author.display_name,
-           author.avatar_url, author.verified
+           author.avatar_url, author.avatar_frame, author.verified
   order by comment.created_at`;
 
 /** A whole wall, oldest first. */

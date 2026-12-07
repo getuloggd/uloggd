@@ -31,7 +31,8 @@ import { SteamIcon, TwitchIcon } from "@/components/shared/provider-icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes";
-import { LayoutDashboard, RotateCcw } from "lucide-react";
+import { LayoutDashboard, RotateCcw, Sparkle } from "lucide-react";
+import { FramePicker } from "@/features/shop/components/frame-picker";
 import Link from "next/link";
 import { cn } from "@/shared/utils/utils";
 import dynamic from "next/dynamic";
@@ -1121,6 +1122,32 @@ export function ProfileSettingsPanel({
           </small>
           <ImageNotice notice={imageNotice} kind="avatar" />
           <ImageError error={imageError} kind="avatar" />
+        </SettingsCard>
+
+        <SettingsCard
+          id="profile-frame-title"
+          icon={Sparkle}
+          title={tri(
+            lang,
+            "Moldura do avatar",
+            "Avatar frame",
+            "Marco del avatar",
+          )}
+          description={tri(
+            lang,
+            "As molduras da Loja que você tem, em volta da sua foto.",
+            "The shop frames you own, around your picture.",
+            "Los marcos de la Tienda que tienes, alrededor de tu foto.",
+          )}
+        >
+          <FramePicker
+            lang={lang}
+            wearer={{
+              username: profile.username,
+              display_name: profile.display_name,
+              avatar_url: profile.avatar_url,
+            }}
+          />
         </SettingsCard>
 
         <SettingsCard

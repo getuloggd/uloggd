@@ -67,7 +67,8 @@ async function seedBuyer(buyer: TestAccount, friend: TestAccount) {
 test("a visitor reads the shop and is asked to sign in", async ({ page }) => {
   await page.goto("/en/shop");
   await dismissConsent(page);
-  await expect(page.locator("[data-shop-item]")).toHaveCount(3);
+  // The three consumables and the eight frames (0164).
+  await expect(page.locator("[data-shop-item]")).toHaveCount(11);
   await expect(page.locator("[data-shop-featured]")).toBeVisible();
   await expect(
     page.getByText("Sign in to buy with your minerals"),
@@ -182,6 +183,7 @@ test("a trusted account buys, gives, swaps and repairs, each in its mineral", as
       );
       expect(notice).toMatchObject({
         path: "missions",
+        gift_item: "streak-protection",
         actor: { username: buyer.username },
       });
       const held = await theirs.request.get(

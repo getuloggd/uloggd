@@ -411,12 +411,17 @@ export async function readMissionFollowing(
       username: string | null;
       display_name: string | null;
       avatar_url: string | null;
+      avatar_frame: string | null;
       streak: number;
       week_done: number;
       viewer: boolean;
     }>(
-      `select place, username, display_name, avatar_url, streak, week_done, viewer
-         from public.mission_following_ranking()`,
+      `select ranking.place, ranking.username, ranking.display_name,
+              ranking.avatar_url, wearer.avatar_frame, ranking.streak,
+              ranking.week_done, ranking.viewer
+         from public.mission_following_ranking() ranking
+         left join public.profiles wearer on wearer.username = ranking.username
+        order by ranking.place, ranking.username`,
     ),
   ]);
   const people: MissionFollowingPerson[] = rows.flatMap((row) =>
@@ -427,6 +432,7 @@ export async function readMissionFollowing(
             username: row.username,
             display_name: row.display_name,
             avatar_url: row.avatar_url,
+            avatar_frame: row.avatar_frame,
             streak: row.streak,
             week_done: row.week_done,
             you: row.viewer,

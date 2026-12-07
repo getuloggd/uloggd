@@ -158,3 +158,30 @@ test("a gallery notice says shot or clip by the item's kind", () => {
         `${kind}/${lang} still names a capture`,
       );
 });
+
+test("a shop gift names the frame it was, and reads as a protection without one", () => {
+  assert.equal(
+    pushMessage("shop_gift", "Ana", null, "pt-BR", null, null, "frame-neon")
+      .body,
+    "Ana te deu a moldura Neon Synthwave",
+  );
+  assert.equal(
+    pushMessage("shop_gift", "Ana", null, "en", null, null, "frame-ruby-crown")
+      .body,
+    "Ana gave you the Ruby Crown frame",
+  );
+  assert.equal(
+    pushMessage("shop_gift", "Ana", null, "es", null, null, "frame-copper")
+      .body,
+    "Ana te regaló el marco Aro de Cobre",
+  );
+  assert.equal(
+    pushMessage("shop_gift", "Ana", null, "en").body,
+    "Ana gave you a streak protection",
+  );
+  // Only a gift takes the frame's words.
+  assert.equal(
+    pushMessage("follow", "Ana", null, "en", null, null, "frame-neon").body,
+    pushMessage("follow", "Ana", null, "en").body,
+  );
+});

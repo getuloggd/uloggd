@@ -16,6 +16,8 @@ export type PublicProfile = {
   drawer: string | null;
   thought: string | null;
   avatar_url: string | null;
+  /** The shop frame worn around the avatar (0164); null for none. */
+  avatar_frame?: string | null;
   banner_url: string | null;
   created_at: string;
   verified: boolean;

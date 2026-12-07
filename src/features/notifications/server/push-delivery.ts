@@ -11,6 +11,7 @@ import { notificationTitle } from "../notification-title";
 import {
   pushRecipientUsername,
   pushTargetGameId,
+  pushGiftFrame,
   pushTargetMedia,
   resolvePushTarget,
 } from "../push-target";
@@ -74,7 +75,7 @@ export async function dispatchClaimedPush(
   // and nothing more. Without it the notice names the gallery, so a failed
   // read costs a word, never the push.
   const removal = kind === "moderation_screenshot_removed";
-  const [url, gameId, recipient, media] = await ownedDatabase(
+  const [url, gameId, recipient, media, giftFrame] = await ownedDatabase(
     owner,
     async (database) =>
       [
@@ -82,6 +83,7 @@ export async function dispatchClaimedPush(
         await pushTargetGameId(database, target),
         await pushRecipientUsername(database, notification.recipient_id),
         removal ? null : await pushTargetMedia(database, target),
+        await pushGiftFrame(database, target),
       ] as const,
   );
   const removedMedia = removal
@@ -108,6 +110,8 @@ export async function dispatchClaimedPush(
     // A gallery notice names a clip or a shot; without the kind it reads as
     // a shot's, and a removal names the gallery.
     media ?? removedMedia,
+    // A shop gift names the frame it was.
+    giftFrame,
   );
   const result = await deliverPush(
     data.subscriptions,

@@ -24,9 +24,9 @@ export function ShopHeader({
       title={tri(lang, "Loja", "Shop", "Tienda")}
       lead={tri(
         lang,
-        "Itens para a sua sequência de missões, pagos com os minérios da sua carteira.",
-        "Items for your mission streak, paid with the minerals in your wallet.",
-        "Artículos para tu racha de misiones, pagados con los minerales de tu cartera.",
+        "Itens para a sua sequência de missões e molduras para o seu avatar, pagos com os minérios da sua carteira.",
+        "Items for your mission streak and frames for your avatar, paid with the minerals in your wallet.",
+        "Artículos para tu racha de misiones y marcos para tu avatar, pagados con los minerales de tu cartera.",
       )}
       actions={
         signedIn ? (

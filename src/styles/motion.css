@@ -339,3 +339,94 @@ a,
     transform: translate3d(calc(50cqw - 50%), 0, 0);
   }
 }
+
+/* The avatar frames' moving parts (features/shop/frames/avatar-frame.tsx,
+   shop phase 2, approved by the owner on 2026-12-07). Where an avatar is
+   the page's subject (the profile, the shop, the Profile Studio) a frame
+   moves from the page's first paint, under the ambient decoration's rules:
+   each part is its own element, drawn in its place and at its own opacity
+   in the first frame, every step a place it may rest in and none under 40%
+   of its opacity, each loop started part way through (a negative delay),
+   and transform and opacity only, so the compositor runs it without
+   painting again and the reduced-motion stop in reset.css leaves the frame
+   a still drawing. In lists a frame waits paused until the pointer is on
+   it. */
+@keyframes frame-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes frame-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.7) rotate(45deg);
+  }
+}
+@keyframes frame-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes frame-flicker {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  30% {
+    transform: scale(1.03, 1.05);
+  }
+  60% {
+    transform: scale(0.99, 1.02);
+  }
+}
+@keyframes frame-press {
+  0%,
+  14%,
+  100% {
+    transform: scale(1);
+  }
+  6% {
+    transform: scale(0.74);
+  }
+}
+@keyframes frame-blink {
+  0%,
+  64%,
+  100% {
+    opacity: 1;
+  }
+  70%,
+  90% {
+    opacity: 0.45;
+  }
+}
+@keyframes frame-coin {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.15);
+  }
+}
+@keyframes frame-bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -14%, 0);
+  }
+}

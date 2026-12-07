@@ -43,6 +43,11 @@ export type CommentRow = {
   username: string;
   display_name: string | null;
   avatar_url: string | null;
+  /**
+   * The shop frame the author wears (0164). Absent from a build before
+   * frames: read as none.
+   */
+  avatar_frame?: string | null;
   verified: boolean;
   like_count: number;
   liked_by_viewer: boolean;
@@ -69,12 +74,13 @@ export type CommentRow = {
 /** A wall comment as `/profiles/{u}/social` sends it, its author nested. */
 export type ProfileComment = Omit<
   CommentRow,
-  "username" | "display_name" | "avatar_url" | "verified"
+  "username" | "display_name" | "avatar_url" | "avatar_frame" | "verified"
 > & {
   author: {
     username: string;
     display_name: string | null;
     avatar_url: string | null;
+    avatar_frame?: string | null;
     verified: boolean;
   };
 };
@@ -87,6 +93,7 @@ export function fromWallComment(row: ProfileComment): CommentRow {
     username: author.username,
     display_name: author.display_name,
     avatar_url: author.avatar_url,
+    avatar_frame: author.avatar_frame,
     verified: author.verified,
   };
 }

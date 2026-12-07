@@ -1,7 +1,15 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import type { ShopItemSlug } from "@/features/shop/shop-types";
+import type { AvatarPerson } from "@/components/shared/avatar";
+import {
+  isFrame,
+  type CONSUMABLE_ITEMS,
+  type FrameSlug,
+  type ShopItemSlug,
+} from "@/features/shop/shop-types";
+import { FramePreview } from "@/features/shop/frames/frame-preview";
+import type { FrameMotion } from "@/features/shop/frames/avatar-frame";
 import { cn } from "@/shared/utils/utils";
 
 /**
@@ -23,7 +31,9 @@ type Palette = {
   edge: string;
 };
 
-const PALETTES: Record<ShopItemSlug, Palette> = {
+type ConsumableSlug = (typeof CONSUMABLE_ITEMS)[number];
+
+const PALETTES: Record<ConsumableSlug, Palette> = {
   "streak-protection": {
     glow: "#7fdcff",
     tile: "#0d2a45",
@@ -47,8 +57,21 @@ const PALETTES: Record<ShopItemSlug, Palette> = {
   },
 };
 
+/** Each frame's light and depth, taken from its own metal or neon. */
+const FRAME_TINTS: Record<FrameSlug, { glow: string; tile: string }> = {
+  "frame-copper": { glow: "#e9935a", tile: "#2a1a10" },
+  "frame-arcade-pad": { glow: "#7983f5", tile: "#1b1e40" },
+  "frame-pixel-hero": { glow: "#3ccf7a", tile: "#0f2a1c" },
+  "frame-neon": { glow: "#e879f9", tile: "#2a1440" },
+  "frame-eternal-flame": { glow: "#f97316", tile: "#3a1a0c" },
+  "frame-goty-2026": { glow: "#f2c14e", tile: "#352a10" },
+  "frame-diamond": { glow: "#62d4f4", tile: "#0f2a38" },
+  "frame-ruby-crown": { glow: "#ff5c7a", tile: "#3a121c" },
+};
+
 /** The item's own light and depth, for the backdrop its card draws it on. */
 export function shopTint(item: ShopItemSlug) {
+  if (isFrame(item)) return FRAME_TINTS[item];
   const { glow, tile } = PALETTES[item];
   return { glow, tile };
 }
@@ -293,7 +316,7 @@ function Repair({ id, p }: { id: string; p: Palette }) {
 }
 
 const EMBLEMS: Record<
-  ShopItemSlug,
+  ConsumableSlug,
   (props: { id: string; p: Palette }) => ReactNode
 > = {
   "streak-protection": Protection,
@@ -306,6 +329,8 @@ export function ShopArt({
   size,
   tile = true,
   label,
+  wearer = null,
+  motion,
   className,
 }: {
   item: ShopItemSlug;
@@ -315,9 +340,39 @@ export function ShopArt({
   tile?: boolean;
   /** For assistive technology; without one the art is decorative. */
   label?: string;
+  /** A frame is drawn on this avatar (the reader's), or on the site's letter. */
+  wearer?: AvatarPerson | null;
+  /** How a frame moves; still where it is small. */
+  motion?: FrameMotion;
   className?: string;
 }) {
   const id = useId().replace(/:/g, "");
+  if (isFrame(item))
+    return (
+      <span
+        role={label ? "img" : undefined}
+        aria-label={label}
+        className={cn(
+          "relative grid flex-none place-items-center",
+          tile && "rounded-[20%]",
+          className,
+        )}
+        style={{
+          width: size,
+          height: size,
+          background: tile
+            ? `radial-gradient(95% 95% at 30% 22%, ${FRAME_TINTS[item].glow}8c, ${FRAME_TINTS[item].tile}f2 55%, ${FRAME_TINTS[item].tile})`
+            : undefined,
+        }}
+      >
+        <FramePreview
+          frame={item}
+          size={Math.round(size * (tile ? 0.86 : 1))}
+          wearer={wearer}
+          motion={motion ?? (size >= 96 ? "ambient" : "still")}
+        />
+      </span>
+    );
   const p = PALETTES[item];
   const Emblem = EMBLEMS[item];
   return (

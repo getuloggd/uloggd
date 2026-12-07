@@ -619,6 +619,7 @@ export function CommentBranch({
           username={comment.username}
           name={commentName(comment)}
           avatarUrl={getMediaUrl(comment.avatar_url)}
+          avatarFrame={comment.avatar_frame}
           avatarSize={reply ? "reply" : "md"}
           createdAt={comment.created_at}
           edited={commentEdited(comment)}

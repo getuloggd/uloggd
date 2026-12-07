@@ -138,6 +138,8 @@ export type MissionFollowingPerson = {
   username: string;
   display_name: string | null;
   avatar_url: string | null;
+  /** The shop frame they wear (0164); absent from a build before frames. */
+  avatar_frame?: string | null;
   /** The current mission streak, in days. */
   streak: number;
   /** Daily missions done this week, Monday to today in São Paulo. */
