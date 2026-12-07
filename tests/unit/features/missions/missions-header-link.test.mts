@@ -27,8 +27,10 @@ test("the header link names Missões in each language and wears the header's ico
     assert.match(html, /^<a class="header-wallet-link"/);
     assert.ok(html.includes(`href="/${lang}/missions"`), html);
     assert.ok(html.includes(`aria-label="${label}"`), html);
-    assert.match(html, /lucide-target/);
-    assert.doesNotMatch(html, /data-missions-pending/);
+    // The streak's flame, as on the Missões page; its length and the dot
+    // come from the reader's own missions, after mount.
+    assert.match(html, /lucide-flame/);
+    assert.doesNotMatch(html, /data-missions-pending|data-missions-streak/);
   }
 });
 

@@ -368,11 +368,14 @@ it is done, the time to the renewal in the reader's clock after hydration,
 the streak with its best and protections, and the month's calendar. The
 header has an icon link beside Criar, Lançamentos, the wallet and the bell,
 on the desktop and the phone, in the wallet's shared `.header-wallet-link`
-rule, with a dot while one of today's three is still to do or a reward is ready
-to be claimed (not while it waits on the mineral rules). The dot is read
-in the browser after mount (it is personal), again when the window takes
-focus, after a navigation while something is still to do, and when the day
-turns.
+rule. Its icon is the streak's flame (since 2026-12-07; it was a target,
+which said aim or focus rather than missions). Once today counts the flame
+wears the streak's length in an amber count, so the run is in sight from
+every page; until then, while one of today's three is still to do, and
+whenever a reward is ready to be claimed (not while it waits on the mineral
+rules), a dot stands in its place. Both are read in the browser after mount
+(they are personal), again when the window takes focus, after a navigation
+while something is still to do, and when the day turns.
 
 Under today's three the page shows the challenges running today, each with
 its rule, how far the reader is, the end date, its reward and how many

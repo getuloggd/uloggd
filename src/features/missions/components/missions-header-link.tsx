@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Target } from "lucide-react";
+import { Flame } from "lucide-react";
+import { tabCountClass } from "@/components/ui/tabs";
 import { api } from "@/shared/api/api-client";
 import { tri, type UiLang } from "@/shared/i18n/ui-text";
 import { cn } from "@/shared/utils/utils";
@@ -11,8 +12,11 @@ import type { MissionsAnswer } from "@/features/missions/mission-types";
 
 /**
  * The header's door to Missões, beside the release calendar, the wallet and
- * the bell, with a dot while one of today's missions is still to do or a
- * reward is ready to be received.
+ * the bell. Its flame is the streak's, as on the Missões page, the profile
+ * and the ranking: once today counts it wears the streak's length, so the
+ * run is in sight from every page. Until today counts (nothing done yet), or
+ * while a reward is ready to be received, a dot stands in its place instead,
+ * the nudge that keeps the run going.
  *
  * It wears the wallet's class on purpose, as the release calendar's link
  * does: `.header-wallet-link` is the header's shared rule for an icon link
@@ -31,6 +35,8 @@ export function MissionsHeaderLink({ lang }: { lang: UiLang }) {
   const current = pathname.replace(/\/+$/, "") === href;
   const [pending, setPending] = useState(false);
   const [reward, setReward] = useState(false);
+  const [streak, setStreak] = useState(0);
+  const [counted, setCounted] = useState(false);
   const [resetsAt, setResetsAt] = useState<string | null>(null);
   const pendingNow = useRef(false);
   const visited = useRef(pathname);
@@ -44,11 +50,15 @@ export function MissionsHeaderLink({ lang }: { lang: UiLang }) {
       pendingNow.current = left || ready;
       setPending(left);
       setReward(ready);
+      setStreak(answer.data.streak.current);
+      setCounted(answer.data.streak.today);
       setResetsAt(answer.data.resets_at);
     } catch {
       pendingNow.current = false;
       setPending(false);
       setReward(false);
+      setStreak(0);
+      setCounted(false);
     }
   }, []);
 
@@ -78,6 +88,15 @@ export function MissionsHeaderLink({ lang }: { lang: UiLang }) {
   }, [resetsAt, load]);
 
   const label = tri(lang, "Missões", "Missions", "Misiones");
+  // The length shows once today counts; before that, the dot asks for today.
+  const showStreak = streak > 0 && counted && !reward;
+  const showDot = reward || (pending && !showStreak);
+  const streakText = tri(
+    lang,
+    `sequência de ${streak} ${streak === 1 ? "dia" : "dias"}`,
+    `${streak}-day streak`,
+    `racha de ${streak} ${streak === 1 ? "día" : "días"}`,
+  );
   return (
     <Link
       className="header-wallet-link"
@@ -90,26 +109,45 @@ export function MissionsHeaderLink({ lang }: { lang: UiLang }) {
               "Missions, with a reward to claim",
               "Misiones, con un premio por recibir",
             )
-          : pending
-            ? tri(
-                lang,
-                "Missões, com missões para hoje",
-                "Missions, with missions left today",
-                "Misiones, con misiones para hoy",
-              )
-            : label
+          : showStreak
+            ? `${label}, ${streakText}`
+            : pending
+              ? tri(
+                  lang,
+                  "Missões, com missões para hoje",
+                  "Missions, with missions left today",
+                  "Misiones, con misiones para hoy",
+                )
+              : label
       }
       aria-current={current ? "page" : undefined}
     >
       {current && (
         <span aria-hidden className="absolute inset-0 rounded-7 bg-hover" />
       )}
-      <Target
+      <Flame
         size={17}
         aria-hidden
-        className={cn("relative", current && "text-fg [stroke-width:2.5]")}
+        className={cn(
+          "relative",
+          streak > 0 && "text-warning",
+          current && "[stroke-width:2.5]",
+          current && streak === 0 && "text-fg",
+        )}
       />
-      {(pending || reward) && (
+      {showStreak && (
+        <span
+          aria-hidden
+          data-missions-streak={streak}
+          className={tabCountClass({
+            className:
+              "absolute -top-1 -right-1 h-4.5 min-w-4.5 bg-warning px-1 py-0 text-page",
+          })}
+        >
+          {streak > 999 ? "999+" : streak}
+        </span>
+      )}
+      {showDot && (
         <span
           aria-hidden
           data-missions-pending
