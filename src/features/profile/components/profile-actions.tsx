@@ -18,6 +18,7 @@ import {
   MoreHorizontal,
   Share2,
   ShieldOff,
+  Sparkles,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -25,6 +26,7 @@ import { api } from "@/shared/api/api-client";
 import { ReportDialog } from "@/components/shared/report-dialog";
 import { ShareButton } from "@/components/shared/share-button";
 import { tri, uiText, type UiLang } from "@/shared/i18n/ui-text";
+import { recapSeason } from "@/features/profile/recap-season";
 
 export function ProfileActions({
   profileId,
@@ -51,6 +53,7 @@ export function ProfileActions({
   // so a failed block left the dialog open with nothing said at all.
   const [blockError, setBlockError] = useState<string | null>(null);
   const router = useRouter();
+  const season = recapSeason();
 
   const isSelf = viewerId === profileId;
   const canReport = !isSelf && !viewerBlocked && !blockedByTarget;
@@ -104,6 +107,27 @@ export function ProfileActions({
             sideOffset={7}
             collisionPadding={12}
           >
+            {/* December and January: the year this profile played, which
+                the home page invites its owner to. The menu is drawn only
+                when opened, so the date is the browser's, never the
+                server's. */}
+            {season && (
+              <DropdownMenu.Item
+                onSelect={() =>
+                  router.push(
+                    `/${lang}/u/${encodeURIComponent(username)}/year/${season.year}`,
+                  )
+                }
+              >
+                <Sparkles size={15} />
+                {tri(
+                  lang,
+                  `Retrospectiva ${season.year}`,
+                  `${season.year} recap`,
+                  `Resumen ${season.year}`,
+                )}
+              </DropdownMenu.Item>
+            )}
             <DropdownMenu.Item onSelect={() => setShareOpen(true)}>
               <Share2 size={15} />
               {t.share}

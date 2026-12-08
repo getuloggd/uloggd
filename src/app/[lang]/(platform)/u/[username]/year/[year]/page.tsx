@@ -48,6 +48,7 @@ import {
   yearRatingAverage,
 } from "@/features/profile/recap-rating";
 import { profileSubpageClass } from "@/features/profile/subpage-classes";
+import { yearFigures } from "@/features/profile/recap-figures";
 import { cn } from "@/shared/utils/utils";
 import { serverApi, settleServer } from "@/server/api/api-server";
 import type { ProfileYear } from "@/features/profile/profile-types";
@@ -134,33 +135,10 @@ export default async function YearWrappedPage({ params }: Props) {
   const name = profile.display_name || `@${profile.username}`;
   const currentYear = new Date().getUTCFullYear();
 
-  const totalMinutes = sessions.reduce(
-    (total, session) => total + (session.minutes ?? 0),
-    0,
-  );
-
-  // Every game the year played, from either side. Writing a session is one
-  // way to record playing something and keeping a library is the other, and a
-  // page that read only the first told somebody who uses the second that they
-  // had done nothing all year. A library row counts only when the year played
-  // it (`played`): adding to the wishlist or rating again moves a row too, and
-  // used to count as a game played, even as the game of the year.
-  const playedIds = [
-    ...new Set([
-      ...sessions.map((session) => session.igdb_id),
-      ...library.filter((row) => row.played).map((row) => row.igdb_id),
-    ]),
-  ];
-  // Dates arrive as YYYY-MM-DD. A row the year moved can carry a finish or a
-  // start from another year, which is not something this year did.
-  const inYear = (date: string | null) => Boolean(date?.startsWith(`${year}-`));
-  const finishedRows = library.filter((row) => inYear(row.completed_at));
-  const finishedIds = new Set([
-    ...sessions
-      .filter((session) => session.marks_finish)
-      .map((session) => session.igdb_id),
-    ...finishedRows.map((row) => row.igdb_id),
-  ]);
+  // Counted where the home page's invitation to this page counts them too
+  // (`yearFigures` says how), so the two cannot disagree.
+  const { playedIds, finishedRows, finishedIds, totalMinutes, inYear } =
+    yearFigures({ sessions, library }, year);
   const startedIds = new Set(
     library.filter((row) => inYear(row.started_at)).map((row) => row.igdb_id),
   );

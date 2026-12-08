@@ -13,15 +13,23 @@ test("the year page and its share card count only the library rows the year play
   const page = await read(
     "src/app/[lang]/(platform)/u/[username]/year/[year]/page.tsx",
   );
+  // The games and the finishes are counted in recap-figures.ts, which the
+  // home page's invitation to the recap counts with too.
+  const figures = await read("src/features/profile/recap-figures.ts");
+  assert.match(page, /yearFigures\(\{ sessions, library \}, year\)/);
   assert.match(
-    page,
+    figures,
     /const playedIds = \[[\s\S]*?library\.filter\(\(row\) => row\.played\)/,
   );
-  assert.doesNotMatch(page, /\.\.\.library\.map\(\(row\) => row\.igdb_id\)/);
+  for (const source of [page, figures])
+    assert.doesNotMatch(
+      source,
+      /\.\.\.library\.map\(\(row\) => row\.igdb_id\)/,
+    );
   // A finish or a start from another year is not something this year did,
   // nor is its month.
   assert.match(
-    page,
+    figures,
     /library\.filter\(\(row\) => inYear\(row\.completed_at\)\)/,
   );
   assert.match(page, /library\.filter\(\(row\) => inYear\(row\.started_at\)\)/);

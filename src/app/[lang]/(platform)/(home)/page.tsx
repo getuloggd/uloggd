@@ -33,6 +33,7 @@ import { ShelfSkeleton } from "@/features/home/components/shelf-skeleton";
 import { HomeSpotlight } from "@/features/home/components/home-spotlight";
 import { chooseSpotlight } from "@/features/home/home-spotlight";
 import { ViewerEmptyLibrary } from "@/features/home/components/viewer-library-summary";
+import { ViewerRecapCallout } from "@/features/home/components/viewer-recap-callout";
 import { getCommunityGameRatings } from "@/features/games/server/community-ratings";
 import { getCommunityGameStats } from "@/features/games/server/community-stats";
 import {
@@ -150,6 +151,10 @@ async function HomeContent({ lang }: { lang: UiLang }) {
             )}
           </div>
         </header>
+
+        {/* December and January only, and only for a year with something
+            in it: the viewer's recap, which nothing on the site led to. */}
+        <ViewerRecapCallout lang={lang} viewerId={user?.id ?? null} />
 
         <CommunityHighlights lang={lang} />
 
