@@ -23,12 +23,29 @@ import type { MissionsAnswer } from "@/features/missions/mission-types";
  * (`layout.css`, and the phone bar's override in `state-overrides.css`), so
  * the links cannot drift. The current page is drawn inside it.
  *
+ * The dot for today's missions is a nudge, not a to-do: once the reader has
+ * opened Missões that day (in São Paulo, `day`), it stays away until the
+ * next one, done or not. Kept in this browser (`SEEN`); a person who
+ * looked at their missions and chose not to do them had no way to make it
+ * go but doing one. A reward ready to receive keeps its dot until it is
+ * received, which the page does in one click.
+ *
  * The missions are the reader's own, so they are asked for in the browser
  * after mount and never rendered on the server, as the bell's are: on
  * arrival, when the window takes focus again, after a navigation while
  * something is still to do (a mission may just have been done), and when
  * the day turns in São Paulo.
  */
+const SEEN = "uloggd:missions-seen";
+
+function seenDay() {
+  try {
+    return window.localStorage.getItem(SEEN);
+  } catch {
+    return null;
+  }
+}
+
 export function MissionsHeaderLink({ lang }: { lang: UiLang }) {
   const href = `/${lang}/missions`;
   const pathname = usePathname() ?? "";
@@ -38,6 +55,8 @@ export function MissionsHeaderLink({ lang }: { lang: UiLang }) {
   const [streak, setStreak] = useState(0);
   const [counted, setCounted] = useState(false);
   const [resetsAt, setResetsAt] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null);
+  const [seen, setSeen] = useState(false);
   const pendingNow = useRef(false);
   const visited = useRef(pathname);
 
@@ -53,6 +72,8 @@ export function MissionsHeaderLink({ lang }: { lang: UiLang }) {
       setStreak(answer.data.streak.current);
       setCounted(answer.data.streak.today);
       setResetsAt(answer.data.resets_at);
+      setDay(answer.data.day);
+      setSeen(seenDay() === answer.data.day);
     } catch {
       pendingNow.current = false;
       setPending(false);
@@ -87,10 +108,22 @@ export function MissionsHeaderLink({ lang }: { lang: UiLang }) {
     return () => window.clearTimeout(turn);
   }, [resetsAt, load]);
 
+  // Opening Missões is seeing today's missions.
+  useEffect(() => {
+    if (!current || !day) return;
+    try {
+      window.localStorage.setItem(SEEN, day);
+    } catch {
+      // Storage refused: the dot goes for this visit only.
+    }
+    const shown = window.setTimeout(() => setSeen(true), 0);
+    return () => window.clearTimeout(shown);
+  }, [current, day]);
+
   const label = tri(lang, "Missões", "Missions", "Misiones");
   // The length shows once today counts; before that, the dot asks for today.
   const showStreak = streak > 0 && counted && !reward;
-  const showDot = reward || (pending && !showStreak);
+  const showDot = reward || (pending && !showStreak && !seen);
   const streakText = tri(
     lang,
     `sequência de ${streak} ${streak === 1 ? "dia" : "dias"}`,
