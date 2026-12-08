@@ -6,6 +6,7 @@ import type {
 } from "@/features/profile/layout/layout-blocks";
 import { BlockSkeleton } from "./layout/block-skeletons";
 import { ProfileActionsSkeleton } from "./profile-actions-skeleton";
+import { AchievementsPlaceholder } from "./layout/blocks/achievements-strip";
 import {
   LayoutBlockFrame,
   LayoutColumn,
@@ -154,15 +155,30 @@ function IdentitySkeleton() {
         <div className="profile-identity">
           <div className="profile-title-row">
             <div>
-              {/* In em: the bar takes the name's size at each width. */}
+              {/* In em: the bar takes the name's size at each width, in a
+                  box as tall as the name's line (1.5), as the heading's
+                  is; the bar alone left the row 11px short. */}
               <div className="profile-verified-title">
-                <span className="skeleton-block h-[1.1em] w-[min(15rem,60vw)] rounded-8" />
+                <span className="flex h-[1.5em] items-center">
+                  <span className="skeleton-block h-[1.1em] w-[min(15rem,60vw)] rounded-8" />
+                </span>
               </div>
+              {/* The handle and the join date are 11px lines on 1.5; bars
+                  of 12px left the row 4.5px short. */}
               <div className="profile-meta-row">
-                <span className="skeleton-block mt-0.75 h-3 w-32 rounded-4" />
-                <span className="skeleton-block h-3 w-28 rounded-4" />
+                <span className="mt-0.75 flex h-[1.5em] items-center text-11">
+                  <span className="skeleton-block h-3 w-32 rounded-4" />
+                </span>
+                <span className="flex h-[1.5em] items-center text-11">
+                  <span className="skeleton-block h-3 w-28 rounded-4" />
+                </span>
               </div>
             </div>
+          </div>
+          {/* The achievements' row, where the header puts it
+              (identity-block.tsx), holding the strip's room. */}
+          <div className="col-span-full mt-2.5 max-w-full min-w-0 max-[620px]:mt-0 @max-[30rem]/block:mt-0">
+            <AchievementsPlaceholder />
           </div>
           {/* The counts' line: 12px numbers on 1.5, which set the row's
               height (the labels beside them are 11px). Bars of 14px left it

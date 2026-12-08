@@ -27,7 +27,10 @@ import {
 import { BlockSkeleton } from "./block-skeletons";
 import type { BlockPlacement, BlockSlots } from "./block-types";
 import { BlockView } from "./block-views";
-import { AchievementsStrip } from "./blocks/achievements-strip";
+import {
+  AchievementsPlaceholder,
+  AchievementsStrip,
+} from "./blocks/achievements-strip";
 import { LayoutLoadingStatus } from "./layout-loading-status";
 import {
   LayoutBlockFrame,
@@ -213,7 +216,11 @@ export async function ProfileLayoutRenderer({
     slots: {
       ...given.slots,
       achievements: (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            achievementsRequest(bundle) ? <AchievementsPlaceholder /> : null
+          }
+        >
           <HeaderAchievements bundle={bundle} lang={given.lang} />
         </Suspense>
       ),
