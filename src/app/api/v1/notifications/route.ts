@@ -126,6 +126,10 @@ function pathOf(row: Row) {
     case "mission_streak_risk":
     case "mission_reward":
       return "missions";
+    case "badge_earned":
+      return row.recipient_username
+        ? `u/${row.recipient_username}/badges`
+        : null;
     // A protection, a swap or a repair is used in Missões; a frame sits in
     // the inventory's cosmetics, where it is worn.
     case "shop_gift":
@@ -175,7 +179,7 @@ function commentPathOf(row: Row, path: string | null) {
 
 const PREFERENCES = `follows_enabled, review_likes_enabled,
   list_likes_enabled, comments_enabled, screenshots_enabled,
-  journal_likes_enabled, releases_enabled, missions_enabled`;
+  journal_likes_enabled, releases_enabled, missions_enabled, badges_enabled`;
 
 export const GET = apiRoute({
   scope: "profile.read",
@@ -261,6 +265,9 @@ export const GET = apiRoute({
               row.kind === "shop_gift"
                 ? (row.gift_frame ?? row.gift_held ?? "streak-protection")
                 : null,
+            // On a badge_earned, the badge's slug (also its target_title),
+            // which the catalogue names and draws. Null on other kinds.
+            badge: row.kind === "badge_earned" ? row.target_title : null,
             path,
             comment_path: commentPathOf(row, path),
             is_reply: Boolean(row.wall_is_reply || row.post_comment_is_reply),

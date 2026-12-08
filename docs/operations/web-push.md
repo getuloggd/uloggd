@@ -70,6 +70,14 @@ the wishlist. It skips banned accounts and those who turned off
 `private.wishlist_release_notices` keeps it to once per person and game,
 including after the notice is deleted. The push opens the game's page.
 
+### Badge notices
+
+`badge_earned` (migration 0167) is written by a trigger on
+`profile_badges` when a badge is earned, from nobody, under
+`badges_enabled`, once per person and badge (`docs/architecture/badges.md`).
+Its push is titled with the badge's name, which the build reads from the
+slug in `target_title`, and opens the recipient's `/u/<username>/badges`.
+
 ### Missões notices
 
 The same worker runs `--missions` once an hour under the same lease

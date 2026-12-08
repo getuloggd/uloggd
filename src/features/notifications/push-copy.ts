@@ -2,6 +2,7 @@ import type { ScreenshotKind } from "@/features/screenshots/screenshot-types";
 import type { UiLang } from "@/shared/i18n/ui-text";
 import { giftText } from "@/features/shop/shop-catalogue";
 import type { ShopItemSlug } from "@/features/shop/shop-types";
+import { findBadge } from "@/features/badges/badge-catalogue";
 
 /**
  * What a push notification says, per kind.
@@ -42,7 +43,8 @@ export type PushKind =
   | "wishlist_release"
   | "mission_streak_risk"
   | "mission_reward"
-  | "shop_gift";
+  | "shop_gift"
+  | "badge_earned";
 
 type Copy = { pt: string; en: string; es: string };
 
@@ -194,6 +196,18 @@ const BODY: Record<PushKind, Copy> = {
     en: "gave you a streak protection",
     es: "te regaló una protección de racha",
   },
+  badge_earned: {
+    pt: "Você ganhou uma insígnia",
+    en: "You earned a badge",
+    es: "Ganaste una insignia",
+  },
+};
+
+/** A secret badge says so: it was a mystery until now. */
+const SECRET_EARNED: Copy = {
+  pt: "Você desbloqueou uma conquista secreta",
+  en: "You unlocked a secret achievement",
+  es: "Desbloqueaste un logro secreto",
 };
 
 /**
@@ -238,6 +252,7 @@ const SYSTEM = new Set<PushKind>([
   "wishlist_release",
   "mission_streak_risk",
   "mission_reward",
+  "badge_earned",
   "moderation_comment_removed",
   "moderation_screenshot_removed",
   "moderation_review_removed",
@@ -291,18 +306,28 @@ export function pushMessage(
   giftItem?: ShopItemSlug | null,
 ) {
   const tag: keyof Copy = lang === "en" ? "en" : lang === "es" ? "es" : "pt";
+  const index = tag === "pt" ? 0 : tag === "en" ? 1 : 2;
   const gift = kind === "shop_gift" && giftItem ? giftText(giftItem) : null;
+  // A badge's notice keeps its slug as the title; the push names it.
+  const badge =
+    kind === "badge_earned" && targetTitle ? findBadge(targetTitle) : undefined;
   const phrase = gift
-    ? gift[tag === "pt" ? 0 : tag === "en" ? 1 : 2]
-    : (media === "clip"
-        ? (CLIP_BODY[kind] ?? BODY[kind])
-        : media === "shot" && kind === "moderation_screenshot_removed"
-          ? SHOT_REMOVED
-          : BODY[kind])[tag];
+    ? gift[index]
+    : badge?.secret
+      ? SECRET_EARNED[tag]
+      : (media === "clip"
+          ? (CLIP_BODY[kind] ?? BODY[kind])
+          : media === "shot" && kind === "moderation_screenshot_removed"
+            ? SHOT_REMOVED
+            : BODY[kind])[tag];
   const sentence =
     HAS_ACTOR.has(kind) && actorName ? `${actorName} ${phrase}` : phrase;
   return {
-    title: targetTitle || "uloggd",
+    title: badge
+      ? badge.name[index]
+      : kind === "badge_earned"
+        ? "uloggd"
+        : targetTitle || "uloggd",
     body: recipientUsername
       ? `${sentence}\n${RECIPIENT[tag]} @${recipientUsername}`
       : sentence,

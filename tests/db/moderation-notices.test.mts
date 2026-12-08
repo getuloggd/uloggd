@@ -188,13 +188,18 @@ test("a review is taken down, logged and answered for", { skip }, async () => {
       80,
       "removing a review without a score erased the stars",
     );
-    const [notice] = await tx.query<{ kind: string; target_title: string }>(
+    // Beside the removal, the badges writing the review earned (0167): the
+    // review and the game it played into the library.
+    const notices = await tx.query<{ kind: string; target_title: string }>(
       `select kind, target_title from public.notifications
-        where recipient_id = $1`,
+        where recipient_id = $1 order by kind, target_title`,
       [authorId],
     );
-    assert.equal(notice.kind, "moderation_review_removed");
-    assert.equal(notice.target_title, "Spam");
+    assert.deepEqual(notices, [
+      { kind: "badge_earned", target_title: "played-1" },
+      { kind: "badge_earned", target_title: "reviews-1" },
+      { kind: "moderation_review_removed", target_title: "Spam" },
+    ]);
   });
 });
 
@@ -305,10 +310,16 @@ test("a comment comes down without a report behind it", { skip }, async () => {
       [comment.id],
     );
     assert.equal(gone.removed, true);
-    const [notice] = await tx.query<{ kind: string }>(
-      `select kind from public.notifications where recipient_id = $1`,
+    // Beside the removal, the badge writing the comment earned (0167).
+    const notices = await tx.query<{ kind: string; target_title: string }>(
+      `select kind, target_title from public.notifications
+        where recipient_id = $1 order by kind`,
       [authorId],
     );
-    assert.equal(notice.kind, "moderation_comment_removed");
+    assert.deepEqual(
+      notices.map((notice) => notice.kind),
+      ["badge_earned", "moderation_comment_removed"],
+    );
+    assert.equal(notices[0].target_title, "comments-1");
   });
 });

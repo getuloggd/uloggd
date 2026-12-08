@@ -580,6 +580,9 @@ export const notificationPreferences = pgTable("notification_preferences", {
   missionsEnabled: boolean("missions_enabled")
     .default(sql`true`)
     .notNull(),
+  badgesEnabled: boolean("badges_enabled")
+    .default(sql`true`)
+    .notNull(),
   journalLikesEnabled: boolean("journal_likes_enabled")
     .default(sql`true`)
     .notNull(),

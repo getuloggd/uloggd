@@ -217,14 +217,13 @@ test("declining tells nobody and leaves no access", { skip }, async () => {
     assert.equal(await collaborates(tx, list, friend), false);
     assert.deepEqual(await notices(tx, friend, "list_invitation", list), []);
     await tx.become("authenticated", owner);
-    assert.equal(
-      (
-        await tx.query(
-          "select 1 from public.notifications where recipient_id = $1",
-          [owner],
-        )
-      ).length,
-      0,
+    // All the owner holds is the badge making the list earned (0167).
+    assert.deepEqual(
+      await tx.query(
+        "select kind, target_title from public.notifications where recipient_id = $1",
+        [owner],
+      ),
+      [{ kind: "badge_earned", target_title: "lists-1" }],
       "the owner is not told",
     );
     await tx.become("authenticated", friend);

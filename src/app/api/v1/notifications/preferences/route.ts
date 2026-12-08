@@ -13,6 +13,7 @@ const SWITCHES = [
   "journal_likes_enabled",
   "releases_enabled",
   "missions_enabled",
+  "badges_enabled",
 ] as const;
 
 /**

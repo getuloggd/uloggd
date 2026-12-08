@@ -307,11 +307,31 @@ when it was found before.
 
 ## Notifications
 
-Not sent yet. A "badge earned" notification needs its kind in the
-notification centre and in push first; the trigger that writes it belongs
-in a later migration, an `AFTER INSERT` on `profile_badges` that skips
-rows written by the backfill (`created_at` earlier than the migration) and
-rows whose `earned_at` is long past (an anniversary written late).
+Since 0167, earning a badge is told: a `badge_earned` notice from nobody,
+with the badge's slug as `target_title` and `md5('badge_earned:' || slug)`
+as `target_id`, so the event key keeps it to one per person and badge. The
+inbox draws the badge's art in place of a face and says "Você ganhou
+<name>." ("Você desbloqueou a conquista secreta <name>." for a secret); the
+push is titled with the badge's name and opens `/u/<username>/badges`.
+
+`private.notify_badges_earned`, an `AFTER INSERT` statement trigger on
+`profile_badges`, writes it for each badge the statement wrote, and skips:
+
+- **A backfill.** `private.award_badges` over everybody (null profiles)
+  sets `uloggd.badge_backfill` for its transaction while it writes, so a
+  migration that derives a family for the whole site tells nobody. A
+  migration that awards badges some other way must set it too.
+- **An old crossing**, `earned_at` more than two days before the write: an
+  anniversary written late, or a badge the owner's read healed long after.
+- **A banned account**, and anyone who turned off
+  `notification_preferences.badges_enabled` ("Insígnias conquistadas" in
+  the bell's preferences; on by default).
+
+- **`early-member`**, which every account made before 2027 holds from its
+  first moment: signing up is not news.
+
+The notice never costs the badge: an error writing it
+is a warning in the log, as `award_badges_quietly`'s are.
 
 ## Rolling compatibility
 

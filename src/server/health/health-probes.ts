@@ -223,6 +223,9 @@ export const PRODUCT_SCHEMA: readonly ({ migration: string } & (
   // The secret badges found in the browser are claimed through
   // claim_discovery, from the file of the new badge families.
   { migration: "0166", function: "public.claim_discovery(text)" },
+  // The bell reads notification_preferences.badges_enabled and draws
+  // badge_earned, both from the file of this trigger function.
+  { migration: "0167", function: "private.notify_badges_earned()" },
 ];
 
 /** Kept once true, as the catalogue's: a cache of this process only. */

@@ -203,3 +203,16 @@ test("a swap or a repair given to hold is named too (0165)", () => {
     "Ana te regaló un cambio de misión",
   );
 });
+
+test("a badge earned is titled with its name, from nobody (0167)", () => {
+  const plain = pushMessage("badge_earned", "Ana", "folders-1", "pt-BR", "eu");
+  assert.equal(plain.title, "Organizado");
+  assert.equal(plain.body, "Você ganhou uma insígnia\npara @eu");
+  const secret = pushMessage("badge_earned", null, "secret-konami", "en");
+  assert.equal(secret.title, "Thirty lives");
+  assert.equal(secret.body, "You unlocked a secret achievement");
+  // A slug this build does not know is still told, without a name.
+  const unknown = pushMessage("badge_earned", null, "future-badge", "es");
+  assert.equal(unknown.title, "uloggd");
+  assert.equal(unknown.body, "Ganaste una insignia");
+});

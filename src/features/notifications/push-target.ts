@@ -355,6 +355,16 @@ export async function resolvePushTarget(
       return game?.slug ? `/${lang}/game/${game.slug}` : feed;
     }
 
+    // The recipient's badges, where the new one is first.
+    case "badge_earned": {
+      if (!notification.recipient_id) return feed;
+      const username = await pushRecipientUsername(
+        database,
+        notification.recipient_id,
+      );
+      return username ? `/${lang}/u/${username}/badges` : feed;
+    }
+
     // Missões, where the day's missions are done and rewards claimed.
     case "mission_streak_risk":
     case "mission_reward":

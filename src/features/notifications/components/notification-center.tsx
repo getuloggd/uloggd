@@ -17,6 +17,7 @@ import { statusPillClass } from "@/components/ui/status-pill";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/shared/utils/utils";
 import {
+  Award,
   Bell,
   BellOff,
   CalendarCheck,
@@ -57,6 +58,8 @@ import {
 import { notificationLineEnd } from "@/features/notifications/notification-line";
 import { AvatarFrame } from "@/features/shop/frames/avatar-frame";
 import { giftText, say } from "@/features/shop/shop-catalogue";
+import { findBadge } from "@/features/badges/badge-catalogue";
+import { BadgeArt } from "@/features/badges/components/badge-art";
 import { isFrame, isShopItem } from "@/features/shop/shop-types";
 import { buttonClass } from "@/components/ui/button";
 import {
@@ -317,6 +320,11 @@ type NotificationRow = {
    * a protection.
    */
   gift_item?: string | null;
+  /**
+   * On a badge_earned, the badge's slug; absent from a server before badge
+   * notices, which never sends one.
+   */
+  badge?: string | null;
 };
 type Preferences = {
   follows_enabled: boolean;
@@ -327,6 +335,7 @@ type Preferences = {
   journal_likes_enabled: boolean;
   releases_enabled: boolean;
   missions_enabled: boolean;
+  badges_enabled: boolean;
 };
 const defaultPreferences: Preferences = {
   follows_enabled: true,
@@ -337,6 +346,7 @@ const defaultPreferences: Preferences = {
   journal_likes_enabled: true,
   releases_enabled: true,
   missions_enabled: true,
+  badges_enabled: true,
 };
 
 /**
@@ -415,7 +425,10 @@ export function NotificationCenter({
       }>("/notifications");
       setItems(answer.data);
       setNextCursor(answer.next_cursor ?? null);
-      if (answer.preferences) setPreferences(answer.preferences);
+      // A replica still on the build before a switch sends no value for it,
+      // which reads as on, as the column's default.
+      if (answer.preferences)
+        setPreferences({ ...defaultPreferences, ...answer.preferences });
       setStatus("ready");
     } catch (error) {
       if (isReadAccessFailure(error)) setItems([]);
@@ -684,6 +697,7 @@ export function NotificationCenter({
                     ["journal_likes_enabled", labels.journalLikes],
                     ["releases_enabled", labels.releases],
                     ["missions_enabled", labels.missions],
+                    ["badges_enabled", labels.badges],
                   ] as const
                 ).map(([key, label]) => (
                   <label
@@ -774,37 +788,51 @@ export function NotificationCenter({
                   const mission =
                     item.kind === "mission_streak_risk" ||
                     item.kind === "mission_reward";
+                  // A badge the build does not know (a newer release's) is
+                  // told without its name or its art.
+                  const earned = item.kind === "badge_earned";
+                  const badge =
+                    earned && item.badge ? findBadge(item.badge) : undefined;
                   const Icon = moderation
                     ? moderation.icon
                     : release
                       ? CalendarCheck
-                      : item.kind === "mission_streak_risk"
-                        ? Flame
-                        : item.kind === "mineral_transfer" ||
-                            item.kind === "mission_reward"
-                          ? Gem
-                          : item.kind === "follow"
-                            ? UserPlus
-                            : item.kind === "list_collaborator" ||
-                                item.kind === "list_invitation"
-                              ? Users
-                              : item.kind === "list_invitation_accepted"
-                                ? UserCheck
-                                : item.kind === "list_collaborator_left"
-                                  ? UserMinus
-                                  : item.kind === "profile_comment" ||
-                                      item.kind === "screenshot_comment" ||
-                                      item.kind === "post_comment"
-                                    ? MessageCircle
-                                    : item.kind.endsWith("_like")
-                                      ? Heart
-                                      : item.kind === "shop_gift"
-                                        ? Gift
-                                        : Bell;
+                      : earned
+                        ? Award
+                        : item.kind === "mission_streak_risk"
+                          ? Flame
+                          : item.kind === "mineral_transfer" ||
+                              item.kind === "mission_reward"
+                            ? Gem
+                            : item.kind === "follow"
+                              ? UserPlus
+                              : item.kind === "list_collaborator" ||
+                                  item.kind === "list_invitation"
+                                ? Users
+                                : item.kind === "list_invitation_accepted"
+                                  ? UserCheck
+                                  : item.kind === "list_collaborator_left"
+                                    ? UserMinus
+                                    : item.kind === "profile_comment" ||
+                                        item.kind === "screenshot_comment" ||
+                                        item.kind === "post_comment"
+                                      ? MessageCircle
+                                      : item.kind.endsWith("_like")
+                                        ? Heart
+                                        : item.kind === "shop_gift"
+                                          ? Gift
+                                          : Bell;
                   const content = (
                     <>
-                      <span className="group/avatar relative grid size-10.5 place-items-center rounded-full border border-control bg-inset text-12 font-[650] text-fg [&>img]:size-full [&>img]:rounded-full [&>img]:object-cover">
-                        {system ? (
+                      <span
+                        className={cn(
+                          "group/avatar relative grid size-10.5 place-items-center rounded-full text-12 font-[650] text-fg [&>img]:size-full [&>img]:rounded-full [&>img]:object-cover",
+                          !badge && "border border-control bg-inset",
+                        )}
+                      >
+                        {badge ? (
+                          <BadgeArt badge={badge} size={42} />
+                        ) : system ? (
                           <img src="/icons/icon-192.png" alt="" />
                         ) : actor?.avatar_url ? (
                           <img src={getMediaUrl(actor.avatar_url)} alt="" />
@@ -845,6 +873,37 @@ export function NotificationCenter({
                                 "saiu hoje, e está na sua lista de desejos",
                                 "is out today, and it is on your wishlist",
                                 "sale hoy, y está en tu lista de deseos",
+                              )}
+                            </>
+                          ) : earned ? (
+                            <>
+                              <strong>
+                                {tri(lang, "Insígnias", "Badges", "Insignias")}
+                              </strong>{" "}
+                              {badge ? (
+                                <>
+                                  {badge.secret
+                                    ? tri(
+                                        lang,
+                                        "Você desbloqueou a conquista secreta",
+                                        "You unlocked the secret achievement",
+                                        "Desbloqueaste el logro secreto",
+                                      )
+                                    : tri(
+                                        lang,
+                                        "Você ganhou",
+                                        "You earned",
+                                        "Ganaste",
+                                      )}{" "}
+                                  <b>{tri(lang, ...badge.name)}</b>.
+                                </>
+                              ) : (
+                                tri(
+                                  lang,
+                                  "Você ganhou uma insígnia.",
+                                  "You earned a badge.",
+                                  "Ganaste una insignia.",
+                                )
                               )}
                             </>
                           ) : mission ? (

@@ -50,6 +50,28 @@ test("a 404 and the Konami code unlock their secret badges once", async ({
     });
     expect(unknown.status()).toBe(400);
 
+    // The bell tells it too (0167), from nobody, pointing at the badges.
+    const inbox = await context.request.get("/api/v1/notifications");
+    expect(inbox.status(), await inbox.text()).toBe(200);
+    const notice = (
+      (await inbox.json()).data as {
+        kind: string;
+        badge: string | null;
+        actor: unknown;
+        path: string | null;
+      }[]
+    ).find((one) => one.kind === "badge_earned");
+    expect(notice).toMatchObject({
+      badge: "secret-lost",
+      actor: null,
+      path: `u/${me.username}/badges`,
+    });
+    await page.locator(".notification-trigger:visible").first().click();
+    await expect(
+      page.locator(".notification-item").filter({ hasText: "Lost" }),
+    ).toContainText("You unlocked the secret achievement Lost.");
+    await page.keyboard.press("Escape");
+
     // Typed once the page is listening: keys pressed before hydration are
     // nobody's.
     await page.goto("/en/shop", { waitUntil: "networkidle" });
